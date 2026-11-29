@@ -15,13 +15,15 @@
 - [x] Rutas cron, `/api/sync/emails` e IMAP
 - [x] Frontend: disparo, «Sincronizando…» y «Actualizar»
 - [x] Granola: acumulación y borradores
-- [ ] Aplicar `prisma/sql/email-sync-state.up.sql` y probar con base e IMAP reales
+- [x] Aplicar `prisma/sql/email-sync-state.up.sql`
+- [ ] Probar con IMAP real y en el navegador
 
 ## Evidencia
 - `npm test`: 703 pasan, 0 fallan. Se ajustó el tope de llamadas de una prueba de Granola (8 → 20 páginas).
 - `tsc --noEmit`: sin errores nuevos (los que quedan ya estaban). `npm run build`: compila.
 - Simulación de `syncEmails()` con base en memoria e IMAP falso: 12 escenarios (primera vez, menos de 15 min, sin nuevos, un nuevo, 2 min del botón, bloqueo, concurrencia, reset sin cuerpos, fallo IMAP).
-- Sin verificar: base real, servidor IMAP real y navegador.
+- SQL aplicado en la base remota (2026-11-29): las 3 columnas existen y Prisma las consulta.
+- Sin verificar: servidor IMAP real y navegador.
 
 ## Siguiente paso
-Aplicar el SQL ANTES de desplegar.
+Desplegar y probar con una cuenta de correo real.
