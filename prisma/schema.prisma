@@ -299,6 +299,11 @@ model Company {
   imapLastUid     Int?     @default(0)
   imapSpamLastUid Int?     @default(0)
 
+  // Estado de la sincronización de correo de esta cuenta (cron, al entrar al CRM y botón «Actualizar»)
+  lastEmailSyncAt    DateTime? // última sincronización correcta
+  emailSyncAttemptAt DateTime? // último intento, aunque fallara
+  emailSyncLockUntil DateTime? // bloqueo con caducidad: una sola sincronización a la vez por cuenta
+
   // Oculta los contactos de esta empresa en listas y selectores, sin borrarlos
   hideContacts Boolean @default(false)
 

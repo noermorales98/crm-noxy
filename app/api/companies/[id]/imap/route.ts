@@ -71,6 +71,9 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       imapPort: imapPort ? parseInt(imapPort, 10) : null,
       imapUser: imapUser || null,
       imapSecure: imapSecure ?? true,
+      // Cambió la cuenta: la siguiente sincronización no espera el mínimo.
+      lastEmailSyncAt: null,
+      emailSyncAttemptAt: null,
     };
 
     if (imapPass) {

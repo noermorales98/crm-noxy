@@ -33,6 +33,7 @@ import {
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useEmailContext, formatLastEmailSync } from "@/src/context/EmailContext";
+import { useEmailSync } from "@/src/context/EmailSyncContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAi } from "@/src/hooks/useAi";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
@@ -125,11 +126,13 @@ function EmailsPageInner() {
   const { confirm } = useConfirm();
   const emailCtx = useEmailContext();
   const searchParams = useSearchParams();
-  const { folder, selectedCompanyId, setIsSyncing, isSyncing, syncGeneration, notifySyncComplete, lastSyncedAt } = emailCtx;
+  const { folder, selectedCompanyId, isSyncing, syncGeneration, lastSyncedAt } = emailCtx;
+  const { syncNow } = useEmailSync();
   const { setConfig, resetState } = useHeader();
   const { modelId: aiModelId, setModelId: setAiModelId } = useStoredAiModel();
 
   const [selectedEmail, setSelectedEmail] = useState<EmailDetail | null>(null);
+  const [companies, setCompanies] = useState<Company[]>([]);
 
   useEffect(() => {
     resetState();
@@ -143,11 +146,11 @@ function EmailsPageInner() {
         {
           key: "sync",
           icon: Refresh01Icon,
-          label: "Sincronizar",
+          label: "Actualizar",
           disabled: isSyncing,
           spinning: isSyncing,
           menu: [
-            { label: "Sincronizar", onClick: () => handleSync(false) },
+            { label: "Actualizar", onClick: () => handleSync(false) },
             { label: "Sincronizar todo el historial", onClick: () => handleSync(true) },
           ],
         },
@@ -160,9 +163,8 @@ function EmailsPageInner() {
       ],
     });
     return () => setConfig({});
-  }, [folder, isSyncing, Boolean(selectedEmail)]);
+  }, [folder, isSyncing, Boolean(selectedEmail), selectedCompanyId, companies]);
 
-  const [companies, setCompanies] = useState<Company[]>([]);
   const [emails, setEmails] = useState<EmailSummary[]>([]);
   const [mailMenu, setMailMenu] = useState(false);
   const [isLoadingEmails, setIsLoadingEmails] = useState(false);
@@ -320,9 +322,9 @@ function EmailsPageInner() {
     // Carga inicial
     fetchEmails(false);
 
-    // Relee la BD periódicamente (el IMAP lo dispara EmailContext / cron-job.org)
+    // Relee la BD periódicamente solo con la pestaña visible (el IMAP lo dispara EmailSyncContext / cron-job.org)
     const intervalIds = setInterval(() => {
-      fetchEmails(true);
+      if (document.visibilityState === "visible") fetchEmails(true);
     }, 60 * 1000);
 
     return () => clearInterval(intervalIds);
@@ -442,34 +444,21 @@ function EmailsPageInner() {
       return;
     }
 
-    setIsSyncing(true);
-    try {
-      // On full reset, first remove corrupted records so they get re-fetched correctly
-      if (reset) {
-        await fetch("/api/emails/fix-corrupted", { method: "DELETE" });
-      }
-
-      const params = new URLSearchParams();
-      if (reset) params.set("reset", "true");
-      if (selectedCompanyId) params.set("companyId", selectedCompanyId);
-      const res = await fetch(`/api/cron/fetch-emails?${params}`);
-      const data = await res.json();
-      if (res.ok) {
-        const msg = data.newEmailsFetched > 0
-          ? `${data.newEmailsFetched} correos nuevos sincronizados.`
-          : "Bandeja al día, no hay correos nuevos.";
-        addToast(msg, "success");
-        if (data.errorDetails?.length) {
-          addToast(`Errores: ${data.errorDetails[0]}`, "error");
-        }
-        notifySyncComplete();
-      } else {
-        addToast(data.error || "Error al sincronizar.", "error");
-      }
-    } catch (e) {
-      addToast("Error de conexión.", "error");
-    } finally {
-      setIsSyncing(false);
+    const result = await syncNow({ reset, companyId: selectedCompanyId });
+    if (result.status === "done") {
+      addToast(
+        result.newEmailsFetched > 0
+          ? `${result.newEmailsFetched} correos nuevos sincronizados.`
+          : "Bandeja al día, no hay correos nuevos.",
+        "success"
+      );
+      if (result.errorDetails?.length) addToast(`Errores: ${result.errorDetails[0]}`, "error");
+    } else if (result.status === "skipped") {
+      if (result.reason === "no-imap") addToast("Configura el servidor IMAP para poder recibir correos.", "error");
+      else if (result.reason === "busy") addToast("Ya hay una sincronización en curso.", "info");
+      else addToast("Se sincronizó hace un momento. Espera 2 minutos para volver a actualizar.", "info");
+    } else {
+      addToast(result.message, "error");
     }
   };
 
@@ -776,7 +765,7 @@ function EmailsPageInner() {
           <div className="px-4 py-4 border-b border-line shrink-0">
             <p className="text-xs text-text-secondary mt-0.5">
               {selectedCompany ? `${selectedCompany.name} · ` : ""}{emails.length} correos
-              {lastSyncLabel ? ` · Sync ${lastSyncLabel}` : ""}
+              {isSyncing ? " · Sincronizando…" : lastSyncLabel ? ` · Sync ${lastSyncLabel}` : ""}
             </p>
           </div>
 

@@ -108,7 +108,7 @@ test("has_more=false corta aunque venga un cursor", async () => {
   assert.equal(caller.calls.filter((c) => c.name === "search_meetings").length, 1);
 });
 
-test("un servidor con has_more perpetuo y todo conocido termina por el tope de 200 y queda incompleto", async () => {
+test("un servidor con has_more perpetuo y todo conocido termina por el tope de páginas y queda incompleto", async () => {
   const known = new Map<string, number>();
   let page = 0;
   const caller = fakeCaller(() => {
@@ -119,7 +119,7 @@ test("un servidor con has_more perpetuo y todo conocido termina por el tope de 2
   });
   const { complete } = await createMcpSource(caller).fetchNotes({ since: null, known, maxDetail: 10 });
   assert.equal(complete, false);
-  assert.ok(caller.calls.length <= 8, `llamadas acotadas, fueron ${caller.calls.length}`);
+  assert.ok(caller.calls.length <= 20, `llamadas acotadas, fueron ${caller.calls.length}`);
 });
 
 test("un cursor repetido no avanza: se corta en vez de dar vueltas", async () => {
@@ -165,4 +165,31 @@ test("errores del MCP: un GranolaError se respeta (acceso caducado → reconecta
   const other = classifyMcpError(new Error("boom"), "No se pudo consultar a Granola.");
   assert.equal(other.code, "UNAVAILABLE");
   assert.equal(other.message, "No se pudo consultar a Granola.");
+});
+
+test("con tope, las reuniones nunca guardadas van antes que las editadas", async () => {
+  const caller = fakeCaller((name, args) =>
+    name === "search_meetings"
+      ? `<pagination has_more="false" />${["vieja", "nueva"].map((id) => meeting(id, "2026-11-07T10:00:00.000-05:00")).join("")}`
+      : (args.meeting_ids as string[]).map(detail).join(""),
+  );
+  const { notes, complete } = await createMcpSource(caller).fetchNotes({ since: null, known: new Map([["vieja", -1]]), maxDetail: 1 });
+  assert.deepEqual(notes.map((n: { granolaId: string }) => n.granolaId), ["nueva"]);
+  assert.equal(complete, false);
+});
+
+test("las reuniones sin cambios no gastan el tope de listado", async () => {
+  const at = "2026-11-07T10:00:00.000-05:00";
+  const pages = Array.from({ length: 8 }, (_, p) => Array.from({ length: 30 }, (_, i) => `v${p}-${i}`));
+  const caller = fakeCaller((name, args) => {
+    if (name !== "search_meetings") return (args.meeting_ids as string[]).map(detail).join("");
+    const page = Number(args.cursor ?? 0);
+    const ids = page < pages.length ? pages[page] : ["nueva"];
+    const more = page < pages.length;
+    return `<pagination has_more="${more}"${more ? ` next_cursor="${page + 1}"` : ""} />${ids.map((id) => meeting(id, at)).join("")}`;
+  });
+  const known = new Map(pages.flat().map((id) => [id, new Date(at).getTime()] as [string, number]));
+  const { notes, complete } = await createMcpSource(caller).fetchNotes({ since: new Date("2026-11-01T00:00:00Z"), known, maxDetail: 40 });
+  assert.deepEqual(notes.map((n: { granolaId: string }) => n.granolaId), ["nueva"]);
+  assert.equal(complete, true);
 });

@@ -144,7 +144,8 @@ export async function runGranolaSync(organizationId: string, redirectUrl: string
     const { source, close } = await openSource(config, redirectUrl);
     try {
       const stored = await prisma.granolaNote.findMany({ where: { organizationId }, select: { granolaId: true, granolaUpdatedAt: true } });
-      const known = new Map(stored.filter((n) => n.granolaUpdatedAt).map((n) => [n.granolaId, n.granolaUpdatedAt!.getTime()]));
+      // Las guardadas sin fecha de cambio también cuentan como conocidas (-1: nunca coinciden como «sin cambios»).
+      const known = new Map(stored.map((n) => [n.granolaId, n.granolaUpdatedAt?.getTime() ?? -1]));
       const since = config.lastSyncAt ? new Date(config.lastSyncAt.getTime() - 86_400_000) : null;
       const { notes, complete } = await source.fetchNotes({ since, known, maxDetail: DEFAULT_MAX_DETAIL });
       const matchable = await loadMatchable(organizationId, notes.map((n) => n.startedAt?.getTime()).filter((t): t is number => typeof t === "number"));

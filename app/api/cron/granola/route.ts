@@ -24,8 +24,9 @@ export async function GET(req: Request) {
       synced += result.synced;
       // Sugerencias automáticas para las citas con notas nuevas (tope por organización; el resto, en el siguiente evento).
       if (result.appointmentIds.length) after(() => autoGenerateForAppointments(organizationId, result.appointmentIds, 2));
-      // Seguimiento tras la cita: borrador (nunca se envía) para las citas con notas que aún no lo tienen; una por ejecución.
-      after(() => autoDraftFollowups(organizationId, result.appointmentIds, 1));
+      // Seguimiento tras la cita: borrador (nunca se envía) para las citas con notas que aún no lo tienen. El cron corre
+      // una vez al día y solo mira 3 días atrás, así que se hacen hasta 3 por ejecución para no perder ninguno.
+      after(() => autoDraftFollowups(organizationId, result.appointmentIds, 3));
     } else if (result.code !== "BUSY") errors.push(`${organizationId}: ${result.code}`);
   }
   return NextResponse.json({ organizations: configs.length, synced, errors });

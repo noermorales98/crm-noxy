@@ -11,6 +11,7 @@ import { ThemeBootProvider } from "@/src/context/CrmThemeContext";
 import { AppearanceProvider } from "@/src/context/AppearanceContext";
 import { loadThemeBoot } from "@/src/lib/theme-boot";
 import PwaRegister from "@/src/components/PwaRegister";
+import { EmailSyncProvider } from "@/src/context/EmailSyncContext";
 import "@/src/lib/fonts";
 import "./globals.css";
 
@@ -63,7 +64,9 @@ export default async function RootLayout({
                 <NotificationProvider>
                   <AiProvider>
                     <SoundProvider>
-                      <AppShell>{children}</AppShell>
+                      <EmailSyncProvider>
+                        <AppShell>{children}</AppShell>
+                      </EmailSyncProvider>
                       <PwaRegister />
                     </SoundProvider>
                   </AiProvider>

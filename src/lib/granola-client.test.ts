@@ -128,3 +128,27 @@ test("estado tras un fallo: credenciales malas piden reconectar; lo demás es er
   assert.equal(statusForError("UNAVAILABLE"), "ERROR");
   assert.equal(statusForError("FORBIDDEN"), "ERROR");
 });
+
+test("REST: con tope, lo nunca guardado va primero y lo sin cambios no gasta el tope de listado", async () => {
+  const at = "2026-11-06T10:00:00Z";
+  const pages = Array.from({ length: 8 }, (_, p) => Array.from({ length: 30 }, (_, i) => `not_${p}_${i}`));
+  const asked: string[] = [];
+  const fetchFn = (async (url: string) => {
+    const u = new URL(url);
+    const id = u.pathname.split("/v1/notes/")[1];
+    if (id) {
+      asked.push(id);
+      return new Response(JSON.stringify({ id, updated_at: at }));
+    }
+    const page = Number(u.searchParams.get("cursor") ?? 0);
+    const last = page === pages.length;
+    const ids = last ? ["not_edit", "not_new"] : pages[page];
+    return new Response(JSON.stringify({ notes: ids.map((n) => ({ id: n, updated_at: at })), hasMore: !last, cursor: last ? null : String(page + 1) }));
+  }) as unknown as typeof fetch;
+  const known = new Map(pages.flat().map((id) => [id, new Date(at).getTime()] as [string, number]));
+  known.set("not_edit", -1);
+  const source = createRestSource("grn_x", { fetchFn, sleepFn: async () => {} });
+  const { complete } = await source.fetchNotes({ since: new Date(at), known, maxDetail: 1 });
+  assert.deepEqual(asked, ["not_new"]);
+  assert.equal(complete, false);
+});

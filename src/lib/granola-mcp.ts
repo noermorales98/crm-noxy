@@ -3,7 +3,7 @@ import { auth, UnauthorizedError, type OAuthClientProvider } from "@modelcontext
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
-import { GranolaError, isUnchanged, windowStart, type FetchResult, type GranolaSource } from "./granola-client.ts";
+import { GranolaError, isUnchanged, newestUnknownFirst, windowStart, type FetchResult, type GranolaSource } from "./granola-client.ts";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { countMeetingTags, parseMcpMeetings, type GranolaNoteData } from "./granola-parse.ts";
 
@@ -117,7 +117,8 @@ export async function connectMcp(provider: OAuthClientProvider): Promise<McpCall
 }
 
 const PAGE_LIMIT = 30;
-const MAX_LISTED = 200;
+const MAX_CANDIDATES = 200;
+const MAX_PAGES = 20;
 const DETAIL_BATCH = 10;
 
 function paginationOf(xml: string): { hasMore: boolean; cursor: string | null } {
@@ -139,29 +140,28 @@ export function createMcpSource(caller: Pick<McpCaller, "callTool">): GranolaSou
       // Con corridas previas se pide por fecha de ACTUALIZACIÓN (un resumen puede cambiar días después de la reunión);
       // en la primera, por la ventana de reuniones de los últimos 30 días.
       const dateArgs: Record<string, unknown> = since ? { updated_after: since.toISOString() } : { from_date: windowStart(null).toISOString() };
-      const changed: string[] = [];
+      const candidates: { id: string }[] = [];
       let complete = true;
-      let seen = 0;
+      let pages = 0;
       let cursor: string | null = null;
       let previousCursor: string | null = null;
       do {
+        pages++;
         const args: Record<string, unknown> = { ...dateArgs, limit: PAGE_LIMIT, max_participants: 0 };
         if (cursor) args.cursor = cursor;
         const xml: string = await caller.callTool("search_meetings", args);
         const listed = parseMcpMeetings(xml);
         if (listed.length < countMeetingTags(xml)) complete = false; // página cortada
         for (const meeting of listed) {
-          seen++;
-          if (isUnchanged(known, meeting.granolaId, meeting.updatedAt)) continue;
-          if (changed.length < maxDetail) changed.push(meeting.granolaId);
-          else complete = false;
+          if (!isUnchanged(known, meeting.granolaId, meeting.updatedAt)) candidates.push({ id: meeting.granolaId });
         }
         const page = paginationOf(xml);
         previousCursor = cursor;
         cursor = page.hasMore && page.cursor !== previousCursor ? page.cursor : null; // un cursor repetido no avanza: se corta
         if (page.hasMore && !cursor) complete = false;
-      } while (cursor && seen < MAX_LISTED);
-      if (cursor) complete = false;
+      } while (cursor && candidates.length < MAX_CANDIDATES && pages < MAX_PAGES);
+      if (cursor || candidates.length > maxDetail) complete = false;
+      const changed = newestUnknownFirst(candidates, known).slice(0, maxDetail).map((c) => c.id);
 
       const notes: GranolaNoteData[] = [];
       for (let i = 0; i < changed.length; i += DETAIL_BATCH) {

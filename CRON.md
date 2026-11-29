@@ -124,9 +124,11 @@ Este job es **obligatorio** para recibir correos sin pulsar "Sincronizar" manual
 
 ---
 
-## Respaldo con sesión activa
+## Sincronización al entrar al CRM
 
-Si un usuario tiene la app abierta, [`EmailContext`](src/context/EmailContext.tsx) también llama a `/api/cron/fetch-emails` cada 5 minutos (con cookie de sesión). Esto complementa el cron externo pero **no sustituye** cron-job.org cuando nadie está logueado.
+Además del cron, el CRM llama a `POST /api/sync/emails` (con la sesión del usuario) al abrirse y al volver a la pestaña. El servidor solo sincroniza una cuenta si su último intento fue hace más de **15 minutos** (`AUTO_SYNC_MIN_INTERVAL_MS` en [`email-sync-rules.ts`](src/lib/email-sync-rules.ts)); el botón **Actualizar** baja ese mínimo a 2 minutos. Cron y CRM ejecutan la misma función, [`syncEmails()`](src/lib/email-sync.ts).
+
+`/api/cron/fetch-emails` ya **no** acepta la sesión del navegador: en producción exige `Authorization: Bearer <CRON_SECRET>`.
 
 ---
 

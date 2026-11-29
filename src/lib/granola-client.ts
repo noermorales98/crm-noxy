@@ -17,7 +17,7 @@ export class GranolaError extends Error {
 export type SyncRequest = {
   /** Solo sesiones actualizadas desde esta fecha; `null` = los últimos 30 días. */
   since: Date | null;
-  /** Sesiones ya guardadas: id → `updated_at` en ms. Las que no cambiaron no se vuelven a pedir. */
+  /** Sesiones ya guardadas: id → `updated_at` en ms (-1 si no se conoce). Las que no cambiaron no se vuelven a pedir. */
   known: Map<string, number>;
   /** Tope de sesiones cuyo detalle se pide en una corrida (cuida el límite de peticiones y el tiempo). */
   maxDetail: number;
@@ -44,13 +44,20 @@ export const isUnchanged = (known: Map<string, number>, id: string, updatedAt: D
   return previous !== undefined && updatedAt !== null && previous === updatedAt.getTime();
 };
 
+/** Lo nunca guardado va primero: así el tope por corrida siempre avanza y ninguna reunión se queda atrás. */
+export const newestUnknownFirst = <T extends { id: string }>(items: T[], known: Map<string, number>): T[] =>
+  [...items].sort((a, b) => Number(known.has(a.id)) - Number(known.has(b.id)));
+
 export const windowStart = (since: Date | null, now = new Date()) =>
   since ?? new Date(now.getTime() - DEFAULT_WINDOW_DAYS * 86_400_000);
 
 const BASE_URL = "https://public-api.granola.ai";
 /** La API permite 5 peticiones por segundo sostenidas: se deja un margen entre peticiones. */
 const MIN_GAP_MS = 220;
-const MAX_LISTED = 200;
+/** Tope de candidatas (nuevas o cambiadas) por corrida; las que no cambiaron no cuentan. */
+const MAX_CANDIDATES = 200;
+/** Límite duro de páginas de 30, para que una corrida nunca recorra el historial sin fin. */
+const MAX_PAGES = 20;
 
 type Deps = { fetchFn?: typeof fetch; sleepFn?: (ms: number) => Promise<void>; baseUrl?: string };
 
@@ -97,7 +104,9 @@ export function createRestSource(apiKey: string, deps: Deps = {}): GranolaSource
       const updatedAfter = windowStart(since).toISOString();
       const listed: { id: string; updatedAt: Date | null }[] = [];
       let cursor: string | null = null;
+      let pages = 0;
       do {
+        pages++;
         const query = new URLSearchParams({ updated_after: updatedAfter, page_size: "30" });
         if (cursor) query.set("cursor", cursor);
         const page = (await request(`/v1/notes?${query}`)) as { notes?: unknown; hasMore?: unknown; cursor?: unknown } | null;
@@ -105,15 +114,15 @@ export function createRestSource(apiKey: string, deps: Deps = {}): GranolaSource
           const id = typeof item?.id === "string" ? item.id : null;
           if (!id) continue;
           const updated = typeof item.updated_at === "string" ? new Date(item.updated_at) : null;
-          listed.push({ id, updatedAt: updated && !Number.isNaN(updated.getTime()) ? updated : null });
+          const updatedAt = updated && !Number.isNaN(updated.getTime()) ? updated : null;
+          if (!isUnchanged(known, id, updatedAt)) listed.push({ id, updatedAt });
         }
         cursor = page?.hasMore === true && typeof page.cursor === "string" ? page.cursor : null;
-      } while (cursor && listed.length < MAX_LISTED);
+      } while (cursor && listed.length < MAX_CANDIDATES && pages < MAX_PAGES);
 
       const notes: GranolaNoteData[] = [];
       let complete = cursor === null;
-      for (const item of listed) {
-        if (isUnchanged(known, item.id, item.updatedAt)) continue;
+      for (const item of newestUnknownFirst(listed, known)) {
         if (notes.length >= maxDetail) {
           complete = false;
           break;

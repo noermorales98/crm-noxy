@@ -141,6 +141,7 @@ const PAGE_MODULE_PREFIXES: Array<[string, PermissionModule]> = [
 
 const API_MODULE_PREFIXES: Array<[string, PermissionModule]> = [
   ["/api/emails", "mail"],
+  ["/api/sync/emails", "mail"],
   ["/api/campaigns", "mail"],
   ["/api/kb", "kb"],
   ["/api/assistant", "assistant"],
