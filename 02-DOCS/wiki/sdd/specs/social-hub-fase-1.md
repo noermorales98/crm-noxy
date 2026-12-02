@@ -6,12 +6,12 @@ tags: [sdd, spec, social-hub, contenido]
 timestamp: 2026-12-02T00:00:00Z
 topic: sdd
 slug: social-hub-fase-1
-status: approved
+status: clarified
 ---
 
 # Spec — Social Hub, fase 1
 
-> Slug: `social-hub-fase-1` · Status: approved (2026-12-02, punto por punto, con las respuestas 1 y 2 incorporadas) · Created: 2026-12-02
+> Slug: `social-hub-fase-1` · Status: clarified (aprobado 2026-12-02 punto por punto; aclaraciones incorporadas el mismo día) · Created: 2026-12-02
 > Inherits: [constitution](../constitution.md)
 > Origen: encargo completo del Social Hub (6 fases). Este spec cubre **solo la fase 1**; cada fase siguiente tendrá su propio spec.
 
@@ -89,7 +89,8 @@ Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consul
 - **Respaldo del bucket:** queda documentado cómo crear en el proveedor de almacenamiento una regla que elimine cualquier objeto a los 7 días.
 - **Tokens vencidos:** al intentar usar una cuenta cuyo acceso expiró o fue revocado, la cuenta pasa a «reconectar» y se avisa; no se publica.
 - **Reglas de imagen (verificadas contra la documentación de Meta el 2026-12-02):** Instagram acepta solo JPEG, hasta 8 MB, con proporción entre 4:5 y 1,91:1 y ancho mínimo de 320 px. Facebook acepta imágenes de menos de 10 MB (JPEG o PNG). Si entre las cuentas elegidas hay una de Instagram, el límite efectivo es JPEG de hasta 8 MB; si solo hay páginas de Facebook se admite también PNG hasta 10 MB.
-- **Edge cases:** imagen demasiado pesada, de proporción fuera de rango o con formato no admitido por la red elegida → se rechaza antes de subir con el motivo y qué cambiar; subida abandonada → su archivo queda sin publicación y se limpia en la fase 2 con la reconciliación (mientras tanto actúa la regla de 7 días); dos clics seguidos en «Publicar ahora» no publican dos veces en la misma cuenta; la cuenta publicó pero la respuesta se perdió → no se republica sin que la persona lo pida.
+- **Limpieza de subidas abandonadas:** una imagen subida que no llegó a publicarse y tiene más de 24 horas se borra y deja de contar en el espacio. Ocurre sola cada vez que alguien abre Social Hub o sube un archivo, sin depender de un reloj. No toca archivos de publicaciones con cuentas pendientes de reintento.
+- **Edge cases:** imagen demasiado pesada, de proporción fuera de rango o con formato no admitido por la red elegida → se rechaza antes de subir con el motivo y qué cambiar; subida abandonada → se limpia a las 24 horas con la limpieza perezosa (la regla de 7 días del proveedor queda como respaldo); dos clics seguidos en «Publicar ahora» no publican dos veces en la misma cuenta; la cuenta publicó pero la respuesta se perdió → no se republica sin que la persona lo pida.
 - **Error paths:** el motivo del fallo se muestra en lenguaje claro y nunca incluye tokens ni datos de otra cuenta; una autorización cancelada en la red vuelve al CRM sin crear la cuenta; una firma inválida en los avisos de Meta se rechaza sin borrar nada.
 - **Datos y eliminación:** «Desconectar y borrar datos» quita tokens, métricas, publicaciones y archivos de esa cuenta. Meta puede pedir la eliminación o avisar que el usuario revocó el acceso: lo primero borra sus datos y devuelve código y enlace de estado; lo segundo marca las cuentas como desconectadas.
 - **Páginas legales:** contienen lo indicado en el encargo (datos que se recopilan, uso, redes integradas y declaración de Uso Limitado de Google, no venta de datos, borrado automático de archivos, seguridad, retención y revocación, derechos ARCO de la LFPDPPP, menores de 18, cambios y contacto; términos de servicio; pasos y plazo máximo de 30 días para eliminar datos), con aviso de que son un texto base y conviene revisión legal. Responsable: Noxy Digital Studio, Cancún, Quintana Roo; contacto por `info@noxy.digital` y WhatsApp +52 998 172 5547.
@@ -106,6 +107,7 @@ Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consul
 - Given una publicación donde Instagram tiene éxito y Facebook falla, When termina, Then queda «parcial», Instagram conserva su enlace, Facebook muestra su error, y el archivo NO se borra mientras Facebook pueda reintentar.
 - Given esa publicación parcial, When se reintenta solo Facebook y funciona, Then la publicación queda completa y el archivo se borra.
 - Given una publicación con todas las cuentas publicadas, When termina, Then el archivo ya no existe en el almacenamiento, el espacio usado baja en su peso y el enlace y el estado siguen visibles.
+- Given una imagen subida hace más de 24 horas que nunca se publicó, When alguien abre Social Hub o sube otro archivo, Then esa imagen se borra y el espacio usado baja en su peso; y una imagen de una publicación con una cuenta pendiente de reintento NO se borra.
 - Given 7,95 GB usados, When se intenta subir un archivo que supera los 8 GB en total, Then la subida se bloquea y se muestra el espacio libre y las publicaciones que retienen archivos.
 - Given que el uso cruza el 70 %, When ocurre, Then se crea una notificación y se envía un correo; When el uso sigue por encima del 70 % y baja o sube sin cruzar otro umbral, Then no se vuelve a avisar; When cruza el 85 % y luego el 95 %, Then hay un aviso por cada umbral.
 - Given una publicación preparada (imagen subida, sin publicar), When se descarta, Then su archivo se borra y el espacio usado baja.
@@ -127,9 +129,17 @@ Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consul
 - **suposición tomada** — «Desconectar y borrar datos» borra lo que el CRM guarda (tokens, publicaciones registradas, archivos); NO borra las publicaciones ya hechas en Instagram o Facebook. *Base:* el encargo habla de datos del CRM. *Riesgo:* si esperabas que también las quite de la red, es otra función.
 - **suposición tomada** — Mientras un archivo existe en el almacenamiento, es accesible por su dirección pública (las redes necesitan esa dirección para tomarlo). *Base:* Instagram y Facebook exigen una URL pública y el bucket es público por decisión de la dueña. *Riesgo:* imágenes aún no publicadas son técnicamente visibles a quien tenga la dirección; se reduce borrándolas pronto.
 - **suposición tomada** — Una solicitud de eliminación de Meta se refiere a la persona de Meta que conectó las cuentas, y borra las cuentas y datos conectados por ella. *Base:* es el identificador que Meta envía. *Riesgo:* si dos personas del equipo conectan la misma página, el borrado de una no afecta a la otra conexión.
-- **decisión diferida** — Reloj externo cada minuto, programación, reintentos con espera creciente, renovación diaria de tokens y reconciliación del bucket: fase 2.
+- **suposición tomada** — Un envío fallido sigue «pendiente de reintento» durante 7 días desde su último intento o hasta 3 intentos; después es definitivo y su archivo se borra. *Base:* sin tope, un fallo dejaría el archivo (y el espacio) retenido para siempre; 7 días coincide con la regla de respaldo del proveedor. *Riesgo:* pasados 7 días, reintentar exige volver a subir la imagen.
+- **suposición tomada** — Los avisos de espacio se reinician si el uso baja 5 puntos por debajo de un umbral, de modo que ese umbral puede volver a avisar si se cruza de nuevo. *Base:* un único aviso para siempre silenciaría futuras alertas reales. *Riesgo:* si prefieres un solo aviso por umbral de por vida, se quita el reinicio.
+- **decisión diferida** — Reloj externo cada minuto, programación, reintentos con espera creciente, renovación diaria de tokens y la reconciliación diaria del bucket contra la base: fase 2.
 - **decisión diferida** — Presentar la app de Meta a revisión (cuentas de clientes sin rol): paralelo a la fase 1, lo gestiona la dueña; no bloquea la fase.
 - **área no formulable** — Cómo se verá el consentimiento de un cliente cuando sus cuentas se conecten con la revisión aprobada: la persona que las conecta es del equipo, pero el cliente es titular de la cuenta; puede haber una cuestión de autorización o de contrato que todavía no sé enunciar.
 
 ## Revisions
 - 2026-12-02 — Aprobación de la dueña con dos respuestas incorporadas: contacto `info@noxy.digital`; solo administradores desconectan cuentas y borran datos (nuevos criterios de aceptación; la acción deja de estar abierta al resto del equipo). Quedó una pregunta abierta propia del método: límites de peso y formato por red.
+
+## Clarifications
+- 2026-12-02 — ¿Límites de peso y formato por red? → Instagram: solo JPEG, ≤ 8 MB, proporción 4:5 a 1,91:1, ancho mínimo 320 px; Facebook: < 10 MB, JPEG o PNG. *Por qué:* documentación de Meta (Content Publishing, IG User Media, Photo); se rechaza antes de subir.
+- 2026-12-02 — Contradicción: el spec cancelaba publicaciones «programadas o en borrador», que no existen en la fase 1 → se reemplazó por «preparada y descartada».
+- 2026-12-02 — ¿Qué pasa con las subidas abandonadas hasta la fase 2? → limpieza perezosa de 24 horas al abrir Social Hub o subir un archivo. *Por qué:* sin ella el cupo de 8 GB se llenaría de archivos que nadie publicó y sin reloj no hay otra limpieza. Respuesta de la dueña: sí.
+- 2026-12-02 — Cuatro suposiciones agregadas (Instagram profesional vinculado a Facebook; desconectar no borra lo publicado en las redes; archivos públicos por su dirección mientras existen; la eliminación de Meta se aplica a la persona que conectó) para veto de la dueña.
