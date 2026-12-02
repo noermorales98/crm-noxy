@@ -48,7 +48,7 @@ export type MediaDeps = {
 export type Result<T> = { status: number; body: T };
 
 const PRESIGN_TTL_SECONDS = 600;
-const HEAD_BYTES = 256 * 1024; // suficiente para llegar al marcador SOF de un JPEG con EXIF
+const HEAD_BYTES = 1024 * 1024; // alcanza el marcador SOF de un JPEG con EXIF/XMP/ICC grandes
 const CLEANUP_BATCH = 50;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png" };
 
@@ -127,19 +127,28 @@ export class MediaService {
   async confirm(i: { orgId: string; mediaId: string; accountIds?: string[] }): Promise<Result<Record<string, unknown>>> {
     const m = await this.d.db.findMedia(i.orgId, i.mediaId);
     if (!m || m.deletedAt) return notFound();
-    let networks: SocialNetwork[] | undefined;
-    if (i.accountIds && i.accountIds.length > 0) {
-      const n = await this.networksOf(i.orgId, m.contentClientId, i.accountIds);
-      if (!n) return notFound();
-      networks = n;
+    // Sin cuentas destino no hay contra qué validar (AC7): se exige siempre.
+    if (!i.accountIds || i.accountIds.length === 0) return fail422("accounts", "Elige al menos una cuenta destino.");
+    const networks = await this.networksOf(i.orgId, m.contentClientId, i.accountIds);
+    if (!networks) return notFound();
+    if (m.confirmedAt && m.width && m.height) {
+      const again = validateImage({ contentType: m.contentType.toLowerCase(), bytes: m.bytes, width: m.width, height: m.height }, networks);
+      if (!again.ok) {
+        await this.dropMedia(i.orgId, m);
+        return fail422(again.code, again.message);
+      }
+      return { status: 200, body: { width: m.width, height: m.height, bytes: m.bytes } };
     }
-    if (m.confirmedAt && m.width && m.height) return { status: 200, body: { width: m.width, height: m.height, bytes: m.bytes } };
 
     const head = await this.d.storage.head(m.r2Key);
     if (!head) return { status: 409, body: { code: "not_uploaded", message: "El archivo aún no se subió. Vuelve a intentarlo." } };
     if (head.bytes > m.bytes) {
       await this.dropMedia(i.orgId, m);
       return fail422("size", "El archivo pesa más de lo declarado. Súbelo de nuevo.");
+    }
+    if (head.bytes === 0) {
+      await this.dropMedia(i.orgId, m);
+      return fail422("unreadable", "El archivo llegó vacío. Súbelo de nuevo.");
     }
     const bytes = await this.d.storage.getRange(m.r2Key, 0, Math.min(head.bytes, HEAD_BYTES) - 1);
     const size = readImageSize(bytes);
@@ -152,12 +161,10 @@ export class MediaService {
       await this.dropMedia(i.orgId, m);
       return fail422("format", "El contenido del archivo no coincide con su formato. Expórtalo de nuevo como JPEG o PNG.");
     }
-    if (networks) {
-      const check = validateImage({ contentType: declaredType, bytes: head.bytes, width: size.width, height: size.height }, networks);
-      if (!check.ok) {
-        await this.dropMedia(i.orgId, m);
-        return fail422(check.code, check.message);
-      }
+    const check = validateImage({ contentType: declaredType, bytes: head.bytes, width: size.width, height: size.height }, networks);
+    if (!check.ok) {
+      await this.dropMedia(i.orgId, m);
+      return fail422(check.code, check.message);
     }
     await this.d.db.confirmMedia(m.id, { bytes: head.bytes, width: size.width, height: size.height, at: this.now() });
     return { status: 200, body: { width: size.width, height: size.height, bytes: head.bytes } };
@@ -180,8 +187,10 @@ export class MediaService {
       const candidates = await this.d.db.listAbandonedCandidates(orgId, new Date(now.getTime() - ABANDONED_UPLOAD_MS), CLEANUP_BATCH);
       for (const c of candidates) {
         if (!isAbandonedUpload({ createdAt: c.createdAt, postId: c.postId, postStatus: c.postStatus, deletedAt: c.deletedAt }, now)) continue;
-        if (await this.dropMedia(orgId, c)) removed++;
-        else this.report("cleanup", new Error(`no se pudo borrar ${c.id}`));
+        if (await this.dropMedia(orgId, c)) {
+          removed++;
+          if (c.postId) await this.d.db.deleteDraftPost(orgId, c.postId); // el borrador sin imagen no sirve
+        } else this.report("cleanup", new Error(`no se pudo borrar ${c.id}`));
       }
     } catch (e) {
       this.report("cleanup", e);

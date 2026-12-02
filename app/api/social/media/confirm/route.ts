@@ -7,7 +7,7 @@ export const maxDuration = 30;
 
 const body = z.object({
   mediaId: z.string().min(1).max(191),
-  accountIds: z.array(z.string().min(1).max(191)).max(10).optional(),
+  accountIds: z.array(z.string().min(1).max(191)).min(1).max(10),
 });
 
 export async function POST(req: Request) {

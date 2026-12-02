@@ -184,18 +184,18 @@ test("confirm: lee las dimensiones, guarda y responde", async () => {
 
 test("confirm es idempotente: la segunda llamada devuelve lo mismo sin volver a leer", async () => {
   const { svc, mediaId, storage } = await uploaded({ data: jpeg(1080, 1080, 100) });
-  await svc.confirm({ orgId: "o1", mediaId });
+  await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1"] });
   storage.getRange = async () => {
     throw new Error("no debería leer otra vez");
   };
-  const again = await svc.confirm({ orgId: "o1", mediaId });
+  const again = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1"] });
   assert.equal(again.status, 200);
   assert.equal((again.body as { width: number }).width, 1080);
 });
 
 test("confirm: sin archivo subido → 409 y la fila se conserva", async () => {
   const { svc, mediaId, db } = await uploaded();
-  const r = await svc.confirm({ orgId: "o1", mediaId });
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1"] });
   assert.equal(r.status, 409);
   assert.equal(db.media.get(mediaId)!.deletedAt, null);
 });
@@ -216,7 +216,7 @@ test("confirm: la misma imagen 9:16 solo con Facebook se acepta", async () => {
 
 test("confirm: archivo que no es una imagen legible → 422 unreadable, borra y libera", async () => {
   const { svc, mediaId, storage, key } = await uploaded({ data: Buffer.from("esto no es una imagen") });
-  const r = await svc.confirm({ orgId: "o1", mediaId });
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["fb1"] });
   assert.equal(r.status, 422);
   assert.equal((r.body as { code: string }).code, "unreadable");
   assert.equal(await storage.head(key), null);
@@ -224,7 +224,7 @@ test("confirm: archivo que no es una imagen legible → 422 unreadable, borra y 
 
 test("confirm: el contenido real no coincide con el tipo declarado → 422 de formato", async () => {
   const { svc, mediaId, storage, key } = await uploaded({ data: png(1080, 1080), contentType: "image/jpeg" });
-  const r = await svc.confirm({ orgId: "o1", mediaId });
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["fb1"] });
   assert.equal(r.status, 422);
   assert.equal((r.body as { code: string }).code, "format");
   assert.equal(await storage.head(key), null);
@@ -233,20 +233,20 @@ test("confirm: el contenido real no coincide con el tipo declarado → 422 de fo
 test("confirm: pesa más de lo declarado → rechaza, borra y libera; pesa menos → corrige los bytes", async () => {
   const big = jpeg(1080, 1080, 5000);
   const a = await uploaded({ data: big, declared: 1000 });
-  const r = await a.svc.confirm({ orgId: "o1", mediaId: a.mediaId });
+  const r = await a.svc.confirm({ orgId: "o1", mediaId: a.mediaId, accountIds: ["ig1"] });
   assert.equal(r.status, 422);
   assert.equal((r.body as { code: string }).code, "size");
   assert.equal(await a.storage.head(a.key), null);
   const small = jpeg(1080, 1080, 10);
   const b = await uploaded({ data: small, declared: 4000 });
-  const ok = await b.svc.confirm({ orgId: "o1", mediaId: b.mediaId });
+  const ok = await b.svc.confirm({ orgId: "o1", mediaId: b.mediaId, accountIds: ["ig1"] });
   assert.equal(ok.status, 200);
   assert.equal(b.db.media.get(b.mediaId)!.bytes, small.length);
 });
 
 test("confirm: medio de otra organización → 404; cuentas ajenas → 404", async () => {
   const { svc, mediaId } = await uploaded({ data: jpeg(1080, 1080, 10) });
-  assert.equal((await svc.confirm({ orgId: "o2", mediaId })).status, 404);
+  assert.equal((await svc.confirm({ orgId: "o2", mediaId, accountIds: ["ig1"] })).status, 404);
   assert.equal((await svc.confirm({ orgId: "o1", mediaId, accountIds: ["igX"] })).status, 404);
 });
 
@@ -328,4 +328,59 @@ test("presign: si el tope está lleno de subidas abandonadas, la limpieza previa
   const r = await svc.presign(presignReq({ bytes: 2 * MB }));
   assert.equal(r.status, 200);
   assert.equal(await storage.head("social/o1/c1/old.jpg"), null);
+});
+
+function jpegManyApp(width: number, height: number, totalPrefix: number): Buffer {
+  const parts: Buffer[] = [Buffer.from([0xff, 0xd8])];
+  let left = totalPrefix;
+  while (left > 0) {
+    const n = Math.min(60000, left);
+    parts.push(Buffer.from([0xff, 0xe1, (n + 2) >> 8, (n + 2) & 0xff]), Buffer.alloc(n));
+    left -= n;
+  }
+  parts.push(Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+  return Buffer.concat(parts);
+}
+
+test("confirm exige accountIds: sin ellos no se salta la validación por red (422, nada se borra)", async () => {
+  const { svc, mediaId, storage, key } = await uploaded({ data: jpeg(1080, 1920, 100) });
+  for (const body of [{ orgId: "o1", mediaId }, { orgId: "o1", mediaId, accountIds: [] }]) {
+    const r = await svc.confirm(body);
+    assert.equal(r.status, 422);
+    assert.equal((r.body as { code: string }).code, "accounts");
+  }
+  assert.ok(await storage.head(key), "el archivo sigue ahí: el usuario puede reintentar con cuentas");
+});
+
+test("confirm sobre un medio ya confirmado vuelve a validar contra las cuentas pedidas", async () => {
+  const { svc, mediaId, storage, key, quota } = await uploaded({ data: jpeg(1080, 1920, 100) });
+  assert.equal((await svc.confirm({ orgId: "o1", mediaId, accountIds: ["fb1"] })).status, 200);
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1"] });
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "ratio");
+  assert.equal(await storage.head(key), null);
+  assert.deepEqual(quota.released, [mediaId]);
+});
+
+test("confirm: un JPEG con más de 256 KB de metadatos antes del marcador SOF se lee bien", async () => {
+  const { svc, mediaId } = await uploaded({ data: jpegManyApp(1080, 1080, 300_000) });
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1"] });
+  assert.equal(r.status, 200);
+  assert.equal((r.body as { width: number }).width, 1080);
+});
+
+test("confirm: un archivo vacío (0 bytes) responde 422 sin pedir un rango inválido", async () => {
+  const { svc, mediaId, storage, key } = await uploaded({ data: Buffer.alloc(0), declared: 1000 });
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1"] });
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "unreadable");
+  assert.equal(await storage.head(key), null);
+});
+
+test("la limpieza perezosa también elimina el borrador cuya imagen abandonada borró", async () => {
+  const { svc, db, storage } = setup();
+  db.media.set("d", { id: "d", organizationId: "o1", contentClientId: "c1", r2Key: "social/o1/c1/d.jpg", bytes: MB, contentType: "image/jpeg", width: null, height: null, postId: "pD", postStatus: "DRAFT", createdAt: new Date(NOW.getTime() - 30 * H), confirmedAt: null, deletedAt: null });
+  storage.put("social/o1/c1/d.jpg", Buffer.alloc(1), "image/jpeg");
+  assert.equal(await svc.cleanupAbandoned("o1"), 1);
+  assert.deepEqual(db.deletedPosts, ["pD"]);
 });

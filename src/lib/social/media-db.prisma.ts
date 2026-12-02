@@ -24,7 +24,7 @@ export const prismaMediaDb: MediaDb = {
     return { ...rest, postStatus: post?.status ?? null };
   },
   async confirmMedia(mediaId, d) {
-    await prisma.socialMedia.update({ where: { id: mediaId }, data: { bytes: d.bytes, width: d.width, height: d.height, confirmedAt: d.at } });
+    await prisma.socialMedia.updateMany({ where: { id: mediaId, deletedAt: null }, data: { bytes: d.bytes, width: d.width, height: d.height, confirmedAt: d.at } });
   },
   async listAbandonedCandidates(orgId, cutoff, take) {
     const rows = await prisma.socialMedia.findMany({
