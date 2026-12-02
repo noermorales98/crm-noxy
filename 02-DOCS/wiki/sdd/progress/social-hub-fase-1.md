@@ -25,3 +25,19 @@ Base de la fase: `01f5283`. Ledger append-only.
 ## Decision queue
 - [blocking] Q1 — Aplicar `prisma/sql/social-hub-fase-1.up.sql` a la base de producción de Hostinger (T002), solo con el OK explícito de la dueña tras ver el SQL, T002.
 - [blocking] Q2 — T001 es tier 2: lanzar el panel de tres refutadores (correctness, security, tests) sobre el SQL y el esquema, y aprobación humana de la dueña, T001.
+
+## T001 — 2026-12-02 (cierre de ronda 1)
+- status: complete (panel de 3 refutadores registrado sobre 5ed0dd9)
+- review: 11 reportados → 11 únicos → 4 al verificador (F1 confirmado bajo, F2 confirmado bajo, F3 confirmado como defensa en profundidad, F4 refutado)
+- fixes: FK `SocialPostTarget.organizationId`; `CREATE TABLE IF NOT EXISTS` y `DROP TABLE IF EXISTS`; `r2Key` a VARCHAR(191); plan ampliado (T002 con paridad y comprobación en BD real, T016/T020 con validación de `accountId`/`mediaId` contra la organización)
+- parked (nit, sin acción): estado sin CHECK, retención de `metaUserId`, down nunca ensayado
+- controls: `prisma validate` ✅ · `migrate diff` plan vs SQL ✅ (paridad) · tests no tocados
+
+## T002 — 2026-12-02
+- status: complete
+- aplicado: `prisma db execute --file prisma/sql/social-hub-fase-1.up.sql` (autorizado por la dueña); antes: 0 tablas nuevas y enum de 5 valores
+- evidencia: 7 tablas `utf8mb4_unicode_ci`; enum con `STORAGE_ALERT` y `SOCIAL_ACCOUNT_RECONNECT`; UNIQUE de StorageAlert, SocialPostTarget y DataDeletionRequest presentes; 12 FK, todas CASCADE salvo `SocialMedia_postId_fkey` = SET NULL; emoji ida y vuelta (transacción revertida, 0 filas); `migrate diff` sin cambios sobre las tablas sociales
+
+## T003, T004, T005 — 2026-12-02
+- status: complete (commits 328b7c7, 26bc595, d08143f), 10 + 7 + 10 pruebas en verde, rojo previo observado por aserción
+- risk: tier 0/1 (reglas puras, sin rutas ni auth)
