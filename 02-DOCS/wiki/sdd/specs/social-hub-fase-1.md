@@ -6,12 +6,12 @@ tags: [sdd, spec, social-hub, contenido]
 timestamp: 2026-12-02T00:00:00Z
 topic: sdd
 slug: social-hub-fase-1
-status: draft
+status: approved
 ---
 
 # Spec — Social Hub, fase 1
 
-> Slug: `social-hub-fase-1` · Status: draft · Created: 2026-12-02
+> Slug: `social-hub-fase-1` · Status: approved (2026-12-02, punto por punto, con las respuestas 1 y 2 incorporadas) · Created: 2026-12-02
 > Inherits: [constitution](../constitution.md)
 > Origen: encargo completo del Social Hub (6 fases). Este spec cubre **solo la fase 1**; cada fase siguiente tendrá su propio spec.
 
@@ -49,11 +49,12 @@ El equipo de la agencia (el único que entra al CRM; los clientes solo reciben e
 
 ## What the user can do
 Cualquier miembro del equipo con acceso al área de contenido puede:
-- Conectar o desconectar una cuenta de Instagram o de Facebook (página) de un cliente de contenido.
+- Conectar una cuenta de Instagram o de Facebook (página) de un cliente de contenido.
 - Subir una imagen y publicarla ahora en una o varias de las cuentas conectadas de ese cliente, con un texto base y un texto distinto por cuenta si quiere.
 - Ver el estado de cada cuenta destino (publicada o fallida), el enlace de la publicación y el error legible si falló, y reintentar solo la cuenta que falló.
 - Ver cuánto espacio de medios se usa y qué publicaciones aún retienen archivos.
-- Desconectar una cuenta y borrar sus datos.
+
+Solo los administradores pueden desconectar una cuenta y borrar sus datos («Desconectar y borrar datos»); el resto del equipo no ve esa acción.
 
 Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consultar el estado de una solicitud de eliminación con su código. Nadie fuera del equipo puede ver ni usar cuentas, publicaciones ni archivos.
 
@@ -70,7 +71,7 @@ Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consul
 - Los tokens de las redes se guardan cifrados y nunca llegan al navegador ni al MCP.
 - Costo objetivo $0: el almacenamiento gratuito es de 10 GB duros y el tope operativo de este módulo es 8 GB.
 - Las migraciones de base se presentan como SQL y no se aplican sin el OK de la dueña (patrón del repo: `prisma/sql/*.up.sql` y `.down.sql`).
-- Los avisos por correo usan el envío de correo que el CRM ya tiene; no se agrega otro proveedor.
+- Los avisos por correo usan el envío de correo que el CRM ya tiene; no se agrega otro proveedor. El correo de contacto, para los avisos de espacio y las páginas legales, es `info@noxy.digital` (decisión de la dueña, 2026-12-02).
 - La autorización con cada red usa solo los permisos mínimos de Meta listados en el encargo.
 - Lo ya existente del calendario de contenido, sus recordatorios y el enlace público no cambia.
 
@@ -83,27 +84,31 @@ Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consul
 ## Behaviour
 - **Main path:** el equipo conecta una cuenta → sube una imagen (se valida formato, peso y espacio libre antes de subir) → escribe el texto base y, si quiere, uno por cuenta → elige cuentas → «Publicar ahora» → cada cuenta publica por separado → el CRM muestra publicada o fallida por cuenta, con enlace → cuando todas las cuentas de esa publicación terminan, el archivo se borra del almacenamiento y la publicación conserva su enlace.
 - **Reglas de espacio:** el uso es la suma del peso de los archivos que aún existen. Si el uso más el archivo nuevo superaría 8 GB, la subida se bloquea y se muestra el espacio libre y qué publicaciones aún retienen archivos. Al llegar al 70 %, 85 % y 95 % el CRM crea una notificación y manda un correo al contacto configurado; un solo aviso por umbral, sin repetirse.
-- **Borrado:** se borra el archivo cuando todas las cuentas de la publicación quedaron publicadas, o fallaron de forma definitiva. No se borra mientras haya cuentas que pueden reintentar. Si la publicación se cancela o elimina antes de publicarse, también se borra. El enlace y el estado permanecen; solo se pierde el archivo.
+- **Borrado:** se borra el archivo cuando todas las cuentas de la publicación quedaron publicadas, o fallaron de forma definitiva. No se borra mientras haya cuentas que pueden reintentar. Si la publicación se prepara pero se descarta antes de publicarse, también se borra (en la fase 1 no existen borradores guardados ni programadas). El enlace y el estado permanecen; solo se pierde el archivo.
 - **Independencia entre redes:** si una cuenta falla, las demás siguen; la publicación queda «parcial» y se puede reintentar solo la que falló. Un reintento de una publicación cuyo archivo ya se borró pide volver a subirlo.
 - **Respaldo del bucket:** queda documentado cómo crear en el proveedor de almacenamiento una regla que elimine cualquier objeto a los 7 días.
 - **Tokens vencidos:** al intentar usar una cuenta cuyo acceso expiró o fue revocado, la cuenta pasa a «reconectar» y se avisa; no se publica.
-- **Edge cases:** imagen demasiado pesada o formato no admitido por la red elegida → se rechaza antes de subir con el motivo; subida abandonada → su archivo queda sin publicación y se limpia en la fase 2 con la reconciliación (mientras tanto actúa la regla de 7 días); dos clics seguidos en «Publicar ahora» no publican dos veces en la misma cuenta; la cuenta publicó pero la respuesta se perdió → no se republica sin que la persona lo pida.
+- **Reglas de imagen (verificadas contra la documentación de Meta el 2026-12-02):** Instagram acepta solo JPEG, hasta 8 MB, con proporción entre 4:5 y 1,91:1 y ancho mínimo de 320 px. Facebook acepta imágenes de menos de 10 MB (JPEG o PNG). Si entre las cuentas elegidas hay una de Instagram, el límite efectivo es JPEG de hasta 8 MB; si solo hay páginas de Facebook se admite también PNG hasta 10 MB.
+- **Edge cases:** imagen demasiado pesada, de proporción fuera de rango o con formato no admitido por la red elegida → se rechaza antes de subir con el motivo y qué cambiar; subida abandonada → su archivo queda sin publicación y se limpia en la fase 2 con la reconciliación (mientras tanto actúa la regla de 7 días); dos clics seguidos en «Publicar ahora» no publican dos veces en la misma cuenta; la cuenta publicó pero la respuesta se perdió → no se republica sin que la persona lo pida.
 - **Error paths:** el motivo del fallo se muestra en lenguaje claro y nunca incluye tokens ni datos de otra cuenta; una autorización cancelada en la red vuelve al CRM sin crear la cuenta; una firma inválida en los avisos de Meta se rechaza sin borrar nada.
 - **Datos y eliminación:** «Desconectar y borrar datos» quita tokens, métricas, publicaciones y archivos de esa cuenta. Meta puede pedir la eliminación o avisar que el usuario revocó el acceso: lo primero borra sus datos y devuelve código y enlace de estado; lo segundo marca las cuentas como desconectadas.
-- **Páginas legales:** contienen lo indicado en el encargo (datos que se recopilan, uso, redes integradas y declaración de Uso Limitado de Google, no venta de datos, borrado automático de archivos, seguridad, retención y revocación, derechos ARCO de la LFPDPPP, menores de 18, cambios y contacto; términos de servicio; pasos y plazo máximo de 30 días para eliminar datos), con aviso de que son un texto base y conviene revisión legal. Responsable: Noxy Digital Studio, Cancún, Quintana Roo; contacto por correo configurado y WhatsApp +52 998 172 5547.
+- **Páginas legales:** contienen lo indicado en el encargo (datos que se recopilan, uso, redes integradas y declaración de Uso Limitado de Google, no venta de datos, borrado automático de archivos, seguridad, retención y revocación, derechos ARCO de la LFPDPPP, menores de 18, cambios y contacto; términos de servicio; pasos y plazo máximo de 30 días para eliminar datos), con aviso de que son un texto base y conviene revisión legal. Responsable: Noxy Digital Studio, Cancún, Quintana Roo; contacto por `info@noxy.digital` y WhatsApp +52 998 172 5547.
 
 ## Acceptance criteria
 - Given una persona sin sesión, When abre `/privacidad`, `/terminos` y `/eliminacion-de-datos`, Then ve cada página en español con su fecha de última actualización y el pie del sitio enlaza a las tres.
 - Given la página de privacidad, When se lee, Then contiene la declaración de Uso Limitado de Google, los derechos ARCO y la forma de revocar acceso en cada red.
 - Given un miembro del equipo y un cliente de contenido, When conecta una cuenta de Instagram y una página de Facebook con rol en la app de Meta, Then ambas aparecen como conectadas bajo ese cliente y ninguna respuesta del CRM contiene los tokens.
 - Given que el usuario cancela la autorización en Meta, When vuelve al CRM, Then no se crea ninguna cuenta y ve un mensaje claro.
+- Given un miembro del equipo que no es administrador, When abre una cuenta conectada, Then no ve «Desconectar y borrar datos» y la acción se rechaza si la pide por otra vía.
+- Given un administrador, When pulsa «Desconectar y borrar datos» en una cuenta, Then se borran sus tokens, publicaciones y archivos y la cuenta deja de aparecer.
+- Given una imagen PNG o de proporción 9:16, When se elige una cuenta de Instagram, Then se rechaza antes de subir con el motivo («Instagram solo acepta JPEG» o «proporción fuera de 4:5 a 1,91:1») y nada se almacena.
 - Given una cuenta conectada, When el equipo sube una imagen válida y pulsa «Publicar ahora» en Instagram y Facebook, Then ambas publicaciones aparecen en las redes y el CRM muestra «publicada» con el enlace de cada una.
 - Given una publicación donde Instagram tiene éxito y Facebook falla, When termina, Then queda «parcial», Instagram conserva su enlace, Facebook muestra su error, y el archivo NO se borra mientras Facebook pueda reintentar.
 - Given esa publicación parcial, When se reintenta solo Facebook y funciona, Then la publicación queda completa y el archivo se borra.
 - Given una publicación con todas las cuentas publicadas, When termina, Then el archivo ya no existe en el almacenamiento, el espacio usado baja en su peso y el enlace y el estado siguen visibles.
 - Given 7,95 GB usados, When se intenta subir un archivo que supera los 8 GB en total, Then la subida se bloquea y se muestra el espacio libre y las publicaciones que retienen archivos.
 - Given que el uso cruza el 70 %, When ocurre, Then se crea una notificación y se envía un correo; When el uso sigue por encima del 70 % y baja o sube sin cruzar otro umbral, Then no se vuelve a avisar; When cruza el 85 % y luego el 95 %, Then hay un aviso por cada umbral.
-- Given una publicación programada o en borrador con archivos, When se cancela o elimina, Then sus archivos se borran.
+- Given una publicación preparada (imagen subida, sin publicar), When se descarta, Then su archivo se borra y el espacio usado baja.
 - Given una solicitud de eliminación de datos firmada por Meta, When llega, Then los datos de ese usuario se borran y la respuesta incluye un código y un enlace a `/eliminacion-de-datos?code=…` que muestra el estado.
 - Given una solicitud de Meta con firma inválida, When llega, Then se rechaza y no se borra nada.
 - Given un aviso de desautorización firmado, When llega, Then las cuentas de ese usuario quedan «desconectadas».
@@ -112,14 +117,19 @@ Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consul
 - Given dos clics seguidos en «Publicar ahora», When se procesan, Then cada cuenta recibe una sola publicación.
 
 ## Points to clarify
-- **pregunta abierta** — ¿Cuál es el límite de peso y los formatos de imagen aceptados por cada red para esta fase (por ejemplo JPEG y PNG hasta qué MB)? Hay que confirmarlo contra la documentación vigente de Meta antes del plan.
-- **pregunta abierta** — ¿Qué correo es el «contacto» para los avisos de espacio y las páginas legales (el que hoy configura el CRM para enviar, u otro)? Se necesita el valor para configurar el aviso.
-- **pregunta abierta** — ¿Qué roles del equipo pueden desconectar y borrar datos de una cuenta: todo el equipo con acceso a contenido, o solo dueña y administradores?
+- **suposición tomada** — «Administrador» son los roles OWNER y ADMIN que el CRM ya distingue (los que pasan la comprobación de gestión del equipo); MEMBER queda fuera. *Base:* respuesta de la dueña y los roles existentes en los permisos. *Riesgo:* si querías excluir también a ADMIN y dejar solo al dueño, cambia una condición.
 - **suposición tomada** — La sección vive en Contenido e IA como una entrada nueva del menú. *Base:* el encargo la pide ahí. *Riesgo:* si prefieres otra ubicación, cambia solo la navegación.
 - **suposición tomada** — Los permisos de acceso reutilizan los del área de contenido, sin un permiso nuevo. *Base:* equipo único y pequeño. *Riesgo:* si más adelante entra gente de ventas, habría que separarlo.
 - **suposición tomada** — La clave de cifrado de tokens es una variable nueva e independiente de la de inicio de sesión. *Base:* si se rota la de sesión no deben perderse las cuentas conectadas. *Riesgo:* una variable más que configurar en Vercel.
 - **suposición tomada** — «Publicar ahora» procesa las cuentas en la misma petición, sin esperar videos (solo imágenes). *Base:* una imagen se publica en segundos; la espera de procesamiento solo aparece con video en la fase 2. *Riesgo:* si Instagram tarda más de lo esperado con imágenes, se pasaría al esquema de revisión por reloj antes de lo previsto.
 - **suposición tomada** — Las notificaciones de espacio usan el sistema de notificaciones existente con tipos nuevos. *Base:* ya existe y se muestra en el CRM. *Riesgo:* requiere ampliar un listado de tipos en la base.
+- **suposición tomada** — Para publicar en Instagram la cuenta debe ser profesional (Empresa o Creador) y estar vinculada a una página de Facebook; si no lo está, el CRM lo explica al conectar y no crea la cuenta. *Base:* requisito de la API de publicación de Meta. *Riesgo:* clientes con cuenta personal no podrán conectarse hasta convertirla.
+- **suposición tomada** — «Desconectar y borrar datos» borra lo que el CRM guarda (tokens, publicaciones registradas, archivos); NO borra las publicaciones ya hechas en Instagram o Facebook. *Base:* el encargo habla de datos del CRM. *Riesgo:* si esperabas que también las quite de la red, es otra función.
+- **suposición tomada** — Mientras un archivo existe en el almacenamiento, es accesible por su dirección pública (las redes necesitan esa dirección para tomarlo). *Base:* Instagram y Facebook exigen una URL pública y el bucket es público por decisión de la dueña. *Riesgo:* imágenes aún no publicadas son técnicamente visibles a quien tenga la dirección; se reduce borrándolas pronto.
+- **suposición tomada** — Una solicitud de eliminación de Meta se refiere a la persona de Meta que conectó las cuentas, y borra las cuentas y datos conectados por ella. *Base:* es el identificador que Meta envía. *Riesgo:* si dos personas del equipo conectan la misma página, el borrado de una no afecta a la otra conexión.
 - **decisión diferida** — Reloj externo cada minuto, programación, reintentos con espera creciente, renovación diaria de tokens y reconciliación del bucket: fase 2.
 - **decisión diferida** — Presentar la app de Meta a revisión (cuentas de clientes sin rol): paralelo a la fase 1, lo gestiona la dueña; no bloquea la fase.
 - **área no formulable** — Cómo se verá el consentimiento de un cliente cuando sus cuentas se conecten con la revisión aprobada: la persona que las conecta es del equipo, pero el cliente es titular de la cuenta; puede haber una cuestión de autorización o de contrato que todavía no sé enunciar.
+
+## Revisions
+- 2026-12-02 — Aprobación de la dueña con dos respuestas incorporadas: contacto `info@noxy.digital`; solo administradores desconectan cuentas y borran datos (nuevos criterios de aceptación; la acción deja de estar abierta al resto del equipo). Quedó una pregunta abierta propia del método: límites de peso y formato por red.
