@@ -7,6 +7,8 @@ import { QuotaService } from "./quota-service";
 import { prismaQuotaStore } from "./quota-store.prisma";
 import { r2FromEnv } from "./storage/r2";
 import { ConnectService } from "./connect";
+import { DisconnectService, audit } from "./disconnect";
+import { prismaDisconnectDb } from "./disconnect-db.prisma";
 import { prismaConnectDb } from "./connect-db.prisma";
 
 const DEFAULT_MAX_BYTES = 8589934592; // 8 GB
@@ -27,12 +29,12 @@ export function mediaService(): MediaService {
 }
 
 /** Sesión y organización activa; devuelve la respuesta 401/400 lista si falta algo. */
-export async function requireOrg(): Promise<{ userId: string; orgId: string } | NextResponse> {
+export async function requireOrg(): Promise<{ userId: string; orgId: string; role: string | null } | NextResponse> {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const orgId = (session as { currentOrganizationId?: string | null }).currentOrganizationId;
   if (!orgId) return NextResponse.json({ error: "Sin organización" }, { status: 400 });
-  return { userId: session.user.id, orgId };
+  return { userId: session.user.id, orgId, role: ((session as { role?: string | null }).role ?? null) };
 }
 
 const GRAPH_TIMEOUT_MS = 15000;
@@ -52,4 +54,13 @@ export function connectService(): ConnectService {
   const appSecret = process.env.META_APP_SECRET;
   if (!appId || !appSecret) throw new Error("Falta configurar META_APP_ID y META_APP_SECRET.");
   return new ConnectService({ db: prismaConnectDb, graph: graphGet, appId, appSecret, redirectUri: `${publicBaseUrl()}/api/social/callback/meta` });
+}
+
+export function disconnectService(): DisconnectService {
+  return new DisconnectService({
+    db: prismaDisconnectDb,
+    storage: r2FromEnv(),
+    quota: quotaService(),
+    audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
+  });
 }

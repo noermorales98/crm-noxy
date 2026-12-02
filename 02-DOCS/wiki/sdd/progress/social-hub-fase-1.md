@@ -91,3 +91,14 @@ Base de la fase: `01f5283`. Ledger append-only.
 - review: 5 reportados → 2 should-fix (el aviso prometía 24 h sin matizar la limpieza perezosa y el respaldo de 7 días; el parámetro de consulta es `?code=`) y 3 nits (pruebas débiles, pie sin prueba, `nav` mal etiquetado) → los 5 corregidos
 - nota: las páginas prometen consulta de estado por código y borrado automático desde Meta; eso lo entregan T017 y T018 en esta misma fase, así que no se despliega solo T012
 - controls: tests ✅ · tsc 52 ✅ · eslint sin errores ✅
+
+## T013 — 2026-12-02
+- status: complete (7c8e2df y arreglo de revisión); tier 1, un revisor (seguridad), ronda 1 de 3
+- red: 12/12 en rojo con stub; luego verde. Estado firmado + nonce en cookie de un solo uso, comparación de userId y orgId con la sesión, `findClient`, tokens cifrados, `/accounts` sin tokens
+- review: 5 reportados → 1 should-fix (el borrado de la cookie no tenía prueba: ahora vive en `nonce-cookie.ts` con 3 pruebas) y 4 nits (permisos concedidos en vez de pedidos y error `permissions` si falta uno; paginación de `/me/accounts` hasta 5 páginas con aviso `truncated`; cuenta bajo otro cliente no se mueve y se avisa `elsewhere`; prueba enredada) → los 5 corregidos
+- decisión pendiente de confirmar con la dueña: el plan decía «ninguna cuenta sin Instagram vinculado se crea»; el código crea la página de Facebook y avisa con `noig` cuando no hay Instagram (encaja con la spec: la página es conectable por sí sola)
+- controls: tests 18/18 ✅ · tsc 52 ✅ · eslint sin errores ✅
+
+## T014 — 2026-12-02 (en curso)
+- red/green: 8/8; mutantes (sin rol, sin filtro de huérfanos, sin release, sin scrub, sin 404) todos muertos
+- pendiente: revisión tier 1 y commit
