@@ -14,6 +14,8 @@ export function isPublicRoute(pathname: string): boolean {
   // Redirect legacy; la landing vive en `/`.
   if (pathname === "/demo") return true;
   if (pathname === "/login") return true;
+  // Páginas legales del Social Hub: sin el chrome del panel.
+  if (pathname === "/privacidad" || pathname === "/terminos" || pathname === "/eliminacion-de-datos") return true;
   if (pathname === "/mcp/approve" || pathname.startsWith("/mcp/approve/")) return true;
   return PUBLIC_PREFIXES.some((prefix) => prefix.endsWith("/") && pathname.startsWith(prefix));
 }

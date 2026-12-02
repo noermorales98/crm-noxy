@@ -315,7 +315,12 @@ export default function LandingPage() {
       <footer className="border-t border-line bg-surface-elevated">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-text-secondary sm:px-6">
           <p>© {new Date().getFullYear()} Noxy Digital</p>
-          <Link href="/login" className="font-medium text-text-secondary-strong hover:text-text-primary">Iniciar sesión</Link>
+          <nav aria-label="Información legal" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/privacidad" className="hover:text-text-primary">Privacidad</Link>
+            <Link href="/terminos" className="hover:text-text-primary">Términos</Link>
+            <Link href="/eliminacion-de-datos" className="hover:text-text-primary">Eliminación de datos</Link>
+            <Link href="/login" className="font-medium text-text-secondary-strong hover:text-text-primary">Iniciar sesión</Link>
+          </nav>
         </div>
       </footer>
     </div>
