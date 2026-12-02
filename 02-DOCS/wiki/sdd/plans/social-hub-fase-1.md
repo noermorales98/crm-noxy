@@ -250,7 +250,7 @@ Notas de lectura. **Trace:** AC1…AC21 son los criterios del spec en su orden (
 
 **T009 — Interfaces**
 - Consumes: T004 (`usage`, `wouldExceed`, `crossedThresholds`, `thresholdsToClear`), T008 (`StorageProvider`), `sendEmail({to, subject, html})` de `src/lib/email.ts`
-- Produces: `reserve(orgId, bytes) -> {ok: true; mediaId: string} | {ok: false; free: number; retainedBy: {postId: string | null; bytes: number}[]}`; `release(mediaId)`; `getUsage(orgId) -> {used: number; max: number; percent: number}`
+- Produces: `reserve({orgId, contentClientId, r2Key, url, contentType, bytes}) -> {ok: true; mediaId: string} | {ok: false; free: number; retainedBy: {postId: string | null; bytes: number}[]}` (la fila `SocialMedia` exige clave y cliente); `release(orgId, mediaId)` (filtra por organización; todo camino que libere espacio —limpieza perezosa, descartar, purga de cliente— debe llamar a `release` para reiniciar avisos); `getUsage(orgId) -> {used: number; max: number; percent: number}`
 
 **T010 — Interfaces**
 - Consumes: T003 `validateImage`, T005 `isAbandonedUpload`, T008 `StorageProvider`, T009 `reserve/release/getUsage`

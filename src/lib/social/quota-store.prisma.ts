@@ -25,10 +25,10 @@ function makeTx(c: Client): QuotaTx {
       const m = await c.socialMedia.create({ data: i, select: { id: true } });
       return { id: m.id };
     },
-    async markDeleted(mediaId, at) {
-      const m = await c.socialMedia.findFirst({ where: { id: mediaId, deletedAt: null }, select: { bytes: true } });
+    async markDeleted(orgId, mediaId, at) {
+      const m = await c.socialMedia.findFirst({ where: { id: mediaId, organizationId: orgId, deletedAt: null }, select: { bytes: true } });
       if (!m) return null;
-      const r = await c.socialMedia.updateMany({ where: { id: mediaId, deletedAt: null }, data: { deletedAt: at } });
+      const r = await c.socialMedia.updateMany({ where: { id: mediaId, organizationId: orgId, deletedAt: null }, data: { deletedAt: at } });
       return r.count === 1 ? m.bytes : null;
     },
     async activeThresholds(orgId) {
@@ -52,6 +52,10 @@ function makeTx(c: Client): QuotaTx {
 
 /** Almacén de cuota sobre Prisma: serializa por organización bloqueando su fila (`SELECT … FOR UPDATE`) dentro de una transacción. */
 export const prismaQuotaStore: QuotaStore = {
+  async readUsage(orgId) {
+    const r = await prisma.socialMedia.aggregate({ where: { organizationId: orgId, deletedAt: null }, _sum: { bytes: true } });
+    return r._sum.bytes ?? 0;
+  },
   async withOrgLock(orgId, fn) {
     return prisma.$transaction(
       async (tx) => {

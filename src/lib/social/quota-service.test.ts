@@ -28,8 +28,8 @@ function makeTx(s: FakeStore): QuotaTx {
       s.media.push({ id, organizationId: i.organizationId, postId: null, bytes: i.bytes, deletedAt: null, r2Key: i.r2Key });
       return { id };
     },
-    async markDeleted(mediaId, at) {
-      const m = s.media.find((x) => x.id === mediaId);
+    async markDeleted(orgId, mediaId, at) {
+      const m = s.media.find((x) => x.id === mediaId && x.organizationId === orgId);
       if (!m || m.deletedAt) return null;
       m.deletedAt = at;
       return m.bytes;
@@ -59,6 +59,11 @@ class FakeStore {
   seq = 0;
 
   hideActive = false;
+
+  async readUsage(orgId: string): Promise<number> {
+    await tick();
+    return this.media.filter((m) => m.organizationId === orgId && m.deletedAt === null).reduce((a, m) => a + m.bytes, 0);
+  }
 
   async withOrgLock<T>(orgId: string, fn: (tx: QuotaTx) => Promise<T>): Promise<T> {
     const prev = this.chains.get(orgId) ?? Promise.resolve();
@@ -239,4 +244,41 @@ test("la inserción única que pierde (otra instancia ya guardó el aviso) no re
   assert.equal(r.ok, true);
   assert.equal(store.notifications.length, 0);
   assert.equal(emails.length, 0);
+});
+
+test("liberar un mediaId de otra organización no lo toca ni cambia el uso de ninguna", async () => {
+  const { svc, store } = setup();
+  const ajena = store.seed("o2", gb(1));
+  await svc.release("o1", ajena.id);
+  assert.equal(ajena.deletedAt, null);
+  assert.equal((await svc.getUsage("o2")).used, gb(1));
+});
+
+test("getUsage no toma el bloqueo de la organización (lectura directa)", async () => {
+  const { svc, store } = setup();
+  store.seed("o1", gb(1));
+  let locked = 0;
+  const original = store.withOrgLock.bind(store);
+  store.withOrgLock = ((org: string, fn: never) => {
+    locked++;
+    return original(org, fn);
+  }) as typeof store.withOrgLock;
+  assert.equal((await svc.getUsage("o1")).used, gb(1));
+  assert.equal(locked, 0);
+});
+
+test("un correo o una notificación colgados no retrasan la respuesta más allá del plazo", async () => {
+  const store = new FakeStore();
+  const svc = new QuotaService({
+    store,
+    sendEmail: () => new Promise(() => undefined),
+    maxBytes: MAX,
+    contactEmail: "info@noxy.digital",
+    alertTimeoutMs: 20,
+    onError: () => undefined,
+  });
+  const t0 = Date.now();
+  const r = await svc.reserve(req("o1", gb(6)));
+  assert.equal(r.ok, true);
+  assert.ok(Date.now() - t0 < 1000);
 });

@@ -6,16 +6,18 @@ export interface QuotaTx {
   sumBytes(orgId: string): Promise<number>;
   retainedBy(orgId: string): Promise<{ postId: string | null; bytes: number }[]>;
   createMedia(input: { organizationId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number }): Promise<{ id: string }>;
-  markDeleted(mediaId: string, at: Date): Promise<number | null>;
+  markDeleted(orgId: string, mediaId: string, at: Date): Promise<number | null>;
   activeThresholds(orgId: string): Promise<Threshold[]>;
   insertAlert(orgId: string, threshold: Threshold): Promise<boolean>;
   deleteAlerts(orgId: string, thresholds: Threshold[]): Promise<void>;
 }
 export interface QuotaStore {
+  /** Lectura directa del uso, sin bloqueo: para la barra de espacio. */
+  readUsage(orgId: string): Promise<number>;
   withOrgLock<T>(orgId: string, fn: (tx: QuotaTx) => Promise<T>): Promise<T>;
   notify(input: { organizationId: string; title: string; body: string; link: string }): Promise<void>;
 }
-export type QuotaDeps = { store: QuotaStore; sendEmail: (m: { to: string; subject: string; html: string }) => Promise<unknown>; maxBytes: number; contactEmail: string; now?: () => Date; onError?: (where: string, e: unknown) => void };
+export type QuotaDeps = { store: QuotaStore; sendEmail: (m: { to: string; subject: string; html: string }) => Promise<unknown>; maxBytes: number; contactEmail: string; now?: () => Date; alertTimeoutMs?: number; onError?: (where: string, e: unknown) => void };
 export type ReserveInput = { orgId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number };
 export type ReserveResult = { ok: true; mediaId: string } | { ok: false; free: number; retainedBy: { postId: string | null; bytes: number }[] };
 
@@ -37,7 +39,7 @@ export class QuotaService {
   }
 
   async getUsage(orgId: string): Promise<{ used: number; max: number; percent: number }> {
-    const used = await this.d.store.withOrgLock(orgId, (tx) => tx.sumBytes(orgId));
+    const used = await this.d.store.readUsage(orgId);
     return { used, max: this.d.maxBytes, percent: (used / this.d.maxBytes) * 100 };
   }
 
@@ -72,7 +74,7 @@ export class QuotaService {
   async release(orgId: string, mediaId: string): Promise<void> {
     const now = this.d.now?.() ?? new Date();
     await this.d.store.withOrgLock(orgId, async (tx) => {
-      const freed = await tx.markDeleted(mediaId, now);
+      const freed = await tx.markDeleted(orgId, mediaId, now);
       if (freed === null) return;
       const used = await tx.sumBytes(orgId);
       const clear = thresholdsToClear((used / this.d.maxBytes) * 100, await tx.activeThresholds(orgId));
@@ -84,17 +86,21 @@ export class QuotaService {
   private async alert(orgId: string, threshold: Threshold, used: number): Promise<void> {
     const title = `Espacio de medios al ${threshold} %`;
     const body = `Usas ${fmtGb(used)} de ${fmtGb(this.d.maxBytes)} (${Math.round((used / this.d.maxBytes) * 100)} %). Libera espacio publicando o descartando imágenes pendientes.`;
+    const limit = <T>(p: Promise<T>) =>
+      Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("tiempo de espera agotado")), this.d.alertTimeoutMs ?? 8000).unref())]);
     try {
-      await this.d.store.notify({ organizationId: orgId, title, body, link: "/contenido/social" });
+      await limit(this.d.store.notify({ organizationId: orgId, title, body, link: "/contenido/social" }));
     } catch (e) {
       this.report("notification", e);
     }
     try {
-      await this.d.sendEmail({
-        to: this.d.contactEmail,
-        subject: title,
-        html: `<p>${body}</p><p><a href="${process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.noxthy.co"}/contenido/social">Abrir Social Hub</a></p>`,
-      });
+      await limit(
+        this.d.sendEmail({
+          to: this.d.contactEmail,
+          subject: title,
+          html: `<p>${body}</p><p><a href="${process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.noxthy.co"}/contenido/social">Abrir Social Hub</a></p>`,
+        }),
+      );
     } catch (e) {
       this.report("email", e);
     }
