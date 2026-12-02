@@ -6,6 +6,8 @@ import { prismaMediaDb } from "./media-db.prisma";
 import { QuotaService } from "./quota-service";
 import { prismaQuotaStore } from "./quota-store.prisma";
 import { r2FromEnv } from "./storage/r2";
+import { ConnectService } from "./connect";
+import { prismaConnectDb } from "./connect-db.prisma";
 
 const DEFAULT_MAX_BYTES = 8589934592; // 8 GB
 
@@ -31,4 +33,23 @@ export async function requireOrg(): Promise<{ userId: string; orgId: string } | 
   const orgId = (session as { currentOrganizationId?: string | null }).currentOrganizationId;
   if (!orgId) return NextResponse.json({ error: "Sin organización" }, { status: 400 });
   return { userId: session.user.id, orgId };
+}
+
+const GRAPH_TIMEOUT_MS = 15000;
+
+async function graphGet(url: string): Promise<unknown> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS), cache: "no-store" });
+  if (!res.ok) throw new Error(`Graph ${res.status}`); // sin cuerpo: puede traer tokens
+  return res.json();
+}
+
+export function publicBaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.noxthy.co").replace(/\/$/, "");
+}
+
+export function connectService(): ConnectService {
+  const appId = process.env.META_APP_ID;
+  const appSecret = process.env.META_APP_SECRET;
+  if (!appId || !appSecret) throw new Error("Falta configurar META_APP_ID y META_APP_SECRET.");
+  return new ConnectService({ db: prismaConnectDb, graph: graphGet, appId, appSecret, redirectUri: `${publicBaseUrl()}/api/social/callback/meta` });
 }
