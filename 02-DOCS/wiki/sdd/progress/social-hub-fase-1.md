@@ -70,3 +70,17 @@ Base de la fase: `01f5283`. Ledger append-only.
 - extra verificado contra MySQL real con transacción revertida (0 filas residuales): `FOR UPDATE`, suma, agrupado, `updateMany` idempotente y `P2002` en alerta duplicada
 - desvío de interfaz documentado en el plan: `reserve` recibe un objeto (la fila exige `r2Key` y cliente) y `release(orgId, mediaId)`
 - controls: tests ✅ · tsc 52 ✅ · eslint sin errores ✅
+
+## T010 — 2026-12-02
+- status: complete (e41a38f, 3a06c3b y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
+- red: 21/21 en rojo con stub, luego verde; mutantes sobre el servicio (6) todos muertos tras añadir la prueba de limpieza previa en presign
+- review: 5 reportados → 1 should-fix (AC7: `confirm` sin `accountIds` saltaba la validación por red) y 4 nits → los 5 corregidos; `accountIds` ahora obligatorio en servicio y ruta; lectura de cabecera hasta 1 MB; archivo vacío → 422; limpieza borra el borrador; `confirmMedia` con guarda `deletedAt`
+- extra verificado contra MySQL real con rollback (consultas con relación)
+- desvío: `confirm` recibe `accountIds`; el plan nombraba `media-routes.test.ts`, el archivo real es `media-service.test.ts`
+- controls: tests 27/27 ✅ · tsc 52 ✅ · eslint sin errores ✅
+
+## T011 — 2026-12-02
+- status: complete (d926eea); tier 1, un revisor (seguridad), ronda 1: 0 blocker, 0 should-fix, 2 nits
+- nits aceptados (no cambian código): el matcher del middleware excluye rutas con extensión de imagen, así que las rutas dinámicas de `/api/social` solo tienen guarda de sesión+organización; T016/T020 deben comprobar el módulo `content` dentro de la ruta (o `requireOrg` hacerlo). La prueba del 401/403 de `authorized` queda para T020
+- la entrada «Social Hub» de la navegación se difiere a T019
+- controls: npm test 825/825 ✅ · tsc 52 ✅
