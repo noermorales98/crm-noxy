@@ -62,3 +62,11 @@ Base de la fase: `01f5283`. Ledger append-only.
 
 ## T021 — 2026-12-02
 - status: complete (5825459); guía `02-DOCS/wiki/ftd/social-hub-setup.md` y `.env.example` solo con nombres (`git add -f`, `.env*` está ignorado); 0 valores
+
+## T009 — 2026-12-02
+- status: complete (9254687 y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
+- red: 15 pruebas en rojo con stub, luego 15/15; ronda 1: 19/19. Concurrencia verificada con una BD simulada que cede el turno entre leer y escribir; el mutante «almacén sin serializar» falla 2 pruebas
+- review: 4 reportados → 1 should-fix (confirmado por reproducción con prueba roja, no por verificador: `release` tocaba una fila de otra organización) y 3 nits → los 4 corregidos
+- extra verificado contra MySQL real con transacción revertida (0 filas residuales): `FOR UPDATE`, suma, agrupado, `updateMany` idempotente y `P2002` en alerta duplicada
+- desvío de interfaz documentado en el plan: `reserve` recibe un objeto (la fila exige `r2Key` y cliente) y `release(orgId, mediaId)`
+- controls: tests ✅ · tsc 52 ✅ · eslint sin errores ✅
