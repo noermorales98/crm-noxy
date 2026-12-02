@@ -12,6 +12,30 @@ slug: social-hub-fase-1
 
 Artefactos leídos: [constitución](../constitution.md) v1.0.0 · [spec](../specs/social-hub-fase-1.md) (clarified) · [plan y tareas](../plans/social-hub-fase-1.md) (T001–T023). Solo informe: no se editó ninguno.
 
+**GATE: PASS** (segunda ejecución, 2026-12-02) — 0 CRITICAL, 0 HIGH, 2 MEDIUM aceptados con condición, 4 LOW.
+
+**Historial:** la primera ejecución dio BLOCKED (1 CRITICAL, 2 HIGH, 6 MEDIUM, 5 LOW). Tras las decisiones de la dueña (purgar archivos al borrar un cliente; usar la tabla de auditoría) se corrigieron spec, plan y tareas. Al re-cruzar apareció un defecto introducido por la propia corrección (T014 y T016 escribían auditoría con una función que definía T024, que depende de T014: orden circular) y se resolvió moviendo `audit` a T014. Estado de cada hallazgo:
+
+| # | Estado | Cómo se cerró |
+| --- | --- | --- |
+| 1 CRITICAL | cerrado | Rutas de Meta movidas a `app/api/public/social/meta/*` (plan §2/§3, T011, T017) |
+| 2 HIGH | cerrado en tareas; abierto en constitución | T011/T023: 0 fallos (703 pruebas) y tipos ≤ 52; enmendar las líneas base de la constitución es decisión de la dueña |
+| 3 HIGH | cerrado | T024 `purgeClientMedia` en la ruta y en el MCP; AC22 en el spec; riesgo 13 |
+| 4 MEDIUM | cerrado | `usage` ejecuta la limpieza (T010); T019 la verifica |
+| 5 MEDIUM | cerrado | T016 crea `SOCIAL_ACCOUNT_RECONNECT` |
+| 6 MEDIUM | tabla de auditoría cerrada (T014, T016, T017, T024; AC23); **abierto:** columnas y stubs adelantados para la fase 2 sin decisión de la dueña | aceptación consciente pendiente (ver abajo) |
+| 7 MEDIUM | cerrado | Plan §0 (P11, P12, P13, P18, P21–P23) y T019 |
+| 8 MEDIUM | cerrado | Interfaces añadidas a T010, T013, T014, T015, T017, T024 |
+| 9 MEDIUM | cerrado | Regla de orden de despliegue en §0 |
+| 10–12 LOW | abiertos, aceptables | AC de caption/contadores, nota de emojis en T002, ubicación de decisiones (P24) |
+| 13, 14 LOW | cerrados | T020 comprueba tokens en todas las rutas; T023 usa `npm run build` |
+
+**Abiertos que no bloquean:** (a) columnas adelantadas (`contentItemId`, `scheduledAt`, `nextCheckAt`, `claimToken`) y stubs (`getAccountMetrics`, `refreshToken`, `StorageProvider.list`): drift deliberado; basta tu aceptación; (b) enmienda de las líneas base de la constitución (P5: 4 fallos → 0, P7: 66 → 52 errores); (c) los LOW 10–12.
+
+---
+
+## Informe de la primera ejecución (histórico)
+
 **GATE: BLOCKED** — 1 CRITICAL, 2 HIGH, 6 MEDIUM, 5 LOW.
 
 Hechos medidos hoy (2026-12-02) para contrastar con lo escrito: `npm test` → 703 pruebas, **0 fallos**; `npx tsc --noEmit` → **52** errores. La constitución dice 4 fallos conocidos y 66 errores de tipos (línea base del 2026-11-06). Eslint no se midió.
@@ -31,17 +55,18 @@ Hechos medidos hoy (2026-12-02) para contrastar con lo escrito: `npm test` → 7
 | AC9 | Parcial sin borrar archivo | §4 | T005, T016 | covered |
 | AC10 | Reintento solo de FB | §3, §4 | T016 | covered |
 | AC11 | Todo publicado → archivo borrado | §4 | T005, T008, T016 | covered |
-| AC12 | Limpieza de subidas > 24 h al abrir Social Hub o subir | §4 | T005, T010, T019 | AMBIGUOUS (#4) |
+| AC12 | Limpieza de subidas > 24 h al abrir Social Hub o subir | §4 | T005, T010, T019 | covered tras la corrección (#4) |
 | AC13 | Tope de 8 GB con libre y retenedores | §4 | T004, T009, T010 | covered |
 | AC14 | Umbrales 70/85/95 sin repetir | §4 | T004, T009 | covered |
 | AC15 | Descartar preparada borra archivo | §4 | T010 | covered |
 | AC16 | Eliminación de Meta firmada | §4 | T007, T017, T018 | covered |
 | AC17 | Firma inválida rechazada | §4 | T007, T017 | covered |
 | AC18 | Desautorización | §4 | T007, T017 | covered |
-| AC19 | Acceso revocado → no publica, avisa | §4 | T015, T016 | AMBIGUOUS (#5: aviso sin tarea) |
+| AC19 | Acceso revocado → no publica, avisa | §4 | T015, T016 | covered tras la corrección (#5) |
 | AC20 | Visitante o sin acceso denegado | §2 | T011, T020 | covered |
 | AC21 | Doble clic no duplica | §4 | T016 | covered |
-| — | `SocialAuditLog` (tabla) | §4 | T001 | DRIFT (#6) |
+| AC22 | Borrar un cliente de contenido purga sus archivos | §4 | T024 | covered (nuevo) |
+| AC23 | Registro de auditoría | §4 | T014, T016, T017, T024 | covered (nuevo) |
 | — | Columnas y firmas para la fase 2 | §3, §4 | T001 | DRIFT deliberado (#6) |
 | — | Caption ≤ 2 200 y contadores por red | §0 | T019 | DRIFT (#10) |
 

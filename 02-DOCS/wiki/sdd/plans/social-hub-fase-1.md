@@ -25,6 +25,10 @@ status: approved
 - Todas las filas llevan `organizationId` y toda consulta filtra por él. Ids `cuid`, fechas UTC, `utf8mb4`.
 - Módulo de permisos: `content`. Desconectar y borrar datos: solo `OWNER` y `ADMIN` (`canManageTeam`).
 - Toda entrada externa se valida con zod (constitución #20). Ningún secreto en el repo (#17).
+- Errores de API con `jsonFromUnknownError` (`src/lib/api-db.ts`), nunca stack ni mensajes de Prisma (#12). Toda `findMany` sobre tablas que crecen lleva `take` o paginación (#23). Rutas privadas exigen sesión antes de tocar datos (#11); las únicas sin sesión son las de `app/api/public/social/meta/**`, que validan la firma de Meta (#18).
+- UI: tokens de `DESIGN.md` y voz de `PRODUCT.md` en español (#13); controles con teclado y foco visible, avisos con `role="status"` o `aria-live` (#21); sin scroll horizontal a 375 px (#22).
+- Orden de despliegue (#15, `main` desplegable en cada commit): ningún push de código que use las tablas nuevas antes de que T002 las haya aplicado a la base.
+- Auditoría: `SocialAuditLog` registra desconexión de cuenta, eliminación/desautorización de Meta, borrado de cliente con purga y envío de resultado incierto; nunca guarda tokens ni el texto de las publicaciones.
 - Las migraciones se escriben como `prisma/sql/social-hub-fase-1.up.sql` y `.down.sql` y **no se aplican sin el OK de la dueña**.
 
 ## 1. Context & constraints
@@ -42,7 +46,7 @@ Navegador ──(1 presign)──► /api/social/media/presign ──► Storage
    ├─(4 publish)──► /api/social/posts/[id]/publish ──► Publisher ──► MetaProvider ──► Graph API (IG, FB)
    │                                              └──► Reaper (borrado de medios)
    └─(OAuth)──────► /api/social/connect/meta ─► Meta ─► /api/social/callback/meta ─► SocialAccount
-Meta ──(firma)──► /api/social/meta/data-deletion · /api/social/meta/deauthorize   [públicas]
+Meta ──(firma)──► /api/public/social/meta/data-deletion · /api/public/social/meta/deauthorize   [públicas, bajo app/api/public]
 Público ────────► /privacidad · /terminos · /eliminacion-de-datos[?code=]            [públicas]
 ```
 Componentes (una responsabilidad cada uno; `src/lib/social/`):
@@ -61,7 +65,7 @@ Componentes (una responsabilidad cada uno; `src/lib/social/`):
 
 **Decisión secundaria: no hay selector de páginas tras OAuth.** El cuadro de permisos de Meta ya deja elegir qué páginas y cuentas de Instagram se otorgan; el callback conecta todas las otorgadas bajo el cliente del estado. Menos pantallas y menos estado temporal que guardar.
 
-**Decisión de acceso:** `/api/social/**` queda bajo el módulo `content` (como `/api/content`), salvo `/api/social/meta/**` que es público y se autentica por firma; el callback OAuth exige sesión (es el navegador de la persona). Las páginas `/privacidad`, `/terminos` y `/eliminacion-de-datos` se agregan a las públicas por **ruta exacta** (la función actual solo admite prefijos con `/` final).
+**Decisión de acceso:** `/api/social/**` queda bajo el módulo `content` (como `/api/content`), salvo los avisos de Meta, que viven bajo `app/api/public/social/meta/**` (la carpeta exenta de sesión que exigen P11 y P18) y se autentican por firma; el callback OAuth exige sesión (es el navegador de la persona). Las páginas `/privacidad`, `/terminos` y `/eliminacion-de-datos` se agregan a las públicas por **ruta exacta** (la función actual solo admite prefijos con `/` final).
 
 ## 3. Interfaces & contracts
 ```text
@@ -104,8 +108,8 @@ Endpoints (todos zod; 401/403/404 sin revelar existencia entre organizaciones)
   GET  /api/social/callback/meta       -> conecta y redirige a /contenido/social
   DELETE /api/social/accounts/[id]    solo OWNER/ADMIN: borra tokens, posts, medios, métricas de esa cuenta
   GET  /api/social/usage              -> {used, max, percent, retained:[...]} 
-  POST /api/social/meta/data-deletion  (público, firma) -> {url, confirmation_code}
-  POST /api/social/meta/deauthorize    (público, firma) -> 200
+  POST /api/public/social/meta/data-deletion  (público, firma) -> {url, confirmation_code}
+  POST /api/public/social/meta/deauthorize    (público, firma) -> 200
 ```
 
 ## 4. Data model & flow
@@ -129,6 +133,10 @@ Modelos Prisma nuevos (nombres de tabla = nombre del modelo, patrón del repo; t
 **Publicación (por target).** `updateMany` condicionado a `status IN (PENDING, FAILED) AND attempts<3` → `CLAIMED` con `claimToken`; si `count=0` se omite (cubre doble clic y reclamos). Instagram: crear contenedor con `image_url` → consultar `status_code` hasta `FINISHED` (máx. ~20 s) → `media_publish` → leer `permalink`. Facebook: publicar foto con `url`. Éxito → `PUBLISHED` + permalink. Error: 190/revocado → cuenta `RECONNECT_NEEDED`, target `FAILED` sin consumir intento; otro error → `FAILED`, `attempts+1`, mensaje legible. Si la red se cae **después** de enviar `media_publish`/foto, `outcomeUnknown=true` y el reintento pide confirmación explícita (spec: no republicar sin que la persona lo pida). Al terminar se recalcula el estado del post y se llama al `Reaper`.
 
 **Desconexión y Meta.** `DELETE account` (OWNER/ADMIN) borra medios del almacenamiento, targets, posts huérfanos, auditoría ligada y la cuenta. `data-deletion`: valida firma → crea `DataDeletionRequest` → borra todo lo ligado a ese `metaUserId` → `COMPLETED` → responde `{url: <dominio>/eliminacion-de-datos?code=…, confirmation_code}`. `deauthorize`: valida firma → cuentas de ese `metaUserId` a `DISCONNECTED` y tokens vaciados.
+
+**Borrado de un cliente de contenido.** Un único punto, `purgeClientMedia(orgId, contentClientId)`, borra del almacenamiento todos los archivos vivos de sus cuentas y publicaciones, marca `deletedAt`, escribe auditoría y recién entonces deja proceder el borrado del cliente (la cascada de base de datos elimina el resto). Se invoca desde la ruta que borra clientes de contenido y desde la herramienta MCP `delete_content_client`. Si el almacenamiento falla, el borrado del cliente se detiene con un error claro (mejor un borrado fallido que archivos huérfanos).
+
+**Auditoría.** `audit(orgId, event, {targetId?, detail})` escribe una fila sin tokens; los eventos son `ACCOUNT_DISCONNECTED`, `META_DATA_DELETION`, `META_DEAUTHORIZE`, `CLIENT_PURGED` y `OUTCOME_UNKNOWN`.
 
 **Páginas legales.** Componentes de servidor con un diseño común y texto en un módulo; fecha de última actualización visible; enlaces en el pie de la landing. `/eliminacion-de-datos?code=` consulta solo estado y fecha por código.
 
@@ -165,6 +173,7 @@ Ejecutor existente: `node --test 'src/**/*.test.ts'` (sin BD, con dobles). Regla
 5. **OAuth Meta + cuentas + UI de cuentas + desconexión por administrador**. Depende de 1, 2 y 4.
 6. **Publisher + rutas de posts + composer y historial en `/contenido/social`**. Depende de 3 y 5.
 7. **Avisos de Meta (`data-deletion`, `deauthorize`) + página de estado**. Depende de 1, 2 y 4.
+7b. **Purga al borrar un cliente de contenido** (T024). Depende de 1, 3 y 5 (usa el almacenamiento y la desconexión); se integra en la ruta y en el MCP existentes.
 8. **Documentación de configuración manual** (app de Meta en modo desarrollo, bucket R2 con dominio `media.noxthy.co`, CORS para PUT desde `www.noxthy.co`, regla de ciclo de vida de 7 días, variables en Vercel, cron externo no requerido en fase 1) y **prueba punta a punta manual**.
 
 Cada paso lleva revisión por nivel de riesgo: 1, 4, 5 y 7 son tier 2 (panel de tres refutadores y aprobación humana).
@@ -181,6 +190,7 @@ Cada paso lleva revisión por nivel de riesgo: 1, 4, 5 y 7 son tier 2 (panel de 
 9. **Rutas públicas de Meta.** Una firma mal validada permitiría borrar datos ajenos. *Mitigación:* comparación en tiempo constante, rechazo de algoritmo distinto de HMAC-SHA256, solo borra por `metaUserId` de la firma, pruebas con vectores; revisión de seguridad por el panel.
 10. **Versión de la Graph API.** La versión vigente cambia; se fija en una constante configurable y se verifica contra la documentación al implementar el paso 5.
 11. **Dimensiones de imagen sin descargar todo.** Una foto con miniatura EXIF grande puede ocultar el tamaño real más allá de los primeros KB. *Mitigación:* leer hasta 512 KB y, si no se encuentra, rechazar con «no se pudo leer la imagen».
+13. **Borrado de cliente y archivos huérfanos.** *Resuelto (análisis #3):* la purga previa de T024; riesgo residual: si el almacenamiento está caído, el cliente no se puede borrar hasta que vuelva.
 12. **Dependencias nuevas:** SDK de S3 compatible (firmado de subidas) y lector de dimensiones de imagen. *Decisión abierta mínima:* confirmar tamaño de bundle al implementar; si el SDK completo pesa, usar una librería ligera de firmado.
 
 ## Aislamiento
@@ -189,7 +199,7 @@ Cada paso lleva revisión por nivel de riesgo: 1, 4, 5 y 7 son tier 2 (panel de 
 ## Tasks
 <!-- generated by tasks on 2026-12-02; IDs are stable, do not renumber -->
 
-Notas de lectura. **Trace:** AC1…AC21 son los 21 criterios del spec en su orden (AC1 páginas legales abiertas · AC2 contenido de privacidad · AC3 conectar IG+FB · AC4 autorización cancelada · AC5 no-admin sin «Desconectar» · AC6 admin desconecta y borra · AC7 rechazo PNG/9:16 · AC8 publicar válida · AC9 parcial sin borrar · AC10 reintento solo FB · AC11 todo publicado borra archivo · AC12 limpieza 24 h · AC13 tope de 8 GB · AC14 umbrales · AC15 descartar preparada · AC16 eliminación Meta firmada · AC17 firma inválida · AC18 desautorización · AC19 acceso revocado · AC20 visitante/sin acceso · AC21 doble clic). Una tarea de cimientos traza a los criterios que habilita. **Risk** es la salida de `rsc risk` sobre las rutas esperadas; `implement` la recalcula con el diff real. Además, por constitución #19, las tareas que tocan permisos, middleware o rutas públicas (T011, T017) pasan por revisión humana aunque `rsc risk` marque 1. **Done-check estándar:** `node --test <archivo>` en verde (escrito primero en rojo) y sin errores de tipos nuevos en los archivos tocados (`npx tsc --noEmit | grep <ruta>` vacío; la base ya trae errores previos ajenos).
+Notas de lectura. **Trace:** AC1…AC21 son los criterios del spec en su orden (AC22 y AC23 se añadieron tras el análisis) (AC1 páginas legales abiertas · AC2 contenido de privacidad · AC3 conectar IG+FB · AC4 autorización cancelada · AC5 no-admin sin «Desconectar» · AC6 admin desconecta y borra · AC7 rechazo PNG/9:16 · AC8 publicar válida · AC9 parcial sin borrar · AC10 reintento solo FB · AC11 todo publicado borra archivo · AC12 limpieza 24 h · AC13 tope de 8 GB · AC14 umbrales · AC15 descartar preparada · AC16 eliminación Meta firmada · AC17 firma inválida · AC18 desautorización · AC19 acceso revocado · AC20 visitante/sin acceso · AC21 doble clic · AC22 borrar un cliente purga sus archivos · AC23 registro de auditoría). Una tarea de cimientos traza a los criterios que habilita. **Risk** es la salida de `rsc risk` sobre las rutas esperadas; `implement` la recalcula con el diff real. Además, por constitución #19, las tareas que tocan permisos, middleware o rutas públicas (T011, T017) pasan por revisión humana aunque `rsc risk` marque 1. **Done-check estándar:** `node --test <archivo>` en verde (escrito primero en rojo) y sin errores de tipos nuevos en los archivos tocados (`npx tsc --noEmit | grep <ruta>` vacío; la base ya trae errores previos ajenos).
 
 | ID | [P] | Task | Done-check | Depends-on | Trace | Risk |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -202,20 +212,21 @@ Notas de lectura. **Trace:** AC1…AC21 son los 21 criterios del spec en su orde
 | T007 | [P] | Implementar `meta-signed-request.ts`: validar `signed_request` (HMAC-SHA256, tiempo constante) | `node --test src/lib/social/meta-signed-request.test.ts`: vector válido → `{user_id}`; firma alterada, algoritmo distinto, formato roto, secreto vacío → rechazado | — | AC16, AC17, AC18 | 1 |
 | T008 | [P] | Definir `StorageProvider`, implementar R2 (firmado de subida, `head`, `getRange`, `delete` idempotente, `list`) y un doble en memoria para pruebas | `node --test src/lib/social/storage/storage.test.ts` sobre el doble y sobre el firmador con una URL conocida; `delete` repetido no falla | — | AC11, AC13 | 1 |
 | T009 |  | Implementar `QuotaService`: uso vivo, reserva al presignar, evaluación de umbrales, aviso (notificación + `sendEmail` a `CONTACT_EMAIL`) con inserción única por umbral | `node --test src/lib/social/quota-service.test.ts` con BD simulada: dos reservas concurrentes no rebasan 8 GB; un aviso por umbral; fallo del correo no rompe la subida; enum ausente tolerado | T002, T004, T008 | AC13, AC14 | 1 |
-| T010 |  | Rutas de medios: `presign`, `confirm`, descartar y `usage`, con limpieza perezosa de 24 h y 409 con libre + retenedores | `node --test src/lib/social/media-routes.test.ts`: PNG+Instagram → 422 sin tocar storage; sobre el tope → 409 con `free` y `retainedBy`; `confirm` con peso distinto corrige o rechaza; abandonada > 24 h se borra y baja el uso; descartar borra el archivo | T003, T005, T008, T009 | AC7, AC12, AC13, AC15 | 1 |
-| T011 |  | Cableado de acceso: `/api/social/**` → módulo `content`; `/api/social/meta/**` público; `/privacidad`, `/terminos`, `/eliminacion-de-datos` públicas por ruta exacta; entrada «Social Hub» en la navegación de Contenido | `node --test src/lib/permissions*.test.ts src/lib/crm-navigation.test.ts` actualizados y en verde: visitante → público en las 3 páginas y 2 rutas de Meta, 401/redirige en `/api/social/accounts`; las 7 pruebas que ya fallaban en `main` siguen siendo las mismas | — | AC1, AC20 | 1 |
+| T010 |  | Rutas de medios: `presign`, `confirm`, descartar y `usage`, con limpieza perezosa de 24 h y 409 con libre + retenedores | `node --test src/lib/social/media-routes.test.ts`: PNG+Instagram → 422 sin tocar storage; sobre el tope → 409 con `free` y `retainedBy`; `confirm` con peso distinto corrige o rechaza; abandonada > 24 h se borra y baja el uso; descartar borra el archivo; `GET /api/social/usage` también ejecuta la limpieza perezosa (una subida abandonada > 24 h se borra al llamarlo) | T003, T005, T008, T009 | AC7, AC12, AC13, AC15 | 1 |
+| T011 |  | Cableado de acceso: `/api/social/**` → módulo `content` (los avisos de Meta ya quedan públicos por vivir bajo `/api/public/`, sin tocar permisos para ellos); `/privacidad`, `/terminos`, `/eliminacion-de-datos` públicas por ruta exacta; entrada «Social Hub» en la navegación de Contenido | `node --test src/lib/permissions*.test.ts src/lib/crm-navigation.test.ts` actualizados y en verde: visitante → público en las 3 páginas y en `/api/public/social/meta/*`, 401/redirige en `/api/social/accounts`; `npm test` sin ningún fallo (línea base medida el 2026-12-02: 703 pruebas, 0 fallos) | — | AC1, AC20 | 1 |
 | T012 |  | Crear las tres páginas legales en español (texto base, fecha visible, aviso de revisión legal) y los enlaces en el pie de la landing | `node --test src/lib/social/legal-content.test.ts`: la privacidad contiene la declaración de Uso Limitado de Google, ARCO/LFPDPPP, revocar en Meta/TikTok/LinkedIn/Google, menores de 18, borrado automático; los tres textos incluyen `info@noxy.digital` y `+52 998 172 5547`; abrir las 3 URLs en el servidor local sin sesión responde 200 | T011 | AC1, AC2 | 1 |
 | T013 |  | Implementar conexión con Meta: inicio de OAuth, callback (estado, intercambio de código, descubrimiento de páginas y cuentas de Instagram vinculadas, guardado cifrado) y `GET /api/social/accounts` sin tokens | `node --test src/lib/social/connect.test.ts` con Graph simulada: conecta IG y FB bajo el cliente del estado; `error=access_denied` no crea nada y redirige con mensaje; ninguna cuenta sin Instagram vinculado se crea y se explica; la respuesta de `/accounts` no contiene tokens (prueba de forma) | T002, T006, T011 | AC3, AC4 | 1 |
-| T014 |  | Implementar `DELETE /api/social/accounts/[id]` solo para OWNER/ADMIN y el borrado en cascada (medios en almacenamiento, targets, posts huérfanos, cuenta) reutilizable | `node --test src/lib/social/disconnect.test.ts`: MEMBER → 403; ADMIN y OWNER → 200; el almacenamiento queda sin los archivos; otra organización → 404 | T008, T013 | AC5, AC6 | 1 |
+| T014 |  | Implementar `audit` (registro sin tokens en `SocialAuditLog`), `DELETE /api/social/accounts/[id]` solo para OWNER/ADMIN y el borrado en cascada (medios en almacenamiento, targets, posts huérfanos, cuenta) reutilizable | `node --test src/lib/social/disconnect.test.ts`: MEMBER → 403; ADMIN y OWNER → 200; el almacenamiento queda sin los archivos; otra organización → 404; escribe `ACCOUNT_DISCONNECTED` en auditoría sin tokens | T008, T013 | AC5, AC6, AC23 | 1 |
 | T015 |  | Implementar `MetaProvider.publishStep` para Instagram (contenedor → `FINISHED` → publicar → permalink) y Facebook (foto), con errores clasificados | `node --test src/lib/social/providers/meta.test.ts` con Graph simulada: parámetros exactos de cada llamada; contenedor no listo a los 20 s → «tardó demasiado»; error 190 → `reconnect`; caída tras enviar publicar → `outcomeUnknown` | T013 | AC8, AC19 | 1 |
-| T016 |  | Implementar `Publisher` y `Reaper` y las rutas de posts (crear, publicar, reintentar un target) con reclamo atómico | `node --test src/lib/social/publisher.test.ts`: IG ok + FB falla → `PARTIAL`, sin borrar; reintento solo de FB → `PUBLISHED` y borra; todo publicado borra y conserva permalink; doble clic → una sola llamada por cuenta; cuenta revocada → no publica, `RECONNECT_NEEDED`, intento no consumido; `outcomeUnknown` exige `confirm` | T005, T010, T015 | AC8, AC9, AC10, AC11, AC19, AC21 | 1 |
-| T017 |  | Implementar `POST /api/social/meta/data-deletion` y `deauthorize` (públicas, por firma) y `DataDeletionRequest` | `node --test src/lib/social/meta-callbacks.test.ts`: firma válida → borra solo lo de ese `metaUserId`, devuelve `{url, confirmation_code}` con `url` que apunta a `/eliminacion-de-datos?code=`; firma inválida → 401/400 y 0 borrados; desautorización → cuentas `DISCONNECTED` y tokens vacíos | T002, T007, T011, T014 | AC16, AC17, AC18 | 1 |
+| T016 |  | Implementar `Publisher` y `Reaper` y las rutas de posts (crear, publicar, reintentar un target) con reclamo atómico | `node --test src/lib/social/publisher.test.ts`: IG ok + FB falla → `PARTIAL`, sin borrar; reintento solo de FB → `PUBLISHED` y borra; todo publicado borra y conserva permalink; doble clic → una sola llamada por cuenta; cuenta revocada → no publica, `RECONNECT_NEEDED`, intento no consumido y crea la notificación `SOCIAL_ACCOUNT_RECONNECT`; `outcomeUnknown` exige `confirm` y escribe `OUTCOME_UNKNOWN` en auditoría | T005, T010, T014, T015 | AC8, AC9, AC10, AC11, AC19, AC21, AC23 | 1 |
+| T017 |  | Implementar `POST /api/public/social/meta/data-deletion` y `/deauthorize` (bajo `app/api/public/`, por firma; P11/P18) y `DataDeletionRequest`, con auditoría `META_DATA_DELETION` y `META_DEAUTHORIZE` | `node --test src/lib/social/meta-callbacks.test.ts`: firma válida → borra solo lo de ese `metaUserId`, devuelve `{url, confirmation_code}` con `url` que apunta a `/eliminacion-de-datos?code=`; firma inválida → 401/400 y 0 borrados; desautorización → cuentas `DISCONNECTED` y tokens vacíos | T002, T007, T011, T014 | AC16, AC17, AC18, AC23 | 1 |
 | T018 |  | Implementar la consulta de estado en `/eliminacion-de-datos?code=` | `node --test src/lib/social/deletion-status.test.ts`: código válido → estado y fecha, sin datos personales; código inexistente → mensaje neutro; sin `code` → la página de pasos | T012, T017 | AC16 | 1 |
-| T019 |  | Construir `/contenido/social`: cuentas por cliente (botón «Conectar» y, solo para administradores, «Desconectar y borrar datos»), barra de espacio, composer (imagen, texto base, texto por cuenta, contador, «Publicar ahora»), estado por cuenta con enlace y «Reintentar» | Capturas aprobadas contra el boceto de la dueña (boceto aprobado **antes** de construir); `npx tsc --noEmit` sin errores nuevos; `node --test src/lib/social/ui-rules.test.ts` para visibilidad del botón por rol y contadores; abrir la página dispara la limpieza perezosa | T010, T013, T014, T016 | AC3, AC5, AC8, AC9, AC12, AC13 | 1 |
-| T020 |  | Pruebas de contrato de acceso y aislamiento entre organizaciones sobre todas las rutas de `/api/social` | `node --test src/lib/social/access.test.ts`: cada ruta con visitante → 401; usuario sin módulo `content` → 403; usuario de otra organización → 404 (patrón de `org-isolation.test.ts`); solo `/api/social/meta/**` aceptan petición sin sesión | T016, T017 | AC20, AC5 | 1 |
+| T019 |  | Construir `/contenido/social`: cuentas por cliente (botón «Conectar» y, solo para administradores, «Desconectar y borrar datos»), barra de espacio, composer (imagen, texto base, texto por cuenta, contador, «Publicar ahora»), estado por cuenta con enlace y «Reintentar» | Capturas aprobadas contra el boceto de la dueña (boceto aprobado **antes** de construir); `npx tsc --noEmit` sin errores nuevos; `node --test src/lib/social/ui-rules.test.ts` para visibilidad del botón por rol y contadores; abrir la página llama a `usage` (limpieza perezosa); teclado con foco visible, `role="status"` en los avisos, 375 px sin scroll horizontal y tokens de `DESIGN.md` verificados en el navegador | T010, T013, T014, T016 | AC3, AC5, AC8, AC9, AC12, AC13 | 1 |
+| T020 |  | Pruebas de contrato de acceso y aislamiento entre organizaciones sobre todas las rutas de `/api/social` | `node --test src/lib/social/access.test.ts`: cada ruta con visitante → 401; usuario sin módulo `content` → 403; usuario de otra organización → 404 (patrón de `org-isolation.test.ts`); solo `/api/public/social/meta/*` aceptan petición sin sesión; ninguna respuesta de ninguna ruta contiene tokens (prueba de forma sobre cada ruta) | T016, T017 | AC3, AC5, AC20 | 1 |
 | T021 | [P] | Documentar la configuración manual y completar `.env.example` (sin valores): app de Meta en modo desarrollo y lista de revisión, bucket R2 con `media.noxthy.co`, CORS de `PUT` desde `https://www.noxthy.co`, regla WAF para el agente de Meta, ciclo de vida de 7 días, variables de Vercel, nota de que el cron no hace falta en la fase 1 | `git diff --stat` muestra solo `.env.example` (nombres de variable, cero secretos; `grep -E "=.+" ` sobre las líneas nuevas vacío) y `02-DOCS/wiki/ftd/social-hub-setup.md`; checklist de variables = `TOKEN_ENC_KEY`, `R2_*`, `META_*`, `CONTACT_EMAIL`, `NEXT_PUBLIC_BASE_URL` | — | AC3, AC8 | 2 |
-| T022 |  | Prueba punta a punta manual en una cuenta de Instagram y una página de Facebook de prueba con rol en la app, y archivo de verificación | `02-DOCS/wiki/sdd/verifications/social-hub-fase-1-2026-12-XX.md` con: capturas de las dos publicaciones, barra de espacio, objeto en el bucket antes y después de publicar, y una solicitud firmada de ejemplo contra `data-deletion` | T012, T018, T019, T020, T021 | AC3, AC8, AC9, AC10, AC11, AC16 | 1 |
-| T023 |  | Cierre: todas las comprobaciones en verde | cada fila marcada; `npm test`: solo fallan las mismas 7 pruebas que ya fallaban en `main`; `npx eslint` sobre los archivos nuevos sin errores; `npx next build` termina bien; los 21 criterios cubiertos en el archivo de verificación | todas | AC1–AC21 | — |
+| T022 |  | Prueba punta a punta manual en una cuenta de Instagram y una página de Facebook de prueba con rol en la app, y archivo de verificación | `02-DOCS/wiki/sdd/verifications/social-hub-fase-1-2026-12-XX.md` con: capturas de las dos publicaciones, barra de espacio, objeto en el bucket antes y después de publicar, y una solicitud firmada de ejemplo contra `data-deletion` | T012, T018, T019, T020, T021, T024 | AC3, AC8, AC9, AC10, AC11, AC16, AC22 | 1 |
+| T024 |  | Implementar `purgeClientMedia` (usa `audit` de T014) e integrarlo en la ruta que borra clientes de contenido y en la herramienta MCP `delete_content_client` (primero purga, luego borra) | `node --test src/lib/social/purge.test.ts`: cliente con medios → el almacenamiento queda sin sus archivos, el uso baja y se escribe `CLIENT_PURGED`; almacenamiento caído → el cliente NO se borra y el error es claro; cliente sin medios → borra normal; las pruebas existentes de `delete_content_client` (`tool-coverage`) siguen en verde | T008, T014 | AC22, AC23 | 1 |
+| T023 |  | Cierre: todas las comprobaciones en verde | cada fila marcada; `npm test`: 0 fallos (línea base medida: 703 pruebas); `npx tsc --noEmit` ≤ 52 errores y ninguno nuevo en archivos tocados; `npx eslint` sobre los archivos nuevos sin errores; `npm run build` termina bien; los 23 criterios cubiertos en el archivo de verificación | todas | AC1–AC23 | — |
 
 **Interfaces de las tareas con contrato entre sí**
 
@@ -241,15 +252,39 @@ Notas de lectura. **Trace:** AC1…AC21 son los 21 criterios del spec en su orde
 - Consumes: T004 (`usage`, `wouldExceed`, `crossedThresholds`, `thresholdsToClear`), T008 (`StorageProvider`), `sendEmail({to, subject, html})` de `src/lib/email.ts`
 - Produces: `reserve(orgId, bytes) -> {ok: true; mediaId: string} | {ok: false; free: number; retainedBy: {postId: string | null; bytes: number}[]}`; `release(mediaId)`; `getUsage(orgId) -> {used: number; max: number; percent: number}`
 
+**T010 — Interfaces**
+- Consumes: T003 `validateImage`, T005 `isAbandonedUpload`, T008 `StorageProvider`, T009 `reserve/release/getUsage`
+- Produces: `POST /api/social/media/presign` → `200 {mediaId, uploadUrl, headers, free, used}` | `409 {code:"quota", free, retainedBy:[{postId, bytes}]}` | `422 {code:"format"|"size"|"ratio"|"width", message}`; `POST /api/social/media/confirm {mediaId}` → `200 {width, height, bytes}` | `422`; `DELETE /api/social/media/[id]` → `200 {ok: true}`; `GET /api/social/usage` → `200 {used, max, percent, retained}` y ejecuta `cleanupAbandoned(orgId)`
+
+**T013 — Interfaces**
+- Consumes: T006 `sealToken`, `signState`, `verifyState`; la sesión del CRM
+- Produces: `GET /api/social/connect/meta?clientId=` → 302 a Meta; `GET /api/social/callback/meta` → 302 a `/contenido/social?connected=n` o `?error=<código>`; `GET /api/social/accounts?clientId=` → `200 {accounts: [{id, network, name, status, contentClientId}]}` (nunca token)
+
+**T014 — Interfaces**
+- Consumes: T008 `StorageProvider.delete`; T013 modelo `SocialAccount`
+- Produces: `audit(orgId: string, event: "ACCOUNT_DISCONNECTED"|"META_DATA_DELETION"|"META_DEAUTHORIZE"|"CLIENT_PURGED"|"OUTCOME_UNKNOWN", data: {targetId?: string; detail: Record<string, unknown>}) -> void` (sin tokens; la usan T016, T017 y T024); `deleteAccountCascade(orgId: string, accountId: string) -> {deletedMedia: number}` (reutilizada por T017 y T024); `DELETE /api/social/accounts/[id]` → `200 {ok: true}` | `403` si no es OWNER/ADMIN | `404`
+
+**T015 — Interfaces**
+- Consumes: T013 `SocialAccount` con `accessTokenEnc`; `openToken`
+- Produces: `SocialProvider.publishStep(target, media) -> {ok: true; externalPostId: string; permalink: string} | {ok: false; reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean}` (contrato que T016 consume)
+
 **T016 — Interfaces**
 - Consumes: `SocialProvider.publishStep(target, media) -> {ok: true; externalPostId: string; permalink: string} | {ok: false; reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean}` (T015); `mediaDeletable` (T005)
 - Produces: `publish(postId, actor) -> {status: "PUBLISHED"|"PARTIAL"|"FAILED"; targets: {accountId: string; status: string; permalink: string | null; error: string | null}[]}`; `retryTarget(targetId, {confirm?: boolean}) -> igual`
+
+**T017 — Interfaces**
+- Consumes: T007 `parseSignedRequest(raw, appSecret) -> {user_id} | null`; T014 `deleteAccountCascade`
+- Produces: `POST /api/public/social/meta/data-deletion` (cuerpo `signed_request`) → `200 {url: string, confirmation_code: string}` | `400`; `POST /api/public/social/meta/deauthorize` → `200 {}` | `400`
+
+**T024 — Interfaces**
+- Consumes: T008 `StorageProvider.delete`, T014 `deleteAccountCascade` y `audit`
+- Produces: `purgeClientMedia(orgId: string, contentClientId: string) -> {deletedMedia: number}` (lanza `StoragePurgeError` si el almacenamiento falla y el borrado del cliente se aborta; escribe `CLIENT_PURGED`)
 
 ## Review Workload Forecast
 
 | Dimension | Forecast | Why |
 | --- | --- | --- |
-| Estimated changed lines | 3 500–4 500 (≈ 1 700 de código, ≈ 1 500 de pruebas, ≈ 600 de páginas legales y documentación) | 23 tareas, 9 módulos puros con pruebas, 8 rutas, 3 páginas legales, 1 pantalla |
+| Estimated changed lines | 3 500–4 500 (≈ 1 700 de código, ≈ 1 500 de pruebas, ≈ 600 de páginas legales y documentación) | 24 tareas, 9 módulos puros con pruebas, 8 rutas, 3 páginas legales, 1 pantalla |
 | Files / areas | ~55 archivos: esquema y SQL, `src/lib/social/**`, `app/api/social/**`, 3 páginas legales, `app/contenido/social`, permisos y navegación, pruebas, docs | todo bajo `social/` salvo cableado de acceso, pie de la landing, `.env.example` |
 | Risk | máximo tier 2: T006 (tokens y estado OAuth) y T021 (`.env.example`); resto tier 1. Revisión humana adicional por constitución #19 en T011 y T017, y por la dueña en T002 (SQL) y T019 (boceto) | tier 2 → tres refutadores; la compuerta del SQL y el boceto son decisiones de la dueña, no del agente |
 | Suggested delivery | `autochain` en tramos, no un solo PR: (1) T001–T002, (2) T003–T010, (3) T011–T012 y T017–T018, (4) T013–T016, (5) T019–T023 | muy por encima del presupuesto de 400 líneas; cada tramo es revisable y verificable por separado |
