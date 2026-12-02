@@ -41,3 +41,24 @@ Base de la fase: `01f5283`. Ledger append-only.
 ## T003, T004, T005 — 2026-12-02
 - status: complete (commits 328b7c7, 26bc595, d08143f), 10 + 7 + 10 pruebas en verde, rojo previo observado por aserción
 - risk: tier 0/1 (reglas puras, sin rutas ni auth)
+
+## T006 — 2026-12-02
+- status: complete (commits aca40d2, 7882df2); tier 2 (`createHmac`), panel de 3 refutadores sobre 7882df2, ronda 1 de 3
+- red: 12 pruebas en rojo por aserción con stubs; green 12/12; tras la revisión 29/29 con T007
+- review: 11 reportados → 11 únicos; 2 should-fix de pruebas (mutantes que sobrevivían: respaldo a `AUTH_SECRET`, `verifyState` sin clave) → corregidos con pruebas de límite y de clave larga; nits: firma no canónica (también en T007), `TOKEN_ENC_KEY` igual a `AUTH_SECRET` → corregidos; parked → T013 (borrar cookie del nonce, comparar `userId` con la sesión), T021 (guía de generación de clave); intencional: sin AAD en AES-GCM
+- decisión: estado OAuth firmado con `TOKEN_ENC_KEY` (registrada en `decisions.md`)
+- controls: tests ✅ · tsc 52 (línea base) ✅ · eslint `src/lib/social` limpio ✅
+
+## T007 — 2026-12-02
+- status: complete (4070ecb, endurecida en 7882df2); 8 pruebas; risk tier 1; firma canónica exigida
+
+## T008 — 2026-12-02
+- status: complete (21fec25, c4be5c6); tier 2 (firmado HMAC); panel de 3 refutadores, ronda 1 de 3
+- nota de proceso: en el firmador SigV4 y el proveedor R2 escribí pruebas e implementación en el mismo paso, sin rojo previo separado; el oráculo externo (vector oficial de AWS) y 6 mutantes sobre una copia suplen esa evidencia. Los arreglos de revisión sí fueron en rojo → verde.
+- review: 13 reportados; 3 should-fix (tamaño de subida sin atar a la firma; `signHeaders` y listado sin vector; query paginada sin comprobar firma) → corregidos; nits: claves, prefijos, ttl, rango 206, XML numérico, región «auto», query en la misma codificación → corregidos; parked: PUT prefirmado sin vector externo (no existe uno publicado)
+- mutantes comprobados tras el arreglo: sin `.sort()`, región `us-east-1`, método ignorado, ruta de listado `/`, sin `content-length`, rango sin validar → todos mueren
+- reglas para tareas siguientes: `list` siempre con prefijo de organización o cliente (T009, T014, T024); `presignPut` recibe `bytes` reales y firma `content-length` (T010)
+- controls: 23 pruebas ✅ · tsc 52 ✅ · eslint ✅
+
+## T021 — 2026-12-02
+- status: complete (5825459); guía `02-DOCS/wiki/ftd/social-hub-setup.md` y `.env.example` solo con nombres (`git add -f`, `.env*` está ignorado); 0 valores
