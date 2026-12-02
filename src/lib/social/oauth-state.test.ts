@@ -61,3 +61,49 @@ test("firmado con otra clave → rechazado", () => {
 test("sin TOKEN_ENC_KEY → error claro al firmar", () => {
   assert.throws(() => withKey(undefined, () => signState(P, "n", NOW)), /TOKEN_ENC_KEY/);
 });
+
+test("falta la clave al verificar un estado bien formado → error claro, no «inválido»", () => {
+  const st = withKey(KEY, () => signState(P, "n", NOW));
+  assert.throws(() => withKey(undefined, () => verifyState(st, "n", min(1))), /TOKEN_ENC_KEY/);
+});
+
+test("la firma no depende de AUTH_SECRET", () => {
+  const prev = process.env.AUTH_SECRET;
+  try {
+    process.env.AUTH_SECRET = "primero".repeat(8);
+    const st = withKey(KEY, () => signState(P, "n", NOW));
+    process.env.AUTH_SECRET = "segundo".repeat(8);
+    assert.deepEqual(withKey(KEY, () => verifyState(st, "n", min(1))), P);
+    assert.throws(() => withKey(undefined, () => signState(P, "n", NOW)), /TOKEN_ENC_KEY/);
+  } finally {
+    if (prev === undefined) delete process.env.AUTH_SECRET;
+    else process.env.AUTH_SECRET = prev;
+  }
+});
+
+test("nonce vacío → rechazado aunque coincida", () => {
+  withKey(KEY, () => assert.equal(verifyState(signState(P, "", NOW), "", min(1)), null));
+});
+
+test("firma con codificación no canónica → rechazada", () => {
+  withKey(KEY, () => {
+    const [body, sig] = signState(P, "n", NOW).split(".");
+    const alt = nonCanonical(sig);
+    assert.equal(Buffer.from(alt, "base64url").equals(Buffer.from(sig, "base64url")), true);
+    assert.equal(verifyState(`${body}.${alt}`, "n", min(1)), null);
+  });
+});
+
+test("tolerancia al futuro: 59 s pasa y 61 s no", () => {
+  withKey(KEY, () => {
+    assert.deepEqual(verifyState(signState(P, "n", new Date(NOW.getTime() + 59_000)), "n", NOW), P);
+    assert.equal(verifyState(signState(P, "n", new Date(NOW.getTime() + 61_000)), "n", NOW), null);
+  });
+});
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+/** Misma firma con el bit sobrante del último carácter volteado: decodifica igual pero no es canónica. */
+function nonCanonical(sig: string): string {
+  const i = B64.indexOf(sig[sig.length - 1]);
+  return sig.slice(0, -1) + B64[i ^ 1];
+}

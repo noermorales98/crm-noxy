@@ -13,7 +13,7 @@ export function parseSignedRequest(raw: string, appSecret: string): { user_id: s
     const [sig, payload] = parts;
     const given = Buffer.from(sig, "base64url");
     const expected = createHmac("sha256", appSecret).update(payload).digest();
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+    if (given.toString("base64url") !== sig || given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Record<string, unknown>;
     if (data.algorithm !== "HMAC-SHA256") return null;
     if (typeof data.user_id !== "string" || !data.user_id) return null;

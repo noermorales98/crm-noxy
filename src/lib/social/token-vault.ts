@@ -10,6 +10,9 @@ export function tokenKey(): string {
   if (key.length < MIN_KEY_LENGTH) {
     throw new Error(`TOKEN_ENC_KEY no está configurada o es demasiado corta (mínimo ${MIN_KEY_LENGTH} caracteres).`);
   }
+  if (key === (process.env.AUTH_SECRET ?? "")) {
+    throw new Error("TOKEN_ENC_KEY no puede ser igual a AUTH_SECRET: usa un valor distinto para cifrar tokens.");
+  }
   return key;
 }
 

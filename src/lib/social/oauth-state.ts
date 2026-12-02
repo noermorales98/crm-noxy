@@ -26,7 +26,7 @@ export function verifyState(state: string, cookieNonce: string, now: Date): Stat
     const [body, sig] = parts;
     const given = Buffer.from(sig, "base64url");
     const expected = sign(body);
-    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+    if (given.toString("base64url") !== sig || given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
     const data = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as Record<string, unknown>;
     const { orgId, userId, clientId, nonce, iat } = data;
     if (![orgId, userId, clientId, nonce].every((v) => typeof v === "string") || typeof iat !== "number") return null;

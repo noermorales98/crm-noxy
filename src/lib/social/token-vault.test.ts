@@ -53,3 +53,35 @@ test("falta TOKEN_ENC_KEY → error claro, no usa AUTH_SECRET como respaldo", ()
 test("clave demasiado corta → error claro", () => {
   assert.throws(() => withKey("corta", () => sealToken("x")), /TOKEN_ENC_KEY/);
 });
+
+test("sin TOKEN_ENC_KEY no cae en un AUTH_SECRET válido y largo", () => {
+  const prev = process.env.AUTH_SECRET;
+  process.env.AUTH_SECRET = "a".repeat(40);
+  try {
+    assert.throws(() => withKey(undefined, () => sealToken("x")), /TOKEN_ENC_KEY/);
+    assert.throws(() => withKey(undefined, () => openToken("v1:a:b:c")), /TOKEN_ENC_KEY/);
+  } finally {
+    if (prev === undefined) delete process.env.AUTH_SECRET;
+    else process.env.AUTH_SECRET = prev;
+  }
+});
+
+test("el mínimo es 32 caracteres: 31 falla y 32 sirve", () => {
+  assert.throws(() => withKey("x".repeat(31), () => sealToken("x")), /TOKEN_ENC_KEY/);
+  assert.equal(withKey("x".repeat(32), () => openToken(sealToken("ok"))), "ok");
+});
+
+test("TOKEN_ENC_KEY igual a AUTH_SECRET se rechaza (sin separación de claves)", () => {
+  const prev = process.env.AUTH_SECRET;
+  process.env.AUTH_SECRET = KEY;
+  try {
+    assert.throws(() => withKey(KEY, () => sealToken("x")), /AUTH_SECRET/);
+  } finally {
+    if (prev === undefined) delete process.env.AUTH_SECRET;
+    else process.env.AUTH_SECRET = prev;
+  }
+});
+
+test("un token vacío sellado vuelve como cadena vacía, distinta de null", () => {
+  withKey(KEY, () => assert.strictEqual(openToken(sealToken("")), ""));
+});

@@ -51,3 +51,17 @@ test("formato roto → null y nunca lanza", () => {
 test("secreto vacío → null (no valida con HMAC de clave vacía)", () => {
   assert.equal(parseSignedRequest(make({ algorithm: "HMAC-SHA256", user_id: "1" }, ""), ""), null);
 });
+
+test("firma con codificación no canónica → null", () => {
+  const [sig, body] = make({ algorithm: "HMAC-SHA256", user_id: "1" }).split(".");
+  const alt = nonCanonical(sig);
+  assert.equal(Buffer.from(alt, "base64url").equals(Buffer.from(sig, "base64url")), true);
+  assert.equal(parseSignedRequest(`${alt}.${body}`, SECRET), null);
+});
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+/** Misma firma con el bit sobrante del último carácter volteado: decodifica igual pero no es canónica. */
+function nonCanonical(sig: string): string {
+  const i = B64.indexOf(sig[sig.length - 1]);
+  return sig.slice(0, -1) + B64[i ^ 1];
+}
