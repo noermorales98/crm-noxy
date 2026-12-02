@@ -1,0 +1,331 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+// @ts-expect-error: node --test carga el .ts directo
+import { MediaService } from "./media-service.ts";
+import type { AbandonedCandidate, MediaDb, MediaQuota, MediaRecord } from "./media-service.ts";
+// @ts-expect-error: node --test carga el .ts directo
+import { MemoryStorage } from "./storage/memory.ts";
+
+const NOW = new Date("2026-12-10T12:00:00Z");
+const H = 3600 * 1000;
+const MB = 1024 * 1024;
+
+function png(width: number, height: number): Buffer {
+  const b = Buffer.alloc(33);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0);
+  b.writeUInt32BE(13, 8);
+  b.write("IHDR", 12, "ascii");
+  b.writeUInt32BE(width, 16);
+  b.writeUInt32BE(height, 20);
+  return b;
+}
+function jpeg(width: number, height: number, pad = 0): Buffer {
+  const sof = Buffer.from([0xff, 0xc0, 0x00, 0x11, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), sof, Buffer.alloc(pad)]);
+}
+
+class FakeDb implements MediaDb {
+  media = new Map<string, MediaRecord & { organizationId: string }>();
+  clients = new Set(["o1:c1"]);
+  accounts: { id: string; org: string; client: string; network: "INSTAGRAM" | "FACEBOOK" }[] = [
+    { id: "ig1", org: "o1", client: "c1", network: "INSTAGRAM" },
+    { id: "fb1", org: "o1", client: "c1", network: "FACEBOOK" },
+    { id: "igX", org: "o2", client: "cX", network: "INSTAGRAM" },
+  ];
+  deletedPosts: string[] = [];
+  async findClient(orgId: string, clientId: string) {
+    return this.clients.has(`${orgId}:${clientId}`) ? { id: clientId } : null;
+  }
+  async findAccounts(orgId: string, clientId: string, ids: string[]) {
+    return this.accounts.filter((a) => a.org === orgId && a.client === clientId && ids.includes(a.id)).map((a) => ({ id: a.id, network: a.network }));
+  }
+  async findMedia(orgId: string, mediaId: string) {
+    const m = this.media.get(mediaId);
+    return m && m.organizationId === orgId ? m : null;
+  }
+  async confirmMedia(mediaId: string, d: { bytes: number; width: number; height: number; at: Date }) {
+    const m = this.media.get(mediaId)!;
+    Object.assign(m, { bytes: d.bytes, width: d.width, height: d.height, confirmedAt: d.at });
+  }
+  async listAbandonedCandidates(orgId: string, cutoff: Date, take: number): Promise<AbandonedCandidate[]> {
+    return [...this.media.values()]
+      .filter((m) => m.organizationId === orgId && m.deletedAt === null && m.createdAt < cutoff && (m.postId === null || m.postStatus === "DRAFT"))
+      .slice(0, take);
+  }
+  async retainedBytes(orgId: string) {
+    return [...this.media.values()].filter((m) => m.organizationId === orgId && m.deletedAt === null && m.postId !== null).reduce((a, m) => a + m.bytes, 0);
+  }
+  async deleteDraftPost(_orgId: string, postId: string) {
+    this.deletedPosts.push(postId);
+  }
+}
+
+class FakeQuota implements MediaQuota {
+  db: FakeDb;
+  max: number;
+  constructor(db: FakeDb, max = 100 * MB) {
+    this.db = db;
+    this.max = max;
+  }
+  released: string[] = [];
+  private seq = 0;
+  private used(org: string) {
+    return [...this.db.media.values()].filter((m) => m.organizationId === org && m.deletedAt === null).reduce((a, m) => a + m.bytes, 0);
+  }
+  async reserve(i: { orgId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number }) {
+    const used = this.used(i.orgId);
+    if (used + i.bytes > this.max) return { ok: false as const, free: Math.max(0, this.max - used), retainedBy: [{ postId: "p9", bytes: used }] };
+    const id = `m${++this.seq}`;
+    this.db.media.set(id, { id, organizationId: i.orgId, contentClientId: i.contentClientId, r2Key: i.r2Key, bytes: i.bytes, contentType: i.contentType, width: null, height: null, postId: null, postStatus: null, createdAt: NOW, confirmedAt: null, deletedAt: null });
+    return { ok: true as const, mediaId: id };
+  }
+  async release(_org: string, mediaId: string) {
+    const m = this.db.media.get(mediaId);
+    if (m && !m.deletedAt) {
+      m.deletedAt = NOW;
+      this.released.push(mediaId);
+    }
+  }
+  async getUsage(org: string) {
+    const used = this.used(org);
+    return { used, max: this.max, percent: (used / this.max) * 100 };
+  }
+}
+
+function setup(max?: number) {
+  const db = new FakeDb();
+  const storage = new MemoryStorage();
+  const quota = new FakeQuota(db, max);
+  const errors: string[] = [];
+  let n = 0;
+  const svc = new MediaService({ db, storage, quota, publicBaseUrl: "https://media.noxthy.co", now: () => NOW, newId: () => `id${++n}`, onError: (w: string) => errors.push(w) });
+  return { db, storage, quota, svc, errors };
+}
+const presignReq = (over: Record<string, unknown> = {}) => ({ orgId: "o1", clientId: "c1", contentType: "image/jpeg", bytes: 2 * MB, accountIds: ["ig1", "fb1"], ...over });
+
+test("presign: reserva, firma una URL de subida y devuelve libre y usado", async () => {
+  const { svc, storage, db } = setup();
+  const r = await svc.presign(presignReq());
+  assert.equal(r.status, 200);
+  const b = r.body as { mediaId: string; uploadUrl: string; headers: Record<string, string>; free: number; used: number };
+  assert.equal(b.used, 2 * MB);
+  assert.equal(b.free, 98 * MB);
+  assert.equal(b.headers["content-type"], "image/jpeg");
+  assert.ok(b.uploadUrl.startsWith("memory://upload/"));
+  const m = db.media.get(b.mediaId)!;
+  assert.ok(m.r2Key.startsWith("social/o1/c1/") && m.r2Key.endsWith(".jpg"), m.r2Key);
+  assert.equal(storage.objects.size, 0, "nada se sube aún");
+});
+
+test("presign: PNG con Instagram → 422 de formato sin reservar ni tocar el almacenamiento", async () => {
+  const { svc, db } = setup();
+  const r = await svc.presign(presignReq({ contentType: "image/png" }));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "format");
+  assert.equal(db.media.size, 0);
+});
+
+test("presign: PNG solo con Facebook sí; 9 MB JPEG con Instagram → 422 de peso", async () => {
+  const { svc } = setup();
+  assert.equal((await svc.presign(presignReq({ contentType: "image/png", accountIds: ["fb1"] }))).status, 200);
+  const r = await svc.presign(presignReq({ bytes: 9 * MB }));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "size");
+});
+
+test("presign: cliente o cuentas de otra organización o cliente → 404 sin pistas", async () => {
+  const { svc, db } = setup();
+  assert.equal((await svc.presign(presignReq({ orgId: "o2" }))).status, 404);
+  assert.equal((await svc.presign(presignReq({ accountIds: ["igX"] }))).status, 404);
+  assert.equal((await svc.presign(presignReq({ accountIds: ["ig1", "no-existe"] }))).status, 404);
+  assert.equal((await svc.presign(presignReq({ accountIds: [] }))).status, 422);
+  assert.equal(db.media.size, 0);
+});
+
+test("presign: sobre el tope → 409 con libre y retenedores, sin firmar nada", async () => {
+  const { svc } = setup(3 * MB);
+  assert.equal((await svc.presign(presignReq({ bytes: 2 * MB }))).status, 200);
+  const r = await svc.presign(presignReq({ bytes: 2 * MB }));
+  assert.equal(r.status, 409);
+  const b = r.body as { code: string; free: number; retainedBy: unknown[] };
+  assert.equal(b.code, "quota");
+  assert.equal(b.free, 1 * MB);
+  assert.equal(b.retainedBy.length, 1);
+});
+
+test("presign: si falla la firma del almacenamiento se libera la reserva", async () => {
+  const { svc, storage, db, quota } = setup();
+  storage.presignPut = async () => {
+    throw new Error("R2 caído");
+  };
+  const r = await svc.presign(presignReq());
+  assert.equal(r.status, 502);
+  assert.equal(quota.released.length, 1);
+  assert.equal([...db.media.values()].filter((m) => !m.deletedAt).length, 0);
+});
+
+async function uploaded(over: { data?: Buffer; contentType?: string; declared?: number } = {}) {
+  const ctx = setup();
+  const r = await ctx.svc.presign(presignReq({ bytes: over.declared ?? (over.data?.length ?? 2 * MB), contentType: over.contentType ?? "image/jpeg" }));
+  const mediaId = (r.body as { mediaId: string }).mediaId;
+  const key = ctx.db.media.get(mediaId)!.r2Key;
+  if (over.data) ctx.storage.put(key, over.data, over.contentType ?? "image/jpeg");
+  return { ...ctx, mediaId, key };
+}
+
+test("confirm: lee las dimensiones, guarda y responde", async () => {
+  const data = jpeg(1080, 1350, 5000);
+  const { svc, mediaId, db } = await uploaded({ data });
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1", "fb1"] });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { width: 1080, height: 1350, bytes: data.length });
+  assert.equal(db.media.get(mediaId)!.confirmedAt?.getTime(), NOW.getTime());
+});
+
+test("confirm es idempotente: la segunda llamada devuelve lo mismo sin volver a leer", async () => {
+  const { svc, mediaId, storage } = await uploaded({ data: jpeg(1080, 1080, 100) });
+  await svc.confirm({ orgId: "o1", mediaId });
+  storage.getRange = async () => {
+    throw new Error("no debería leer otra vez");
+  };
+  const again = await svc.confirm({ orgId: "o1", mediaId });
+  assert.equal(again.status, 200);
+  assert.equal((again.body as { width: number }).width, 1080);
+});
+
+test("confirm: sin archivo subido → 409 y la fila se conserva", async () => {
+  const { svc, mediaId, db } = await uploaded();
+  const r = await svc.confirm({ orgId: "o1", mediaId });
+  assert.equal(r.status, 409);
+  assert.equal(db.media.get(mediaId)!.deletedAt, null);
+});
+
+test("confirm: proporción fuera de rango para Instagram → 422, borra el archivo y libera", async () => {
+  const { svc, mediaId, storage, key, quota } = await uploaded({ data: jpeg(1080, 1920, 100) });
+  const r = await svc.confirm({ orgId: "o1", mediaId, accountIds: ["ig1"] });
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "ratio");
+  assert.equal(await storage.head(key), null);
+  assert.deepEqual(quota.released, [mediaId]);
+});
+
+test("confirm: la misma imagen 9:16 solo con Facebook se acepta", async () => {
+  const { svc, mediaId } = await uploaded({ data: jpeg(1080, 1920, 100) });
+  assert.equal((await svc.confirm({ orgId: "o1", mediaId, accountIds: ["fb1"] })).status, 200);
+});
+
+test("confirm: archivo que no es una imagen legible → 422 unreadable, borra y libera", async () => {
+  const { svc, mediaId, storage, key } = await uploaded({ data: Buffer.from("esto no es una imagen") });
+  const r = await svc.confirm({ orgId: "o1", mediaId });
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "unreadable");
+  assert.equal(await storage.head(key), null);
+});
+
+test("confirm: el contenido real no coincide con el tipo declarado → 422 de formato", async () => {
+  const { svc, mediaId, storage, key } = await uploaded({ data: png(1080, 1080), contentType: "image/jpeg" });
+  const r = await svc.confirm({ orgId: "o1", mediaId });
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "format");
+  assert.equal(await storage.head(key), null);
+});
+
+test("confirm: pesa más de lo declarado → rechaza, borra y libera; pesa menos → corrige los bytes", async () => {
+  const big = jpeg(1080, 1080, 5000);
+  const a = await uploaded({ data: big, declared: 1000 });
+  const r = await a.svc.confirm({ orgId: "o1", mediaId: a.mediaId });
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "size");
+  assert.equal(await a.storage.head(a.key), null);
+  const small = jpeg(1080, 1080, 10);
+  const b = await uploaded({ data: small, declared: 4000 });
+  const ok = await b.svc.confirm({ orgId: "o1", mediaId: b.mediaId });
+  assert.equal(ok.status, 200);
+  assert.equal(b.db.media.get(b.mediaId)!.bytes, small.length);
+});
+
+test("confirm: medio de otra organización → 404; cuentas ajenas → 404", async () => {
+  const { svc, mediaId } = await uploaded({ data: jpeg(1080, 1080, 10) });
+  assert.equal((await svc.confirm({ orgId: "o2", mediaId })).status, 404);
+  assert.equal((await svc.confirm({ orgId: "o1", mediaId, accountIds: ["igX"] })).status, 404);
+});
+
+test("discard: borra el archivo, libera el espacio y elimina el borrador asociado", async () => {
+  const { svc, mediaId, storage, key, quota, db } = await uploaded({ data: jpeg(1080, 1080, 10) });
+  Object.assign(db.media.get(mediaId)!, { postId: "p1", postStatus: "DRAFT" });
+  const r = await svc.discard({ orgId: "o1", mediaId });
+  assert.deepEqual(r, { status: 200, body: { ok: true } });
+  assert.equal(await storage.head(key), null);
+  assert.deepEqual(quota.released, [mediaId]);
+  assert.deepEqual(db.deletedPosts, ["p1"]);
+});
+
+test("discard: un post ya en curso o publicado no se descarta (409); otra organización → 404", async () => {
+  const { svc, mediaId, db, storage, key } = await uploaded({ data: jpeg(1080, 1080, 10) });
+  Object.assign(db.media.get(mediaId)!, { postId: "p1", postStatus: "PARTIAL" });
+  assert.equal((await svc.discard({ orgId: "o1", mediaId })).status, 409);
+  assert.ok(await storage.head(key));
+  assert.equal((await svc.discard({ orgId: "o2", mediaId })).status, 404);
+});
+
+test("discard: si el almacenamiento falla, la fila no se libera y responde 502", async () => {
+  const { svc, mediaId, storage, quota } = await uploaded({ data: jpeg(1080, 1080, 10) });
+  storage.failDelete = true;
+  const r = await svc.discard({ orgId: "o1", mediaId });
+  assert.equal(r.status, 502);
+  assert.deepEqual(quota.released, []);
+});
+
+test("limpieza perezosa: borra subidas de más de 24 h sin publicar y baja el uso; respeta las recientes y las que tienen un post en curso", async () => {
+  const { svc, db, storage, quota } = setup();
+  const mk = (id: string, ageH: number, postId: string | null, postStatus: string | null) => {
+    const key = `social/o1/c1/${id}.jpg`;
+    db.media.set(id, { id, organizationId: "o1", contentClientId: "c1", r2Key: key, bytes: MB, contentType: "image/jpeg", width: null, height: null, postId, postStatus, createdAt: new Date(NOW.getTime() - ageH * H), confirmedAt: null, deletedAt: null });
+    storage.put(key, Buffer.alloc(10), "image/jpeg");
+  };
+  mk("old", 25, null, null);
+  mk("oldDraft", 30, "p1", "DRAFT");
+  mk("fresh", 2, null, null);
+  mk("busy", 50, "p2", "PARTIAL");
+  assert.equal(await svc.cleanupAbandoned("o1"), 2);
+  assert.deepEqual(quota.released.sort(), ["old", "oldDraft"]);
+  assert.equal(await storage.head("social/o1/c1/old.jpg"), null);
+  assert.ok(await storage.head("social/o1/c1/fresh.jpg"));
+  assert.ok(await storage.head("social/o1/c1/busy.jpg"));
+});
+
+test("limpieza: si borrar un archivo falla, ese no se libera y los demás sí", async () => {
+  const { svc, db, storage, quota, errors } = setup();
+  for (const id of ["a", "b"]) {
+    db.media.set(id, { id, organizationId: "o1", contentClientId: "c1", r2Key: `social/o1/c1/${id}.jpg`, bytes: MB, contentType: "image/jpeg", width: null, height: null, postId: null, postStatus: null, createdAt: new Date(NOW.getTime() - 48 * H), confirmedAt: null, deletedAt: null });
+    storage.put(`social/o1/c1/${id}.jpg`, Buffer.alloc(1), "image/jpeg");
+  }
+  const original = storage.delete.bind(storage);
+  storage.delete = async (k: string) => {
+    if (k.endsWith("a.jpg")) throw new Error("fallo");
+    return original(k);
+  };
+  assert.equal(await svc.cleanupAbandoned("o1"), 1);
+  assert.deepEqual(quota.released, ["b"]);
+  assert.ok(errors.includes("cleanup"));
+});
+
+test("usage: ejecuta la limpieza perezosa y devuelve uso, tope, porcentaje y retenido", async () => {
+  const { svc, db, storage } = setup();
+  db.media.set("old", { id: "old", organizationId: "o1", contentClientId: "c1", r2Key: "social/o1/c1/old.jpg", bytes: 10 * MB, contentType: "image/jpeg", width: null, height: null, postId: null, postStatus: null, createdAt: new Date(NOW.getTime() - 26 * H), confirmedAt: null, deletedAt: null });
+  storage.put("social/o1/c1/old.jpg", Buffer.alloc(1), "image/jpeg");
+  db.media.set("kept", { id: "kept", organizationId: "o1", contentClientId: "c1", r2Key: "social/o1/c1/kept.jpg", bytes: 4 * MB, contentType: "image/jpeg", width: null, height: null, postId: "p1", postStatus: "PARTIAL", createdAt: NOW, confirmedAt: NOW, deletedAt: null });
+  const r = await svc.usage("o1");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { used: 4 * MB, max: 100 * MB, percent: 4, retained: 4 * MB });
+  assert.equal(await storage.head("social/o1/c1/old.jpg"), null);
+});
+
+test("presign: si el tope está lleno de subidas abandonadas, la limpieza previa libera espacio y la subida cabe", async () => {
+  const { svc, db, storage } = setup(3 * MB);
+  db.media.set("old", { id: "old", organizationId: "o1", contentClientId: "c1", r2Key: "social/o1/c1/old.jpg", bytes: 3 * MB, contentType: "image/jpeg", width: null, height: null, postId: null, postStatus: null, createdAt: new Date(NOW.getTime() - 25 * H), confirmedAt: null, deletedAt: null });
+  storage.put("social/o1/c1/old.jpg", Buffer.alloc(1), "image/jpeg");
+  const r = await svc.presign(presignReq({ bytes: 2 * MB }));
+  assert.equal(r.status, 200);
+  assert.equal(await storage.head("social/o1/c1/old.jpg"), null);
+});
