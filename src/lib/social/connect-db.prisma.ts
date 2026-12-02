@@ -5,13 +5,16 @@ export const prismaConnectDb: ConnectDb = {
   async findClient(orgId, clientId) {
     return prisma.contentClient.findFirst({ where: { id: clientId, organizationId: orgId }, select: { id: true } });
   },
-  async upsertAccount(a) {
+  async upsertAccount(a): Promise<"created" | "updated" | "other_client"> {
     // Reconectar renueva credenciales y estado; no mueve la cuenta de cliente.
+    const key = { organizationId_network_externalId: { organizationId: a.orgId, network: a.network, externalId: a.externalId } };
+    const before = await prisma.socialAccount.findUnique({ where: key, select: { contentClientId: true } });
     await prisma.socialAccount.upsert({
-      where: { organizationId_network_externalId: { organizationId: a.orgId, network: a.network, externalId: a.externalId } },
+      where: key,
       create: { organizationId: a.orgId, contentClientId: a.clientId, network: a.network, externalId: a.externalId, name: a.name, metaUserId: a.metaUserId, accessTokenEnc: a.accessTokenEnc, scopes: a.scopes, status: "CONNECTED" },
       update: { name: a.name, metaUserId: a.metaUserId, accessTokenEnc: a.accessTokenEnc, scopes: a.scopes, status: "CONNECTED" },
     });
+    return !before ? "created" : before.contentClientId === a.clientId ? "updated" : "other_client";
   },
   async listAccounts(orgId, clientId) {
     const rows = await prisma.socialAccount.findMany({

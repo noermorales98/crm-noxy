@@ -13,12 +13,14 @@ type Saved = { orgId: string; clientId: string; network: string; externalId: str
 
 function setup(over: { graph?: (url: string) => Promise<unknown>; clients?: string[] } = {}) {
   const saved: Saved[] = [];
+  const clients = over.clients ?? ["c1", "c2"];
   const urls: string[] = [];
   const graph = async (url: string) => {
     urls.push(url);
     if (over.graph) return over.graph(url);
     if (url.includes("/oauth/access_token") && url.includes("code=")) return { access_token: "SHORT" };
     if (url.includes("fb_exchange_token")) return { access_token: "LONG" };
+    if (url.includes("/me/permissions")) return { data: ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"].map((permission) => ({ permission, status: "granted" })) };
     if (url.includes("/me/accounts")) {
       return { data: [
         { id: "pg1", name: "Café Uno", access_token: "PAGE1", instagram_business_account: { id: "ig1", username: "cafeuno" } },
@@ -29,14 +31,20 @@ function setup(over: { graph?: (url: string) => Promise<unknown>; clients?: stri
     throw new Error(`url inesperada ${url}`);
   };
   const db = {
-    async findClient(orgId: string, clientId: string) { return (over.clients ?? ["c1"]).includes(clientId) && orgId === "o1" ? { id: clientId } : null; },
-    async upsertAccount(a: Saved) { const i = saved.findIndex((s) => s.network === a.network && s.externalId === a.externalId); if (i >= 0) saved[i] = a; else saved.push(a); },
+    async findClient(orgId: string, clientId: string) { return clients.includes(clientId) && orgId === "o1" ? { id: clientId } : null; },
+    async upsertAccount(a: Saved) {
+      const i = saved.findIndex((s) => s.network === a.network && s.externalId === a.externalId);
+      if (i < 0) { saved.push(a); return "created" as const; }
+      const other = saved[i].clientId !== a.clientId;
+      saved[i] = { ...a, clientId: saved[i].clientId };
+      return other ? ("other_client" as const) : ("updated" as const);
+    },
     async listAccounts(orgId: string, clientId: string) {
       return saved.filter((s) => s.orgId === orgId && s.clientId === clientId).map((s, i) => ({ id: `a${i}`, network: s.network, name: s.name, status: "CONNECTED", contentClientId: s.clientId, accessTokenEnc: s.accessTokenEnc }));
     },
   };
   const svc = new ConnectService({ db, graph, appId: "APP", appSecret: "SECRET", redirectUri: "https://www.noxthy.co/api/social/callback/meta", now: () => NOW, newNonce: () => "nonce-1" });
-  return { svc, saved, urls };
+  return { svc, saved, urls, clients };
 }
 
 async function started(svc: InstanceType<typeof ConnectService>) {
@@ -114,13 +122,56 @@ test("callback: sin cookie de nonce (segundo intento con el mismo estado) se rec
   assert.equal(saved.length, 0);
 });
 
-test("callback: el cliente ya no existe en la organización → rechazado sin crear nada", async () => {
-  const { svc, saved } = setup({ clients: [] });
-  const s = setup();
-  const { state, nonce } = await started(s.svc);
+test("callback: el cliente ya no existe en la organización → state y nada creado", async () => {
+  const { svc, saved, clients } = setup();
+  const { state, nonce } = await started(svc);
+  clients.splice(0, clients.length);
   const r = await svc.finish({ code: "CODE", state, cookieNonce: nonce, session });
-  assert.match(r.redirect, /error=/);
+  assert.match(r.redirect, /error=state/);
   assert.equal(saved.length, 0);
+});
+
+test("callback: si el usuario desmarca un permiso de publicación en Meta, no se crea nada y se pide reconectar", async () => {
+  const { svc, saved } = setup({ graph: async (url: string) => {
+    if (url.includes("code=")) return { access_token: "S" };
+    if (url.includes("fb_exchange_token")) return { access_token: "L" };
+    if (url.includes("/me/permissions")) return { data: [{ permission: "pages_show_list", status: "granted" }, { permission: "pages_manage_posts", status: "declined" }] };
+    if (url.includes("/me?")) return { id: "u" };
+    throw new Error("no debería llegar");
+  } });
+  const { state, nonce } = await started(svc);
+  const r = await svc.finish({ code: "CODE", state, cookieNonce: nonce, session });
+  assert.match(r.redirect, /error=permissions/);
+  assert.equal(saved.length, 0);
+});
+
+test("callback: pagina /me/accounts y avisa si quedan páginas sin leer", async () => {
+  let n = 0;
+  const { svc, saved } = setup({ graph: async (url: string) => {
+    if (url.includes("code=")) return { access_token: "S" };
+    if (url.includes("fb_exchange_token")) return { access_token: "L" };
+    if (url.includes("/me/permissions")) return { data: ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"].map((permission) => ({ permission, status: "granted" })) };
+    if (url.includes("/me?")) return { id: "u" };
+    n++;
+    return { data: [{ id: `pg${n}`, name: `P${n}`, access_token: `T${n}` }], paging: { next: "https://graph.facebook.com/v21.0/me/accounts?after=x" } };
+  } });
+  const { state, nonce } = await started(svc);
+  const r = await svc.finish({ code: "CODE", state, cookieNonce: nonce, session });
+  assert.equal(saved.length, 5, "5 páginas leídas");
+  assert.match(r.redirect, /truncated=1/);
+});
+
+test("callback: una cuenta que ya estaba bajo otro cliente no se mueve y se avisa", async () => {
+  const { svc, saved } = setup();
+  const a = await started(svc);
+  await svc.finish({ code: "CODE", state: a.state, cookieNonce: a.nonce, session });
+  const b = await svc.start({ orgId: "o1", userId: "u1", clientId: "c2" });
+  const body = b.body as { url: string; nonce: string };
+  const url = new URL(body.url);
+  const r = await svc.finish({ code: "CODE", state: url.searchParams.get("state") as string, cookieNonce: body.nonce, session });
+  assert.match(r.redirect, /elsewhere=3/);
+  assert.match(r.redirect, /connected=0/);
+  assert.ok(saved.every((s) => s.clientId === "c1"));
 });
 
 test("callback: si Meta falla, no se crea nada y el error no filtra detalles", async () => {

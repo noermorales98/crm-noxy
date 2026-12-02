@@ -8,7 +8,8 @@ export type NewAccount = { orgId: string; clientId: string; network: "FACEBOOK" 
 
 export interface ConnectDb {
   findClient(orgId: string, clientId: string): Promise<{ id: string } | null>;
-  upsertAccount(a: NewAccount): Promise<void>;
+  /** "other_client": la cuenta ya existía bajo otro cliente; se renuevan sus credenciales pero no se mueve. */
+  upsertAccount(a: NewAccount): Promise<"created" | "updated" | "other_client">;
   listAccounts(orgId: string, clientId: string): Promise<(ConnectedAccountRow & Record<string, unknown>)[]>;
 }
 
@@ -25,6 +26,7 @@ export interface ConnectDeps {
   onError?: (where: string, e: unknown) => void;
 }
 
+const MAX_PAGES = 5;
 export const META_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"];
 
 type PageRow = { id?: unknown; name?: unknown; access_token?: unknown; instagram_business_account?: { id?: unknown; username?: unknown } | null };
@@ -68,8 +70,17 @@ export class ConnectService {
       const userToken = str(long.access_token) ? long.access_token : short.access_token;
       const me = (await this.d.graph(`${b}/me?${new URLSearchParams({ fields: "id", access_token: userToken })}`)) as { id?: unknown };
       if (!str(me.id)) throw new Error("sin id de usuario");
-      const pages = (await this.d.graph(`${b}/me/accounts?${new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", limit: "50", access_token: userToken })}`)) as { data?: PageRow[] };
-      const rows = Array.isArray(pages.data) ? pages.data : [];
+      const perms = (await this.d.graph(`${b}/me/permissions?${new URLSearchParams({ access_token: userToken })}`)) as { data?: { permission?: unknown; status?: unknown }[] };
+      const granted = (Array.isArray(perms.data) ? perms.data : []).filter((p) => p.status === "granted" && str(p.permission)).map((p) => p.permission as string);
+      if (META_SCOPES.some((s) => !granted.includes(s))) return { redirect: back({ error: "permissions" }) };
+      const rows: PageRow[] = [];
+      let url: string | null = `${b}/me/accounts?${new URLSearchParams({ fields: "id,name,access_token,instagram_business_account{id,username}", limit: "50", access_token: userToken })}`;
+      for (let n = 0; url && n < MAX_PAGES; n++) {
+        const page = (await this.d.graph(url)) as { data?: PageRow[]; paging?: { next?: unknown } };
+        if (Array.isArray(page.data)) rows.push(...page.data);
+        url = str(page.paging?.next) && page.paging.next.startsWith("https://graph.facebook.com/") ? page.paging.next : null;
+      }
+      const truncated = url !== null;
 
       const accounts: NewAccount[] = [];
       let noInstagram = 0;
@@ -77,16 +88,19 @@ export class ConnectService {
         if (!str(pg.id) || !str(pg.access_token)) continue;
         const enc = sealToken(pg.access_token);
         const name = str(pg.name) ? pg.name : pg.id;
-        const base = { orgId: payload.orgId, clientId: payload.clientId, metaUserId: me.id, accessTokenEnc: enc, scopes: META_SCOPES.join(",") };
+        const base = { orgId: payload.orgId, clientId: payload.clientId, metaUserId: me.id, accessTokenEnc: enc, scopes: granted.join(",") };
         accounts.push({ ...base, network: "FACEBOOK", externalId: pg.id, name });
         const ig = pg.instagram_business_account;
         if (ig && str(ig.id)) accounts.push({ ...base, network: "INSTAGRAM", externalId: ig.id, name: str(ig.username) ? `@${ig.username}` : name });
         else noInstagram++;
       }
       if (accounts.length === 0) return { redirect: back({ error: "no_pages" }) };
-      for (const a of accounts) await this.d.db.upsertAccount(a);
-      const q: Record<string, string> = { connected: String(accounts.length) };
+      let elsewhere = 0;
+      for (const a of accounts) if ((await this.d.db.upsertAccount(a)) === "other_client") elsewhere++;
+      const q: Record<string, string> = { connected: String(accounts.length - elsewhere) };
       if (noInstagram > 0) q.noig = String(noInstagram);
+      if (elsewhere > 0) q.elsewhere = String(elsewhere);
+      if (truncated) q.truncated = "1";
       return { redirect: back(q) };
     } catch (e) {
       (this.d.onError ?? ((w, err) => console.error(`[social/connect] ${w}:`, err instanceof Error ? err.name : "error")))("callback", e);
