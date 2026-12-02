@@ -1,0 +1,58 @@
+version: 1
+project:
+  root: .
+  stacks: [nextjs, react, typescript, prisma, mysql]
+  package_managers: [npm]
+  monorepo: false
+  signals: [next 16 app router, prisma 6 mysql, nextauth v5, vercel, node --test]
+sdd:
+  artifact_store: 02-DOCS/wiki/sdd
+  execution_mode: interactive
+  registry_path: .rsc/skill-registry.json
+  review_budget:
+    line_budget: 400
+    file_budget: 12
+  delivery_strategy:
+    default: ask-on-risk
+testing:
+  strict_tdd: true
+  runners: [node:test]
+  commands:
+    # single file: node --test src/lib/<file>.test.ts
+    apply: ["node --test 'src/**/*.test.ts'"]
+    verify:
+      - "npm test"                 # baseline 2026-12-02: 703 tests, 0 failures
+      - "npx tsc --noEmit"         # baseline 2026-12-02: 52 errors; no new errors in touched files
+      - "npx eslint app src auth.ts auth.config.ts middleware.ts"  # baseline 572 (2026-11-06), not re-measured
+      - "npm run build"
+phase_rules:
+  proposal: optional-on-ambiguity
+  specify: requires intent or proposal
+  plan: requires spec
+  tasks: requires plan and spec
+  analyze: requires spec plan tasks
+  implement: requires analyze pass, strict_tdd when testing.strict_tdd is true
+  verify: requires spec tasks evidence
+  archive: requires verify record and review/ship outcome
+models:
+  enabled: false
+  provider: anthropic
+  tiers:
+    heavy: claude-opus-5-5
+    balanced: claude-sonnet-5-5
+    light: claude-haiku-5-5
+  phases:
+    constitution: heavy
+    specify: balanced
+    clarify: balanced
+    plan: heavy
+    tasks: balanced
+    analyze: heavy
+    implement: balanced
+    verify: balanced
+    review: heavy
+    ship: light
+    debug: heavy
+    worktrees: light
+    sdd-init: light
+  overrides: {}

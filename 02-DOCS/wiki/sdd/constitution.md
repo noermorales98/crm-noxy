@@ -5,12 +5,12 @@ description: Principios no negociables que obedece cada fase de rsc-sdd en Noxy 
 tags: [sdd, constitution]
 timestamp: 2026-11-06T02:30:00Z
 topic: sdd
-version: v1.0.0
+version: v1.0.1
 ---
 
 # crm-noxy — Constitution
 
-> Versión: v1.0.0 · Ratificada: 2026-11-06 · Última enmienda: 2026-11-06
+> Versión: v1.0.1 · Ratificada: 2026-11-06 · Última enmienda: 2026-12-02
 > Las reglas que obedece cada fase de rsc-sdd. La mecánica de cada herramienta vive en su
 > config (`tsconfig.json`, `eslint.config.mjs`, `prisma/schema.prisma`); aquí solo va la regla.
 
@@ -29,13 +29,12 @@ Software · alcance `complex` · los cambios van directo a `main`.
 ## 2. Quality bar
 
 5. Tests con `node --test` (`npm test`). Un cambio no puede añadir ningún test en rojo. Línea base
-   del 2026-11-06: 75 tests, **4 fallos conocidos** en `src/lib/noxy-brand-contract.test.ts`
-   (favicon, forms públicos sin animación ×2, token del botón primario). Son deuda registrada,
-   no permiso para fallar más.
+   del 2026-12-02: 703 tests, **0 fallos**. (El 2026-11-06 había 4 fallos conocidos en
+   `src/lib/noxy-brand-contract.test.ts`; ya no existen.) Cualquier fallo nuevo bloquea el cambio.
 6. Toda lógica nueva en `src/lib/` lleva su `*.test.ts` al lado. Un bug corregido lleva un test
    que fallaba antes del arreglo.
 7. Tipos `strict` (`tsconfig.json`). `npx tsc --noEmit` no puede subir de la línea base
-   (**66 errores** el 2026-11-06) y ningún archivo tocado puede ganar errores nuevos.
+   (**52 errores** el 2026-12-02; eran 66 el 2026-11-06) y ningún archivo tocado puede ganar errores nuevos.
 8. Lint: `npx eslint app src auth.ts auth.config.ts middleware.ts` no puede subir de la línea
    base (**572 errores** el 2026-11-06). Los archivos tocados no ganan errores nuevos.
 9. `npm run build` termina sin errores antes de dar por cerrado cualquier cambio.
@@ -88,9 +87,9 @@ Software · alcance `complex` · los cambios van directo a `main`.
 
 ## Definition of Done (la barra que ejecuta `verify`)
 
-- [ ] `npm test`: ningún fallo además de los 4 conocidos (P5).
+- [ ] `npm test`: 0 fallos (P5).
 - [ ] Hay tests nuevos para la lógica nueva o el bug corregido (P6).
-- [ ] `npx tsc --noEmit` ≤ 66 errores y ninguno nuevo en archivos tocados (P7).
+- [ ] `npx tsc --noEmit` ≤ 52 errores y ninguno nuevo en archivos tocados (P7).
 - [ ] eslint ≤ 572 errores y ninguno nuevo en archivos tocados (P8).
 - [ ] `npm run build` pasa (P9).
 - [ ] Las rutas privadas tocadas exigen sesión; las públicas solo exponen lo necesario (P11, P18).
@@ -105,3 +104,4 @@ Software · alcance `complex` · los cambios van directo a `main`.
 | 2026-11-06 | draft | Borrador generado por `rsc onboard`. | El suelo SDD necesita una constitution; ratificarla es de la fase `constitution`. |
 | 2026-11-06 | v1.0.0-rc | Principios 1–24 y DoD redactados a partir del repo y de 3 decisiones del dueño (gitmoji, sin fallos nuevos, revisión humana en auth y rutas públicas). | Completar el borrador; pendiente de ratificación explícita. |
 | 2026-11-06 | v1.0.0 | Ratificada por el dueño sin cambios sobre v1.0.0-rc. | Ratificación explícita ("Ratifico"). |
+| 2026-12-02 | v1.0.1 | Líneas base actualizadas a lo medido: P5 de «4 fallos conocidos» a 0 fallos (703 tests); P7 de 66 a 52 errores de tipos; Definition of Done ajustada. La línea base de eslint (572) no se midió y se mantiene. | El análisis del Social Hub encontró que las líneas base escritas el 2026-11-06 ya no coincidían con el repo y dejaban pasar regresiones. Aprobado por la dueña. |

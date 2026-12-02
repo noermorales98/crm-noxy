@@ -118,7 +118,7 @@ Modelos Prisma nuevos (nombres de tabla = nombre del modelo, patrón del repo; t
 - **`SocialPost`**: `id`, `organizationId`, `contentClientId`, `captionBase` (utf8mb4), `status` (`DRAFT|PUBLISHING|PUBLISHED|PARTIAL|FAILED`), `createdById`, `createdAt`, `publishedAt`. (`contentItemId`, `scheduledAt`: columnas nulas ya presentes para la fase 2 — sin uso en fase 1.)
 - **`SocialPostTarget`**: `id`, `postId`, `accountId`, `captionOverride`, `mediaType` (`IMAGE`), `status` (`PENDING|CLAIMED|PUBLISHED|FAILED`), `containerId`, `externalPostId`, `permalink`, `error`, `outcomeUnknown`, `attempts`, `claimToken`, `claimedAt`, `nextCheckAt`, `lastAttemptAt`, `publishedAt`.
 - **`SocialMedia`**: `id`, `organizationId`, `postId?` (nulo hasta asociarse), `r2Key`, `url`, `kind`, `contentType`, `order`, `width`, `height`, `bytes`, `createdAt`, `confirmedAt?`, `deletedAt?`. Los bytes cuentan desde el presign (reserva) hasta `deletedAt`.
-- **`StorageAlert`**: `id`, `organizationId`, `threshold`, `createdAt`, `clearedAt?`. Único `(organizationId, threshold)` mientras no esté limpiado.
+- **`StorageAlert`**: `id`, `organizationId`, `threshold`, `createdAt`. Único `(organizationId, threshold)`; al bajar 5 puntos bajo el umbral la fila se **borra** (MySQL no tiene índice único parcial, así que no se usa `clearedAt`).
 - **`SocialAuditLog`**: `id`, `organizationId`, `targetId?`, `event`, `detail` JSON (sin tokens), `createdAt`.
 - **`DataDeletionRequest`**: `id`, `code` (aleatorio de 24 caracteres), `metaUserId`, `status` (`PENDING|COMPLETED`), `createdAt`, `completedAt?`.
 - **Enum `NotificationType`**: se añaden `STORAGE_ALERT` y `SOCIAL_ACCOUNT_RECONNECT` (`ALTER TABLE … MODIFY` del enum; el código tolera que aún no exista).
