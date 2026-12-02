@@ -157,3 +157,10 @@ Why        — Orden explícita del dueño; el cambio vive en tokens, así todas
 - 2026-12-02 — Social Hub fase 1, tras el análisis: las rutas públicas de Meta pasan a `app/api/public/social/meta/*` (P11/P18); al borrar un cliente de contenido se purgan sus archivos del almacenamiento (pantalla y MCP); `SocialAuditLog` se usa (desconexión, eliminación/desautorización de Meta, purga de cliente, envío incierto); líneas base medidas: 703 pruebas / 0 fallos, 52 errores de tipos.
 - 2026-12-02 — Constitución v1.0.1 (PATCH): líneas base P5 (0 fallos, 703 tests) y P7 (52 errores). Aceptadas por la dueña también las columnas y firmas adelantadas para la fase 2 del Social Hub.
 - 2026-12-02 — T001 Social Hub: `StorageAlert` se borra al reiniciar (sin `clearedAt`), `network`/`status` como texto, `SocialMedia.contentClientId` añadido y `postId` con SetNull. Esquema y SQL escritos sin aplicar.
+
+## 2026-12-02 — Clave del estado OAuth y del cifrado de tokens  (feature: social-hub-fase-1, task: T006)
+Context   — el plan decía firmar el estado OAuth con `AUTH_SECRET`; el cifrado de tokens usa `TOKEN_ENC_KEY`.
+Options    — (a) `AUTH_SECRET` para el estado; (b) `TOKEN_ENC_KEY` para ambos; (c) una tercera variable.
+Decision   — (b), y se rechaza que `TOKEN_ENC_KEY` sea igual a `AUTH_SECRET`.
+Why        — una sola variable nueva y cero costo; rotar la sesión no invalida tokens ni conexiones en curso; la prueba de refutación mostró que el respaldo silencioso a `AUTH_SECRET` rompía el aislamiento de claves. Sin AAD en AES-GCM por ahora (riesgo requiere escritura en BD; fase 2 si se quiere).
+
