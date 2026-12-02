@@ -153,6 +153,11 @@ model Organization {
   quoteEvents           QuoteEvent[]
   quoteSettings         QuoteSettings?
   contentClients        ContentClient[]
+  socialAccounts        SocialAccount[]
+  socialPosts           SocialPost[]
+  socialMedia           SocialMedia[]
+  storageAlerts         StorageAlert[]
+  socialAuditLogs       SocialAuditLog[]
   mcpIntegrations       McpIntegration[]
   notionConfig          NotionConfig?
   granolaConfig         GranolaConfig?
@@ -1165,6 +1170,8 @@ enum NotificationType {
   NEW_FORM_LEAD
   APPOINTMENT_REMINDER
   DIGEST_ERROR
+  STORAGE_ALERT
+  SOCIAL_ACCOUNT_RECONNECT
 }
 
 model Notification {
@@ -1587,6 +1594,9 @@ model ContentClient {
   phones ContentPhone[]
   items  ContentItem[]
   videos Video[]
+  socialAccounts SocialAccount[]
+  socialPosts    SocialPost[]
+  socialMedia    SocialMedia[]
 
   @@index([organizationId])
 }
@@ -1876,4 +1886,143 @@ model AgentActivity {
 
   @@index([organizationId, createdAt])
   @@index([agentKeyId])
+}
+
+// ─── Social Hub (fase 1) ─────────────────────────────────────────────────────
+// Redes por cliente de contenido. Los tokens van cifrados (TOKEN_ENC_KEY) y nunca salen al navegador.
+// network/status son texto (no enum de MySQL) para sumar redes en fases futuras sin migrar el tipo.
+
+model SocialAccount {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contentClientId String
+  contentClient  ContentClient @relation(fields: [contentClientId], references: [id], onDelete: Cascade)
+  network        String        @db.VarChar(32) // INSTAGRAM | FACEBOOK (más en fases 4-5)
+  externalId     String        @db.VarChar(191) // id de la página o de la cuenta de Instagram
+  name           String        @db.VarChar(191)
+  metaUserId     String?       @db.VarChar(191) // persona de Meta que conectó (avisos de eliminación)
+  accessTokenEnc String?       @db.Text // cifrado AES-256-GCM
+  scopes         String?       @db.Text
+  status         String        @default("CONNECTED") @db.VarChar(32) // CONNECTED | RECONNECT_NEEDED | DISCONNECTED
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  targets SocialPostTarget[]
+
+  @@unique([organizationId, network, externalId])
+  @@index([contentClientId])
+  @@index([metaUserId])
+}
+
+model SocialPost {
+  id              String        @id @default(cuid())
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contentClientId String
+  contentClient   ContentClient @relation(fields: [contentClientId], references: [id], onDelete: Cascade)
+  contentItemId   String? // fase 2: vínculo con la pieza del calendario
+  captionBase     String        @db.Text
+  status          String        @default("DRAFT") @db.VarChar(32) // DRAFT | PUBLISHING | PUBLISHED | PARTIAL | FAILED
+  scheduledAt     DateTime? // fase 2
+  publishedAt     DateTime?
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  targets SocialPostTarget[]
+  media   SocialMedia[]
+
+  @@index([organizationId, createdAt])
+  @@index([contentClientId])
+}
+
+model SocialPostTarget {
+  id             String        @id @default(cuid())
+  organizationId String
+  postId         String
+  post           SocialPost    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  captionOverride String?      @db.Text
+  mediaType      String        @default("IMAGE") @db.VarChar(32)
+  status         String        @default("PENDING") @db.VarChar(32) // PENDING | CLAIMED | PUBLISHED | FAILED
+  containerId    String?       @db.VarChar(191)
+  externalPostId String?       @db.VarChar(191)
+  permalink      String?       @db.Text
+  error          String?       @db.Text // mensaje legible, nunca tokens
+  outcomeUnknown Boolean       @default(false) // la red pudo publicar aunque no respondió
+  attempts       Int           @default(0)
+  claimToken     String?       @db.VarChar(191)
+  claimedAt      DateTime?
+  nextCheckAt    DateTime? // fase 2
+  lastAttemptAt  DateTime?
+  publishedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([postId, accountId])
+  @@index([organizationId])
+  @@index([accountId])
+  @@index([status, nextCheckAt])
+}
+
+model SocialMedia {
+  id              String        @id @default(cuid())
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contentClientId String
+  contentClient   ContentClient @relation(fields: [contentClientId], references: [id], onDelete: Cascade)
+  postId          String?
+  post            SocialPost?   @relation(fields: [postId], references: [id], onDelete: SetNull)
+  r2Key           String        @unique @db.VarChar(255)
+  url             String        @db.Text
+  kind            String        @default("IMAGE") @db.VarChar(32)
+  contentType     String        @db.VarChar(64)
+  sortOrder       Int           @default(0)
+  width           Int?
+  height          Int?
+  bytes           Int // reserva desde el presign; cuenta hasta deletedAt
+  createdAt       DateTime      @default(now())
+  confirmedAt     DateTime?
+  deletedAt       DateTime?
+
+  @@index([organizationId, deletedAt])
+  @@index([postId])
+  @@index([contentClientId])
+}
+
+// Un aviso por umbral (70/85/95). Al bajar 5 puntos bajo el umbral la fila se borra y puede volver a avisar.
+model StorageAlert {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  threshold      Int
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, threshold])
+}
+
+model SocialAuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  targetId       String?
+  event          String       @db.VarChar(64) // ACCOUNT_DISCONNECTED | META_DATA_DELETION | META_DEAUTHORIZE | CLIENT_PURGED | OUTCOME_UNKNOWN
+  detail         Json? // sin tokens ni texto de publicaciones
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+}
+
+// Solicitud de eliminación de datos enviada por Meta; el código se consulta en /eliminacion-de-datos?code=
+model DataDeletionRequest {
+  id          String    @id @default(cuid())
+  code        String    @unique @db.VarChar(64)
+  metaUserId  String    @db.VarChar(191)
+  status      String    @default("PENDING") @db.VarChar(32) // PENDING | COMPLETED
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@index([metaUserId])
 }
