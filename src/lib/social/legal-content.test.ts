@@ -16,12 +16,13 @@ test("las tres páginas tienen título, fecha visible y aviso de revisión legal
 
 test("la privacidad cubre Uso Limitado de Google, ARCO/LFPDPPP, revocación por red, menores y borrado automático", () => {
   const t = flat("privacidad");
-  assert.match(t, /Limited Use/i);
-  assert.match(t, /ARCO/);
+  assert.match(t, /Google API Services User Data Policy, Limited Use/);
+  assert.match(t, /no se usa para publicidad/i);
+  assert.match(t, /derechos de Acceso, Rectificación, Cancelación y Oposición \(ARCO\)/);
   assert.match(t, /LFPDPPP|Ley Federal de Protección de Datos Personales/);
-  for (const red of ["Meta", "TikTok", "LinkedIn", "Google"]) assert.match(t, new RegExp(`Revocar.*${red}|${red}[^\\n]*(revoc|permisos|conexiones)`, "is"), red);
+  for (const [red, paso] of [["Meta", "Quitar"], ["TikTok", "Apps y servicios"], ["LinkedIn", "Servicios que usan tus datos"], ["Google", "myaccount.google.com/permissions"]]) assert.match(t, new RegExp(`${red}: [^\\n]*${paso}|${red}[^\\n]*${paso}`), red);
   assert.match(t, /18 años/);
-  assert.match(t, /borr(a|an|ado) autom/i);
+  assert.match(t, /se borran automáticamente: a las 24 horas[\s\S]*7 días/i);
   assert.match(t, /no vendemos/i);
 });
 
@@ -37,11 +38,25 @@ test("los tres textos incluyen correo y WhatsApp de contacto", () => {
 
 test("la eliminación indica pasos y el plazo máximo de 30 días", () => {
   const t = flat("eliminacion");
-  assert.match(t, /30 días/);
+  assert.match(t, /máximo de 30 días/);
+  assert.match(t, /\/eliminacion-de-datos\?code=/);
   assert.match(t, /código/i);
 });
 
 test("términos: responsable Noxy Digital Studio en Cancún", () => {
   assert.match(flat("terminos"), /Noxy Digital Studio/);
   assert.match(flat("terminos"), /Cancún/);
+});
+
+import { readFileSync } from "node:fs";
+
+test("el pie de la landing enlaza a las tres páginas y AppShell y permisos coinciden en las rutas públicas", () => {
+  const landing = readFileSync(new URL("../../components/landing/LandingPage.tsx", import.meta.url), "utf8");
+  const shell = readFileSync(new URL("../../components/AppShell.tsx", import.meta.url), "utf8");
+  const perms = readFileSync(new URL("../permissions.ts", import.meta.url), "utf8");
+  for (const p of ["/privacidad", "/terminos", "/eliminacion-de-datos"]) {
+    assert.ok(landing.includes(`href="${p}"`), `pie: ${p}`);
+    assert.ok(shell.includes(`"${p}"`), `AppShell: ${p}`);
+    assert.ok(perms.includes(`"${p}"`), `permisos: ${p}`);
+  }
 });

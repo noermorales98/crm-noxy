@@ -84,3 +84,10 @@ Base de la fase: `01f5283`. Ledger append-only.
 - nits aceptados (no cambian código): el matcher del middleware excluye rutas con extensión de imagen, así que las rutas dinámicas de `/api/social` solo tienen guarda de sesión+organización; T016/T020 deben comprobar el módulo `content` dentro de la ruta (o `requireOrg` hacerlo). La prueba del 401/403 de `authorized` queda para T020
 - la entrada «Social Hub» de la navegación se difiere a T019
 - controls: npm test 825/825 ✅ · tsc 52 ✅
+
+## T012 — 2026-12-02
+- status: complete (e476f17 y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
+- red/green: 5 pruebas de contenido (6 con la del pie); las 3 URLs responden 200 sin sesión en servidor local y `/api/social/usage` da 401 a un visitante
+- review: 5 reportados → 2 should-fix (el aviso prometía 24 h sin matizar la limpieza perezosa y el respaldo de 7 días; el parámetro de consulta es `?code=`) y 3 nits (pruebas débiles, pie sin prueba, `nav` mal etiquetado) → los 5 corregidos
+- nota: las páginas prometen consulta de estado por código y borrado automático desde Meta; eso lo entregan T017 y T018 en esta misma fase, así que no se despliega solo T012
+- controls: tests ✅ · tsc 52 ✅ · eslint sin errores ✅
