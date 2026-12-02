@@ -155,6 +155,7 @@ model Organization {
   contentClients        ContentClient[]
   socialAccounts        SocialAccount[]
   socialPosts           SocialPost[]
+  socialPostTargets     SocialPostTarget[]
   socialMedia           SocialMedia[]
   storageAlerts         StorageAlert[]
   socialAuditLogs       SocialAuditLog[]
@@ -1940,6 +1941,7 @@ model SocialPost {
 model SocialPostTarget {
   id             String        @id @default(cuid())
   organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   postId         String
   post           SocialPost    @relation(fields: [postId], references: [id], onDelete: Cascade)
   accountId      String
@@ -1975,7 +1977,7 @@ model SocialMedia {
   contentClient   ContentClient @relation(fields: [contentClientId], references: [id], onDelete: Cascade)
   postId          String?
   post            SocialPost?   @relation(fields: [postId], references: [id], onDelete: SetNull)
-  r2Key           String        @unique @db.VarChar(255)
+  r2Key           String        @unique @db.VarChar(191)
   url             String        @db.Text
   kind            String        @default("IMAGE") @db.VarChar(32)
   contentType     String        @db.VarChar(64)

@@ -1,10 +1,11 @@
 -- Social Hub, fase 1. Crea 7 tablas nuevas y amplía el enum de Notification. No toca datos existentes.
 -- Todas las tablas en utf8mb4 (emojis en captions). Ids cuid (VARCHAR(191)), fechas en UTC.
 -- Orden: primero el enum, luego tablas sin dependencias, luego las que dependen de otras.
+-- Re-ejecutable: CREATE TABLE IF NOT EXISTS (MySQL no revierte DDL; si falla a medias se puede volver a correr).
 
 ALTER TABLE `Notification` MODIFY COLUMN `type` ENUM('NEW_EMAIL','NEW_CONTACT','NEW_FORM_LEAD','APPOINTMENT_REMINDER','DIGEST_ERROR','STORAGE_ALERT','SOCIAL_ACCOUNT_RECONNECT') NOT NULL;
 
-CREATE TABLE `SocialAccount` (
+CREATE TABLE IF NOT EXISTS `SocialAccount` (
  `id` VARCHAR(191) NOT NULL PRIMARY KEY,
  `organizationId` VARCHAR(191) NOT NULL,
  `contentClientId` VARCHAR(191) NOT NULL,
@@ -24,7 +25,7 @@ CREATE TABLE `SocialAccount` (
  CONSTRAINT `SocialAccount_contentClientId_fkey` FOREIGN KEY (`contentClientId`) REFERENCES `ContentClient`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE `SocialPost` (
+CREATE TABLE IF NOT EXISTS `SocialPost` (
  `id` VARCHAR(191) NOT NULL PRIMARY KEY,
  `organizationId` VARCHAR(191) NOT NULL,
  `contentClientId` VARCHAR(191) NOT NULL,
@@ -42,7 +43,7 @@ CREATE TABLE `SocialPost` (
  CONSTRAINT `SocialPost_contentClientId_fkey` FOREIGN KEY (`contentClientId`) REFERENCES `ContentClient`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE `SocialPostTarget` (
+CREATE TABLE IF NOT EXISTS `SocialPostTarget` (
  `id` VARCHAR(191) NOT NULL PRIMARY KEY,
  `organizationId` VARCHAR(191) NOT NULL,
  `postId` VARCHAR(191) NOT NULL,
@@ -67,16 +68,17 @@ CREATE TABLE `SocialPostTarget` (
  INDEX `SocialPostTarget_organizationId_idx` (`organizationId`),
  INDEX `SocialPostTarget_accountId_idx` (`accountId`),
  INDEX `SocialPostTarget_status_nextCheckAt_idx` (`status`,`nextCheckAt`),
+ CONSTRAINT `SocialPostTarget_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
  CONSTRAINT `SocialPostTarget_postId_fkey` FOREIGN KEY (`postId`) REFERENCES `SocialPost`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
  CONSTRAINT `SocialPostTarget_accountId_fkey` FOREIGN KEY (`accountId`) REFERENCES `SocialAccount`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE `SocialMedia` (
+CREATE TABLE IF NOT EXISTS `SocialMedia` (
  `id` VARCHAR(191) NOT NULL PRIMARY KEY,
  `organizationId` VARCHAR(191) NOT NULL,
  `contentClientId` VARCHAR(191) NOT NULL,
  `postId` VARCHAR(191) NULL,
- `r2Key` VARCHAR(255) NOT NULL,
+ `r2Key` VARCHAR(191) NOT NULL,
  `url` TEXT NOT NULL,
  `kind` VARCHAR(32) NOT NULL DEFAULT 'IMAGE',
  `contentType` VARCHAR(64) NOT NULL,
@@ -96,7 +98,7 @@ CREATE TABLE `SocialMedia` (
  CONSTRAINT `SocialMedia_postId_fkey` FOREIGN KEY (`postId`) REFERENCES `SocialPost`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE `StorageAlert` (
+CREATE TABLE IF NOT EXISTS `StorageAlert` (
  `id` VARCHAR(191) NOT NULL PRIMARY KEY,
  `organizationId` VARCHAR(191) NOT NULL,
  `threshold` INT NOT NULL,
@@ -105,7 +107,7 @@ CREATE TABLE `StorageAlert` (
  CONSTRAINT `StorageAlert_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE `SocialAuditLog` (
+CREATE TABLE IF NOT EXISTS `SocialAuditLog` (
  `id` VARCHAR(191) NOT NULL PRIMARY KEY,
  `organizationId` VARCHAR(191) NOT NULL,
  `targetId` VARCHAR(191) NULL,
@@ -116,7 +118,7 @@ CREATE TABLE `SocialAuditLog` (
  CONSTRAINT `SocialAuditLog_organizationId_fkey` FOREIGN KEY (`organizationId`) REFERENCES `Organization`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE TABLE `DataDeletionRequest` (
+CREATE TABLE IF NOT EXISTS `DataDeletionRequest` (
  `id` VARCHAR(191) NOT NULL PRIMARY KEY,
  `code` VARCHAR(64) NOT NULL,
  `metaUserId` VARCHAR(191) NOT NULL,
