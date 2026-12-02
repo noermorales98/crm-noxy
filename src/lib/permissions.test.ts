@@ -86,3 +86,22 @@ test("el panel de clientes: OWNER siempre; ADMIN y MEMBER solo si el dueño lo a
   assert.equal(hasPermission("MEMBER", normalizePermissions({ agency: true }, "MEMBER"), "agency"), true);
   assert.equal(hasPermission(null, null, "agency"), false);
 });
+
+test("Social Hub: /api/social/** exige el módulo content; los avisos de Meta son públicos", () => {
+  for (const p of ["/api/social/accounts", "/api/social/media/presign", "/api/social/usage", "/api/social/posts/abc/publish"]) {
+    assert.deepEqual(resolveRouteAccess(p), { kind: "module", module: "content" }, p);
+  }
+  assert.deepEqual(resolveRouteAccess("/api/public/social/meta/deauthorize"), { kind: "public" });
+  assert.deepEqual(resolveRouteAccess("/api/public/social/meta/data-deletion"), { kind: "public" });
+  assert.notDeepEqual(resolveRouteAccess("/api/socialx"), { kind: "module", module: "content" }, "el prefijo respeta el límite de segmento");
+  assert.deepEqual(resolveRouteAccess("/contenido/social"), { kind: "module", module: "content" });
+});
+
+test("las tres páginas legales son públicas por ruta exacta, nada más", () => {
+  for (const p of ["/privacidad", "/terminos", "/eliminacion-de-datos"]) {
+    assert.deepEqual(resolveRouteAccess(p), { kind: "public" }, p);
+    assert.notDeepEqual(resolveRouteAccess(`${p}/otra`), { kind: "public" }, `${p}/otra`);
+    assert.notDeepEqual(resolveRouteAccess(`${p}x`), { kind: "public" }, `${p}x`);
+  }
+  assert.notDeepEqual(resolveRouteAccess("/privacidad-interna"), { kind: "public" });
+});

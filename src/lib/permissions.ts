@@ -114,6 +114,8 @@ export function isPublicPagePath(pathname: string): boolean {
   if (pathname === "/" || pathname === "/demo") return true;
   if (pathname === "/design-preview" || pathname === "/Isotipo_Azul.svg" || /^\/fonts\/open-sauce-two\/open-sauce-two-latin-(400|500|600)-normal\.woff2$/.test(pathname)) return true;
   if (pathname === "/login" || pathname === "/register") return true;
+  // Páginas legales del Social Hub: Meta exige que sean públicas (ruta exacta; no abren nada más).
+  if (pathname === "/privacidad" || pathname === "/terminos" || pathname === "/eliminacion-de-datos") return true;
   return PUBLIC_PAGE_PREFIXES.some((prefix) => prefix.endsWith("/") && pathname.startsWith(prefix));
 }
 
@@ -147,6 +149,7 @@ const API_MODULE_PREFIXES: Array<[string, PermissionModule]> = [
   ["/api/assistant", "assistant"],
   ["/api/ai", "assistant"],
   ["/api/content", "content"],
+  ["/api/social", "content"],
   ["/api/settings", "settings"],
   ["/api/google-calendar", "settings"],
   ["/api/granola/mcp", "settings"],
