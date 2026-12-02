@@ -28,7 +28,7 @@ function signingKey(c: SigCreds, date: string): Buffer {
   return hmac(k3, "aws4_request");
 }
 
-function canonicalQuery(q: Record<string, string>): string {
+export function canonicalQuery(q: Record<string, string>): string {
   return Object.keys(q)
     .sort()
     .map((k) => `${awsEncode(k)}=${awsEncode(q[k])}`)

@@ -40,3 +40,20 @@ test("signHeaders devuelve Authorization, fecha y hash, sin repetir host", () =>
   assert.equal(h["x-amz-date"], "20261210T120000Z");
   assert.equal(h.host, undefined);
 });
+
+const AWS_DOCS = { accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", region: "us-east-1" };
+const AWS_NOW = new Date("2013-05-24T00:00:00Z");
+
+test("Authorization: coincide con el vector oficial de AWS «GET Object» con Range", () => {
+  const h = signHeaders({ method: "GET", host: "examplebucket.s3.amazonaws.com", path: "/test.txt", creds: AWS_DOCS, now: AWS_NOW, headers: { range: "bytes=0-9" } });
+  assert.match(h.Authorization, /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/);
+});
+
+test("Authorization: coincide con el vector oficial de AWS «List Objects» (query de dos claves)", () => {
+  const h = signHeaders({ method: "GET", host: "examplebucket.s3.amazonaws.com", path: "/", query: { prefix: "J", "max-keys": "2" }, creds: AWS_DOCS, now: AWS_NOW });
+  assert.match(h.Authorization, /Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7$/);
+});
+
+test("awsEncode también codifica ! * ' ( )", () => {
+  assert.equal(awsEncode("!*'()"), "%21%2A%27%28%29");
+});
