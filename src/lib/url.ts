@@ -36,6 +36,9 @@ export function publicUrls(base: string = getPublicBaseUrl()) {
     quoteCrm: (folio: string) => `${root}/cotizaciones/${encodeURIComponent(folio)}`,
     dealCrm: (id: string) => `${root}/pipeline/${id}`,
     contentClientCrm: (clientId: string) => `${root}/contenido/${clientId}`,
+    /** Calendario que se comparte con el cliente; `month` (YYYY-MM) abre ese mes. */
+    contentCalendarPublic: (publicToken: string, month?: string) =>
+      `${root}/calendario/${publicToken}${month && /^\d{4}-\d{2}$/.test(month) ? `?mes=${month}` : ""}`,
     formPublic: (formId: string) => `${root}/form/${formId}`,
     projectCrm: (id: string) => `${root}/projects/${id}`,
     kbPageCrm: (id: string) => `${root}/kb/${id}`,

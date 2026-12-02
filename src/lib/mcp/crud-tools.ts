@@ -623,11 +623,12 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
 
   server.registerTool(
     "create_content_client",
-    { description: "Crea un cliente o marca de Gestión de contenido (calendario propio). Para encender sus avisos por WhatsApp usa set_content_reminders.", inputSchema: contentClientInput },
+    { description: "Crea un cliente o marca de Gestión de contenido (calendario propio) y devuelve shareUrl, el enlace del calendario para compartir con el cliente. remindersEnabled define si sus piezas nacen con aviso por WhatsApp (por defecto sí); en clientes existentes usa set_content_reminders.", inputSchema: { ...contentClientInput, remindersEnabled: z.boolean().optional().describe("Avisos por WhatsApp para las piezas nuevas del cliente") } },
     async (input) => {
       if (!input.name.trim()) return err("Necesita nombre");
-      const c = await prisma.contentClient.create({ data: { organizationId: org, ...compact({ ...input, name: input.name.trim() }) } as any, select: { id: true, name: true, kind: true, color: true, isActive: true } });
-      return json({ ...c, crmUrl: urls()?.contentClientCrm(c.id) ?? null });
+      const c = await prisma.contentClient.create({ data: { organizationId: org, ...compact({ ...input, name: input.name.trim() }) } as any, select: { id: true, name: true, kind: true, color: true, isActive: true, remindersEnabled: true, publicToken: true } });
+      const { publicToken, ...rest } = c;
+      return json({ ...rest, shareUrl: urls()?.contentCalendarPublic(publicToken) ?? null, crmUrl: urls()?.contentClientCrm(c.id) ?? null });
     },
   );
 

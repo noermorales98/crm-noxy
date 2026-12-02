@@ -49,6 +49,11 @@ const itemInclude = {
 /** Gestión de contenido: clientes de marketing (/contenido/clientes) y calendario (/contenido/general). */
 export function registerContentTools(server: McpServer, organizationId: string) {
   const org = organizationId;
+  // El enlace público es lo que se comparte con el cliente: sale como shareUrl, nunca el token suelto.
+  const withShare = <C extends { publicToken?: string }>(client: C) => {
+    const { publicToken, ...rest } = client;
+    return { ...rest, shareUrl: publicToken ? tryPublicUrls()?.contentCalendarPublic(publicToken) ?? null : null };
+  };
 
   // Nunca falla la operación por Google Calendar: la pieza ya está guardada.
   const pushToGoogle = async (itemId: string) => {
@@ -78,22 +83,22 @@ export function registerContentTools(server: McpServer, organizationId: string) 
       if (kind) where.kind = kind;
       const [total, clients] = await Promise.all([
         prisma.contentClient.count({ where }),
-        prisma.contentClient.findMany({ where, orderBy: { name: "asc" }, take: limit, skip: offset, select: clientSelect }),
+        prisma.contentClient.findMany({ where, orderBy: { name: "asc" }, take: limit, skip: offset, select: { ...clientSelect, publicToken: true } }),
       ]);
-      return json({ total, clients });
+      return json({ total, clients: clients.map(withShare) });
     },
   );
 
   server.registerTool(
     "get_content_client",
     {
-      description: "Detalle de un cliente de contenido: descripción, contexto de marca (voz, audiencia, tono), recordatorios y próximas piezas.",
+      description: "Detalle de un cliente de contenido: shareUrl (enlace del calendario para compartir con el cliente), descripción, contexto de marca (voz, audiencia, tono), recordatorios y próximas piezas.",
       inputSchema: { id: z.string().describe("ID del cliente de contenido (list_content_clients)") },
     },
     async ({ id }) => {
       const client = await prisma.contentClient.findFirst({
         where: { id, organizationId: org },
-        select: { ...clientSelect, context: true },
+        select: { ...clientSelect, context: true, remindersEnabled: true, publicToken: true },
       });
       if (!client) return err("Cliente de contenido no encontrado");
       const upcoming = await prisma.contentItem.findMany({
@@ -102,7 +107,7 @@ export function registerContentTools(server: McpServer, organizationId: string) 
         take: 10,
         select: { id: true, date: true, type: true, title: true, publishStatus: true },
       });
-      return json({ ...client, upcoming });
+      return json({ ...withShare(client), upcoming });
     },
   );
 
@@ -271,6 +276,142 @@ export function registerContentTools(server: McpServer, organizationId: string) 
       }
       await prisma.contentItem.delete({ where: { id } });
       return json({ ok: true, deleted: id });
+    },
+  );
+
+  server.registerTool(
+    "create_content_items",
+    {
+      description:
+        "Agrega muchas piezas de una vez al calendario de UN cliente (p. ej. todo el mes). Cada pieza admite los mismos campos que create_content_item, incluido su recordatorio; las que omiten reminderEnabled heredan el interruptor del cliente. Si una pieza es inválida no se crea ninguna. Devuelve también shareUrl para compartir el calendario.",
+      inputSchema: {
+        clientId: z.string().describe("ID del cliente de contenido (list_content_clients)"),
+        items: z
+          .array(
+            z.object({
+              title: z.string(),
+              date: DAY,
+              type: TYPE.optional(),
+              time: z.string().optional(),
+              hook: z.string().optional(),
+              hooksAlt: z.array(z.string()).optional(),
+              script: z.string().optional(),
+              caption: z.string().optional(),
+              cta: z.string().optional(),
+              tips: z.string().optional(),
+              note: z.string().optional(),
+              publishStatus: STATUS.optional(),
+              reminderEnabled: z.boolean().optional(),
+              reminderDaysBefore: z.number().int().min(0).max(30).optional(),
+            }),
+          )
+          .min(1)
+          .max(100),
+      },
+    },
+    async ({ clientId, items }) => {
+      const client = await prisma.contentClient.findFirst({
+        where: { id: clientId, organizationId: org },
+        select: { id: true, reminderDaysBefore: true, remindersEnabled: true, publicToken: true },
+      });
+      if (!client) return err("Cliente de contenido no encontrado");
+      const rows: any[] = [];
+      for (const [index, input] of items.entries()) {
+        const built = buildItemCreateData(input, client.reminderDaysBefore, client.remindersEnabled);
+        if (!built.ok) return err(`Pieza ${index + 1} («${input.title}»): ${built.error}. No se creó ninguna.`);
+        rows.push({ ...built.data, clientId, organizationId: org });
+      }
+      const created = await prisma.$transaction(rows.map((data) => prisma.contentItem.create({ data, select: { id: true, date: true, title: true, type: true, reminderEnabled: true } })));
+      for (const item of created) await pushToGoogle(item.id);
+      return json({
+        created: created.length,
+        items: created,
+        shareUrl: tryPublicUrls()?.contentCalendarPublic(client.publicToken) ?? null,
+        crmUrl: tryPublicUrls()?.contentClientCrm(clientId) ?? null,
+      });
+    },
+  );
+
+  server.registerTool(
+    "regenerate_content_share_link",
+    {
+      description:
+        "Genera un enlace nuevo para compartir el calendario de un cliente de contenido; el enlace anterior deja de funcionar. Úsalo si el enlace se filtró o quieres revocar el acceso. Exige approvalToken de la página de confirmación humana. Devuelve el nuevo shareUrl.",
+      inputSchema: {
+        id: z.string().describe("ID del cliente de contenido (list_content_clients)"),
+        approvalToken: z.string().optional().describe("Token que devuelve la página de confirmación humana"),
+      },
+    },
+    async ({ id, approvalToken }) => {
+      const client = await prisma.contentClient.findFirst({ where: { id, organizationId: org }, select: { id: true, name: true } });
+      if (!client) return err("Cliente de contenido no encontrado");
+      const gated = gateWrite(canonicalAction("regenerate_content_share_link", { id }), `Regenerar el enlace del calendario de «${client.name}»: el enlace actual dejará de funcionar.`, approvalToken);
+      if (!gated.ok) return gated.result;
+      const updated = await prisma.contentClient.update({
+        where: { id },
+        data: { publicToken: crypto.randomUUID().replace(/-/g, "") },
+        select: { publicToken: true },
+      });
+      return json({ ok: true, shareUrl: tryPublicUrls()?.contentCalendarPublic(updated.publicToken) ?? null });
+    },
+  );
+
+  server.registerTool(
+    "list_content_phones",
+    {
+      description: "Teléfonos de WhatsApp que reciben los avisos de un cliente de contenido (sin la apikey, que es secreta).",
+      inputSchema: { clientId: z.string().describe("ID del cliente de contenido (list_content_clients)") },
+    },
+    async ({ clientId }) => {
+      const client = await prisma.contentClient.findFirst({ where: { id: clientId, organizationId: org }, select: { id: true } });
+      if (!client) return err("Cliente de contenido no encontrado");
+      const phones = await prisma.contentPhone.findMany({ where: { clientId }, orderBy: { createdAt: "asc" }, select: { id: true, label: true, phone: true } });
+      return json({ phones });
+    },
+  );
+
+  server.registerTool(
+    "add_content_phone",
+    {
+      description:
+        "Agrega un teléfono de WhatsApp (con su apikey de CallMeBot) para que reciba los avisos de las piezas de un cliente. Exige approvalToken de la página de confirmación humana porque los avisos llegarán a ese número.",
+      inputSchema: {
+        clientId: z.string().describe("ID del cliente de contenido (list_content_clients)"),
+        phone: z.string().describe("Número con código de país, p. ej. +5215512345678"),
+        apiKey: z.string().describe("Apikey del servicio de WhatsApp para ese número"),
+        label: z.string().optional().describe("Nombre de quien lo recibe"),
+        approvalToken: z.string().optional().describe("Token que devuelve la página de confirmación humana"),
+      },
+    },
+    async ({ clientId, phone, apiKey, label, approvalToken }) => {
+      const client = await prisma.contentClient.findFirst({ where: { id: clientId, organizationId: org }, select: { id: true, name: true } });
+      if (!client) return err("Cliente de contenido no encontrado");
+      const cleanPhone = phone.replace(/[^\d+]/g, "");
+      const key = apiKey.trim();
+      if (!cleanPhone || !key) return err("Número y apikey son obligatorios");
+      const gated = gateWrite(canonicalAction("add_content_phone", { clientId, phone: cleanPhone }), `Agregar ${cleanPhone} para recibir los avisos de «${client.name}».`, approvalToken);
+      if (!gated.ok) return gated.result;
+      const entry = await prisma.contentPhone.create({ data: { clientId, phone: cleanPhone, apiKey: key, label: label?.trim() || null }, select: { id: true, label: true, phone: true } });
+      return json(entry);
+    },
+  );
+
+  server.registerTool(
+    "remove_content_phone",
+    {
+      description: "Quita un teléfono de los avisos de un cliente de contenido. Exige approvalToken de la página de confirmación humana.",
+      inputSchema: {
+        id: z.string().describe("ID del teléfono (list_content_phones)"),
+        approvalToken: z.string().optional().describe("Token que devuelve la página de confirmación humana"),
+      },
+    },
+    async ({ id, approvalToken }) => {
+      const entry = await prisma.contentPhone.findFirst({ where: { id, client: { organizationId: org } }, select: { id: true, phone: true, client: { select: { name: true } } } });
+      if (!entry) return err("Teléfono no encontrado");
+      const gated = gateWrite(canonicalAction("remove_content_phone", { id }), `Quitar ${entry.phone} de los avisos de «${entry.client.name}».`, approvalToken);
+      if (!gated.ok) return gated.result;
+      await prisma.contentPhone.delete({ where: { id } });
+      return json({ ok: true, removed: id });
     },
   );
 
