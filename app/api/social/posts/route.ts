@@ -8,6 +8,8 @@ const body = z.object({
   clientId: z.string().min(1).max(191),
   caption: z.string().max(2200),
   mediaId: z.string().min(1).max(191),
+  /** ISO 8601 con zona (p. ej. 2026-12-18T14:30:00.000Z). Sin él se queda como borrador listo para «Publicar ahora». */
+  scheduledAt: z.string().datetime({ offset: true }).optional(),
   accounts: z.array(z.object({ accountId: z.string().min(1).max(191), caption: z.string().max(2200).optional() })).min(1).max(10),
 });
 
@@ -17,7 +19,8 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   try {
-    const r = await publisher().create({ orgId: ctx.orgId, userId: ctx.userId, ...parsed.data });
+    const { scheduledAt, ...rest } = parsed.data;
+    const r = await publisher().create({ orgId: ctx.orgId, userId: ctx.userId, ...rest, scheduledAt: scheduledAt ? new Date(scheduledAt) : null });
     return NextResponse.json(r.body, { status: r.status });
   } catch (e) {
     return jsonFromUnknownError(e, "No se pudo preparar la publicación");
@@ -27,14 +30,26 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   const ctx = await requireOrg();
   if (ctx instanceof NextResponse) return ctx;
-  const clientId = new URL(req.url).searchParams.get("clientId");
+  const q = new URL(req.url).searchParams;
+  const clientId = q.get("clientId");
   if (!clientId || clientId.length > 191) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
+  // Ventana del calendario (opcional): publicadas y programadas dentro de [from, to).
+  const from = q.get("from") ? new Date(q.get("from") as string) : null;
+  const to = q.get("to") ? new Date(q.get("to") as string) : null;
+  if ((from && Number.isNaN(from.getTime())) || (to && Number.isNaN(to.getTime())) || (!!from !== !!to) || (from && to && (to <= from || to.getTime() - from.getTime() > 62 * 24 * 3600 * 1000))) {
+    return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
+  }
+  const range = from && to ? { gte: from, lt: to } : null;
   try {
     const posts = await prisma.socialPost.findMany({
-      where: { organizationId: ctx.orgId, contentClientId: clientId },
-      select: { id: true, captionBase: true, status: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
+      where: {
+        organizationId: ctx.orgId,
+        contentClientId: clientId,
+        ...(range ? { OR: [{ publishedAt: range }, { scheduledAt: range }, { publishedAt: null, scheduledAt: null, createdAt: range }] } : {}),
+      },
+      select: { id: true, captionBase: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
       orderBy: { createdAt: "desc" },
-      take: 30,
+      take: range ? 300 : 30,
     });
     return NextResponse.json({ posts });
   } catch (e) {

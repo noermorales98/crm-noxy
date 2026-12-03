@@ -23,11 +23,15 @@ export type FinishInput = { status: TargetStatus; externalPostId?: string; perma
 
 export interface PublisherDb {
   /** Valida dentro de la organización y del cliente (cuentas y medio) y crea el post con sus destinos; `ok:false` si algo no cuadra. */
-  createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string }): Promise<{ ok: true; postId: string } | { ok: false }>;
+  createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string; scheduledAt?: Date | null }): Promise<{ ok: true; postId: string } | { ok: false }>;
   /** Datos del medio elegible (confirmado, sin publicar, de esa organización y cliente) o `null`. */
   mediaInfo(orgId: string, clientId: string, mediaId: string): Promise<{ contentType: string; bytes: number; width: number | null; height: number | null } | null>;
   /** Redes de las cuentas pedidas; `null` si alguna no es de esa organización y cliente. */
   accountNetworks(orgId: string, clientId: string, accountIds: string[]): Promise<string[] | null>;
+  /** Programada → borrador de forma atómica (solo gana quien la encuentre aún SCHEDULED). */
+  reopenScheduled(orgId: string, postId: string): Promise<boolean>;
+  /** Borra un post en borrador y sus destinos. */
+  deleteDraftPost(orgId: string, postId: string): Promise<void>;
   getPost(orgId: string, postId: string): Promise<PubPost | null>;
   /** Reclamo atómico: solo uno gana (PENDING o FAILED con intentos disponibles → CLAIMED). Un resultado incierto solo se reclama con `allowUnknown`. */
   claimTarget(orgId: string, targetId: string, claimToken: string, now: Date, allowUnknown: boolean): Promise<boolean>;
@@ -52,6 +56,7 @@ export interface PublisherDeps {
 export type PublishedTarget = { id: string; accountId: string; status: string; permalink: string | null; error: string | null; outcomeUnknown: boolean };
 type Result = { status: number; body: Record<string, unknown> };
 const STALE_CLAIM_MS = 5 * 60 * 1000;
+const MAX_SCHEDULE_MS = 60 * 24 * 3600 * 1000;
 const notFound = (): Result => ({ status: 404, body: { error: "No encontrado" } });
 
 export class Publisher {
@@ -73,13 +78,19 @@ export class Publisher {
     }
   }
 
-  async create(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string }): Promise<Result> {
+  async create(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string; scheduledAt?: Date | null }): Promise<Result> {
     const ids = i.accounts.map((a) => a.accountId);
     const [media, networks] = await Promise.all([this.d.db.mediaInfo(i.orgId, i.clientId, i.mediaId), this.d.db.accountNetworks(i.orgId, i.clientId, ids)]);
     if (!media || !networks) return notFound();
     // Las reglas de cada red se revalidan aquí: la confirmación del medio pudo hacerse con otras cuentas.
     const check = validateImage({ contentType: media.contentType, bytes: media.bytes, width: media.width ?? 0, height: media.height ?? 0 }, [...new Set(networks)] as ("INSTAGRAM" | "FACEBOOK")[]);
     if (!check.ok) return { status: 422, body: { code: check.code, message: check.message } };
+    if (i.scheduledAt != null) {
+      const t = i.scheduledAt.getTime();
+      const now = this.now().getTime();
+      if (!Number.isFinite(t) || t <= now) return { status: 422, body: { code: "schedule", message: "Elige una fecha y hora futuras." } };
+      if (t > now + MAX_SCHEDULE_MS) return { status: 422, body: { code: "schedule", message: "Solo se puede programar hasta con 60 días de anticipación." } };
+    }
     const r = await this.d.db.createPost(i);
     return r.ok ? { status: 200, body: { postId: r.postId } } : notFound();
   }
@@ -104,11 +115,33 @@ export class Publisher {
     await this.reapStale(orgId);
     const post = await this.d.db.getPost(orgId, postId);
     if (!post) return notFound();
+    if (post.status === "SCHEDULED") return { status: 409, body: { code: "scheduled", message: "Esta publicación está programada. Cancela la programación o espera a su hora." } };
     const todo = post.targets.filter((t) => t.status === "PENDING");
     if (todo.length > 0) await this.d.db.setPostStatus(orgId, postId, "PUBLISHING", null); // mientras tanto no se puede descartar ni limpiar
     // Cada destino va aislado: un error de infraestructura en uno no tumba a los demás ni impide cerrar el post.
     await Promise.all(todo.map((t) => this.runTarget(orgId, post, t, false).catch((e) => this.report("target", e))));
     return this.finalize(orgId, postId);
+  }
+
+  /** Cancela una publicación programada: borra el archivo, libera el espacio y elimina el post. Solo si nadie la ha tomado ya. */
+  async cancelScheduled(orgId: string, postId: string): Promise<Result> {
+    const post = await this.d.db.getPost(orgId, postId);
+    if (!post) return notFound();
+    if (post.status !== "SCHEDULED") return { status: 409, body: { code: "not_scheduled", message: "Esta publicación ya no está programada." } };
+    // Atómico frente al cron: o la gana la cancelación o la gana la publicación.
+    if (!(await this.d.db.reopenScheduled(orgId, postId))) return { status: 409, body: { code: "busy", message: "Esta publicación ya se está publicando." } };
+    try {
+      for (const m of post.media.filter((x) => x.deletedAt === null)) {
+        await this.d.storage.delete(m.r2Key);
+        await this.d.quota.release(orgId, m.id);
+      }
+    } catch (e) {
+      this.report("cancel", e);
+      return { status: 502, body: { code: "storage", message: "No se pudieron borrar los archivos. La publicación quedó como borrador; intenta de nuevo en unos minutos." } };
+    }
+    await this.d.db.deleteDraftPost(orgId, postId);
+    await this.tryAudit(orgId, "POST_CANCELLED", { detail: { postId } });
+    return { status: 200, body: { ok: true } };
   }
 
   async retryTarget(orgId: string, postId: string, targetId: string, o: { confirm?: boolean }): Promise<Result> {

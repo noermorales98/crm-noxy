@@ -25,11 +25,15 @@ Cuando programas una publicación para una fecha y hora, algo tiene que «desper
 | Vercel → Settings → Environment Variables | `CRON_SECRET` con ese secreto |
 | cron-job.org | Un cron cada 5 minutos que llama a la dirección de abajo con el secreto |
 
-Dirección que se llama (método **POST**):
+Dirección que se llama (método **GET**, igual que tus otros crons):
 
 ```
-https://www.noxthy.co/api/public/social/cron/publish-due
+https://www.noxthy.co/api/cron/social-publish
 ```
+
+## Si ya usas `CRON_SECRET`
+
+Tu CRM ya tiene otros crons (recordatorios, correos, etc.) que usan la variable `CRON_SECRET`. **Reutilízala**: si ya está en Vercel, salta los pasos 1 y 2 y usa ese mismo valor en el encabezado de cron-job.org. Una diferencia importante: los otros crons dejan pasar a cualquiera si la variable falta; el de Social Hub **responde 503 y no hace nada** si falta (nunca queda abierto).
 
 ## Paso 1. Generar el secreto
 
@@ -39,7 +43,7 @@ En tu terminal:
 openssl rand -base64 48
 ```
 
-Copia el resultado. Es una contraseña: no la pegues en el código, en un chat ni en un commit. Debe ser **distinto** de `AUTH_SECRET` y de `TOKEN_ENC_KEY`.
+Copia el resultado. Es una contraseña: no la pegues en el código, en un chat ni en un commit. Debe ser **distinto** de `AUTH_SECRET` y de `TOKEN_ENC_KEY` (si `CRON_SECRET` ya existe, no lo cambies).
 
 ## Paso 2. Guardarlo en Vercel
 
@@ -53,10 +57,10 @@ Copia el resultado. Es una contraseña: no la pegues en el código, en un chat n
 1. Crea una cuenta gratuita en https://cron-job.org y entra.
 2. **Create cronjob**.
 3. **Title:** `Noxy · Social Hub publicar programadas`.
-4. **URL:** `https://www.noxthy.co/api/public/social/cron/publish-due`
+4. **URL:** `https://www.noxthy.co/api/cron/social-publish`
 5. **Execution schedule:** *Every 5 minutes* (en «User-defined» marca todos los minutos múltiplos de 5, o elige «Every 5 minutes»).
 6. Abre **Advanced**:
-   - **Request method:** `POST`
+   - **Request method:** `GET`
    - **Headers** → añade uno:
      - Nombre: `Authorization`
      - Valor: `Bearer ` seguido de tu secreto (con un espacio después de `Bearer`). Ejemplo de forma: `Bearer AbC123...`
@@ -69,7 +73,7 @@ Copia el resultado. Es una contraseña: no la pegues en el código, en un chat n
 Desde tu terminal, con tu secreto real:
 
 ```bash
-curl -i -X POST https://www.noxthy.co/api/public/social/cron/publish-due \
+curl -i https://www.noxthy.co/api/cron/social-publish \
   -H "Authorization: Bearer TU_SECRETO"
 ```
 
@@ -77,7 +81,7 @@ Respuestas esperadas:
 
 | Respuesta | Significa |
 | --- | --- |
-| `200` con `{"due":0,"published":0,...}` | Todo bien; no había nada vencido |
+| `200` con `{"due":0,"published":0,"failed":0,"remaining":false}` | Todo bien; no había nada vencido |
 | `200` con `published` mayor que 0 | Publicó lo que tocaba |
 | `401` | Falta el encabezado o el secreto no coincide con `CRON_SECRET` de Vercel |
 | `503` | `CRON_SECRET` no está definido en Vercel (o falta redeploy) |

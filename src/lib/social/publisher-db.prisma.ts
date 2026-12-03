@@ -26,7 +26,7 @@ export const prismaPublisherDb: PublisherDb = {
       });
       if (!media) return { ok: false as const };
       const post = await tx.socialPost.create({
-        data: { organizationId: i.orgId, contentClientId: i.clientId, captionBase: i.caption, status: "DRAFT", createdById: i.userId },
+        data: { organizationId: i.orgId, contentClientId: i.clientId, captionBase: i.caption, status: i.scheduledAt ? "SCHEDULED" : "DRAFT", scheduledAt: i.scheduledAt ?? null, createdById: i.userId },
         select: { id: true },
       });
       await tx.socialPostTarget.createMany({
@@ -39,6 +39,13 @@ export const prismaPublisherDb: PublisherDb = {
       if (e instanceof Error && e.message === "medio ya tomado") return { ok: false as const };
       throw e; // una caída de la base no debe verse como «no encontrado»
     });
+  },
+  async reopenScheduled(orgId, postId) {
+    const r = await prisma.socialPost.updateMany({ where: { id: postId, organizationId: orgId, status: "SCHEDULED" }, data: { status: "DRAFT", scheduledAt: null } });
+    return r.count === 1;
+  },
+  async deleteDraftPost(orgId, postId) {
+    await prisma.socialPost.deleteMany({ where: { id: postId, organizationId: orgId, status: "DRAFT" } });
   },
   async getPost(orgId, postId) {
     const p = await prisma.socialPost.findFirst({

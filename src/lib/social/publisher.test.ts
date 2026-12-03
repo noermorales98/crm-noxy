@@ -34,11 +34,11 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
   const released: string[] = [];
   const calls: { accountId: string; token: string; caption: string }[] = [];
   const db = {
-    async createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string }) {
+    async createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string; scheduledAt?: Date | null }) {
       const ok = i.accounts.every((a) => { const x = st.accounts.get(a.accountId); return x && x.orgId === i.orgId && x.clientId === i.clientId; });
       const m = st.media.find((x) => x.id === i.mediaId && x.orgId === i.orgId && x.clientId === i.clientId && x.confirmed && !x.deletedAt && !x.postId);
       if (!ok || !m || i.accounts.length === 0) return { ok: false as const };
-      st.post = { id: "p1", orgId: i.orgId, clientId: i.clientId, caption: i.caption, status: "DRAFT" };
+      st.post = { id: "p1", orgId: i.orgId, clientId: i.clientId, caption: i.caption, status: i.scheduledAt ? "SCHEDULED" : "DRAFT" };
       m.postId = "p1";
       st.targets = i.accounts.map((a, n) => ({ id: `t${n + 1}`, postId: "p1", accountId: a.accountId, status: "PENDING", attempts: 0, lastAttemptAt: null, outcomeUnknown: false, permalink: null, error: null, captionOverride: a.caption ?? null, claimToken: null, claimedAt: null }));
       return { ok: true as const, postId: "p1" };
@@ -73,6 +73,8 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
     async setPostStatus(_o: string, _id: string, status: string) { st.post!.status = status; },
     async staleClaimed(_o: string, before: Date) { return st.targets.filter((t) => t.status === "CLAIMED" && t.claimedAt && t.claimedAt < before).map((t) => ({ id: t.id, postId: t.postId, accountId: t.accountId, claimToken: t.claimToken, attempts: t.attempts })); },
     async notifyReconnect(_o: string, a: { id: string; name: string }) { notes.push(a.name); },
+    async reopenScheduled(_o: string, id: string) { if (!st.post || st.post.id !== id || st.post.status !== "SCHEDULED") return false; st.post.status = "DRAFT"; return true; },
+    async deleteDraftPost(_o: string, id: string) { if (st.post && st.post.id === id && st.post.status === "DRAFT") { st.post = null; st.targets = []; st.media.forEach((m) => { if (m.postId === id) m.postId = null; }); } },
     async markMediaGone(_o: string, id: string) { const m = st.media.find((x) => x.id === id)!; m.deletedAt = NOW; },
   };
   const provider = {
@@ -370,4 +372,72 @@ test("un destino con resultado incierto no se reclama sin confirmación aunque l
   const before = calls.length;
   await pub.publish("o1", "p1"); // PENDING solo el t2
   assert.equal(calls.filter((c) => c.accountId === "ig").length, 0, `${before}`);
+});
+
+const IN_2H = new Date(NOW.getTime() + 2 * 3600 * 1000);
+const sched = (p: Publisher, at: Date | null) => p.create({ orgId: "o1", clientId: "c1", userId: "u1", caption: "Hola", accounts: [{ accountId: "ig" }], mediaId: "m1", scheduledAt: at });
+
+test("programar: fecha futura → el post queda SCHEDULED y no se publica", async () => {
+  const { pub, st, calls } = setup();
+  const r = await sched(pub, IN_2H);
+  assert.equal(r.status, 200);
+  assert.equal(st.post!.status, "SCHEDULED");
+  assert.equal(calls.length, 0);
+});
+
+test("programar: pasada, ahora mismo, de más de 60 días o inválida → 422 y no se crea nada", async () => {
+  for (const at of [new Date(NOW.getTime() - 1000), NOW, new Date(NOW.getTime() + 61 * 24 * 3600 * 1000), new Date("x")]) {
+    const { pub, st } = setup();
+    const r = await sched(pub, at);
+    assert.equal(r.status, 422, String(at));
+    assert.equal(r.body.code, "schedule");
+    assert.equal(st.post, null);
+  }
+});
+
+test("programar valida igualmente el medio contra las redes (PNG con Instagram → 422)", async () => {
+  const { pub, st } = setup();
+  st.media[0].contentType = "image/png";
+  assert.equal((await sched(pub, IN_2H)).body.code, "format");
+});
+
+test("una programada no se publica a mano: 409 sin llamar a la red", async () => {
+  const { pub, calls } = setup();
+  await sched(pub, IN_2H);
+  const r = await pub.publish("o1", "p1");
+  assert.equal(r.status, 409);
+  assert.equal(r.body.code, "scheduled");
+  assert.equal(calls.length, 0);
+});
+
+test("cancelar una programada: borra el archivo, libera el espacio y audita", async () => {
+  const { pub, st, storage, released, audits } = setup();
+  await sched(pub, IN_2H);
+  const r = await pub.cancelScheduled("o1", "p1");
+  assert.equal(r.status, 200);
+  assert.equal(st.post, null);
+  assert.equal(await storage.head("social/o1/c1/m1.jpg"), null);
+  assert.deepEqual(released, ["m1"]);
+  assert.ok(audits.some((a) => a.event === "POST_CANCELLED"));
+});
+
+test("cancelar: solo si está programada; una ya en curso o de otra organización → 409/404", async () => {
+  const a = setup();
+  await create(a.pub);
+  assert.equal((await a.pub.cancelScheduled("o1", "p1")).status, 409);
+  const b = setup();
+  await sched(b.pub, IN_2H);
+  assert.equal((await b.pub.cancelScheduled("o2", "p1")).status, 404);
+  b.st.post!.status = "PUBLISHING"; // el cron ya la tomó
+  assert.equal((await b.pub.cancelScheduled("o1", "p1")).status, 409);
+  assert.ok(b.st.post, "no se borra lo que ya se está publicando");
+});
+
+test("cancelar con el almacenamiento caído: error claro y el post no desaparece", async () => {
+  const { pub, st, storage } = setup();
+  await sched(pub, IN_2H);
+  storage.failDelete = true;
+  const r = await pub.cancelScheduled("o1", "p1");
+  assert.equal(r.status, 502);
+  assert.ok(st.post, "queda para la limpieza de 24 h y el reintento");
 });

@@ -10,6 +10,8 @@ import { Publisher } from "./publisher";
 import { prismaPublisherDb } from "./publisher-db.prisma";
 import { MetaProvider, fetchGraphHttp } from "./providers/meta";
 import { MetaCallbacks } from "./meta-callbacks";
+import { Scheduler } from "./scheduler";
+import { prismaSchedulerDb } from "./scheduler-db.prisma";
 import { prismaMetaCallbacksDb } from "./meta-callbacks-db.prisma";
 import { prismaConnectDb } from "./connect-db.prisma";
 
@@ -78,4 +80,9 @@ export function metaCallbacks(): MetaCallbacks {
     appSecret: process.env.META_APP_SECRET ?? "",
     baseUrl: publicBaseUrl(),
   });
+}
+
+/** Publica lo programado que ya toca (lo llama el cron externo). */
+export function scheduler(): Scheduler {
+  return new Scheduler({ db: prismaSchedulerDb, publisher: publisher() });
 }
