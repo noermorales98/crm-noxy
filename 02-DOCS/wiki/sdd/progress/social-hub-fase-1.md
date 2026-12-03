@@ -153,3 +153,21 @@ Base de la fase: `01f5283`. Ledger append-only.
 - limitación: la capa Prisma no tiene prueba automática en el repo; la atomicidad de `claimDue`/`reopenScheduled` (un solo ganador, la futura no se reclama, otra organización no) se verificó contra MySQL real en una transacción revertida
 - PENDIENTE DE PERSONA: revisión humana obligatoria (constitución #19) por tocar `app/api/cron/**` y la autenticación del cron; el nivel 2 no se cierra sin ella
 - controls: tests 958/958 ✅ · tsc 52 ✅ · eslint sin errores ✅
+
+## T019 — 2026-12-03
+- status: complete (revisión independiente y prueba en navegador pendientes)
+- red: `ui-rules.test.ts` (13) falló al principio por módulo vacío; luego verde
+- files: src/lib/social/ui-rules.ts, src/components/social/*, app/contenido/social/page.tsx, entrada «Social Hub» en navegación y menú lateral
+- risk: tier 0/1 por rutas (los archivos de la pantalla son `default`); el tier 2 que marca `rsc risk` viene de `.claude/settings.json`, cambio previo ajeno a la tarea
+- controls: tests ✅ (977/977) build ✅ tsc 52 ✅ eslint sin errores nuevos ✅ traceability ✅ (AC3, AC8, AC24, AC25)
+- extra pedido por la dueña: errores con causa y pasos (`error-help.ts`), error tipado `SocialConfigError` (solo nombres de variables), ruta `/api/social/explain` y botón «Explicación con IA»; listar cuentas ya no exige `META_APP_ID`/`META_APP_SECRET`
+- decisión: el texto de una publicación admite hasta 63.206 caracteres en la ruta (límite de Facebook); el de Instagram (2.200) se valida en la pantalla y en el publicador
+
+## T020 — 2026-12-03
+- status: complete
+- red/green: `src/lib/social/access.test.ts` (11 pruebas). Dos fallos iniciales eran de la propia prueba (orden y coincidencia demasiado estricta), no del código
+- mutante: quitar `if (ctx instanceof NextResponse) return ctx;` de `usage/route.ts` → la prueba falla; restaurado
+- cubre: inventario de rutas (una ruta nueva obliga a clasificarla), visitante → 401 y sin módulo → 403 (orden del callback `authorized`), `requireOrg()` antes de usar datos en cada manejador, organización siempre de la sesión, solo tres rutas sin sesión (dos avisos de Meta y el cron con secreto), el token cifrado solo lo tocan los archivos de datos permitidos, matcher del middleware
+- nota: `/api/public/**` y `/api/cron/**` son públicos por prefijo en `permissions.ts`; el cron se protege con su propio secreto (`handleCron`)
+- «otra organización → 404» por servicio ya está en publisher, connect, disconnect y media-service
+- controls: tests ✅ tsc 52 ✅ eslint ✅ traceability ✅ (AC3, AC5, AC20)
