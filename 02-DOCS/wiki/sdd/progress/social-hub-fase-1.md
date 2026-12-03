@@ -102,3 +102,10 @@ Base de la fase: `01f5283`. Ledger append-only.
 ## T014 — 2026-12-02 (en curso)
 - red/green: 8/8; mutantes (sin rol, sin filtro de huérfanos, sin release, sin scrub, sin 404) todos muertos
 - pendiente: revisión tier 1 y commit
+
+## T014 — 2026-12-03
+- status: complete (1974e41 y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
+- review: 6 reportados → 4 should-fix y 1 nit corregidos (cascada reordenada para poder reintentar: archivos → posts huérfanos con sus destinos → destinos restantes → cuenta; lotes de 1000 en vez de `take` mudo; 409 si hay un envío CLAIMED; error de auditoría reportado; `scrub` ampliado a claves y valores) y 1 pregunta (el rol sale del JWT del login, no se reconsulta en BD): parked, se resuelve al cerrar la fase
+- extra: consultas nuevas verificadas contra MySQL real con rollback (cascada de post→destinos, `none` con `not`, groupBy)
+- T015 commiteado (e5b00cb, 12/12) pendiente de revisión; T015 aún sin cliente HTTP conectado (lo cablea T016)
+- controls: tests 12/12 ✅ · tsc 52 ✅ · eslint sin errores ✅
