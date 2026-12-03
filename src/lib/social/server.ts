@@ -9,6 +9,9 @@ import { r2FromEnv } from "./storage/r2";
 import { ConnectService } from "./connect";
 import { DisconnectService, audit } from "./disconnect";
 import { prismaDisconnectDb } from "./disconnect-db.prisma";
+import { Publisher } from "./publisher";
+import { prismaPublisherDb } from "./publisher-db.prisma";
+import { MetaProvider, fetchGraphHttp } from "./providers/meta";
 import { prismaConnectDb } from "./connect-db.prisma";
 
 const DEFAULT_MAX_BYTES = 8589934592; // 8 GB
@@ -59,6 +62,16 @@ export function connectService(): ConnectService {
 export function disconnectService(): DisconnectService {
   return new DisconnectService({
     db: prismaDisconnectDb,
+    storage: r2FromEnv(),
+    quota: quotaService(),
+    audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
+  });
+}
+
+export function publisher(): Publisher {
+  return new Publisher({
+    db: prismaPublisherDb,
+    provider: new MetaProvider({ http: fetchGraphHttp }),
     storage: r2FromEnv(),
     quota: quotaService(),
     audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
