@@ -164,3 +164,20 @@ Options    — (a) `AUTH_SECRET` para el estado; (b) `TOKEN_ENC_KEY` para ambos;
 Decision   — (b), y se rechaza que `TOKEN_ENC_KEY` sea igual a `AUTH_SECRET`.
 Why        — una sola variable nueva y cero costo; rotar la sesión no invalida tokens ni conexiones en curso; la prueba de refutación mostró que el respaldo silencioso a `AUTH_SECRET` rompía el aislamiento de claves. Sin AAD en AES-GCM por ahora (riesgo requiere escritura en BD; fase 2 si se quiere).
 
+
+## 2026-12-03 — «Programar» y calendario entran en la fase 1; el disparador es un cron externo gratis  (feature: social-hub-fase-1, task: T025)
+Context   — la dueña pidió elegir fecha y hora al publicar y ver lo programado en un calendario; el spec dejaba la programación para la fase 2. Vercel Hobby no permite crons cada pocos minutos.
+Options    — (a) esperar a la fase 2; (b) cron propio de Vercel; (c) cron externo gratuito (cron-job.org) llamando a un endpoint protegido.
+Decision   — (c). `GET /api/cron/social-publish` con `Authorization: Bearer <CRON_SECRET>`, cada 5 minutos. A diferencia de los demás crons del proyecto, falla cerrado: sin `CRON_SECRET` responde 503 y no ejecuta nada.
+Why        — costo $0 y precisión de 5 minutos. Fallar cerrado evita que un endpoint que publica en redes quede abierto por un olvido de configuración. Presupuesto de 12 s para empezar publicaciones nuevas, porque publicar puede tardar ~45 s y `maxDuration` es 60.
+
+## 2026-12-03 — Errores de configuración con nombre y listar cuentas sin claves de Meta  (feature: social-hub-fase-1, task: T019)
+Context   — la pantalla mostraba «No se pudieron leer las cuentas» sin decir que faltaban `META_APP_ID`/`META_APP_SECRET`, y listar cuentas exigía esas claves sin usarlas.
+Options    — (a) dejar el error genérico; (b) devolver el mensaje crudo de la excepción; (c) error tipado que solo lleva nombres de variables, más un catálogo fijo de causa y pasos.
+Decision   — (c): `SocialConfigError` → 503 `{code:"config", missing:[nombres]}`; `helpFor` traduce cada situación a causa y pasos; botón «Explicación con IA» que envía solo acción, código y nombres de variables. `connectService({needsMeta:false})` para solo leer.
+Why        — la persona necesita saber qué hacer; el mensaje crudo puede filtrar datos (constitución #12). Los pasos fijos funcionan aunque la IA no responda.
+
+## 2026-12-03 — `/api/public/**` y `/api/cron/**` son públicos por prefijo  (feature: social-hub-fase-1, task: T020)
+Context   — la prueba de acceso mostró que `permissions.ts` trata como públicas todas las rutas bajo esos dos prefijos.
+Decision   — no se cambia (afecta a todo el CRM). Cada ruta nueva bajo esos prefijos debe autenticarse sola: el cron con `handleCron`, los avisos de Meta con la firma. `access.test.ts` fija la lista exacta de rutas públicas de Social Hub, así una nueva obliga a decidir.
+Why        — cambiar el prefijo rompería los crons y formularios públicos existentes; la prueba cubre el riesgo en Social Hub.
