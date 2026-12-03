@@ -3,7 +3,7 @@ type: guide
 title: Social Hub fase 1 — configuración manual
 description: Lo que hay que preparar fuera del código (Meta, R2, Vercel) para conectar Instagram y Facebook y publicar imágenes.
 tags: [social-hub, setup, meta, r2]
-timestamp: 2026-12-02T00:00:00Z
+timestamp: 2026-12-03T00:00:00Z
 topic: ftd
 ---
 
@@ -41,7 +41,7 @@ Cuesta $0: todo cabe en los planes gratuitos de Meta, Cloudflare R2 y Vercel. El
 ]
 ```
 
-- [ ] **Ciclo de vida:** regla que borre los objetos con prefijo `social/` a los **7 días**. Es la red de seguridad: la aplicación borra por su cuenta cuando todo se publica o el fallo es definitivo. *Confirmar el prefijo cuando se implemente T010 (rutas de medios).*
+- [ ] **Ciclo de vida:** regla que borre los objetos con prefijo `social/` a los **7 días**. Es la red de seguridad: la aplicación borra por su cuenta cuando todo se publica o el fallo es definitivo. Prefijo confirmado en el código: las imágenes se guardan como `social/<organización>/<cliente>/<id>.jpg|png`.
 - [ ] **WAF:** que Cloudflare no bloquee al agente de Meta (`facebookexternalhit` y `Facebot`) al leer `media.noxthy.co`. Si hay reglas de bots activas, añade una excepción para ese agente; sin ella Instagram no puede descargar la imagen.
 - [ ] `R2_MAX_BYTES=8589934592` (8 GB). El límite gratuito de R2 es de 10 GB: el tope de 8 GB deja margen y los avisos salen al 70, 85 y 95 %.
 
@@ -53,17 +53,25 @@ Cuesta $0: todo cabe en los planes gratuitos de Meta, Cloudflare R2 y Vercel. El
 | `META_APP_ID`, `META_APP_SECRET` | De tu app de Meta |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Del token de R2 |
 | `R2_PUBLIC_BASE_URL`, `R2_MAX_BYTES` | `https://media.noxthy.co` y `8589934592` |
+| `CRON_SECRET` | El mismo secreto que ya usan los demás crons del CRM. Sin él, el cron de Social Hub responde 503 y no publica nada |
 | `NEXT_PUBLIC_BASE_URL` | `https://www.noxthy.co` |
 | `CONTACT_EMAIL` | `info@noxy.digital` |
 
 - [ ] Guarda `TOKEN_ENC_KEY` en tu gestor de contraseñas. Si la pierdes o la cambias, los tokens guardados dejan de poder leerse y hay que reconectar cada cuenta.
 
-## 4. Cron
+## 4. Cron de publicaciones programadas
 
-En la fase 1 **no hace falta** configurar cron-job.org: la limpieza de subidas abandonadas es perezosa (ocurre cuando alguien sube una imagen). El cron llega con la programación de publicaciones, en la fase 2.
+Hace falta para que lo programado salga a su hora (la fase 1 incluye «Programar»). Sin él, las publicaciones programadas se quedan esperando. Paso a paso en `02-DOCS/wiki/ftd/social-hub-cron.md`: cron-job.org cada 5 minutos, `GET https://www.noxthy.co/api/cron/social-publish` con la cabecera `Authorization: Bearer <CRON_SECRET>`. La limpieza de subidas abandonadas sigue siendo perezosa (ocurre al abrir la pantalla o subir una imagen).
 
-## 5. Verificación
+## 5. Qué hace la pantalla si algo falta
+
+Si falta una variable, la pantalla no se rompe en silencio: muestra qué variables faltan, cómo ponerlas y un botón «Explicación con IA». Sin `META_APP_ID`/`META_APP_SECRET` igualmente se pueden ver cuentas ya guardadas; solo «Conectar cuenta» lo exige. Sin `R2_*` fallan la subida de imágenes y la desconexión (porque borra los archivos).
+
+## 6. Verificación
 
 - [ ] Conectar una cuenta de prueba aparece como «Conectada» sin mostrar ningún token.
 - [ ] Subir una imagen JPEG de menos de 8 MB y publicarla ahora en Instagram y Facebook.
 - [ ] Abrir `https://www.noxthy.co/privacidad`, `/terminos` y `/eliminacion-de-datos` sin iniciar sesión.
+- [ ] Programar una publicación a unos 10 minutos: aparece como «Programada» en el calendario y sale sola a su hora.
+- [ ] `curl -i -H "Authorization: Bearer <CRON_SECRET>" https://www.noxthy.co/api/cron/social-publish` responde 200; sin cabecera responde 401.
+- [ ] Quitar `META_APP_ID` en una vista previa y pulsar «Conectar cuenta»: la pantalla dice qué variable falta.

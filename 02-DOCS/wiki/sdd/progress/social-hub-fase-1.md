@@ -171,3 +171,10 @@ Base de la fase: `01f5283`. Ledger append-only.
 - nota: `/api/public/**` y `/api/cron/**` son públicos por prefijo en `permissions.ts`; el cron se protege con su propio secreto (`handleCron`)
 - «otra organización → 404» por servicio ya está en publisher, connect, disconnect y media-service
 - controls: tests ✅ tsc 52 ✅ eslint ✅ traceability ✅ (AC3, AC5, AC20)
+
+## T021 — 2026-12-03
+- status: complete (reabierta y actualizada; la primera versión era del 2026-12-02)
+- cambios: `.env.example` suma `CRON_SECRET`; la guía pasa de «el cron no hace falta» a «el cron es parte de la fase 1» (enlaza `social-hub-cron.md`), confirma el prefijo `social/` del ciclo de vida contra el código, añade la sección «qué hace la pantalla si algo falta» y tres pasos de verificación (programar, curl al cron, variable ausente)
+- control: `grep -E "=.+"` sobre las líneas de variables de `.env.example` → vacío (cero secretos)
+- también: botón «Explicación con IA» transparente con borde y texto en el rojo del título
+- controls: tsc 52 ✅ eslint ✅ traceability ✅ (AC21, AC24)

@@ -28,7 +28,7 @@ export function SocialErrorNotice({ error }: { error: UiError }) {
         {help.steps.map((s) => <li key={s}>{s}</li>)}
       </ol>
       <div className="mt-3 flex flex-wrap items-start gap-3">
-        <button type="button" onClick={() => void explain()} disabled={ai.state === "loading"} className="crm-btn-ghost min-h-9! px-3! disabled:opacity-50">
+        <button type="button" onClick={() => void explain()} disabled={ai.state === "loading"} className="inline-flex min-h-9 items-center justify-center rounded-control border border-danger bg-transparent px-3 text-sm font-medium text-danger outline-none transition-colors hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-danger disabled:opacity-50">
           {ai.state === "loading" ? "Pensando…" : "Explicación con IA"}
         </button>
       </div>
