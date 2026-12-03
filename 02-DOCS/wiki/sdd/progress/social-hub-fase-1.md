@@ -178,3 +178,16 @@ Base de la fase: `01f5283`. Ledger append-only.
 - control: `grep -E "=.+"` sobre las líneas de variables de `.env.example` → vacío (cero secretos)
 - también: botón «Explicación con IA» transparente con borde y texto en el rojo del título
 - controls: tsc 52 ✅ eslint ✅ traceability ✅ (AC21, AC24)
+
+## T022 — 2026-12-03
+- status: preparada; la parte manual está PENDIENTE (necesita app de Meta, bucket de R2 y despliegue)
+- archivo: `02-DOCS/wiki/sdd/verifications/social-hub-fase-1-2026-12-03.md` (tabla AC → prueba automática; 24 pasos manuales con evidencia por llenar; solicitud firmada de ejemplo)
+- control: el ejemplo de firma del documento se probó contra `parseSignedRequest`: la válida se acepta, la alterada devuelve `null`
+
+## T023 — 2026-12-03
+- status: cierre técnico completo; la fase NO se da por verificada (falta la sección B de la verificación)
+- `npm test`: 988/988 · `tsc`: 52 (= línea base) · `npm run build`: compila
+- eslint global: 621 errores (la línea base de 572 es del 2026-11-06 y nunca se re-midió). Los archivos de Social Hub tienen 0; los 21 errores en archivos tocados están en `app/api/content/clients/**`, ya existían (3 en `[id]/route.ts`, igual antes y después)
+- `rsc spec gate`: PASS
+- el spec no lleva `branch:` porque el proyecto trabaja directo en `main`; su estado sigue `clarified` (no `implemented`) hasta que la verificación manual lo respalde
+- pendiente de personas: revisión humana (constitución #19) de `cron-auth.ts`, `cron-handler.ts`, `app/api/cron/social-publish/route.ts` y `app/api/public/social/**`; decidir qué pasa con solicitudes de eliminación de Meta que fallan a medias (quedan PENDING sin reintento automático)
