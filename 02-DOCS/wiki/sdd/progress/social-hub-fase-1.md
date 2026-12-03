@@ -144,3 +144,12 @@ Base de la fase: `01f5283`. Ledger append-only.
 - spec: enmienda en Clarifications (AC24–AC27) y fuera de alcance ajustado; plan: nueva tarea T025 (programación + endpoint del cron), T019/T022/T023 actualizadas
 - la dueña debe configurar el cron externo una vez (se documenta en T021) y definir `CRON_SECRET` en Vercel
 - orden: T025 (backend) → T019 (pantalla) → T020 → T021 → T022 → T023
+
+## T025 — 2026-12-03
+- status: complete en código (ff20607 y arreglo de revisión); tier 2 (toca autenticación del cron): tres revisores (correctitud, seguridad, pruebas), ronda 1 de 3
+- red/green: 14 pruebas nuevas en publisher, 9 en scheduler, 4 en cron-handler, 4 en cron-auth, 1 en retention; mutantes propios (sin claimDue, sin presupuesto, todo cuenta como publicado, sin dedupe, publicar a mano una programada, cancelar sin atomicidad, sin tope de 60 días, cron abierto sin secreto) muertos tras añadir la prueba de dedupe
+- review: 16 reportados → 7 should-fix y 7 nits corregidos (cancelar es reanudable si el almacenamiento falla; presupuesto de 12 s para empezar posts; revalidación de 60 días exactos, `scheduledAt: null`, SCHEDULED nunca se limpia como abandonada; la ruta del cron se probó extrayendo `handleCron`; auditoría con el actor; cabeceras no-store; secreto recortado; calendario con aviso `truncated`) + 2 aceptados
+- aceptado (intencional): el 503 informa a un anónimo que falta `CRON_SECRET` (valor operativo; sigue cerrado); si la cuenta pide reconexión a la hora programada, el post queda FAILED con el destino pendiente y se reintenta a mano desde el calendario (no hay reintento automático en la fase 1)
+- limitación: la capa Prisma no tiene prueba automática en el repo; la atomicidad de `claimDue`/`reopenScheduled` (un solo ganador, la futura no se reclama, otra organización no) se verificó contra MySQL real en una transacción revertida
+- PENDIENTE DE PERSONA: revisión humana obligatoria (constitución #19) por tocar `app/api/cron/**` y la autenticación del cron; el nivel 2 no se cierra sin ella
+- controls: tests 958/958 ✅ · tsc 52 ✅ · eslint sin errores ✅
