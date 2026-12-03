@@ -114,3 +114,18 @@ Base de la fase: `01f5283`. Ledger append-only.
 - status: complete (e5b00cb y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
 - review: 4 reportados → 2 should-fix (tras enviar «publicar», los códigos 1/2 y las respuestas sin cuerpo pasan a resultado incierto en vez de reintento simple: riesgo de doble publicación) y 2 nits (presupuesto total de 30 s antes de publicar para caber en 60 s; 102 pide reconectar) → corregidos; pruebas de orden, plazo y mutantes añadidas
 - controls: tests 16/16 ✅ · eslint sin errores ✅
+
+## T016 — 2026-12-03
+- status: complete (e8d18e5 y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
+- red/green: 16 → 27 pruebas; mutantes (sin reclamo atómico, sin confirm, sin ventana, sin scrub, borrado siempre, reconexión consume intento, sin auditoría, sin PUBLISHING, sin aislar destinos, sin validar medio, sin reaper en publish, reaper sin contar intento) todos muertos
+- review: 10 reportados → 4 should-fix (post nunca pasaba a PUBLISHING; Promise.all rompía la independencia; createPost no revalidaba el medio contra las redes; pruebas con mutantes vivos) y 6 nits → corregidos salvo F9 (comparar-y-asignar en el estado del post: ventana de un viaje a la BD, el archivo nunca se borra de más) que se acepta
+- limitación honesta: `publisher-db.prisma.ts` solo se probó con humo contra MySQL real (reclamo atómico, lectura anidada); las pruebas de aislamiento sobre el código Prisma real las cubre T020
+- controls: tests 27/27 ✅ · tsc 52 ✅ · eslint sin errores ✅
+
+## T017 y T018 — 2026-12-03
+- status: complete (ce35737 y arreglo de revisión); tier 1, un revisor (seguridad), ronda 1 de 3: 0 should-fix, 3 nits corregidos (el código de la solicitud llega a la auditoría como `solicitud`; pruebas con `scrub` real; tope de cuerpo por bytes y Content-Length)
+- aceptado: repetir un `signed_request` válido crea otra fila (sin otro daño: el borrado es idempotente)
+- PREGUNTA para la dueña: si la cascada falla en una cuenta, la solicitud queda PENDING y no hay reintento automático (la página promete 30 días). En fase 1 sin reloj propio no hay dónde engancharlo; opciones: reintentar al abrir Social Hub o dejarlo manual. Pendiente de decidir
+- deviation: las pruebas de estado viven en `meta-callbacks.test.ts` (no hay `deletion-status.test.ts`)
+- requiere revisión humana por tocar `app/api/public/**` (constitución #19): se pide al cierre
+- controls: tests 10/10 ✅ · tsc 52 ✅
