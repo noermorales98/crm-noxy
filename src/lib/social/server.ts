@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { jsonFromUnknownError } from "@/src/lib/api-db";
 import { MediaService } from "./media-service";
 import { prismaMediaDb } from "./media-db.prisma";
 import { r2FromEnv } from "./storage/r2";
 import { ConnectService } from "./connect";
+import { SocialConfigError, configMissing } from "./config-error";
 import { DisconnectService, audit } from "./disconnect";
 import { prismaDisconnectDb } from "./disconnect-db.prisma";
 import { Publisher } from "./publisher";
@@ -16,11 +18,20 @@ import { prismaMetaCallbacksDb } from "./meta-callbacks-db.prisma";
 import { prismaConnectDb } from "./connect-db.prisma";
 
 export { quotaService } from "./services";
+export { SocialConfigError } from "./config-error";
+
+/** Respuesta de error de una ruta social: si falta configuración dice qué falta (solo nombres); si no, la genérica. */
+export function socialError(e: unknown, fallback: string): NextResponse {
+  if (e instanceof SocialConfigError) {
+    return NextResponse.json({ error: "Falta configurar el servidor.", code: "config", missing: e.missing }, { status: 503 });
+  }
+  return jsonFromUnknownError(e, fallback);
+}
 import { quotaService } from "./services";
 
 export function mediaService(): MediaService {
   const publicBaseUrl = process.env.R2_PUBLIC_BASE_URL ?? "";
-  if (!publicBaseUrl) throw new Error("Falta configurar R2_PUBLIC_BASE_URL.");
+  if (!publicBaseUrl) throw new SocialConfigError(["R2_PUBLIC_BASE_URL"]);
   return new MediaService({ db: prismaMediaDb, storage: r2FromEnv(), quota: quotaService(), publicBaseUrl });
 }
 
@@ -45,10 +56,14 @@ export function publicBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_BASE_URL ?? "https://www.noxthy.co").replace(/\/$/, "");
 }
 
-export function connectService(): ConnectService {
-  const appId = process.env.META_APP_ID;
-  const appSecret = process.env.META_APP_SECRET;
-  if (!appId || !appSecret) throw new Error("Falta configurar META_APP_ID y META_APP_SECRET.");
+/** `needsMeta: false` sirve para solo leer cuentas ya guardadas, que no necesita las claves de la app de Meta. */
+export function connectService(opts: { needsMeta?: boolean } = {}): ConnectService {
+  const appId = process.env.META_APP_ID ?? "";
+  const appSecret = process.env.META_APP_SECRET ?? "";
+  if (opts.needsMeta !== false) {
+    const missing = configMissing(process.env, ["META_APP_ID", "META_APP_SECRET"]);
+    if (missing.length) throw new SocialConfigError(missing);
+  }
   return new ConnectService({ db: prismaConnectDb, graph: graphGet, appId, appSecret, redirectUri: `${publicBaseUrl()}/api/social/callback/meta` });
 }
 

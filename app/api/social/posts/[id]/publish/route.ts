@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { jsonFromUnknownError } from "@/src/lib/api-db";
-import { publisher, requireOrg } from "@/src/lib/social/server";
+import { publisher, requireOrg, socialError } from "@/src/lib/social/server";
 
 export const maxDuration = 60;
 
@@ -12,6 +11,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const r = await publisher().publish(ctx.orgId, id);
     return NextResponse.json(r.body, { status: r.status });
   } catch (e) {
-    return jsonFromUnknownError(e, "No se pudo publicar");
+    return socialError(e, "No se pudo publicar");
   }
 }

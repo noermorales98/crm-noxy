@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { jsonFromUnknownError } from "@/src/lib/api-db";
-import { publisher, requireOrg } from "@/src/lib/social/server";
+import { publisher, requireOrg, socialError } from "@/src/lib/social/server";
 import { prisma } from "@/src/lib/db";
 
 const CAL_MAX = 300;
@@ -25,7 +24,7 @@ export async function POST(req: Request) {
     const r = await publisher().create({ orgId: ctx.orgId, userId: ctx.userId, ...rest, scheduledAt: scheduledAt ? new Date(scheduledAt) : null });
     return NextResponse.json(r.body, { status: r.status });
   } catch (e) {
-    return jsonFromUnknownError(e, "No se pudo preparar la publicación");
+    return socialError(e, "No se pudo preparar la publicación");
   }
 }
 
@@ -56,6 +55,6 @@ export async function GET(req: Request) {
     const limit = range ? CAL_MAX : 30;
     return NextResponse.json({ posts: posts.slice(0, limit), truncated: posts.length > limit });
   } catch (e) {
-    return jsonFromUnknownError(e, "No se pudieron leer las publicaciones");
+    return socialError(e, "No se pudieron leer las publicaciones");
   }
 }

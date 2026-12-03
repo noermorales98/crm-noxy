@@ -2,6 +2,8 @@
 import { awsEncode, canonicalQuery, presignUrl, signHeaders, type SigCreds } from "./sigv4.ts";
 import type { StorageProvider } from "./types.ts";
 // @ts-expect-error Node runner requires an explicit extension.
+import { SocialConfigError, configMissing } from "../config-error.ts";
+// @ts-expect-error Node runner requires an explicit extension.
 import { assertKey, assertPrefix, assertPresign, assertRange } from "./keys.ts";
 
 export type R2Config = { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };
@@ -18,9 +20,8 @@ export class R2Storage implements StorageProvider {
     this.cfg = cfg;
     this.doFetch = doFetch;
     this.clock = clock;
-    if (!cfg.accountId || !cfg.accessKeyId || !cfg.secretAccessKey || !cfg.bucket) {
-      throw new Error("Falta configurar R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET).");
-    }
+    const missing = configMissing({ R2_ACCOUNT_ID: cfg.accountId, R2_ACCESS_KEY_ID: cfg.accessKeyId, R2_SECRET_ACCESS_KEY: cfg.secretAccessKey, R2_BUCKET: cfg.bucket }, ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"]);
+    if (missing.length) throw new SocialConfigError(missing);
     this.host = `${cfg.accountId}.r2.cloudflarestorage.com`;
     this.creds = { accessKeyId: cfg.accessKeyId, secretAccessKey: cfg.secretAccessKey, region: "auto" };
   }

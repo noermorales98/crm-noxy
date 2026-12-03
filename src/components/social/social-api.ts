@@ -15,6 +15,20 @@ export async function api<T = Record<string, unknown>>(url: string, init?: Reque
   }
 }
 
+/** Un error listo para mostrar: qué se intentaba, qué respondió el servidor y, si el servidor lo dio, qué falta. */
+export type UiError = { context: string; status: number; code?: string; missing?: string[]; detail?: string };
+export function toUiError(context: string, r: ApiResult<unknown>): UiError {
+  const d = (r.data ?? {}) as { code?: unknown; missing?: unknown; error?: unknown; message?: unknown };
+  const detail = typeof d.message === "string" ? d.message : typeof d.error === "string" ? d.error : undefined;
+  return {
+    context,
+    status: r.status,
+    code: typeof d.code === "string" ? d.code : undefined,
+    missing: Array.isArray(d.missing) ? d.missing.filter((m): m is string => typeof m === "string") : undefined,
+    detail,
+  };
+}
+
 export const errorText = (d: unknown, fallback: string): string => {
   const o = (d ?? {}) as { message?: unknown; error?: unknown };
   return typeof o.message === "string" ? o.message : typeof o.error === "string" ? o.error : fallback;

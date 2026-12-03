@@ -11,7 +11,8 @@ import { SocialCalendar } from "./SocialCalendar";
 import { SocialComposer } from "./SocialComposer";
 import { SocialPostDialog } from "./SocialPostDialog";
 import { useNow } from "./useNow";
-import { api, errorText, formatBytes, type SocialAccount, type SocialPost, type Usage } from "./social-api";
+import { SocialErrorNotice } from "./SocialErrorNotice";
+import { api, formatBytes, toUiError, type SocialAccount, type SocialPost, type UiError, type Usage } from "./social-api";
 
 type Props = { role: string | null; clients: { id: string; name: string }[] };
 
@@ -34,13 +35,13 @@ export default function SocialHubView({ role, clients }: Props) {
   const [day, setDay] = useState<{ key: string; posts: SocialPost[] } | null>(null);
   const [toDisconnect, setToDisconnect] = useState<SocialAccount | null>(null);
   const [notice, setNotice] = useState<string | null>(fromUrl && params.get("conectado") ? "Cuenta conectada." : null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   const seq = useRef(0);
 
   const loadAccounts = useCallback(async (id: string) => {
     const r = await api<{ accounts?: SocialAccount[] }>(`/api/social/accounts?clientId=${encodeURIComponent(id)}`);
     if (r.ok) setLoaded({ clientId: id, accounts: r.data.accounts ?? [] });
-    else setError(errorText(r.data, "No se pudieron leer las cuentas."));
+    else setError(toUiError("No se pudieron leer las cuentas", r));
   }, []);
   const loadUsage = useCallback(async () => {
     const r = await api<Usage>("/api/social/usage");
@@ -55,7 +56,7 @@ export default function SocialHubView({ role, clients }: Props) {
       setLoadedKey(`${id}|${year}|${month}`);
       setPosts(r.data.posts ?? []);
       setTruncated(!!r.data.truncated);
-    } else setError(errorText(r.data, "No se pudieron leer las publicaciones."));
+    } else setError(toUiError("No se pudieron leer las publicaciones", r));
   }, []);
 
   // Las tres cargas guardan su resultado después de un `await` (nunca de forma síncrona en el efecto).
@@ -109,7 +110,7 @@ export default function SocialHubView({ role, clients }: Props) {
       />
 
       {notice && <p role="status" className="mb-3 rounded-control bg-success-soft px-3 py-2 text-sm text-success">{notice}</p>}
-      {error && <p role="alert" className="mb-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+      {error && <div className="mb-3"><SocialErrorNotice error={error} /></div>}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line pb-4">
         <label className="sr-only" htmlFor="social-client">Cliente de contenido</label>
@@ -154,20 +155,20 @@ function DisconnectDialog({ account, onClose, onDone }: { account: SocialAccount
   const ref = useRef<HTMLDivElement>(null);
   useDialog(ref, true, onClose);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   async function go() {
     setBusy(true);
     const r = await api(`/api/social/accounts/${account.id}`, { method: "DELETE" });
     setBusy(false);
     if (r.ok) onDone();
-    else setError(errorText(r.data, "No se pudo desconectar. Inténtalo de nuevo."));
+    else setError(toUiError("No se pudo desconectar", r));
   }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="disc-title" className="w-full max-w-md rounded-surface bg-surface-elevated p-5">
         <h2 id="disc-title" className="text-base font-semibold text-text-primary">¿Desconectar {account.name} y borrar sus datos?</h2>
         <p className="mt-2 text-sm text-text-secondary-strong">Se borran el acceso guardado, sus publicaciones en el CRM y los archivos que aún estén guardados. Lo ya publicado en la red no se toca. No se puede deshacer.</p>
-        {error && <p role="alert" className="mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+        {error && <div className="mt-3"><SocialErrorNotice error={error} /></div>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="crm-btn-ghost">Cancelar</button>
           <button type="button" disabled={busy} onClick={() => void go()} className="inline-flex min-h-10 items-center justify-center rounded-control bg-danger px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Borrando…" : "Desconectar y borrar"}</button>

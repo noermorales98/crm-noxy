@@ -7,7 +7,8 @@ import { Chip, useDialog } from "@/src/components/ui";
 import { cancunDay, postBadge } from "@/src/lib/social/ui-rules";
 import { TONE } from "./SocialCalendar";
 import { NetworkIcon } from "./NetworkIcon";
-import { api, errorText, type PostTarget, type SocialPost } from "./social-api";
+import { SocialErrorNotice } from "./SocialErrorNotice";
+import { api, toUiError, type PostTarget, type SocialPost, type UiError } from "./social-api";
 
 type Props = { dayKey: string; posts: SocialPost[]; onClose: () => void; onChanged: () => void };
 
@@ -26,7 +27,7 @@ export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useDialog(ref, true, onClose);
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<UiError | null>(null);
   const [day] = useState(() => DAY.format(new Date(`${dayKey}T12:00:00-05:00`)));
 
   async function retry(post: SocialPost, t: PostTarget) {
@@ -34,7 +35,7 @@ export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
     setMessage(null);
     const r = await api(`/api/social/posts/${post.id}/targets/${t.id}/retry`, { method: "POST", body: JSON.stringify(t.outcomeUnknown ? { confirm: true } : {}) });
     setBusy(null);
-    if (!r.ok) return setMessage(errorText(r.data, "No se pudo reintentar."));
+    if (!r.ok) return setMessage(toUiError("Reintentar la publicación", r));
     onChanged();
   }
 
@@ -43,7 +44,7 @@ export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
     setMessage(null);
     const r = await api(`/api/social/posts/${post.id}`, { method: "DELETE" });
     setBusy(null);
-    if (!r.ok) return setMessage(errorText(r.data, "No se pudo cancelar."));
+    if (!r.ok) return setMessage(toUiError("Cancelar la programación", r));
     onChanged();
   }
 
@@ -105,7 +106,7 @@ export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
               </section>
             );
           })}
-          {message && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{message}</p>}
+          {message && <SocialErrorNotice error={message} />}
         </div>
       </div>
     </div>

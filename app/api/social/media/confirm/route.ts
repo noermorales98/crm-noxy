@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { jsonFromUnknownError } from "@/src/lib/api-db";
-import { mediaService, requireOrg } from "@/src/lib/social/server";
+import { mediaService, requireOrg, socialError } from "@/src/lib/social/server";
 
 export const maxDuration = 30;
 
@@ -19,6 +18,6 @@ export async function POST(req: Request) {
     const r = await mediaService().confirm({ orgId: ctx.orgId, ...parsed.data });
     return NextResponse.json(r.body, { status: r.status });
   } catch (e) {
-    return jsonFromUnknownError(e, "No se pudo confirmar la imagen");
+    return socialError(e, "No se pudo confirmar la imagen");
   }
 }

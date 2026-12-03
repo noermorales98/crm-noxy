@@ -7,7 +7,8 @@ import { DateField, Segmented, TimeField, useDialog } from "@/src/components/ui"
 import { validateImage, type SocialNetwork } from "@/src/lib/social/rules/image";
 import { NETWORK_LABEL, captionLimit, composerBlock, limitOf, scheduleFrom, textFor } from "@/src/lib/social/ui-rules";
 import { NetworkIcon } from "./NetworkIcon";
-import { api, errorText, formatBytes, type SocialAccount } from "./social-api";
+import { SocialErrorNotice } from "./SocialErrorNotice";
+import { api, formatBytes, toUiError, type SocialAccount, type UiError } from "./social-api";
 import { useNow } from "./useNow";
 
 type Props = {
@@ -44,7 +45,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
   const [date, setDate] = useState("");
   const [time, setTime] = useState("09:00");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<UiError | null>(null);
   const now = useNow(15_000);
 
   useEffect(() => () => { if (picked) URL.revokeObjectURL(picked.url); }, [picked]);
@@ -71,7 +72,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
     const size = await readSize(url);
     if (!size) {
       URL.revokeObjectURL(url);
-      setError("No se pudo leer la imagen. Prueba con otro archivo JPEG o PNG.");
+      setError({ context: "Leer la imagen", status: 422, detail: "No se pudo leer la imagen. Prueba con otro archivo JPEG o PNG." });
       return;
     }
     setPicked({ file, url, ...size });
@@ -89,19 +90,19 @@ export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
       });
       if (pre.status === 409 && pre.data.code === "quota") {
         const n = Array.isArray(pre.data.retainedBy) ? pre.data.retainedBy.length : 0;
-        setError(`No hay espacio para esta imagen. Quedan ${formatBytes(pre.data.free ?? 0)} libres${n ? ` y ${n} publicaciones aún retienen archivos` : ""}. Termina o cancela alguna para liberar espacio.`);
+        setError({ context: "Subir la imagen", status: 409, code: "quota", detail: `Quedan ${formatBytes(pre.data.free ?? 0)} libres${n ? ` y ${n} publicaciones aún retienen archivos` : ""}.` });
         return;
       }
-      if (!pre.ok || !pre.data.mediaId || !pre.data.uploadUrl) return setError(errorText(pre.data, "No se pudo preparar la subida."));
+      if (!pre.ok || !pre.data.mediaId || !pre.data.uploadUrl) return setError(toUiError("Preparar la subida", pre));
       let put: Response;
       try {
         put = await fetch(pre.data.uploadUrl, { method: "PUT", headers: pre.data.headers ?? {}, body: picked.file });
       } catch {
-        return setError("No se pudo subir la imagen. Revisa tu conexión e inténtalo de nuevo.");
+        return setError({ context: "Subir la imagen", status: 0 });
       }
-      if (!put.ok) return setError("No se pudo subir la imagen. Inténtalo de nuevo.");
+      if (!put.ok) return setError({ context: "Subir la imagen", status: 502, detail: "El almacenamiento rechazó el archivo (revisa el CORS del bucket de R2)." });
       const conf = await api("/api/social/media/confirm", { method: "POST", body: JSON.stringify({ mediaId: pre.data.mediaId, accountIds: ids }) });
-      if (!conf.ok) return setError(errorText(conf.data, "No se pudo confirmar la imagen."));
+      if (!conf.ok) return setError(toUiError("Confirmar la imagen", conf));
 
       const per = chosen.map((a) => ({ accountId: a.id, text: textFor(mode, text, texts, a.id) }));
       const post = await api<{ postId?: string }>("/api/social/posts", {
@@ -114,10 +115,10 @@ export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
           ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
         }),
       });
-      if (!post.ok || !post.data.postId) return setError(errorText(post.data, "No se pudo preparar la publicación."));
+      if (!post.ok || !post.data.postId) return setError(toUiError("Preparar la publicación", post));
       if (scheduledAt) return onDone("Publicación programada.");
       const pub = await api<{ status?: string }>(`/api/social/posts/${post.data.postId}/publish`, { method: "POST" });
-      if (!pub.ok) return setError(errorText(pub.data, "No se pudo publicar. Revisa el calendario para reintentar."));
+      if (!pub.ok) return setError(toUiError("Publicar", pub));
       onDone(pub.data.status === "PUBLISHED" ? "Publicada." : "Publicación enviada: revisa el estado de cada cuenta.");
     } finally {
       setBusy(false);
@@ -226,7 +227,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
             )}
           </div>
 
-          {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
+          {error && <SocialErrorNotice error={error} />}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">

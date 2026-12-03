@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { jsonFromUnknownError } from "@/src/lib/api-db";
-import { connectService, requireOrg } from "@/src/lib/social/server";
+import { connectService, requireOrg, socialError } from "@/src/lib/social/server";
 import { NONCE_COOKIE, setNonceOptions } from "@/src/lib/social/nonce-cookie";
 
 
@@ -19,6 +18,6 @@ export async function GET(req: Request) {
     res.cookies.set(NONCE_COOKIE, r.body.nonce, setNonceOptions());
     return res;
   } catch (e) {
-    return jsonFromUnknownError(e, "No se pudo iniciar la conexión");
+    return socialError(e, "No se pudo iniciar la conexión");
   }
 }
