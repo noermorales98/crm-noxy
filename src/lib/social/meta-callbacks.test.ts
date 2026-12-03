@@ -3,6 +3,8 @@ import { createHmac } from "node:crypto";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
 import { MetaCallbacks } from "./meta-callbacks.ts";
+// @ts-expect-error node --test carga el .ts directo
+import { audit } from "./disconnect.ts";
 
 const SECRET = "app-secret-123";
 const signed = (data: Record<string, unknown>, secret = SECRET) => {
@@ -39,8 +41,11 @@ function setup(opts: { failCascadeFor?: string } = {}) {
     st.accounts = st.accounts.filter((a) => a.id !== id);
     return { deletedMedia: 1 };
   };
-  const svc = new MetaCallbacks({ db, cascade, audit: async (orgId: string, event: string, d: { detail: Record<string, unknown> }) => { audits.push({ orgId, event, detail: d.detail }); }, appSecret: SECRET, baseUrl: "https://www.noxthy.co", now: () => new Date("2026-12-03T10:00:00Z"), newCode: () => "CODE123", onError: () => {} });
-  return { svc, st, audits, cascaded };
+  const sink = { async insertAudit(r: { organizationId: string; event: string; detail: unknown }) { audits.push({ orgId: r.organizationId, event: r.event, detail: r.detail as Record<string, unknown> }); } };
+  let statusReads = 0;
+  const dbSpy = { ...db, async findRequest(c: string) { statusReads++; return db.findRequest(c); } };
+  const svc = new MetaCallbacks({ db: dbSpy, cascade, audit: (orgId: string, event: Parameters<typeof audit>[2], d: Parameters<typeof audit>[3]) => audit(sink, orgId, event, d), appSecret: SECRET, baseUrl: "https://www.noxthy.co", now: () => new Date("2026-12-03T10:00:00Z"), newCode: () => "CODE123", onError: () => {} });
+  return { svc, st, audits, cascaded, reads: () => statusReads };
 }
 
 test("eliminación firmada: borra solo las cuentas de ese metaUserId y devuelve url y código", async () => {
@@ -60,6 +65,8 @@ test("eliminación: deja META_DATA_DELETION en auditoría por organización, sin
   assert.deepEqual(ev.map((a) => a.orgId).sort(), ["o1", "o2"]);
   assert.ok(!JSON.stringify(ev).toLowerCase().includes("token"));
   assert.ok(!JSON.stringify(ev).includes("enc1"));
+  assert.ok(!JSON.stringify(ev).includes("M1"), "el id de Meta no queda en la auditoría");
+  assert.ok(ev.every((a) => a.detail.solicitud === "CODE123"), "el código de la solicitud sí, para correlacionar");
 });
 
 test("firma inválida, secreto equivocado o cuerpo vacío → 400 y no se borra nada", async () => {
@@ -117,4 +124,12 @@ test("estado: código inexistente o con formato raro → no encontrado (mensaje 
   const { svc } = setup();
   assert.deepEqual(await svc.status("NOEXISTE"), { found: false });
   for (const bad of ["", "a b", "x".repeat(200), "../etc", "co'de"]) assert.deepEqual(await svc.status(bad), { found: false }, bad);
+});
+
+test("un código con formato raro no consulta la base", async () => {
+  const { svc, reads } = setup();
+  for (const bad of ["", "a b", "x".repeat(200), "../etc", "co'de"]) await svc.status(bad);
+  assert.equal(reads(), 0);
+  await svc.status("VALIDO123");
+  assert.equal(reads(), 1);
 });

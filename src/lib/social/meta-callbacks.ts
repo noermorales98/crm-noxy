@@ -73,7 +73,7 @@ export class MetaCallbacks {
         this.report("cascade", e);
       }
     }
-    for (const [orgId, o] of perOrg) await this.tryAudit(orgId, "META_DATA_DELETION", { code, accounts: o.accounts, deletedMedia: o.deletedMedia });
+    for (const [orgId, o] of perOrg) await this.tryAudit(orgId, "META_DATA_DELETION", { solicitud: code, accounts: o.accounts, deletedMedia: o.deletedMedia });
     if (failed === 0) await this.d.db.completeRequest(code, this.now());
     // Meta exige respuesta aunque algo falle: la solicitud queda PENDING y se ve así en la página de estado.
     return { status: 200, body: { url: `${this.d.baseUrl.replace(/\/$/, "")}/eliminacion-de-datos?code=${code}`, confirmation_code: code } };

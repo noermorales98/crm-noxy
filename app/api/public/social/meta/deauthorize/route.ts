@@ -8,8 +8,9 @@ const MAX_BODY = 8 * 1024;
 // Público: la única autenticación es la firma del signed_request con el secreto de la app (constitución #18).
 export async function POST(req: Request) {
   try {
+    if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
     const raw = await req.text();
-    if (raw.length > MAX_BODY) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
+    if (Buffer.byteLength(raw) > MAX_BODY) return NextResponse.json({ error: "Solicitud inválida" }, { status: 400 });
     const signed = new URLSearchParams(raw).get("signed_request") ?? "";
     const r = await metaCallbacks().deauthorize(signed);
     return NextResponse.json(r.body, { status: r.status });
