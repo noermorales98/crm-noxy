@@ -129,3 +129,11 @@ Base de la fase: `01f5283`. Ledger append-only.
 - deviation: las pruebas de estado viven en `meta-callbacks.test.ts` (no hay `deletion-status.test.ts`)
 - requiere revisión humana por tocar `app/api/public/**` (constitución #19): se pide al cierre
 - controls: tests 10/10 ✅ · tsc 52 ✅
+
+## T024 — 2026-12-03
+- status: complete (ec53618, 3b7be88 y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
+- red/green: 6 → 8 pruebas; mutantes (no liberar cuota, no borrar huérfanos, prefijo sin barra final, no abortar ante fallo) muertos
+- review: 4 reportados → 1 should-fix (faltaba una prueba de prefijo parecido, c1 vs c10) y 3 nits: corregidos 3 (purga antes de tocar Google Calendar; pruebas de fallo de listado/cuota y reintento) y 1 intencional (CLIENT_PURGED se audita al purgar, que es el hecho real; un borrado posterior fallido se reintenta sin duplicar)
+- preguntas aceptadas: subida concurrente entre purga y borrado deja un archivo huérfano sin contar (ventana mínima); purga secuencial de un cliente enorme podría rozar el tiempo límite, pero es reanudable
+- pendiente: la desconexión con Meta no se revoca al borrar el cliente (fuera de alcance de la spec)
+- controls: tests 925+ ✅ · tsc 52 ✅ · eslint sin errores nuevos ✅

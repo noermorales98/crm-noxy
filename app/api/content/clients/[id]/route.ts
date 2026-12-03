@@ -96,6 +96,14 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const existing = await getClient(id, orgId);
   if (!existing) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
 
+  // Primero (antes de tocar Google Calendar) los archivos del Social Hub: si el almacenamiento falla, el cliente NO se borra.
+  try {
+    await purgeClientMedia(orgId, id);
+  } catch (e) {
+    if (e instanceof StoragePurgeError) return NextResponse.json({ error: e.message }, { status: 502 });
+    throw e;
+  }
+
   const linked = await prisma.contentItem.findMany({
     where: { clientId: id, organizationId: orgId, googleEventId: { not: null } },
     select: { googleEventId: true },
@@ -104,13 +112,6 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     await removeContentItemEvent(orgId, item.googleEventId);
   }
 
-  // Primero los archivos del Social Hub: si el almacenamiento falla, el cliente NO se borra.
-  try {
-    await purgeClientMedia(orgId, id);
-  } catch (e) {
-    if (e instanceof StoragePurgeError) return NextResponse.json({ error: e.message }, { status: 502 });
-    throw e;
-  }
   await prisma.contentClient.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }
