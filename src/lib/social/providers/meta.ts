@@ -16,6 +16,9 @@ export interface MetaDeps {
 }
 
 const CONTAINER_WAIT_MS = 20_000;
+/** Presupuesto total antes de enviar «publicar»: con el plazo de cada llamada (20 s) cabe en los 60 s de la ruta. */
+const BUDGET_BEFORE_PUBLISH_MS = 30_000;
+const PERMALINK_UNTIL_MS = 45_000;
 const POLL_MS = 2_000;
 
 const fail = (reason: string, o: { retriable?: boolean; outcomeUnknown?: boolean; reconnect?: boolean } = {}): StepResult => ({
@@ -37,14 +40,17 @@ const isOk = (r: GraphReply) => r.status >= 200 && r.status < 300 && !errorOf(r)
 function classify(r: GraphReply, afterSend: boolean): StepResult {
   const e = errorOf(r);
   const code = typeof e?.code === "number" ? e.code : null;
-  if (code === 190 || code === 10 || (code !== null && code >= 200 && code <= 299)) {
+  if (code === 190 || code === 102 || code === 10 || (code !== null && code >= 200 && code <= 299)) {
     return fail("Meta ya no permite publicar con esta cuenta. Vuelve a conectarla.", { reconnect: true });
   }
-  if (code !== null && [4, 17, 32, 613, 1, 2].includes(code)) return fail("Meta está limitando o falló momentáneamente. Intenta de nuevo en unos minutos.", { retriable: true });
+  // Límites de tasa: Meta rechazó antes de escribir, es seguro reintentar aunque sea la orden de publicar.
+  if ((code !== null && [4, 17, 32, 613].includes(code)) || r.status === 429) return fail("Meta está limitando las publicaciones. Intenta de nuevo en unos minutos.", { retriable: true });
+  // Errores transitorios (1, 2) y respuestas sin error claro: si ya se envió la orden de publicar, Meta pudo haber publicado.
+  const transient = code === 1 || code === 2;
+  if (afterSend && (transient || !e)) return fail("Meta no confirmó si la publicación se hizo.", { outcomeUnknown: true });
+  if (transient) return fail("Meta falló momentáneamente. Intenta de nuevo en unos minutos.", { retriable: true });
   if (e) return fail(`Meta rechazó la publicación (código ${code ?? "desconocido"}).`);
-  if (r.status >= 500 || r.status === 0) {
-    return afterSend ? fail("Meta no confirmó si la publicación se hizo.", { outcomeUnknown: true }) : fail("Meta no respondió. Intenta de nuevo.", { retriable: true });
-  }
+  if (r.status >= 500 || r.status === 0) return fail("Meta no respondió. Intenta de nuevo.", { retriable: true });
   return fail(`Meta respondió con un error (${r.status}).`);
 }
 
@@ -71,6 +77,7 @@ export class MetaProvider {
 
   private async instagram(t: PublishTarget, m: PublishMedia): Promise<StepResult> {
     const tok = t.accessToken;
+    const startedAt = this.now();
     let container: GraphReply;
     try {
       container = await this.d.http("POST", `${this.base}/${t.externalId}/media`, { image_url: m.url, caption: t.caption, access_token: tok });
@@ -96,6 +103,7 @@ export class MetaProvider {
       await this.sleep(POLL_MS);
     }
 
+    if (this.now() - startedAt > BUDGET_BEFORE_PUBLISH_MS) return fail("Instagram tardó demasiado en procesar la imagen. Intenta de nuevo.", { retriable: true });
     let pub: GraphReply;
     try {
       pub = await this.d.http("POST", `${this.base}/${t.externalId}/media_publish`, { creation_id: id, access_token: tok });
@@ -104,7 +112,7 @@ export class MetaProvider {
     }
     const mediaId = (pub.json as { id?: unknown } | null)?.id;
     if (!isOk(pub) || typeof mediaId !== "string") return classify(pub, true);
-    return { ok: true, externalPostId: mediaId, permalink: await this.permalink(mediaId, "permalink", tok, "https://www.instagram.com/") };
+    return { ok: true, externalPostId: mediaId, permalink: this.now() - startedAt > PERMALINK_UNTIL_MS ? "https://www.instagram.com/" : await this.permalink(mediaId, "permalink", tok, "https://www.instagram.com/") };
   }
 
   private async facebook(t: PublishTarget, m: PublishMedia): Promise<StepResult> {

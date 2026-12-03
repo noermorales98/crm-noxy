@@ -92,8 +92,8 @@ test("error 190 (token inválido o revocado) → reconnect, sin reintento", asyn
   }
 });
 
-test("límite de tasa (código 4/17/32) y error transitorio → reintentable", async () => {
-  for (const code of [4, 17, 32, 613, 2]) {
+test("límite de tasa (código 4/17/32/613) → reintentable", async () => {
+  for (const code of [4, 17, 32, 613]) {
     const { p } = setup(() => ({ status: 400, json: { error: { code, message: "x" } } }));
     const r = await run(p, fb, media);
     assert.equal(r.retriable, true, `código ${code}`);
@@ -142,4 +142,66 @@ test("publicado pero el permalink falla: sigue siendo éxito con el permalink de
   assert.equal(r.ok, true);
   assert.equal(r.externalPostId, "pg1_77");
   assert.match(r.permalink, /facebook\.com/);
+});
+
+test("Instagram: el orden es contenedor → sondeo → publicar → permalink, y el sondeo espera 20 s como máximo", async () => {
+  const { p, calls, clock } = setup((c) => {
+    if (c.url.endsWith("/ig1/media")) return ok({ id: "c" });
+    if (c.url.includes("/c?")) return ok({ status_code: "IN_PROGRESS" });
+    return ok({});
+  });
+  await run(p, ig, media);
+  assert.ok(clock.t >= 20_000 && clock.t <= 22_000, `esperó ${clock.t} ms`);
+  const ok2 = setup((c) => {
+    if (c.url.endsWith("/ig1/media")) return ok({ id: "c" });
+    if (c.url.includes("/c?")) return ok({ status_code: "FINISHED" });
+    if (c.url.endsWith("/media_publish")) return ok({ id: "m" });
+    return ok({ permalink: "https://www.instagram.com/p/A/" });
+  });
+  await run(ok2.p, ig, media);
+  assert.deepEqual(ok2.calls.map((c) => c.url.split("/").pop()?.split("?")[0]), ["media", "c", "media_publish", "m"]);
+});
+
+test("tras enviar «publicar», errores 1/2, 5xx o cuerpo vacío son resultado incierto (no reintento simple)", async () => {
+  for (const reply of [
+    { status: 500, json: { error: { code: 1 } } },
+    { status: 503, json: { error: { code: 2 } } },
+    { status: 200, json: null },
+    { status: 408, json: null },
+    { status: 502, json: null },
+  ]) {
+    for (const t of [ig, fb]) {
+      const { p } = setup((c) => {
+        if (c.url.endsWith("/ig1/media")) return ok({ id: "c" });
+        if (c.url.includes("/c?")) return ok({ status_code: "FINISHED" });
+        return reply;
+      });
+      const r = await run(p, t, media);
+      assert.deepEqual([r.ok, r.outcomeUnknown, r.retriable], [false, true, false], `${t.network} ${reply.status}`);
+    }
+  }
+});
+
+test("los límites de tasa son reintentables incluso al publicar, y 102 pide reconectar", async () => {
+  const lim = setup(() => ({ status: 400, json: { error: { code: 4 } } }));
+  const r1 = await run(lim.p, fb, media);
+  assert.deepEqual([r1.retriable, r1.outcomeUnknown], [true, false]);
+  const r2 = await run(setup(() => ({ status: 429, json: null })).p, fb, media);
+  assert.equal(r2.retriable, true);
+  const r3 = await run(setup(() => ({ status: 400, json: { error: { code: 102 } } })).p, ig, media);
+  assert.equal(r3.reconnect, true);
+});
+
+test("Instagram: antes de enviar «publicar» no pasa de 30 s en total (si no, falla reintentable sin publicar)", async () => {
+  const clock = { t: 0 };
+  const { p, calls } = setup((c) => {
+    clock.t += 16_000; // cada llamada tarda 16 s
+    if (c.url.endsWith("/ig1/media")) return ok({ id: "c" });
+    if (c.url.includes("/c?")) return ok({ status_code: "FINISHED" });
+    return ok({ id: "m" });
+  }, { clock });
+  const r = await run(p, ig, media);
+  assert.equal(r.ok, false);
+  assert.equal(r.retriable, true);
+  assert.ok(!calls.some((c) => c.url.endsWith("/media_publish")));
 });

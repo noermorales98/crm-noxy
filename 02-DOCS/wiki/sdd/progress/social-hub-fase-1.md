@@ -109,3 +109,8 @@ Base de la fase: `01f5283`. Ledger append-only.
 - extra: consultas nuevas verificadas contra MySQL real con rollback (cascada de post→destinos, `none` con `not`, groupBy)
 - T015 commiteado (e5b00cb, 12/12) pendiente de revisión; T015 aún sin cliente HTTP conectado (lo cablea T016)
 - controls: tests 12/12 ✅ · tsc 52 ✅ · eslint sin errores ✅
+
+## T015 — 2026-12-03
+- status: complete (e5b00cb y arreglo de revisión); tier 1, un revisor, ronda 1 de 3
+- review: 4 reportados → 2 should-fix (tras enviar «publicar», los códigos 1/2 y las respuestas sin cuerpo pasan a resultado incierto en vez de reintento simple: riesgo de doble publicación) y 2 nits (presupuesto total de 30 s antes de publicar para caber en 60 s; 102 pide reconectar) → corregidos; pruebas de orden, plazo y mutantes añadidas
+- controls: tests 16/16 ✅ · eslint sin errores ✅
