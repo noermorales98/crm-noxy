@@ -12,6 +12,8 @@ import { prismaDisconnectDb } from "./disconnect-db.prisma";
 import { Publisher } from "./publisher";
 import { prismaPublisherDb } from "./publisher-db.prisma";
 import { MetaProvider, fetchGraphHttp } from "./providers/meta";
+import { MetaCallbacks } from "./meta-callbacks";
+import { prismaMetaCallbacksDb } from "./meta-callbacks-db.prisma";
 import { prismaConnectDb } from "./connect-db.prisma";
 
 const DEFAULT_MAX_BYTES = 8589934592; // 8 GB
@@ -75,5 +77,16 @@ export function publisher(): Publisher {
     storage: r2FromEnv(),
     quota: quotaService(),
     audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
+  });
+}
+
+/** Avisos de Meta; sin `META_APP_SECRET` ninguna firma valida (parseSignedRequest devuelve null). */
+export function metaCallbacks(): MetaCallbacks {
+  return new MetaCallbacks({
+    db: prismaMetaCallbacksDb,
+    cascade: (orgId, accountId) => disconnectService().deleteAccountCascade(orgId, accountId),
+    audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
+    appSecret: process.env.META_APP_SECRET ?? "",
+    baseUrl: publicBaseUrl(),
   });
 }
