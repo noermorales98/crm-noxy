@@ -20,6 +20,8 @@ function setup(opts: { failStorage?: boolean } = {}) {
     // post p1 solo a1 · p2 a1 y a2 · p3 solo a2
     targets: [{ postId: "p1", accountId: "a1" }, { postId: "p2", accountId: "a1" }, { postId: "p2", accountId: "a2" }, { postId: "p3", accountId: "a2" }],
     posts: new Set(["p1", "p2", "p3"]),
+    busy: 0,
+    failOrphan: false,
     media: [{ id: "m1", postId: "p1", r2Key: "social/o1/c1/m1.jpg" }, { id: "m2", postId: "p2", r2Key: "social/o1/c1/m2.jpg" }, { id: "m3", postId: "p3", r2Key: "social/o1/c1/m3.jpg" }],
   };
   for (const m of state.media) storage.put(m.r2Key, Buffer.alloc(1), "image/jpeg");
@@ -29,15 +31,24 @@ function setup(opts: { failStorage?: boolean } = {}) {
       return [...new Set(state.targets.filter((t) => t.accountId === accountId).map((t) => t.postId))].map((postId) => ({ postId, otherTargets: state.targets.filter((t) => t.postId === postId && t.accountId !== accountId).length }));
     },
     async mediaOfPosts(_o: string, postIds: string[]) { return state.media.filter((m) => postIds.includes(m.postId)).map((m) => ({ id: m.id, r2Key: m.r2Key })); },
+    async busyTargets(_o: string, _accountId: string) { return state.busy; },
     async deleteTargets(_o: string, accountId: string) { state.targets = state.targets.filter((t) => t.accountId !== accountId); },
-    async deleteOrphanPosts(_o: string, postIds: string[]) { for (const id of postIds) if (!state.targets.some((t) => t.postId === id)) state.posts.delete(id); },
+    async deleteOrphanPosts(_o: string, accountId: string, postIds: string[]) {
+      if (state.failOrphan) { state.failOrphan = false; throw new Error("bd caída"); }
+      for (const id of postIds) {
+        if (state.targets.some((t) => t.postId === id && t.accountId !== accountId)) continue; // ganó otro destino: se conserva
+        state.posts.delete(id);
+        state.targets = state.targets.filter((t) => t.postId !== id); // el post borra sus destinos en cascada
+      }
+    },
     async deleteAccount(_o: string, id: string) { state.accounts.delete(id); },
     async insertAudit(r: Row) { audits.push(r); },
   };
   const quota = { async release(_o: string, id: string) { released.push(id); } };
   if (opts.failStorage) storage.failDelete = true;
-  const svc = new DisconnectService({ db, storage, quota, audit: (o: string, e: Parameters<typeof audit>[2], d: Parameters<typeof audit>[3]) => audit(db, o, e, d) });
-  return { svc, state, storage, audits, released };
+  const errors: string[] = [];
+  const svc = new DisconnectService({ db, storage, quota, onError: (w: string) => errors.push(w), audit: (o: string, e: Parameters<typeof audit>[2], d: Parameters<typeof audit>[3]) => audit(db, o, e, d) });
+  return { svc, state, storage, audits, released, errors, db };
 }
 
 test("MEMBER no puede desconectar: 403 y no se toca nada", async () => {
@@ -105,4 +116,43 @@ test("audit: quita cualquier clave que parezca credencial, también anidada", as
 test("deleteAccountCascade devuelve cuántos archivos borró y es reutilizable sin rol", async () => {
   const { svc } = setup();
   assert.deepEqual(await svc.deleteAccountCascade("o1", "a2"), { deletedMedia: 1 });
+});
+
+test("si la base falla a mitad de la cascada, el reintento la termina (los posts se encuentran porque sus destinos siguen)", async () => {
+  const { svc, state, storage, audits } = setup();
+  state.failOrphan = true;
+  const first = await svc.disconnect({ orgId: "o1", role: "OWNER", accountId: "a1" });
+  assert.equal(first.status, 502);
+  assert.ok(state.accounts.has("a1"));
+  assert.equal(audits.length, 0);
+  const second = await svc.disconnect({ orgId: "o1", role: "OWNER", accountId: "a1" });
+  assert.equal(second.status, 200);
+  assert.ok(!state.accounts.has("a1"));
+  assert.ok(!state.posts.has("p1"), "p1 no queda huérfano");
+  assert.equal(await storage.head("social/o1/c1/m1.jpg"), null);
+});
+
+test("una publicación en curso de esa cuenta bloquea la desconexión con 409 y no toca nada", async () => {
+  const { svc, state, storage } = setup();
+  state.busy = 1;
+  const r = await svc.disconnect({ orgId: "o1", role: "OWNER", accountId: "a1" });
+  assert.equal(r.status, 409);
+  assert.ok(state.accounts.has("a1"));
+  assert.ok(await storage.head("social/o1/c1/m1.jpg"));
+});
+
+test("si falla guardar la auditoría la desconexión sigue, pero el fallo se reporta", async () => {
+  const { svc, errors, db } = setup();
+  db.insertAudit = async () => { throw new Error("audit caído"); };
+  const r = await svc.disconnect({ orgId: "o1", role: "OWNER", accountId: "a1" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(errors, ["audit"]);
+});
+
+test("scrub: también quita apiKey, code, state, cookie y valores con credenciales dentro de textos", async () => {
+  const rows: Row[] = [];
+  await audit({ async insertAudit(r: Row) { rows.push(r); } }, "o1", "META_DEAUTHORIZE", { detail: { apiKey: "K1", code: "C1", state: "S1", cookie: "CK", nota: "falló access_token=ABC123 y Bearer XYZ", ok: 1 } });
+  const s = JSON.stringify(rows[0]);
+  for (const bad of ["K1", "C1", "S1", "CK", "ABC123", "XYZ"]) assert.ok(!s.includes(bad), bad);
+  assert.ok(s.includes('"ok":1'));
 });
