@@ -23,9 +23,11 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
       ["fb", { id: "fb", orgId: "o1", clientId: "c1", network: "FACEBOOK", externalId: "pg1", name: "Uno", status: "CONNECTED", tokenEnc: sealToken("TOK-FB") }],
       ["other", { id: "other", orgId: "o1", clientId: "c2", network: "FACEBOOK", externalId: "pg2", name: "Dos", status: "CONNECTED", tokenEnc: sealToken("T") }],
     ]),
+    failSetAccount: false,
+    statusSeen: [] as string[],
     post: null as null | { id: string; orgId: string; clientId: string; caption: string; status: string },
     targets: [] as T[],
-    media: [{ id: "m1", orgId: "o1", clientId: "c1", r2Key: "social/o1/c1/m1.jpg", url: "https://media.noxthy.co/social/o1/c1/m1.jpg", deletedAt: null as Date | null, confirmed: true, postId: null as string | null }],
+    media: [{ id: "m1", orgId: "o1", clientId: "c1", r2Key: "social/o1/c1/m1.jpg", url: "https://media.noxthy.co/social/o1/c1/m1.jpg", deletedAt: null as Date | null, confirmed: true, postId: null as string | null, contentType: "image/jpeg", bytes: 1000, width: 1080, height: 1080 }],
   };
   const audits: { event: string; targetId?: string; detail: Record<string, unknown> }[] = [];
   const notes: string[] = [];
@@ -49,9 +51,17 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
         media: st.media.filter((m) => m.postId === postId).map((m) => ({ id: m.id, url: m.url, r2Key: m.r2Key, deletedAt: m.deletedAt })),
       };
     },
-    async claimTarget(_o: string, id: string, token: string, now: Date) {
+    async mediaInfo(orgId: string, clientId: string, mediaId: string) {
+      const m = st.media.find((x) => x.id === mediaId && x.orgId === orgId && x.clientId === clientId && x.confirmed && !x.deletedAt && !x.postId);
+      return m ? { contentType: m.contentType, bytes: m.bytes, width: m.width, height: m.height } : null;
+    },
+    async accountNetworks(orgId: string, clientId: string, ids: string[]) {
+      const found = ids.map((i) => st.accounts.get(i)).filter((a) => a && a.orgId === orgId && a.clientId === clientId);
+      return found.length === new Set(ids).size ? found.map((a) => a!.network) : null;
+    },
+    async claimTarget(_o: string, id: string, token: string, now: Date, allowUnknown: boolean) {
       const t = st.targets.find((x) => x.id === id);
-      if (!t || (t.status !== "PENDING" && t.status !== "FAILED")) return false;
+      if (!t || (t.status !== "PENDING" && t.status !== "FAILED") || t.attempts >= 3 || (t.outcomeUnknown && !allowUnknown)) return false;
       t.status = "CLAIMED"; t.claimToken = token; t.claimedAt = now; return true;
     },
     async finishTarget(_o: string, id: string, token: string, r: { status: string; externalPostId?: string; permalink?: string; error?: string | null; outcomeUnknown: boolean; attempts: number; at: Date }) {
@@ -59,16 +69,17 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
       if (!t || t.claimToken !== token) return;
       Object.assign(t, { status: r.status, permalink: r.permalink ?? t.permalink, error: r.error ?? null, outcomeUnknown: r.outcomeUnknown, attempts: r.attempts, lastAttemptAt: r.at, claimToken: null, claimedAt: null });
     },
-    async setAccountStatus(_o: string, id: string, status: string) { st.accounts.get(id)!.status = status; },
+    async setAccountStatus(_o: string, id: string, status: string) { if (st.failSetAccount) throw new Error("bd"); st.accounts.get(id)!.status = status; },
     async setPostStatus(_o: string, _id: string, status: string) { st.post!.status = status; },
     async staleClaimed(_o: string, before: Date) { return st.targets.filter((t) => t.status === "CLAIMED" && t.claimedAt && t.claimedAt < before).map((t) => ({ id: t.id, postId: t.postId, accountId: t.accountId, claimToken: t.claimToken, attempts: t.attempts })); },
-    async notifyReconnect(_o: string, name: string) { notes.push(name); },
+    async notifyReconnect(_o: string, a: { id: string; name: string }) { notes.push(a.name); },
     async markMediaGone(_o: string, id: string) { const m = st.media.find((x) => x.id === id)!; m.deletedAt = NOW; },
   };
   const provider = {
     async publishStep(t: { externalId: string; accessToken: string; caption: string; network: string }) {
       const id = t.network === "INSTAGRAM" ? "ig" : "fb";
       calls.push({ accountId: id, token: t.accessToken, caption: t.caption });
+      st.statusSeen.push(st.post!.status);
       const s = script[id];
       if (typeof s === "function") return s();
       const r = s?.shift();
@@ -253,4 +264,110 @@ test("publicar un post que ya terminó no vuelve a llamar a las redes", async ()
   const n = calls.length;
   await pub.publish("o1", "p1");
   assert.equal(calls.length, n);
+});
+
+test("el post pasa a PUBLISHING mientras se publica (para que descartar o la limpieza no lo toquen) y termina en su estado final", async () => {
+  const { pub, st } = setup();
+  await create(pub);
+  assert.equal(st.post!.status, "DRAFT");
+  await pub.publish("o1", "p1");
+  assert.ok(st.statusSeen.length >= 2 && st.statusSeen.every((x: string) => x === "PUBLISHING"), `visto: ${st.statusSeen}`);
+  assert.equal(st.post!.status, "PUBLISHED");
+});
+
+test("el Reaper también cierra el estado del post: un destino incierto no deja el post en PUBLISHING", async () => {
+  const { pub, st } = setup();
+  await create(pub);
+  st.post!.status = "PUBLISHING";
+  st.targets[0].status = "CLAIMED"; st.targets[0].claimToken = "v"; st.targets[0].claimedAt = new Date(NOW.getTime() - 10 * 60 * 1000);
+  st.targets[1].status = "PUBLISHED";
+  await pub.reapStale("o1");
+  assert.equal(st.post!.status, "PARTIAL");
+});
+
+test("el Reaper cuenta el intento del envío que murió", async () => {
+  const { pub, st } = setup();
+  await create(pub);
+  st.targets[0].status = "CLAIMED"; st.targets[0].claimToken = "v"; st.targets[0].claimedAt = new Date(NOW.getTime() - 10 * 60 * 1000);
+  await pub.reapStale("o1");
+  assert.equal(st.targets[0].attempts, 1);
+});
+
+test("un fallo de infraestructura en un destino no tumba a los demás ni impide cerrar el post", async () => {
+  const { pub, st } = setup();
+  st.accounts.get("fb")!.status = "RECONNECT_NEEDED";
+  st.failSetAccount = true; // la cuenta revocada intentará escribir y fallará
+  await create(pub);
+  st.accounts.get("fb")!.status = "CONNECTED";
+  st.accounts.get("fb")!.tokenEnc = null; // sin token: va por la rama de reconexión que escribe en BD
+  const r = await pub.publish("o1", "p1");
+  assert.equal(r.status, 200);
+  assert.equal(tg(r).find((t) => t.accountId === "ig")!.status, "PUBLISHED");
+});
+
+test("el medio se valida contra las redes de las cuentas: PNG o 9:16 con Instagram → 422 y no se crea el post", async () => {
+  const a = setup();
+  a.st.media[0].contentType = "image/png";
+  const r = await create(a.pub);
+  assert.equal(r.status, 422);
+  assert.equal(r.body.code, "format");
+  assert.equal(a.st.post, null);
+  const b = setup();
+  b.st.media[0].width = 1080; b.st.media[0].height = 1920;
+  assert.equal((await create(b.pub)).body.code, "ratio");
+  const c = setup();
+  c.st.media[0].contentType = "image/png";
+  assert.equal((await create(c.pub, [{ accountId: "fb" }])).status, 200, "PNG solo a Facebook sí");
+});
+
+test("publicar o reintentar un destino ya publicado o en curso responde 409 sin llamar a la red", async () => {
+  const { pub, st, calls } = setup();
+  await create(pub);
+  await pub.publish("o1", "p1");
+  const n = calls.length;
+  assert.equal((await pub.retryTarget("o1", "p1", "t1", {})).body.code, "already_published");
+  st.targets[0].status = "CLAIMED"; st.targets[0].claimedAt = NOW;
+  assert.equal((await pub.retryTarget("o1", "p1", "t1", {})).body.code, "busy");
+  assert.equal(calls.length, n);
+});
+
+test("un targetId de otro post responde 404", async () => {
+  const { pub } = setup();
+  await create(pub);
+  assert.equal((await pub.retryTarget("o1", "p1", "t999", {})).status, 404);
+  assert.equal((await pub.retryTarget("o1", "pX", "t1", {})).status, 404);
+});
+
+test("publish ejecuta el Reaper: un destino atascado se cierra aunque nadie lo llame aparte", async () => {
+  const { pub, st } = setup();
+  await create(pub);
+  st.targets[0].status = "CLAIMED"; st.targets[0].claimToken = "v"; st.targets[0].claimedAt = new Date(NOW.getTime() - 10 * 60 * 1000);
+  await pub.publish("o1", "p1");
+  assert.equal(st.targets[0].status, "FAILED");
+  assert.equal(st.targets[0].outcomeUnknown, true);
+});
+
+test("con un destino pendiente por reconexión el archivo NO se borra", async () => {
+  const { pub, st, storage } = setup();
+  st.accounts.get("fb")!.status = "RECONNECT_NEEDED";
+  await create(pub);
+  await pub.publish("o1", "p1");
+  assert.ok(await storage.head("social/o1/c1/m1.jpg"));
+});
+
+test("sin imagen disponible no se marca la cuenta para reconectar (la causa es otra)", async () => {
+  const { pub, st } = setup();
+  await create(pub);
+  st.media[0].deletedAt = NOW;
+  await pub.publish("o1", "p1");
+  assert.equal(st.accounts.get("ig")!.status, "CONNECTED");
+});
+
+test("un destino con resultado incierto no se reclama sin confirmación aunque la instantánea esté vieja", async () => {
+  const { pub, st, calls } = setup();
+  await create(pub);
+  st.targets[0].status = "FAILED"; st.targets[0].outcomeUnknown = true; st.targets[0].attempts = 1;
+  const before = calls.length;
+  await pub.publish("o1", "p1"); // PENDING solo el t2
+  assert.equal(calls.filter((c) => c.accountId === "ig").length, 0, `${before}`);
 });

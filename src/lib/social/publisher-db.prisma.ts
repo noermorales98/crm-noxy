@@ -2,6 +2,17 @@ import { prisma } from "@/src/lib/db";
 import type { PublisherDb } from "./publisher";
 
 export const prismaPublisherDb: PublisherDb = {
+  async mediaInfo(orgId, clientId, mediaId) {
+    return prisma.socialMedia.findFirst({
+      where: { id: mediaId, organizationId: orgId, contentClientId: clientId, postId: null, deletedAt: null, confirmedAt: { not: null } },
+      select: { contentType: true, bytes: true, width: true, height: true },
+    });
+  },
+  async accountNetworks(orgId, clientId, ids) {
+    const unique = [...new Set(ids)];
+    const rows = await prisma.socialAccount.findMany({ where: { id: { in: unique }, organizationId: orgId, contentClientId: clientId }, select: { network: true }, take: 20 });
+    return rows.length === unique.length ? rows.map((r) => r.network) : null;
+  },
   async createPost(i) {
     const ids = [...new Set(i.accounts.map((a) => a.accountId))];
     if (ids.length === 0 || ids.length !== i.accounts.length) return { ok: false };
@@ -24,7 +35,10 @@ export const prismaPublisherDb: PublisherDb = {
       const claimed = await tx.socialMedia.updateMany({ where: { id: media.id, organizationId: i.orgId, postId: null }, data: { postId: post.id } });
       if (claimed.count !== 1) throw new Error("medio ya tomado");
       return { ok: true as const, postId: post.id };
-    }).catch(() => ({ ok: false as const }));
+    }).catch((e) => {
+      if (e instanceof Error && e.message === "medio ya tomado") return { ok: false as const };
+      throw e; // una caída de la base no debe verse como «no encontrado»
+    });
   },
   async getPost(orgId, postId) {
     const p = await prisma.socialPost.findFirst({
@@ -42,9 +56,9 @@ export const prismaPublisherDb: PublisherDb = {
       media: p.media,
     };
   },
-  async claimTarget(orgId, targetId, claimToken, now) {
+  async claimTarget(orgId, targetId, claimToken, now, allowUnknown) {
     const r = await prisma.socialPostTarget.updateMany({
-      where: { id: targetId, organizationId: orgId, status: { in: ["PENDING", "FAILED"] } },
+      where: { id: targetId, organizationId: orgId, status: { in: ["PENDING", "FAILED"] }, attempts: { lt: 3 }, ...(allowUnknown ? {} : { outcomeUnknown: false }) },
       data: { status: "CLAIMED", claimToken, claimedAt: now, lastAttemptAt: now },
     });
     return r.count === 1;
@@ -65,10 +79,10 @@ export const prismaPublisherDb: PublisherDb = {
     const rows = await prisma.socialPostTarget.findMany({ where: { organizationId: orgId, status: "CLAIMED", claimedAt: { lt: before } }, select: { id: true, postId: true, accountId: true, claimToken: true, attempts: true }, take: 100 });
     return rows;
   },
-  async notifyReconnect(orgId, accountName) {
+  async notifyReconnect(orgId, account) {
     // Un aviso por cuenta mientras no se haya leído.
-    const exists = await prisma.notification.findFirst({ where: { organizationId: orgId, type: "SOCIAL_ACCOUNT_RECONNECT", isRead: false, entityId: accountName }, select: { id: true } });
+    const exists = await prisma.notification.findFirst({ where: { organizationId: orgId, type: "SOCIAL_ACCOUNT_RECONNECT", isRead: false, entityId: account.id }, select: { id: true } });
     if (exists) return;
-    await prisma.notification.create({ data: { organizationId: orgId, type: "SOCIAL_ACCOUNT_RECONNECT", title: "Reconecta una cuenta", body: `La cuenta ${accountName} perdió el acceso. Reconéctala en Social Hub para seguir publicando.`, link: "/contenido/social", entityId: accountName } });
+    await prisma.notification.create({ data: { organizationId: orgId, type: "SOCIAL_ACCOUNT_RECONNECT", title: "Reconecta una cuenta", body: `La cuenta ${account.name} perdió el acceso. Reconéctala en Social Hub para seguir publicando.`, link: "/contenido/social", entityId: account.id } });
   },
 };
