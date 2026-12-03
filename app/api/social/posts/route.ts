@@ -8,11 +8,11 @@ const CAL_MAX = 300;
 
 const body = z.object({
   clientId: z.string().min(1).max(191),
-  caption: z.string().max(2200),
+  caption: z.string().max(63206),
   mediaId: z.string().min(1).max(191),
   /** ISO 8601 con zona (p. ej. 2026-12-18T14:30:00.000Z). Sin él se queda como borrador listo para «Publicar ahora». */
   scheduledAt: z.string().datetime({ offset: true }).optional(),
-  accounts: z.array(z.object({ accountId: z.string().min(1).max(191), caption: z.string().max(2200).optional() })).min(1).max(10),
+  accounts: z.array(z.object({ accountId: z.string().min(1).max(191), caption: z.string().max(63206).optional() })).min(1).max(10),
 });
 
 export async function POST(req: Request) {
