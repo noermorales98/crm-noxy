@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { sendEmail } from "@/src/lib/email";
 import { MediaService } from "./media-service";
 import { prismaMediaDb } from "./media-db.prisma";
-import { QuotaService } from "./quota-service";
-import { prismaQuotaStore } from "./quota-store.prisma";
 import { r2FromEnv } from "./storage/r2";
 import { ConnectService } from "./connect";
 import { DisconnectService, audit } from "./disconnect";
@@ -16,16 +13,8 @@ import { MetaCallbacks } from "./meta-callbacks";
 import { prismaMetaCallbacksDb } from "./meta-callbacks-db.prisma";
 import { prismaConnectDb } from "./connect-db.prisma";
 
-const DEFAULT_MAX_BYTES = 8589934592; // 8 GB
-
-export function quotaService(): QuotaService {
-  return new QuotaService({
-    store: prismaQuotaStore,
-    sendEmail,
-    maxBytes: Number(process.env.R2_MAX_BYTES) > 0 ? Number(process.env.R2_MAX_BYTES) : DEFAULT_MAX_BYTES,
-    contactEmail: process.env.CONTACT_EMAIL ?? "info@noxy.digital",
-  });
-}
+export { quotaService } from "./services";
+import { quotaService } from "./services";
 
 export function mediaService(): MediaService {
   const publicBaseUrl = process.env.R2_PUBLIC_BASE_URL ?? "";

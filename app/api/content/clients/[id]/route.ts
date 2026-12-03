@@ -1,3 +1,4 @@
+import { purgeClientMedia, StoragePurgeError } from "@/src/lib/social/purge-server";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
@@ -103,6 +104,13 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     await removeContentItemEvent(orgId, item.googleEventId);
   }
 
+  // Primero los archivos del Social Hub: si el almacenamiento falla, el cliente NO se borra.
+  try {
+    await purgeClientMedia(orgId, id);
+  } catch (e) {
+    if (e instanceof StoragePurgeError) return NextResponse.json({ error: e.message }, { status: 502 });
+    throw e;
+  }
   await prisma.contentClient.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

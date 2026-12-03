@@ -7,6 +7,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
 import { NEW_CATEGORY_STAGES, parseCategoryName } from "@/src/lib/pipeline-categories";
 import { tryPublicUrls } from "@/src/lib/url";
+import { purgeClientMedia, StoragePurgeError } from "@/src/lib/social/purge-server";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { canonicalAction, gateWrite } from "./approval.ts";
 
@@ -653,6 +654,12 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
       if (!c) return err("Cliente de contenido no encontrado");
       const blocked = gate("delete_content_client", { id }, `Eliminar «${c.name}» y sus ${c._count.items} piezas del calendario.`, approvalToken);
       if (blocked) return blocked;
+      try {
+        await purgeClientMedia(org, id); // primero los archivos del Social Hub; si falla, el cliente no se borra
+      } catch (e) {
+        if (e instanceof StoragePurgeError) return err(e.message);
+        throw e;
+      }
       return safeDelete(() => prisma.contentClient.delete({ where: { id } }), id);
     },
   );
