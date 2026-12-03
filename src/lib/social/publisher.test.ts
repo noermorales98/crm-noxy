@@ -424,7 +424,8 @@ test("cancelar una programada: borra el archivo, libera el espacio y audita", as
 test("cancelar: solo si está programada; una ya en curso o de otra organización → 409/404", async () => {
   const a = setup();
   await create(a.pub);
-  assert.equal((await a.pub.cancelScheduled("o1", "p1")).status, 409);
+  await a.pub.publish("o1", "p1");
+  assert.equal((await a.pub.cancelScheduled("o1", "p1")).status, 409, "ya publicada");
   const b = setup();
   await sched(b.pub, IN_2H);
   assert.equal((await b.pub.cancelScheduled("o2", "p1")).status, 404);
@@ -440,4 +441,48 @@ test("cancelar con el almacenamiento caído: error claro y el post no desaparece
   const r = await pub.cancelScheduled("o1", "p1");
   assert.equal(r.status, 502);
   assert.ok(st.post, "queda para la limpieza de 24 h y el reintento");
+});
+
+test("programar: exactamente 60 días se acepta; un instante más, no", async () => {
+  const D60 = 60 * 24 * 3600 * 1000;
+  assert.equal((await sched(setup().pub, new Date(NOW.getTime() + D60))).status, 200);
+  assert.equal((await sched(setup().pub, new Date(NOW.getTime() + D60 + 1))).status, 422);
+});
+
+test("sin fecha explícita (null, como lo envía la ruta) queda como borrador y publica ahora normalmente", async () => {
+  const { pub, st } = setup();
+  assert.equal((await sched(pub, null)).status, 200);
+  assert.equal(st.post!.status, "DRAFT");
+  assert.equal((await pub.publish("o1", "p1")).status, 200);
+});
+
+test("cancelar con el almacenamiento caído y reintentar después termina el trabajo (AC27)", async () => {
+  const { pub, st, storage, released } = setup();
+  await sched(pub, IN_2H);
+  storage.failDelete = true;
+  assert.equal((await pub.cancelScheduled("o1", "p1")).status, 502);
+  storage.failDelete = false;
+  const r = await pub.cancelScheduled("o1", "p1");
+  assert.equal(r.status, 200);
+  assert.equal(st.post, null);
+  assert.equal(await storage.head("social/o1/c1/m1.jpg"), null);
+  assert.deepEqual(released, ["m1"]);
+});
+
+test("cancelar no libera dos veces un medio que ya estaba borrado y registra quién canceló", async () => {
+  const { pub, st, released, audits } = setup();
+  await sched(pub, IN_2H);
+  st.media[0].deletedAt = NOW;
+  await pub.cancelScheduled("o1", "p1", "u7");
+  assert.deepEqual(released, []);
+  assert.equal(audits.find((a) => a.event === "POST_CANCELLED")!.detail.by, "u7");
+});
+
+test("cancelar: solo se cancela lo programado o su borrador; una publicada o en curso → 409", async () => {
+  for (const status of ["PUBLISHING", "PUBLISHED", "PARTIAL", "FAILED"]) {
+    const { pub, st } = setup();
+    await sched(pub, IN_2H);
+    st.post!.status = status;
+    assert.equal((await pub.cancelScheduled("o1", "p1")).status, 409, status);
+  }
 });

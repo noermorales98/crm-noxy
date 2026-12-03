@@ -54,7 +54,7 @@ test("isAbandonedUpload: sin publicación y de más de 24 h → abandonada", () 
 test("isAbandonedUpload: reciente, ya borrada, o con una publicación en curso/terminada → no", () => {
   assert.equal(isAbandonedUpload({ createdAt: ago(23 * H), postId: null, deletedAt: null }, NOW), false);
   assert.equal(isAbandonedUpload({ createdAt: ago(48 * H), postId: null, deletedAt: ago(H) }, NOW), false);
-  for (const postStatus of ["PUBLISHING", "PARTIAL", "FAILED", "PUBLISHED"]) {
+  for (const postStatus of ["SCHEDULED", "PUBLISHING", "PARTIAL", "FAILED", "PUBLISHED"]) {
     assert.equal(isAbandonedUpload({ createdAt: ago(48 * H), postId: "p1", postStatus, deletedAt: null }, NOW), false, postStatus);
   }
 });

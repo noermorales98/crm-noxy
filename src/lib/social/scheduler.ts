@@ -1,6 +1,8 @@
 import type { Publisher } from "./publisher";
 
 const STALE_PUBLISHING_MS = 5 * 60 * 1000;
+/** Un post nuevo solo se empieza en los primeros 12 s: publicar uno puede tardar hasta ~45 s y la función termina a los 60 s. Lo que quede lo retoma el siguiente cron (5 min). */
+const DEFAULT_BUDGET_MS = 12_000;
 
 export interface SchedulerDb {
   /** Programadas cuya hora llegó, y posts que quedaron en PUBLISHING (proceso caído) desde antes de `staleBefore`. */
@@ -13,7 +15,7 @@ export interface SchedulerDeps {
   db: SchedulerDb;
   publisher: Pick<Publisher, "publish">;
   now?: () => Date;
-  /** Tiempo máximo de una ejecución; lo que quede se retoma en la siguiente llamada del cron. */
+  /** Ventana en la que se empiezan posts nuevos; lo que quede se retoma en la siguiente llamada del cron. */
   budgetMs?: number;
   batchSize?: number;
   onError?: (where: string, e: unknown) => void;
@@ -33,7 +35,7 @@ export class Scheduler {
 
   async runDue(): Promise<RunResult> {
     const started = this.now().getTime();
-    const budget = this.d.budgetMs ?? 45_000;
+    const budget = this.d.budgetMs ?? DEFAULT_BUDGET_MS;
     const limit = this.d.batchSize ?? 10;
     const seen = new Set<string>();
     const out: RunResult = { due: 0, published: 0, failed: 0, remaining: false };

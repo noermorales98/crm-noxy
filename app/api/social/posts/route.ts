@@ -4,6 +4,8 @@ import { jsonFromUnknownError } from "@/src/lib/api-db";
 import { publisher, requireOrg } from "@/src/lib/social/server";
 import { prisma } from "@/src/lib/db";
 
+const CAL_MAX = 300;
+
 const body = z.object({
   clientId: z.string().min(1).max(191),
   caption: z.string().max(2200),
@@ -49,9 +51,10 @@ export async function GET(req: Request) {
       },
       select: { id: true, captionBase: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
       orderBy: { createdAt: "desc" },
-      take: range ? 300 : 30,
+      take: (range ? CAL_MAX : 30) + 1,
     });
-    return NextResponse.json({ posts });
+    const limit = range ? CAL_MAX : 30;
+    return NextResponse.json({ posts: posts.slice(0, limit), truncated: posts.length > limit });
   } catch (e) {
     return jsonFromUnknownError(e, "No se pudieron leer las publicaciones");
   }

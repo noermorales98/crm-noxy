@@ -19,3 +19,8 @@ test("encabezado ausente, vacío, de otro esquema o con secreto distinto → una
     assert.equal(checkCronAuth(h, S), "unauthorized", String(h));
   }
 });
+
+test("un secreto con salto de línea o espacios al final (error típico al pegarlo) sigue funcionando", () => {
+  assert.equal(checkCronAuth(`Bearer ${S}`, `${S}\n`), "ok");
+  assert.equal(checkCronAuth(`Bearer ${S}`, ` ${S} `), "ok");
+});

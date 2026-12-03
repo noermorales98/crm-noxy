@@ -124,12 +124,13 @@ export class Publisher {
   }
 
   /** Cancela una publicación programada: borra el archivo, libera el espacio y elimina el post. Solo si nadie la ha tomado ya. */
-  async cancelScheduled(orgId: string, postId: string): Promise<Result> {
+  async cancelScheduled(orgId: string, postId: string, by?: string): Promise<Result> {
     const post = await this.d.db.getPost(orgId, postId);
     if (!post) return notFound();
-    if (post.status !== "SCHEDULED") return { status: 409, body: { code: "not_scheduled", message: "Esta publicación ya no está programada." } };
+    // Un borrador es lo que queda si una cancelación anterior se cortó a medias: se puede terminar (reintento).
+    if (post.status !== "SCHEDULED" && post.status !== "DRAFT") return { status: 409, body: { code: "not_scheduled", message: "Esta publicación ya no está programada." } };
     // Atómico frente al cron: o la gana la cancelación o la gana la publicación.
-    if (!(await this.d.db.reopenScheduled(orgId, postId))) return { status: 409, body: { code: "busy", message: "Esta publicación ya se está publicando." } };
+    if (post.status === "SCHEDULED" && !(await this.d.db.reopenScheduled(orgId, postId))) return { status: 409, body: { code: "busy", message: "Esta publicación ya se está publicando." } };
     try {
       for (const m of post.media.filter((x) => x.deletedAt === null)) {
         await this.d.storage.delete(m.r2Key);
@@ -140,7 +141,7 @@ export class Publisher {
       return { status: 502, body: { code: "storage", message: "No se pudieron borrar los archivos. La publicación quedó como borrador; intenta de nuevo en unos minutos." } };
     }
     await this.d.db.deleteDraftPost(orgId, postId);
-    await this.tryAudit(orgId, "POST_CANCELLED", { detail: { postId } });
+    await this.tryAudit(orgId, "POST_CANCELLED", { detail: { postId, by: by ?? null } });
     return { status: 200, body: { ok: true } };
   }
 

@@ -9,7 +9,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!id || id.length > 191) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   try {
-    const r = await publisher().cancelScheduled(ctx.orgId, id);
+    const r = await publisher().cancelScheduled(ctx.orgId, id, ctx.userId);
     return NextResponse.json(r.body, { status: r.status });
   } catch (e) {
     return jsonFromUnknownError(e, "No se pudo cancelar la publicación");

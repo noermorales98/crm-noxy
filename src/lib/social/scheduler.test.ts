@@ -92,7 +92,6 @@ test("presupuesto de tiempo: al agotarse para y avisa que quedan pendientes (sin
 });
 
 test("un post que sigue atascado tras publicarlo no se repite en la misma ejecución", async () => {
-  const old = new Date(NOW.getTime() - 10 * 60_000);
   const calls: string[] = [];
   const posts = [{ orgId: "o1", postId: "z", stuck: true }];
   const s = new Scheduler({
@@ -100,8 +99,47 @@ test("un post que sigue atascado tras publicarlo no se repite en la misma ejecuc
     publisher: { async publish(_o: string, id: string) { calls.push(id); return { status: 200, body: { status: "FAILED" } }; } },
     now: () => NOW,
   });
-  void old;
   const r = await s.runDue();
   assert.deepEqual(calls, ["z"]);
   assert.equal(r.failed, 1);
+});
+
+test("si otra ejecución gana el reclamo, ese post no cuenta como vencido de esta", async () => {
+  const posts = [P("a", "SCHEDULED", PAST)];
+  const base = setup(posts);
+  void base;
+  const s = new Scheduler({
+    db: { async dueScheduled() { return [{ orgId: "o1", postId: "a", stuck: false }]; }, async claimDue() { return false; } },
+    publisher: { async publish() { throw new Error("no debe publicar"); } },
+    now: () => NOW,
+  });
+  const r = await s.runDue();
+  assert.equal(r.due, 0);
+  assert.equal(r.published + r.failed, 0);
+});
+
+test("si tras 50 rondas siguen apareciendo vencidos, avisa que quedan pendientes", async () => {
+  let n = 0;
+  const s = new Scheduler({
+    db: { async dueScheduled() { return [{ orgId: "o1", postId: `p${n++}`, stuck: false }]; }, async claimDue() { return true; } },
+    publisher: { async publish() { return { status: 200, body: { status: "PUBLISHED" } }; } },
+    now: () => NOW,
+    batchSize: 1,
+  });
+  const r = await s.runDue();
+  assert.equal(r.remaining, true);
+  assert.equal(r.published, 50);
+});
+
+test("por defecto empieza posts nuevos solo durante los primeros 12 s (la función termina en 60 s)", async () => {
+  let t = NOW.getTime();
+  const calls: string[] = [];
+  const s = new Scheduler({
+    db: { async dueScheduled() { return [{ orgId: "o1", postId: "a", stuck: false }, { orgId: "o1", postId: "b", stuck: false }]; }, async claimDue() { return true; } },
+    publisher: { async publish(_o: string, id: string) { calls.push(id); t += 13_000; return { status: 200, body: { status: "PUBLISHED" } }; } },
+    now: () => new Date(t),
+  });
+  const r = await s.runDue();
+  assert.deepEqual(calls, ["a"]);
+  assert.equal(r.remaining, true);
 });
