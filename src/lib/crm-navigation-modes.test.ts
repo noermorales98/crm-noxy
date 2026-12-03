@@ -47,7 +47,7 @@ test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA) with thei
   assert.deepEqual(shape(mode("spaces").groups), [["Correo", [["Correo", "/emails"]]]]);
   assert.deepEqual(shape(mode("knowledge").groups), [["Biblioteca", [["Docs", "/kb"], ["Bóveda", "/boveda"]]]]);
   assert.deepEqual(shape(mode("content").groups), [
-    ["Contenido e IA", [["Resumen", "/contenido"], ["Clientes", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Videos y viralidad", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"], ["Asistente", "/assistant"]]],
+    ["Contenido e IA", [["Resumen", "/contenido"], ["Clientes", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Social Hub", "/contenido/social"], ["Videos y viralidad", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"], ["Asistente", "/assistant"]]],
   ]);
 });
 
@@ -63,7 +63,7 @@ test("every destination lives in exactly one mode (plus the new Contenido screen
   const all = (NAV_MODES as unknown as Array<{ groups: Group[] }>).flatMap((m) => m.groups.flatMap((g) => g.items));
   const hrefs = all.map((e) => e.href);
   assert.equal(new Set(hrefs).size, hrefs.length, "no destination in two modes");
-  const extra = ["/contenido", "/contenido/clientes", "/contenido/recordatorios", "/contenido/videos"];
+  const extra = ["/contenido", "/contenido/clientes", "/contenido/recordatorios", "/contenido/social", "/contenido/videos"];
   assert.deepEqual([...hrefs].sort(), [...(NAV_DESTINATIONS as Entry[]).map((d) => d.href), ...extra].sort(), "same destinations as the flat model plus the Contenido screens");
   const byHref = new Map((NAV_DESTINATIONS as Entry[]).map((d) => [d.href, d]));
   for (const e of all) assert.equal(e.permission, byHref.get(e.href)?.permission ?? "content", e.label);

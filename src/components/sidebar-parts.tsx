@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Home01Icon, Building04Icon, UserMultipleIcon, Task01Icon, InboxIcon, BrowserIcon, Calendar01Icon, Clock01Icon, CalendarCheckIn01Icon, BarChartIcon, FolderKanbanIcon, Book01Icon, Settings01Icon, AiChatIcon, Invoice01Icon, LockPasswordIcon, ClockIcon, DashboardSquare01Icon, UserGroupIcon, Calendar03Icon, Video01Icon, Notification03Icon, RepeatIcon } from "@hugeicons/core-free-icons";
+import { Home01Icon, Building04Icon, UserMultipleIcon, Task01Icon, InboxIcon, BrowserIcon, Calendar01Icon, Clock01Icon, CalendarCheckIn01Icon, BarChartIcon, FolderKanbanIcon, Book01Icon, Settings01Icon, AiChatIcon, Invoice01Icon, LockPasswordIcon, ClockIcon, DashboardSquare01Icon, UserGroupIcon, Calendar03Icon, Video01Icon, Share08Icon, Notification03Icon, RepeatIcon } from "@hugeicons/core-free-icons";
 import { NAV_ITEM_ACTIVE } from "@/src/lib/crm-navigation";
 
 // ─── Sidebar en árbol (marco claro · escalera de acento) ───────────────────────
@@ -62,6 +62,7 @@ export const NAV_ICONS: Record<string, typeof Home01Icon> = {
   "/contenido": DashboardSquare01Icon,
   "/contenido/clientes": UserGroupIcon,
   "/contenido/general": Calendar03Icon,
+  "/contenido/social": Share08Icon,
   "/contenido/videos": Video01Icon,
   "/contenido/recordatorios": Notification03Icon,
   "/settings": Settings01Icon,

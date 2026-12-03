@@ -1,0 +1,122 @@
+// Reglas puras de la pantalla Social Hub (T019): sin React ni red, para probarlas sin navegador.
+export type Network = "INSTAGRAM" | "FACEBOOK";
+export const NETWORK_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook" };
+const LIMIT: Record<string, number> = { INSTAGRAM: 2200, FACEBOOK: 63206 };
+/** Cancún no tiene horario de verano: siempre UTC−5. */
+const CANCUN_OFFSET_H = 5;
+const MAX_SCHEDULE_MS = 60 * 86400_000;
+
+export const canDisconnect = (role: string | null | undefined): boolean => role === "OWNER" || role === "ADMIN";
+
+/** Límite de caracteres que aplica a un texto compartido: el de la red más estricta elegida. */
+export function captionLimit(networks: string[]): number {
+  if (networks.length === 0) return 0;
+  return Math.min(...networks.map((n) => LIMIT[n] ?? 2200));
+}
+export const limitOf = (network: string): number => LIMIT[network] ?? 2200;
+
+/** «YYYY-MM-DD» + «HH:mm» en hora de Cancún → instante; `null` si falta algo o no es una fecha real. */
+export function scheduleFrom(date: string, time: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
+  const d = new Date(`${date}T${time}:00-0${CANCUN_OFFSET_H}:00`);
+  if (Number.isNaN(d.getTime())) return null;
+  // new Date acepta algunos días inexistentes (31 de febrero → marzo): se comprueba el viaje de ida y vuelta.
+  const back = new Date(d.getTime() - CANCUN_OFFSET_H * 3600_000).toISOString();
+  return back.startsWith(`${date}T${time}`) ? d : null;
+}
+
+export function scheduleError(at: Date, now: Date): string | null {
+  if (at.getTime() <= now.getTime()) return "Elige una fecha y hora futuras.";
+  if (at.getTime() > now.getTime() + MAX_SCHEDULE_MS) return "Solo se puede programar hasta con 60 días de anticipación.";
+  return null;
+}
+
+/** Texto que se publicará en una red: el propio si lo escribieron, si no el base. */
+export function textFor(mode: "same" | "diff", base: string, texts: Record<string, string>, accountId: string): string {
+  if (mode === "same") return base;
+  const own = texts[accountId];
+  return own && own.trim() ? own : base;
+}
+
+export type ComposerInput = {
+  hasImage: boolean;
+  accountIds: string[];
+  networks: string[];
+  mode: "same" | "diff";
+  text: string;
+  texts: Record<string, string>;
+  when: "now" | "later";
+  scheduledAt: Date | null;
+  now: Date;
+  busy: boolean;
+};
+
+/** Motivo por el que todavía no se puede publicar o programar, o `null` si ya se puede. */
+export function composerBlock(i: ComposerInput): string | null {
+  if (i.busy) return "Publicando…";
+  if (!i.hasImage) return "Elige una imagen.";
+  if (i.accountIds.length === 0) return "Elige al menos una cuenta.";
+  if (i.mode === "same") {
+    if (!i.text.trim()) return "Escribe el texto.";
+    const lim = captionLimit(i.networks);
+    if (i.text.length > lim) return `El texto supera el límite de ${lim.toLocaleString("es")} caracteres.`;
+  } else {
+    for (let n = 0; n < i.accountIds.length; n++) {
+      const t = (i.texts[i.accountIds[n]] ?? "").trim() ? i.texts[i.accountIds[n]] : "";
+      const net = i.networks[n];
+      if (!t.trim()) return `Falta el texto de ${NETWORK_LABEL[net] ?? "una red"}.`;
+      if (t.length > limitOf(net)) return `El texto de ${NETWORK_LABEL[net] ?? "una red"} supera el límite de ${limitOf(net).toLocaleString("es")} caracteres.`;
+    }
+  }
+  if (i.when === "later") {
+    if (!i.scheduledAt) return "Elige la fecha y la hora.";
+    return scheduleError(i.scheduledAt, i.now);
+  }
+  return null;
+}
+
+export type Tone = "ok" | "warn" | "err" | "info" | "idle";
+export function postBadge(status: string): { tone: Tone; label: string } {
+  switch (status) {
+    case "PUBLISHED": return { tone: "ok", label: "Publicada" };
+    case "PARTIAL": return { tone: "warn", label: "Parcial" };
+    case "FAILED": return { tone: "err", label: "Falló" };
+    case "SCHEDULED": return { tone: "info", label: "Programada" };
+    case "PUBLISHING": return { tone: "info", label: "Publicando" };
+    default: return { tone: "idle", label: "Borrador" };
+  }
+}
+
+export function usageTone(percent: number): "ok" | "warn" | "high" | "danger" {
+  if (percent >= 95) return "danger";
+  if (percent >= 85) return "high";
+  if (percent >= 70) return "warn";
+  return "ok";
+}
+
+/** Mes completo [from, to) en hora de Cancún, como ISO, para pedir al servidor las publicaciones de ese mes. */
+export function calendarWindow(year: number, month: number): { from: string; to: string } {
+  const start = Date.UTC(year, month, 1, CANCUN_OFFSET_H);
+  const end = Date.UTC(year, month + 1, 1, CANCUN_OFFSET_H);
+  return { from: new Date(start).toISOString(), to: new Date(end).toISOString() };
+}
+
+export type GridCell = { key: string; day: number; inMonth: boolean };
+/** Semanas completas (lunes a domingo) del mes, con los días de relleno de los meses vecinos. */
+export function monthGrid(year: number, month: number): GridCell[] {
+  const first = new Date(Date.UTC(year, month, 1));
+  const lead = (first.getUTCDay() + 6) % 7; // lunes = 0
+  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const total = Math.ceil((lead + days) / 7) * 7;
+  const out: GridCell[] = [];
+  for (let n = 0; n < total; n++) {
+    const d = new Date(Date.UTC(year, month, 1 - lead + n));
+    out.push({ key: d.toISOString().slice(0, 10), day: d.getUTCDate(), inMonth: d.getUTCMonth() === month });
+  }
+  return out;
+}
+
+/** Día (YYYY-MM-DD, hora de Cancún) al que pertenece un instante. */
+export function cancunDay(iso: string): string {
+  return new Date(new Date(iso).getTime() - CANCUN_OFFSET_H * 3600_000).toISOString().slice(0, 10);
+}
