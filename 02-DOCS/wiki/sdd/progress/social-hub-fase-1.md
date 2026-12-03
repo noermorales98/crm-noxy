@@ -137,3 +137,10 @@ Base de la fase: `01f5283`. Ledger append-only.
 - preguntas aceptadas: subida concurrente entre purga y borrado deja un archivo huérfano sin contar (ventana mínima); purga secuencial de un cliente enorme podría rozar el tiempo límite, pero es reanudable
 - pendiente: la desconexión con Meta no se revoca al borrar el cliente (fuera de alcance de la spec)
 - controls: tests 925+ ✅ · tsc 52 ✅ · eslint sin errores nuevos ✅
+
+## T019 (maqueta) y enmienda de alcance — 2026-12-03
+- maqueta v2 aprobada por la dueña (artefacto privado «Maqueta v2 · Social Hub (T019)»): minimalista, popup de nueva publicación, iconos de red, texto igual o distinto por red, menú de tres puntos por cuenta, calendario, sidebar existente
+- cambio de alcance decidido por la dueña: se suma «Programar» (fecha y hora) y el calendario de publicadas y programadas a la fase 1; disparo con cron externo gratuito (cron-job.org), coste $0, precisión ~5 min
+- spec: enmienda en Clarifications (AC24–AC27) y fuera de alcance ajustado; plan: nueva tarea T025 (programación + endpoint del cron), T019/T022/T023 actualizadas
+- la dueña debe configurar el cron externo una vez (se documenta en T021) y definir `CRON_SECRET` en Vercel
+- orden: T025 (backend) → T019 (pantalla) → T020 → T021 → T022 → T023
