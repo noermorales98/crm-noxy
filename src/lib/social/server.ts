@@ -4,6 +4,7 @@ import { jsonFromUnknownError } from "@/src/lib/api-db";
 import { MediaService } from "./media-service";
 import { prismaMediaDb } from "./media-db.prisma";
 import { r2FromEnv } from "./storage/r2";
+import { lazyStorage } from "./storage/lazy";
 import { ConnectService } from "./connect";
 import { SocialConfigError, configMissing } from "./config-error";
 import { DisconnectService, audit } from "./disconnect";
@@ -80,7 +81,8 @@ export function publisher(): Publisher {
   return new Publisher({
     db: prismaPublisherDb,
     provider: new MetaProvider({ http: fetchGraphHttp }),
-    storage: r2FromEnv(),
+    // Perezoso: el cron corre cada 5 minutos aunque no haya nada que publicar, y entonces no debe exigir R2.
+    storage: lazyStorage(r2FromEnv),
     quota: quotaService(),
     audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
   });

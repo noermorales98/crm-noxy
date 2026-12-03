@@ -34,3 +34,25 @@ test("si la ejecución falla → 500 genérico, sin detalle", async () => {
   assert.equal(r.status, 500);
   assert.ok(!JSON.stringify(r.body).includes("TOKEN"));
 });
+
+test("falta configuración (error con nombres de variables) → 503 que dice qué falta, sin valores", async () => {
+  const e = Object.assign(new Error("Falta configurar: R2_BUCKET."), { name: "SocialConfigError", missing: ["R2_BUCKET", "R2_ACCOUNT_ID"] });
+  const r = await handleCron({ authorization: `Bearer ${S}`, secret: S, run: async () => { throw e; } });
+  assert.equal(r.status, 503);
+  assert.deepEqual(r.body, { error: "Falta configurar el servidor", code: "config", missing: ["R2_BUCKET", "R2_ACCOUNT_ID"] });
+});
+
+test("un error cualquiera con un campo `missing` que no son nombres de variable sigue siendo 500", async () => {
+  const e = Object.assign(new Error("x"), { missing: ["valor con espacios y secreto"] });
+  const r = await handleCron({ authorization: `Bearer ${S}`, secret: S, run: async () => { throw e; } });
+  assert.equal(r.status, 500);
+  assert.ok(!JSON.stringify(r.body).includes("secreto"));
+});
+
+test("un fallo inesperado se deja en el registro del servidor, sin salir en la respuesta", async () => {
+  const seen: unknown[] = [];
+  const r = await handleCron({ authorization: `Bearer ${S}`, secret: S, run: async () => { throw new Error("causa real"); }, onError: (err: unknown) => seen.push(err) });
+  assert.equal(r.status, 500);
+  assert.equal((seen[0] as Error).message, "causa real");
+  assert.ok(!JSON.stringify(r.body).includes("causa real"));
+});
