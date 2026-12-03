@@ -7,6 +7,7 @@ timestamp: 2026-12-02T00:00:00Z
 topic: sdd
 slug: social-hub-fase-1
 status: clarified
+branch: main
 ---
 
 # Spec — Social Hub, fase 1

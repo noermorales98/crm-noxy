@@ -191,3 +191,8 @@ Base de la fase: `01f5283`. Ledger append-only.
 - `rsc spec gate`: PASS
 - el spec no lleva `branch:` porque el proyecto trabaja directo en `main`; su estado sigue `clarified` (no `implemented`) hasta que la verificación manual lo respalde
 - pendiente de personas: revisión humana (constitución #19) de `cron-auth.ts`, `cron-handler.ts`, `app/api/cron/social-publish/route.ts` y `app/api/public/social/**`; decidir qué pasa con solicitudes de eliminación de Meta que fallan a medias (quedan PENDING sin reintento automático)
+
+## Revisión humana — 2026-12-03
+- La dueña declaró haber hecho su revisión humana (constitución #19) de `cron-auth.ts`, `cron-handler.ts`, `app/api/cron/social-publish/route.ts` y `app/api/public/social/**`, y autorizó explícitamente el push a `main`. Palabras: «ya hice mi chequeo humano y no que meta ya me aprobó».
+- Aclaración: la **app de Meta NO está aprobada por Meta** (sigue en modo desarrollo) y faltan las claves de Meta y de R2. El push despliega el código; la verificación manual (sección B) sigue pendiente.
+- Se enlaza el spec a `main` (`branch: main`) para la puerta de envío de nivel 2.
