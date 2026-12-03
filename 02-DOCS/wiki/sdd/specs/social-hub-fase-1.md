@@ -35,7 +35,7 @@ Pagar un plan de Metricool o Buffer y conectar ahí las cuentas. Resuelve public
 
 ## Non-goals / out of scope
 - Carrusel, Reels, Stories, video, y cualquier formato que no sea una imagen: fase 2.
-- Programar para más tarde, el calendario de lo programado y el reintento automático por el reloj externo: fase 2. En la fase 1 solo existe «Publicar ahora».
+- El reintento automático por el reloj externo y el vínculo con el calendario de contenido: fase 2. (Programar fecha y hora y el calendario de publicadas y programadas pasaron a la fase 1: ver Revisions del 2026-12-03.)
 - Analíticas, dashboard, KPIs, mapa de calor, CSV y PDF: fases 3 y 6.
 - LinkedIn, Threads, YouTube, TikTok y X: fases 4 y 5 (X, solo un adaptador apagado).
 - Vincular la publicación con una pieza del calendario de contenido: fase 2 (ahí nace el composer completo).
@@ -142,7 +142,10 @@ Cualquier persona, sin iniciar sesión, puede leer las páginas legales y consul
 ## Revisions
 - 2026-12-02 — Aprobación de la dueña con dos respuestas incorporadas: contacto `info@noxy.digital`; solo administradores desconectan cuentas y borran datos (nuevos criterios de aceptación; la acción deja de estar abierta al resto del equipo). Quedó una pregunta abierta propia del método: límites de peso y formato por red.
 
+- 2026-12-03 — Enmienda aprobada por la dueña al revisar la maqueta de la pantalla: (1) el composer permite elegir «Ahora» o una fecha y hora; (2) `/contenido/social` muestra un calendario con lo publicado y lo programado (tocar un día abre el detalle, con enlace y «Reintentar»); (3) un cron externo gratuito (p. ej. cron-job.org) llama cada 5 minutos a un endpoint protegido con secreto que publica lo que ya toca, con el mismo reclamo atómico (un post programado nunca se publica dos veces). Coste $0; precisión de unos 5 minutos; la hora se interpreta en America/Cancun (UTC−5). Quedan fuera de la fase 1: reintento automático de fallos, renovación de tokens y reconciliación diaria.
+
 ## Clarifications
+- 2026-12-03 — Criterios añadidos por la enmienda: **AC24** Given una imagen válida y cuentas elegidas, When se elige una fecha y hora futuras y se pulsa «Programar», Then el post queda «programada», aparece en el calendario ese día y NO se publica antes. **AC25** Given una publicación programada cuya hora ya llegó, When el cron externo llama al endpoint, Then se publica una sola vez por cuenta (dos llamadas simultáneas no duplican); Given que se llama sin el secreto, Then 401 sin tocar nada. **AC26** Given una fecha y hora pasadas o con más de 60 días, When se intenta programar, Then se rechaza con el motivo. **AC27** Given una publicación programada, When el equipo la cancela antes de su hora, Then no se publica y el archivo se borra y libera espacio.
 - 2026-12-02 — ¿Límites de peso y formato por red? → Instagram: solo JPEG, ≤ 8 MB, proporción 4:5 a 1,91:1, ancho mínimo 320 px; Facebook: < 10 MB, JPEG o PNG. *Por qué:* documentación de Meta (Content Publishing, IG User Media, Photo); se rechaza antes de subir.
 - 2026-12-02 — Contradicción: el spec cancelaba publicaciones «programadas o en borrador», que no existen en la fase 1 → se reemplazó por «preparada y descartada».
 - 2026-12-02 — ¿Qué pasa con las subidas abandonadas hasta la fase 2? → limpieza perezosa de 24 horas al abrir Social Hub o subir un archivo. *Por qué:* sin ella el cupo de 8 GB se llenaría de archivos que nadie publicó y sin reloj no hay otra limpieza. Respuesta de la dueña: sí.
