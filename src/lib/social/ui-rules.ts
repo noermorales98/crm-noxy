@@ -227,3 +227,46 @@ export function failureNotice(t: FailTarget): FailureNotice | null {
   if (d?.transient !== undefined) add("Fallo pasajero", d.transient ? "Sí" : "No");
   return { headline, hint, rows };
 }
+
+export type PickState = "free" | "here" | "elsewhere";
+export type PickPageLike = { pageId: string; facebook: PickState; instagram: { state: PickState } | null };
+export type PickChoice = Record<string, { facebook: boolean; instagram: boolean }>;
+
+/** Punto de partida del selector: nada marcado salvo lo que este cliente ya tiene conectado. */
+export function initialPick(pages: PickPageLike[]): PickChoice {
+  const out: PickChoice = {};
+  for (const p of pages) out[p.pageId] = { facebook: p.facebook === "here", instagram: p.instagram?.state === "here" };
+  return out;
+}
+
+/** Lo que se envía al servidor: solo lo marcado y que no pertenezca a otro cliente. */
+export function pickSelections(pages: PickPageLike[], picked: PickChoice): { pageId: string; facebook: boolean; instagram: boolean }[] {
+  const out: { pageId: string; facebook: boolean; instagram: boolean }[] = [];
+  for (const p of pages) {
+    const c = picked[p.pageId];
+    const facebook = !!c?.facebook && p.facebook !== "elsewhere";
+    const instagram = !!c?.instagram && !!p.instagram && p.instagram.state !== "elsewhere";
+    if (facebook || instagram) out.push({ pageId: p.pageId, facebook, instagram });
+  }
+  return out.sort((a, b) => a.pageId.localeCompare(b.pageId));
+}
+
+export function pickCount(pages: PickPageLike[], picked: PickChoice): number {
+  return pickSelections(pages, picked).reduce((n, s) => n + (s.facebook ? 1 : 0) + (s.instagram ? 1 : 0), 0);
+}
+
+const CONNECT_ERRORS: Record<string, string> = {
+  access_denied: "Cancelaste la conexión en Meta. No se conectó nada.",
+  permissions: "Meta no concedió todos los permisos de publicación. Vuelve a conectar y deja marcados todos los permisos.",
+  no_pages: "Meta no devolvió ninguna página. Vuelve a conectar y, en la ventana de Meta, marca las páginas que quieres usar.",
+  state: "La conexión venció o no es válida. Inténtalo otra vez.",
+  graph: "No se pudo hablar con Meta. Inténtalo de nuevo en unos minutos.",
+  meta: "Meta canceló la conexión. Inténtalo de nuevo.",
+};
+
+/** Aviso al volver de Meta. El texto sale de una lista fija: nunca se pinta lo que venga en la URL. */
+export function connectNotice(q: URLSearchParams): { tone: "ok" | "err"; text: string } | null {
+  const err = q.get("error");
+  if (err) return { tone: "err", text: CONNECT_ERRORS[err] ?? "No se pudo completar la conexión con Meta." };
+  return null;
+}

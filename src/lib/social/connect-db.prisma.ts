@@ -26,4 +26,13 @@ export const prismaConnectDb: ConnectDb = {
     });
     return rows;
   },
+  async findExisting(orgId, keys) {
+    if (keys.length === 0) return [];
+    const rows = await prisma.socialAccount.findMany({
+      where: { organizationId: orgId, OR: keys.map((k) => ({ network: k.network, externalId: k.externalId })) },
+      select: { network: true, externalId: true, contentClientId: true, contentClient: { select: { name: true } } },
+      take: 200,
+    });
+    return rows.map((r) => ({ network: r.network, externalId: r.externalId, clientId: r.contentClientId, clientName: r.contentClient.name }));
+  },
 };

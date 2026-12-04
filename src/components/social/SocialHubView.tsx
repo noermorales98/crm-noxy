@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon } from "@hugeicons/core-free-icons";
 import { EmptyState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
-import { calendarWindow, canDisconnect, needsPolling, reconnectNeeded, usageTone } from "@/src/lib/social/ui-rules";
+import { calendarWindow, canDisconnect, connectNotice, needsPolling, reconnectNeeded, usageTone } from "@/src/lib/social/ui-rules";
+import { SocialAccountPicker } from "./SocialAccountPicker";
 import { SocialAccounts } from "./SocialAccounts";
 import { SocialCalendar } from "./SocialCalendar";
 import { SocialComposer } from "./SocialComposer";
@@ -36,6 +37,8 @@ export default function SocialHubView({ role, clients }: Props) {
   const [toDisconnect, setToDisconnect] = useState<SocialAccount | null>(null);
   const [notice, setNotice] = useState<string | null>(fromUrl && params.get("conectado") ? "Cuenta conectada." : null);
   const [error, setError] = useState<UiError | null>(null);
+  const [picking, setPicking] = useState(params.get("elegir") === "1" && !!fromUrl);
+  const [urlError] = useState(() => connectNotice(params));
   const seq = useRef(0);
 
   const loadAccounts = useCallback(async (id: string) => {
@@ -117,6 +120,7 @@ export default function SocialHubView({ role, clients }: Props) {
         }
       />
 
+      {urlError && <p role="alert" className="mb-3 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{urlError.text}</p>}
       {notice && <p role="status" className="mb-3 rounded-control bg-success-soft px-3 py-2 text-sm text-success">{notice}</p>}
       {error && <div className="mb-3"><SocialErrorNotice error={error} /></div>}
       {accounts !== null && reconnectNeeded(accounts).length > 0 && (
@@ -152,6 +156,13 @@ export default function SocialHubView({ role, clients }: Props) {
         <SocialCalendar year={ym.year} month={ym.month} posts={posts} truncated={truncated} loading={loading} todayKey={cancunKey(now)} onMonth={moveMonth} onPick={(key, list) => setDay({ key, ids: list.map((p) => p.id) })} />
       </div>
 
+      {picking && (
+        <SocialAccountPicker
+          clientName={clients.find((c) => c.id === clientId)?.name ?? "este cliente"}
+          onClose={() => { setPicking(false); router.replace(`/contenido/social?cliente=${encodeURIComponent(clientId)}`); }}
+          onDone={(m) => { setPicking(false); setNotice(m); router.replace(`/contenido/social?cliente=${encodeURIComponent(clientId)}`); refresh(); }}
+        />
+      )}
       {composer && accounts && (
         <SocialComposer clientId={clientId} accounts={accounts} onClose={() => setComposer(false)} onDone={(m) => { setComposer(false); setNotice(m); refresh(); }} />
       )}

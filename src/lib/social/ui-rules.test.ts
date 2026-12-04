@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
-import { KIND_LABEL, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
+import { KIND_LABEL, connectNotice, initialPick, pickSelections, pickCount, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
 
 const NOW = new Date("2026-12-03T17:00:00Z"); // 12:00 en Cancún (UTC−5)
 
@@ -251,4 +251,37 @@ test("failureNotice: las filas del panel técnico solo traen lo presente, con et
   assert.equal(n?.rows.find((r: { label: string; value: string }) => r.label === "Fallo pasajero")?.value, "No");
   const only = failureNotice(tgt({ error: "x", failKind: "PERMANENT", errorDetail: { code: 100 } }));
   assert.deepEqual(only?.rows, [{ label: "Código", value: "100" }]);
+});
+
+type PG = { pageId: string; name: string; facebook: "free" | "here" | "elsewhere"; instagram: { id: string; username: string; state: "free" | "here" | "elsewhere" } | null };
+const pages: PG[] = [
+  { pageId: "p1", name: "Uno", facebook: "free", instagram: { id: "i1", username: "uno", state: "free" } },
+  { pageId: "p2", name: "Dos", facebook: "here", instagram: null },
+  { pageId: "p3", name: "Tres", facebook: "elsewhere", instagram: { id: "i3", username: "tres", state: "free" } },
+];
+
+test("selector: empieza vacío (se elige a propósito) y las cuentas de otro cliente no se pueden marcar", () => {
+  const init = initialPick(pages);
+  assert.deepEqual(init.p1, { facebook: false, instagram: false });
+  assert.deepEqual(init.p3, { facebook: false, instagram: false }, "la de otro cliente nunca aparece marcada");
+  assert.deepEqual(init.p2, { facebook: true, instagram: false }, "lo ya conectado aquí aparece marcado");
+});
+
+test("selector: arma las selecciones solo con lo marcado y permitido, y cuenta cuántas son", () => {
+  const picked = { p1: { facebook: false, instagram: true }, p2: { facebook: true, instagram: false }, p3: { facebook: true, instagram: true } };
+  assert.deepEqual(pickSelections(pages, picked), [{ pageId: "p1", facebook: false, instagram: true }, { pageId: "p2", facebook: true, instagram: false }, { pageId: "p3", facebook: false, instagram: true }]);
+  assert.equal(pickCount(pages, picked), 3);
+  assert.equal(pickCount(pages, {}), 0);
+  assert.deepEqual(pickSelections(pages, {}), []);
+});
+
+test("avisos al volver de Meta: cada resultado dice qué pasó y qué hacer", () => {
+  assert.equal(connectNotice(new URLSearchParams("")), null);
+  assert.match(connectNotice(new URLSearchParams("error=access_denied"))!.text, /cancelaste/i);
+  assert.match(connectNotice(new URLSearchParams("error=permissions"))!.text, /permisos/i);
+  assert.match(connectNotice(new URLSearchParams("error=no_pages"))!.text, /ninguna página/i);
+  assert.match(connectNotice(new URLSearchParams("error=state"))!.text, /venció|otra vez/i);
+  assert.match(connectNotice(new URLSearchParams("error=graph"))!.text, /Meta/);
+  assert.equal(connectNotice(new URLSearchParams("error=algo-raro"))!.tone, "err");
+  assert.ok(!connectNotice(new URLSearchParams("error=<b>x</b>"))!.text.includes("<b>"), "nunca se pinta lo que venga en la URL");
 });
