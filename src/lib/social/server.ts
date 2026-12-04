@@ -68,11 +68,12 @@ export function publicBaseUrl(): string {
 export function connectService(opts: { needsMeta?: boolean } = {}): ConnectService {
   const appId = process.env.META_APP_ID ?? "";
   const appSecret = process.env.META_APP_SECRET ?? "";
+  const loginConfigId = process.env.META_LOGIN_CONFIG_ID ?? "";
   if (opts.needsMeta !== false) {
-    const missing = configMissing(process.env, ["META_APP_ID", "META_APP_SECRET"]);
+    const missing = configMissing(process.env, ["META_APP_ID", "META_APP_SECRET", "META_LOGIN_CONFIG_ID"]);
     if (missing.length) throw new SocialConfigError(missing);
   }
-  return new ConnectService({ db: prismaConnectDb, graph: graphGet, appId, appSecret, redirectUri: `${publicBaseUrl()}/api/social/callback/meta` });
+  return new ConnectService({ db: prismaConnectDb, graph: graphGet, appId, appSecret, loginConfigId, redirectUri: `${publicBaseUrl()}/api/social/callback/meta` });
 }
 
 export function disconnectService(): DisconnectService {
