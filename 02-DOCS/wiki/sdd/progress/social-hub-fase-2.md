@@ -89,3 +89,10 @@ Revisión: igual que en la tanda A, **sin revisor de contexto limpio** (los suba
 - Evidencia: 41 pruebas nuevas (módulo 14, proveedor 10, publicador 12, reglas de pantalla 7 + ajuste de 2 aserciones); mutantes 13 + 2 (los 2 supervivientes se mataron con pruebas nuevas); npm test 1208/1208; tsc 52 (base); eslint 0 errores; `next build` OK (con `DATABASE_URL` falsa solo para compilar).
 - Migración preparada y SIN aplicar: hay que aplicarla ANTES de desplegar (sin la columna, publicar y leer publicaciones fallan). Reversa incluida.
 - No se hizo ninguna llamada a Meta ni se tocó el Reel existente.
+
+## 2026-12-04 — Elegir páginas de Facebook y cuentas de Instagram por cliente
+- Problema: el regreso de Meta conectaba **todas** las páginas al cliente sin preguntar, y redirigía sin `cliente`, así que la pantalla volvía al primer cliente y no mostraba ni los avisos ni los errores.
+- Cambio: el callback ya no conecta nada. Guarda el acceso del usuario cifrado en una cookie de 15 min (`noxy_social_pick`, solo para `/api/social/connect/meta`) y manda a `?cliente=…&elegir=1`. `GET /api/social/connect/meta/pages` lista páginas e Instagram con su estado (libre, ya aquí, en otro cliente) sin tokens; `POST` conecta solo lo marcado, releyendo las páginas con el acceso guardado. Sin migración.
+- Una cuenta que ya está en otro cliente se muestra bloqueada con el nombre de ese cliente (no se mueve).
+- Las pruebas de `connect.test.ts` que esperaban «conecta todo en el callback» se reescribieron a propósito: ahora exigen que el callback no cree nada.
+- Verificación manual pendiente: conectar dos clientes con páginas distintas desde Social Hub.
