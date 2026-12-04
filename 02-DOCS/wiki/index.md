@@ -16,7 +16,9 @@
 | Spec — Social Hub, fase 2: formatos, reintentos, renovación de acceso y vínculo con el calendario (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-2.md` |
 | Plan — Social Hub, fase 2 (aprobado, con tareas T101–T119) | `02-DOCS/wiki/sdd/plans/social-hub-fase-2.md` |
 | Análisis — Social Hub, fase 2 (PASS) | `02-DOCS/wiki/sdd/analysis/social-hub-fase-2.md` |
-| Progreso — Social Hub, fase 2 (tandas A y B hechas en local) | `02-DOCS/wiki/sdd/progress/social-hub-fase-2.md` |
+| Progreso — Social Hub, fase 2 (tandas A, B y C hechas en local) | `02-DOCS/wiki/sdd/progress/social-hub-fase-2.md` |
+| Referencia de pantallas — Social Hub fase 2 | `02-DOCS/wiki/sdd/verifications/social-hub-fase-2-pantallas.md` |
+| Verificación manual — Social Hub fase 2 (pendiente) | `02-DOCS/wiki/sdd/verifications/social-hub-fase-2-manual.md` |
 | Plan — Social Hub, fase 1 (aprobado, con tareas) | `02-DOCS/wiki/sdd/plans/social-hub-fase-1.md` |
 | Análisis — Social Hub, fase 1 (PASS tras correcciones) | `02-DOCS/wiki/sdd/analysis/social-hub-fase-1.md` |
 | Plan — Granola en las citas | `02-DOCS/wiki/sdd/plans/granola-citas.md` |
