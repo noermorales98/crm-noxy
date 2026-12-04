@@ -78,3 +78,8 @@ Revisión: igual que en la tanda A, **sin revisor de contexto limpio** (los suba
 - T118 complete: guía de verificación manual (pendiente de ejecutar) enlazada en el índice. Sin variables de entorno nuevas.
 - Controles: npm test 1146/1146; tsc 52 (base); eslint 0 errores en `src/components/social` y `src/lib/social`; verificación a 375 px NO hecha en navegador (queda en la lista manual, fila 9).
 - Commit: b49f860.
+
+## Borrado de publicaciones — 2026-12-04 (FTD, local)
+- Pedido tras la verificación manual del usuario («todo funciona»). Proveedor `MetaProvider.remove`, `Publisher.deletePost`, `PublisherDb.deletePost`, ruta `DELETE /api/social/posts/:id[?scope=crm]`, botón «Borrar publicación» con confirmación en el detalle del día (checkbox «También borrarla en…», lista de fallos, «Borrar solo del CRM»).
+- Evidencia: 17 pruebas nuevas (proveedor 6, servicio 11) + 2 de reglas de pantalla; 7 mutantes del borrado, todos muertos tras añadir 2 pruebas; npm test 1164+/pass; tsc 52; eslint 0 errores.
+- Pendiente de comprobar con cuentas reales: que Instagram acepte el borrado con el permiso actual.
