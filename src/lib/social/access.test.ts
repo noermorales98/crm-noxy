@@ -118,6 +118,7 @@ test("ninguna ruta ni respuesta toca el token cifrado: solo los archivos de dato
     "src/lib/social/connect.ts",
     "src/lib/social/meta-callbacks-db.prisma.ts",
     "src/lib/social/publisher-db.prisma.ts",
+    "src/lib/social/access-db.prisma.ts", // fase 2: la revisión diaria lee el token para preguntarle a Meta si sigue vigente; nunca sale en una respuesta
     "src/lib/social/connect.test.ts",
     "src/lib/social/access.test.ts", // este mismo archivo nombra el campo para vigilarlo
   ]);

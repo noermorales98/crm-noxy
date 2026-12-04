@@ -4,12 +4,12 @@ import { assertKey, assertPrefix, assertPresign, assertRange } from "./keys.ts";
 
 /** Doble en memoria del almacenamiento, para pruebas. Guarda los objetos que se «suben» con `put`. */
 export class MemoryStorage implements StorageProvider {
-  readonly objects = new Map<string, { data: Buffer; contentType: string }>();
+  readonly objects = new Map<string, { data: Buffer; contentType: string; at: Date }>();
   readonly deleteCalls: string[] = [];
   failDelete = false;
 
-  put(key: string, data: Buffer, contentType: string): void {
-    this.objects.set(key, { data, contentType });
+  put(key: string, data: Buffer, contentType: string, at: Date = new Date()): void {
+    this.objects.set(key, { data, contentType, at });
   }
 
   async presignPut(key: string, contentType: string, bytes: number, ttlSeconds: number): Promise<{ url: string; headers: Record<string, string> }> {
@@ -44,7 +44,7 @@ export class MemoryStorage implements StorageProvider {
     assertPrefix(prefix);
     return [...this.objects.entries()]
       .filter(([k]) => k.startsWith(prefix))
-      .map(([key, o]) => ({ key, bytes: o.data.length }))
+      .map(([key, o]) => ({ key, bytes: o.data.length, lastModified: o.at }))
       .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   }
 }

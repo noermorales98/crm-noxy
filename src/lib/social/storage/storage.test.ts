@@ -70,13 +70,13 @@ test("R2 getRange envía Range firmado y devuelve los bytes", async () => {
 
 test("R2 list: lee claves y tamaños, decodifica XML y sigue la paginación", async () => {
   const pages = [
-    `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>T2</NextContinuationToken><Contents><Key>social/a&amp;b.jpg</Key><Size>10</Size></Contents></ListBucketResult>`,
+    `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>T2</NextContinuationToken><Contents><Key>social/a&amp;b.jpg</Key><Size>10</Size><LastModified>2026-12-01T10:00:00.000Z</LastModified></Contents></ListBucketResult>`,
     `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>social/c.jpg</Key><Size>5</Size></Contents></ListBucketResult>`,
   ];
   let i = 0;
   const { f, calls } = fakeFetch(() => new Response(pages[i++], { status: 200 }));
   const out = await new R2Storage(CFG, f, () => NOW).list("social/");
-  assert.deepEqual(out, [{ key: "social/a&b.jpg", bytes: 10 }, { key: "social/c.jpg", bytes: 5 }]);
+  assert.deepEqual(out, [{ key: "social/a&b.jpg", bytes: 10, lastModified: new Date("2026-12-01T10:00:00.000Z") }, { key: "social/c.jpg", bytes: 5, lastModified: null }]);
   assert.ok(calls[0].url.includes("list-type=2") && calls[0].url.includes("prefix=social%2F"));
   assert.ok(calls[1].url.includes("continuation-token=T2"));
 });
@@ -148,7 +148,7 @@ test("getRange: rango inválido se rechaza y R2 debe contestar 206", async () =>
 test("list: entidades numéricas, orden, truncado sin token y tamaño ausente fallan o se normalizan", async () => {
   const xml = `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>s/b&#38;&#x41;.jpg</Key><Size>1</Size></Contents><Contents><Key>s/a.jpg</Key><Size>2</Size></Contents></ListBucketResult>`;
   const a = fakeFetch(() => new Response(xml, { status: 200 }));
-  assert.deepEqual(await new R2Storage(CFG, a.f, () => NOW).list("s/"), [{ key: "s/b&A.jpg", bytes: 1 }, { key: "s/a.jpg", bytes: 2 }]);
+  assert.deepEqual(await new R2Storage(CFG, a.f, () => NOW).list("s/"), [{ key: "s/b&A.jpg", bytes: 1, lastModified: null }, { key: "s/a.jpg", bytes: 2, lastModified: null }]);
   const trunc = fakeFetch(() => new Response(`<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>s/a</Key><Size>1</Size></Contents></ListBucketResult>`, { status: 200 }));
   await assert.rejects(() => new R2Storage(CFG, trunc.f, () => NOW).list("s/"), /truncad/i);
   const nosize = fakeFetch(() => new Response(`<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>s/a</Key></Contents></ListBucketResult>`, { status: 200 }));
@@ -199,4 +199,16 @@ test("la firma de HEAD y de DELETE incluye el método (distintas entre sí y de 
   assert.equal(d.calls[0].headers.Authorization, sig("DELETE"));
   assert.notEqual(sig("HEAD"), sig("DELETE"));
   assert.notEqual(sig("HEAD"), sig("GET"));
+});
+
+test("list: una fecha ilegible se trata como desconocida, nunca como antigua", async () => {
+  const f = fakeFetch(() => new Response(`<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>s/a.jpg</Key><Size>1</Size><LastModified>ayer</LastModified></Contents></ListBucketResult>`, { status: 200 }));
+  assert.deepEqual(await new R2Storage(CFG, f.f, () => NOW).list("s/"), [{ key: "s/a.jpg", bytes: 1, lastModified: null }]);
+});
+
+test("doble en memoria: el listado trae la fecha en que se guardó cada objeto", async () => {
+  const m = new MemoryStorage();
+  const at = new Date("2026-12-01T00:00:00Z");
+  m.put("social/o1/a.jpg", Buffer.from("x"), "image/jpeg", at);
+  assert.deepEqual(await m.list("social/o1/"), [{ key: "social/o1/a.jpg", bytes: 1, lastModified: at }]);
 });

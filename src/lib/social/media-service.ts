@@ -56,8 +56,7 @@ const HEAD_BYTES = 1024 * 1024; // alcanza el marcador SOF de un JPEG con EXIF/X
 const CLEANUP_BATCH = 50;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "video/mp4": "mp4", "video/quicktime": "mov" };
 const HEADER_BYTES = 4096; // alcanza la caja `ftyp` de un MP4/MOV
-const ALL_FORMATS = ["POST", "REEL", "STORY", "VIDEO"] as const;
-export type PostKind = (typeof ALL_FORMATS)[number];
+export type PostKind = "POST" | "REEL" | "STORY" | "VIDEO";
 export type PrecheckFile = { contentType: string; bytes: number; width?: number; height?: number; durationSec?: number };
 
 const isVideoType = (t: string) => t.toLowerCase().startsWith("video/");

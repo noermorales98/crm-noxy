@@ -20,6 +20,9 @@ import { prismaConnectDb } from "./connect-db.prisma";
 import { AccessCheck, parseDebugToken } from "./access-check";
 import { prismaAccessDb } from "./access-db.prisma";
 import { openToken } from "./token-vault";
+import { Reconcile } from "./reconcile";
+import { DailyJobs } from "./daily-jobs";
+import { prismaJobGate, prismaReconcileDb } from "./reconcile-db.prisma";
 import { sendEmail } from "@/src/lib/email";
 
 export { quotaService } from "./services";
@@ -127,5 +130,26 @@ export function accessCheck(): AccessCheck {
     sendEmail,
     audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
     contactEmail: process.env.CONTACT_EMAIL ?? "info@noxy.digital",
+  });
+}
+
+/** Reconciliación diaria de R2 contra la base. */
+export function reconcile(): Reconcile {
+  return new Reconcile({
+    db: prismaReconcileDb,
+    storage: r2FromEnv(),
+    release: (orgId, mediaId) => quotaService().release(orgId, mediaId),
+    audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
+  });
+}
+
+/** Tareas de una vez al día, colgadas del reloj de 5 minutos. Cada una crea sus dependencias solo si le toca correr. */
+export function dailyJobs(): DailyJobs {
+  return new DailyJobs({
+    gate: prismaJobGate,
+    jobs: [
+      { name: "access-check", run: async () => ({ ...(await accessCheck().run()) }) },
+      { name: "reconcile", run: async () => ({ ...(await reconcile().run()) }) },
+    ],
   });
 }

@@ -77,7 +77,7 @@ export class R2Storage implements StorageProvider {
 
   async list(prefix: string) {
     assertPrefix(prefix);
-    const out: { key: string; bytes: number }[] = [];
+    const out: { key: string; bytes: number; lastModified: Date | null }[] = [];
     let token: string | undefined;
     do {
       const query: Record<string, string> = { "list-type": "2", prefix };
@@ -90,7 +90,9 @@ export class R2Storage implements StorageProvider {
         const size = /<Size>(\d+)<\/Size>/.exec(m[1])?.[1];
         if (key === undefined) continue;
         if (size === undefined) throw new Error("R2 LIST: un objeto llegó sin tamaño.");
-        out.push({ key: decodeXml(key), bytes: Number(size) });
+        const stamp = /<LastModified>([\s\S]*?)<\/LastModified>/.exec(m[1])?.[1];
+        const when = stamp ? new Date(stamp) : null;
+        out.push({ key: decodeXml(key), bytes: Number(size), lastModified: when && Number.isFinite(when.getTime()) ? when : null });
       }
       if (/<IsTruncated>true<\/IsTruncated>/.test(xml)) {
         token = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml)?.[1];
