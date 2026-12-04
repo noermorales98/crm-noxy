@@ -1,4 +1,6 @@
 // Reglas puras de la pantalla Social Hub (T019): sin React ni red, para probarlas sin navegador.
+// @ts-expect-error Node runner requires an explicit extension.
+import { summarizeDetail, type MetaErrorDetail } from "./meta-error-detail.ts";
 export type Network = "INSTAGRAM" | "FACEBOOK";
 export const NETWORK_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook" };
 const LIMIT: Record<string, number> = { INSTAGRAM: 2200, FACEBOOK: 63206 };
@@ -193,3 +195,35 @@ export const canDeletePost = (status: string): boolean => !["PUBLISHING", "PROCE
 /** Redes donde la publicación quedó publicada (las únicas donde hay algo que borrar), sin repetir y en orden alfabético. */
 export const networksToDelete = (targets: { status: string; account: { network: string } }[]): string[] =>
   [...new Set(targets.filter((t) => t.status === "PUBLISHED").map((t) => t.account.network))].sort();
+
+type FailTarget = { status: string; error?: string | null; failKind?: string | null; outcomeUnknown?: boolean; nextCheckAt?: string | null; errorDetail?: MetaErrorDetail | null };
+export type FailureNotice = { headline: string; hint: string | null; rows: { label: string; value: string }[] };
+
+/** Qué mostrar de una cuenta que no publicó: resumen, qué hacer y el detalle técnico. Solo afirma lo que Meta dijo. */
+export function failureNotice(t: FailTarget): FailureNotice | null {
+  if (t.status !== "FAILED") return null;
+  const d = t.errorDetail ?? null;
+  const sum = summarizeDetail(d);
+  const headline = sum.cause !== "none" ? sum.headline : (t.error ?? "");
+  if (!headline) return null;
+  let hint: string | null = null;
+  if (t.failKind === "RECONNECT") hint = "Reconecta la cuenta para poder publicar.";
+  else if (t.outcomeUnknown || t.failKind === "UNKNOWN") hint = "Revisa en la red si ya salió antes de reintentar.";
+  else if (t.failKind === "TRANSIENT" && t.nextCheckAt) hint = "Se volverá a intentar sola.";
+  else if (sum.cause === "meta_message") hint = "Corrige lo que indica Meta y vuelve a publicar.";
+  else if (sum.cause === "indeterminate") hint = `Meta no dio más datos. Revisa que el archivo cumpla el formato y vuelve a publicar.${d?.traceId ? ` Si se repite, pasa a soporte este ID de seguimiento: ${d.traceId}.` : ""}`;
+  else if (sum.cause === "meta_code") hint = "Revisa que el archivo cumpla el formato y vuelve a publicar.";
+  else if (!d && /^Meta/.test(t.error ?? "")) hint = "Este error se registró antes de guardar el detalle técnico; la causa no se puede recuperar.";
+  const rows: { label: string; value: string }[] = [];
+  const add = (label: string, v: string | number | undefined) => { if (v !== undefined && v !== "") rows.push({ label, value: String(v) }); };
+  add("Código", d?.code);
+  add("Subcódigo", d?.subcode);
+  add("Tipo", d?.type);
+  add("Mensaje de Meta", d?.message);
+  add("Título para el usuario", d?.userTitle);
+  add("Mensaje para el usuario", d?.userMsg);
+  add("ID de seguimiento (fbtrace_id)", d?.traceId);
+  add("Estado HTTP", d?.httpStatus);
+  if (d?.transient !== undefined) add("Fallo pasajero", d.transient ? "Sí" : "No");
+  return { headline, hint, rows };
+}

@@ -84,7 +84,7 @@ export const prismaPublisherDb: PublisherDb = {
   async finishTarget(orgId, targetId, claimToken, r) {
     await prisma.socialPostTarget.updateMany({
       where: { id: targetId, organizationId: orgId, claimToken },
-      data: { status: r.status, externalPostId: r.externalPostId, permalink: r.permalink, error: r.error ?? null, outcomeUnknown: r.outcomeUnknown, attempts: r.attempts, lastAttemptAt: r.at, claimToken: null, claimedAt: null, publishedAt: r.status === "PUBLISHED" ? r.at : null, failKind: r.failKind ?? null, nextCheckAt: r.nextCheckAt ?? null },
+      data: { status: r.status, externalPostId: r.externalPostId, permalink: r.permalink, error: r.error ?? null, outcomeUnknown: r.outcomeUnknown, attempts: r.attempts, lastAttemptAt: r.at, claimToken: null, claimedAt: null, publishedAt: r.status === "PUBLISHED" ? r.at : null, failKind: r.failKind ?? null, nextCheckAt: r.nextCheckAt ?? null, errorDetail: r.errorDetail ?? null },
     });
   },
   async markProcessing(orgId, targetId, claimToken, i) {

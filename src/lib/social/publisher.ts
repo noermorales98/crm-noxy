@@ -7,6 +7,8 @@ import { CHECK_EVERY_MS, PROCESSING_TIMEOUT_MS, nextRetry } from "./rules/retry.
 // @ts-expect-error Node runner requires an explicit extension.
 import { scrub } from "./disconnect.ts";
 // @ts-expect-error Node runner requires an explicit extension.
+import { redact, serializeDetail, type MetaErrorDetail } from "./meta-error-detail.ts";
+// @ts-expect-error Node runner requires an explicit extension.
 import { pieceStatusAfter } from "./calendar-link.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { CAROUSEL_MAX, formatKindOf, validateFormat } from "./rules/format.ts";
@@ -33,7 +35,9 @@ export type PubPost = {
   contentItemId?: string | null;
   media: { id: string; url: string; r2Key: string; deletedAt: Date | null; kind?: string; sortOrder?: number }[];
 };
-export type FinishInput = { status: TargetStatus; externalPostId?: string; permalink?: string; error?: string | null; outcomeUnknown: boolean; attempts: number; at: Date; failKind?: FailKind | null; nextCheckAt?: Date | null };
+export type FinishInput = { status: TargetStatus; externalPostId?: string; permalink?: string; error?: string | null; outcomeUnknown: boolean; attempts: number; at: Date; failKind?: FailKind | null; nextCheckAt?: Date | null;
+  /** Detalle saneado del error de la red (JSON con tope). Cada cierre lo reemplaza: sin valor, queda vacío. */
+  errorDetail?: string | null };
 
 export interface PublisherDb {
   /** Valida dentro de la organización y del cliente (cuentas y medio) y crea el post con sus destinos; `ok:false` si algo no cuadra. */
@@ -284,7 +288,7 @@ export class Publisher {
     try {
       if (format === "IMAGE") {
         const step = await this.d.provider.publishStep(target, { url: live[0].url });
-        r = step.ok ? { state: "DONE", externalPostId: step.externalPostId, permalink: step.permalink } : { state: "FAILED", reason: step.reason, retriable: step.retriable, outcomeUnknown: step.outcomeUnknown, reconnect: step.reconnect };
+        r = step.ok ? { state: "DONE", externalPostId: step.externalPostId, permalink: step.permalink } : { state: "FAILED", reason: step.reason, retriable: step.retriable, outcomeUnknown: step.outcomeUnknown, reconnect: step.reconnect, ...(step.detail ? { detail: step.detail } : {}) };
       } else {
         r = await this.d.provider.start(target, { format, media: live.map((m) => ({ url: m.url, kind: m.kind === "VIDEO" ? "VIDEO" : "IMAGE" })) });
       }
@@ -299,38 +303,40 @@ export class Publisher {
       // Enviado: la red lo procesa. Se consulta en la siguiente llamada del cron; nada se espera dentro de esta petición.
       await this.d.db.markProcessing(orgId, t.id, claim, { containerId: r.containerId, nextCheckAt: at, attempts: t.attempts + 1, startedAt: at });
     } else {
-      await this.settle(orgId, post, t, claim, r, "send");
+      await this.settle(orgId, post, t, claim, r, "send", [token]);
     }
   }
 
   /** Cierra un intento fallido: según la clase del fallo programa un reintento, lo da por definitivo o pide reconectar. */
-  private async settle(orgId: string, post: PubPost, t: PubTarget, claim: string, r: { reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean }, phase: "send" | "process"): Promise<void> {
+  private async settle(orgId: string, post: PubPost, t: PubTarget, claim: string, r: { reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean; detail?: MetaErrorDetail }, phase: "send" | "process", secrets: string[] = []): Promise<void> {
     const at = this.now();
-    const reason = String(scrub(r.reason)).slice(0, 500);
+    // Texto corto y detalle: ambos sin credenciales (patrones conocidos y el token literal de la cuenta).
+    const reason = redact(String(scrub(r.reason)), secrets).slice(0, 500);
+    const errorDetail = serializeDetail(r.detail, secrets);
     const notifyFinal = () => this.d.db.notifyPostFailed(orgId, { postId: post.id, accountName: t.accountName, reason }).catch((e) => this.report("notify-failed", e));
     if (r.reconnect) {
       if (phase === "send") {
-        await this.d.db.finishTarget(orgId, t.id, claim, { status: "PENDING", error: reason, outcomeUnknown: false, attempts: t.attempts, at });
+        await this.d.db.finishTarget(orgId, t.id, claim, { status: "PENDING", error: reason, errorDetail, outcomeUnknown: false, attempts: t.attempts, at });
       } else {
-        await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: false, attempts: t.attempts, at, failKind: "RECONNECT", nextCheckAt: null });
+        await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, errorDetail, outcomeUnknown: false, attempts: t.attempts, at, failKind: "RECONNECT", nextCheckAt: null });
       }
       await this.markReconnect(orgId, t);
       return;
     }
     if (r.outcomeUnknown) {
-      await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: true, attempts: phase === "send" ? t.attempts + 1 : t.attempts, at, failKind: "UNKNOWN", nextCheckAt: null });
+      await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, errorDetail, outcomeUnknown: true, attempts: phase === "send" ? t.attempts + 1 : t.attempts, at, failKind: "UNKNOWN", nextCheckAt: null });
       await this.tryAudit(orgId, "OUTCOME_UNKNOWN", { targetId: t.id, detail: { postId: post.id, accountId: t.accountId, motivo: "la red no confirmó" } });
       return;
     }
     if (!r.retriable) {
       // No reintentable: se agotan los intentos para que el archivo pueda borrarse y no se ofrezca reintentar.
-      await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: false, attempts: MAX_ATTEMPTS, at, failKind: "PERMANENT", nextCheckAt: null });
+      await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, errorDetail, outcomeUnknown: false, attempts: MAX_ATTEMPTS, at, failKind: "PERMANENT", nextCheckAt: null });
       await notifyFinal();
       return;
     }
     const attempts = t.attempts + 1;
     const d = nextRetry({ attempts, retriable: true, outcomeUnknown: false }, at);
-    await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: false, attempts, at, failKind: "TRANSIENT", nextCheckAt: d.final ? null : d.at });
+    await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, errorDetail, outcomeUnknown: false, attempts, at, failKind: "TRANSIENT", nextCheckAt: d.final ? null : d.at });
     if (d.final) await notifyFinal();
   }
 
@@ -368,7 +374,7 @@ export class Publisher {
     if (c.state === "FAILED") {
       // Un problema al CONSULTAR no es un problema del archivo: se vuelve a mirar sin gastar intentos.
       if (c.retriable && !c.reconnect && !c.outcomeUnknown) return this.keepProcessing(orgId, post, t, claim);
-      return this.settle(orgId, post, t, claim, c, "process");
+      return this.settle(orgId, post, t, claim, c, "process", [token]);
     }
     let f: StepResult;
     try {
@@ -382,7 +388,7 @@ export class Publisher {
       return;
     }
     if (f.retriable && !f.reconnect && !f.outcomeUnknown) return this.keepProcessing(orgId, post, t, claim); // listo pero sin publicar: se intenta cerrar en la siguiente pasada
-    return this.settle(orgId, post, t, claim, f, "process");
+    return this.settle(orgId, post, t, claim, f, "process", [token]);
   }
 
   /** Sigue procesando: se vuelve a mirar en 5 min, salvo que ya pasaron 30 min desde el envío. */

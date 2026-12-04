@@ -83,3 +83,9 @@ Revisión: igual que en la tanda A, **sin revisor de contexto limpio** (los suba
 - Pedido tras la verificación manual del usuario («todo funciona»). Proveedor `MetaProvider.remove`, `Publisher.deletePost`, `PublisherDb.deletePost`, ruta `DELETE /api/social/posts/:id[?scope=crm]`, botón «Borrar publicación» con confirmación en el detalle del día (checkbox «También borrarla en…», lista de fallos, «Borrar solo del CRM»).
 - Evidencia: 17 pruebas nuevas (proveedor 6, servicio 11) + 2 de reglas de pantalla; 7 mutantes del borrado, todos muertos tras añadir 2 pruebas; npm test 1164+/pass; tsc 52; eslint 0 errores.
 - Pendiente de comprobar con cuentas reales: que Instagram acepte el borrado con el permiso actual.
+
+## Detalle de errores de Meta — 2026-12-04 (FTD, rama `fix/meta-error-detail`, local)
+- Módulo `src/lib/social/meta-error-detail.ts`; proveedor (`classify`) adjunta el detalle; publicador lo guarda en `errorDetail`; `GET /api/social/posts` lo expone validado; Social Hub muestra resumen accionable y «Detalles técnicos».
+- Evidencia: 41 pruebas nuevas (módulo 14, proveedor 10, publicador 12, reglas de pantalla 7 + ajuste de 2 aserciones); mutantes 13 + 2 (los 2 supervivientes se mataron con pruebas nuevas); npm test 1208/1208; tsc 52 (base); eslint 0 errores; `next build` OK (con `DATABASE_URL` falsa solo para compilar).
+- Migración preparada y SIN aplicar: hay que aplicarla ANTES de desplegar (sin la columna, publicar y leer publicaciones fallan). Reversa incluida.
+- No se hizo ninguna llamada a Meta ni se tocó el Reel existente.

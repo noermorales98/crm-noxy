@@ -56,7 +56,7 @@ test("Instagram carrusel: si una imagen falla se dice cuál y no se crea el carr
   assert.match(r.reason, /Imagen 2/);
   assert.equal(r.outcomeUnknown, false);
   assert.ok(!calls.some((c) => c.body?.media_type === "CAROUSEL"));
-  assert.ok(!JSON.stringify(r).includes("SECRETO"), "el mensaje de Meta nunca se copia");
+  assert.ok(!r.reason.includes("SECRETO"), "el texto corto nunca copia el mensaje de Meta (va solo en el detalle saneado)");
 });
 
 test("Instagram carrusel: un límite de tasa en una hija es reintentable", async () => {
@@ -163,7 +163,7 @@ test("Instagram historia rechazada por Meta: motivo claro que habla de la histor
   assert.equal(r.state, "FAILED");
   assert.match(r.reason, /historia/i);
   assert.equal(r.retriable, false);
-  assert.ok(!JSON.stringify(r).includes("SECRETO"));
+  assert.ok(!r.reason.includes("SECRETO"));
 });
 
 test("Instagram: acceso vencido al iniciar pide reconectar", async () => {

@@ -1,5 +1,6 @@
+import type { MetaErrorDetail } from "@/src/lib/social/meta-error-detail";
 export type SocialAccount = { id: string; network: string; name: string; status: string; contentClientId: string };
-export type PostTarget = { id: string; status: string; permalink: string | null; error: string | null; outcomeUnknown: boolean; failKind?: string | null; nextCheckAt?: string | null; account: { id: string; network: string; name: string } };
+export type PostTarget = { id: string; status: string; permalink: string | null; error: string | null; outcomeUnknown: boolean; failKind?: string | null; nextCheckAt?: string | null; errorDetail?: MetaErrorDetail | null; account: { id: string; network: string; name: string } };
 export type SocialPost = { id: string; captionBase: string; kind?: string; contentItemId?: string | null; status: string; scheduledAt: string | null; createdAt: string; publishedAt: string | null; targets: PostTarget[] };
 export type Usage = { used: number; max: number; percent: number; retained: number };
 export type ApiResult<T> = { ok: boolean; status: number; data: T };

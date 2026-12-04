@@ -1,4 +1,6 @@
 // Publicación en Instagram y Facebook por la Graph API (T015). Sin SDK: la red se inyecta para probarla.
+// @ts-expect-error Node runner requires an explicit extension.
+import { detailFromGraph, type MetaErrorDetail } from "../meta-error-detail.ts";
 export type GraphReply = { status: number; json: unknown };
 export type GraphHttp = (method: "GET" | "POST" | "DELETE", url: string, body?: Record<string, string>, headers?: Record<string, string>) => Promise<GraphReply>;
 
@@ -6,13 +8,13 @@ export type PublishTarget = { network: "INSTAGRAM" | "FACEBOOK" | string; extern
 export type PublishMedia = { url: string };
 export type StepResult =
   | { ok: true; externalPostId: string; permalink: string }
-  | { ok: false; reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean };
+  | { ok: false; reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean; detail?: MetaErrorDetail };
 type StepFail = Extract<StepResult, { ok: false }>;
 
 /** Formatos de publicación (fase 2). */
 export type PostFormat = "IMAGE" | "CAROUSEL" | "REEL" | "STORY" | "VIDEO";
 export type MediaItem = { url: string; kind: "IMAGE" | "VIDEO" };
-type FailedState = { state: "FAILED"; reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean };
+type FailedState = { state: "FAILED"; reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean; detail?: MetaErrorDetail };
 /** Resultado de ENVIAR a la red: terminó (DONE), la red lo está procesando (PROCESSING) o falló. Nunca espera dentro de la petición. */
 export type StartResult = { state: "DONE"; externalPostId: string; permalink: string } | { state: "PROCESSING"; containerId: string } | FailedState;
 export type CheckResult = { state: "IN_PROGRESS" } | { state: "READY" } | FailedState;
@@ -30,21 +32,22 @@ const BUDGET_BEFORE_PUBLISH_MS = 30_000;
 const PERMALINK_UNTIL_MS = 45_000;
 const POLL_MS = 2_000;
 
-const fail = (reason: string, o: { retriable?: boolean; outcomeUnknown?: boolean; reconnect?: boolean } = {}): StepFail => ({
+const fail = (reason: string, o: { retriable?: boolean; outcomeUnknown?: boolean; reconnect?: boolean; detail?: MetaErrorDetail } = {}): StepFail => ({
   ok: false,
   reason,
   retriable: o.retriable ?? false,
   outcomeUnknown: o.outcomeUnknown ?? false,
   reconnect: o.reconnect ?? false,
+  ...(o.detail ? { detail: o.detail } : {}),
 });
 
-type GraphError = { code?: number; error_subcode?: number; message?: string };
+type GraphError = { code?: number; error_subcode?: number; message?: string; is_transient?: boolean };
 const errorOf = (r: GraphReply): GraphError | null => {
   const e = (r.json as { error?: GraphError } | null)?.error;
   return e && typeof e === "object" ? e : null;
 };
 const isOk = (r: GraphReply) => r.status >= 200 && r.status < 300 && !errorOf(r);
-const failed = (f: StepFail): FailedState => ({ state: "FAILED", reason: f.reason, retriable: f.retriable, outcomeUnknown: f.outcomeUnknown, reconnect: f.reconnect });
+const failed = (f: StepFail): FailedState => ({ state: "FAILED", reason: f.reason, retriable: f.retriable, outcomeUnknown: f.outcomeUnknown, reconnect: f.reconnect, ...(f.detail ? { detail: f.detail } : {}) });
 const noContact = (): StepFail => fail("No se pudo contactar a Meta. Intenta de nuevo.", { retriable: true });
 const idOf = (r: GraphReply, key = "id"): string | null => {
   const v = (r.json as Record<string, unknown> | null)?.[key];
@@ -55,18 +58,27 @@ const idOf = (r: GraphReply, key = "id"): string | null => {
 function classify(r: GraphReply, afterSend: boolean): StepFail {
   const e = errorOf(r);
   const code = typeof e?.code === "number" ? e.code : null;
+  // Lo que Meta dijo, saneado y con tope: sirve para diagnosticar y nunca se interpreta más allá de su propio código.
+  const detail = detailFromGraph(r.status, r.json) ?? undefined;
+  const f = (reason: string, o: { retriable?: boolean; outcomeUnknown?: boolean; reconnect?: boolean } = {}) => fail(reason, { ...o, detail });
   if (code === 190 || code === 102 || code === 10 || (code !== null && code >= 200 && code <= 299)) {
-    return fail("Meta ya no permite publicar con esta cuenta. Vuelve a conectarla.", { reconnect: true });
+    return f("Meta ya no permite publicar con esta cuenta. Vuelve a conectarla.", { reconnect: true });
   }
   // Límites de tasa: Meta rechazó antes de escribir, es seguro reintentar aunque sea la orden de publicar.
-  if ((code !== null && [4, 17, 32, 613].includes(code)) || r.status === 429) return fail("Meta está limitando las publicaciones. Intenta de nuevo en unos minutos.", { retriable: true });
-  // Errores transitorios (1, 2) y respuestas sin error claro: si ya se envió la orden de publicar, Meta pudo haber publicado.
-  const transient = code === 1 || code === 2;
-  if (afterSend && (transient || !e)) return fail("Meta no confirmó si la publicación se hizo.", { outcomeUnknown: true });
-  if (transient) return fail("Meta falló momentáneamente. Intenta de nuevo en unos minutos.", { retriable: true });
-  if (e) return fail(`Meta rechazó la publicación (código ${code ?? "desconocido"}).`);
-  if (r.status >= 500 || r.status === 0) return fail("Meta no respondió. Intenta de nuevo.", { retriable: true });
-  return fail(`Meta respondió con un error (${r.status}).`);
+  if ((code !== null && [4, 17, 32, 613].includes(code)) || r.status === 429) return f("Meta está limitando las publicaciones. Intenta de nuevo en unos minutos.", { retriable: true });
+  // Errores transitorios (códigos 1 y 2, o los que Meta marca con is_transient) y respuestas sin error claro:
+  // si ya se envió la orden de publicar, Meta pudo haber publicado.
+  const transient = code === 1 || code === 2 || e?.is_transient === true;
+  if (afterSend && (transient || !e)) return f("Meta no confirmó si la publicación se hizo.", { outcomeUnknown: true });
+  if (transient) return f("Meta falló momentáneamente. Intenta de nuevo en unos minutos.", { retriable: true });
+  if (e) {
+    // El texto corto solo lleva números; lo que Meta escribió va en `detail`. Sin subcódigo ni mensaje no se afirma ninguna causa.
+    const sub = typeof e.error_subcode === "number" ? `, subcódigo ${e.error_subcode}` : "";
+    const explained = sub !== "" || !!detail?.message || !!detail?.userMsg;
+    return f(`Meta rechazó la publicación (código ${code ?? "desconocido"}${sub}).${explained ? "" : " Meta no indicó el motivo; la causa es indeterminada."}`);
+  }
+  if (r.status >= 500 || r.status === 0) return f("Meta no respondió. Intenta de nuevo.", { retriable: true });
+  return f(`Meta respondió con un error (${r.status}).`);
 }
 
 /** Resultado de borrar en la red. `gone`: ya no existía (se cuenta como borrado). */

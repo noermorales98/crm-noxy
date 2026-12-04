@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { publisher, requireOrg, socialError } from "@/src/lib/social/server";
 import { prisma } from "@/src/lib/db";
+import { exposeTargetDetail } from "@/src/lib/social/meta-error-detail";
 
 const CAL_MAX = 300;
 
@@ -53,12 +54,14 @@ export async function GET(req: Request) {
         contentClientId: clientId,
         ...(range ? { OR: [{ publishedAt: range }, { scheduledAt: range }, { publishedAt: null, scheduledAt: null, createdAt: range }] } : {}),
       },
-      select: { id: true, captionBase: true, kind: true, contentItemId: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, failKind: true, nextCheckAt: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
+      select: { id: true, captionBase: true, kind: true, contentItemId: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, errorDetail: true, outcomeUnknown: true, failKind: true, nextCheckAt: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
       orderBy: { createdAt: "desc" },
       take: (range ? CAL_MAX : 30) + 1,
     });
     const limit = range ? CAL_MAX : 30;
-    return NextResponse.json({ posts: posts.slice(0, limit), truncated: posts.length > limit });
+    // El detalle del error sale ya validado y saneado (nunca el texto guardado tal cual).
+    const view = posts.slice(0, limit).map((p) => ({ ...p, targets: p.targets.map(exposeTargetDetail) }));
+    return NextResponse.json({ posts: view, truncated: posts.length > limit });
   } catch (e) {
     return socialError(e, "No se pudieron leer las publicaciones");
   }

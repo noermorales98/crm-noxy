@@ -1959,6 +1959,7 @@ model SocialPostTarget {
   externalPostId String?       @db.VarChar(191)
   permalink      String?       @db.Text
   error          String?       @db.Text // mensaje legible, nunca tokens
+  errorDetail    String?       @db.Text // JSON saneado y con tope del error de Meta (code, subcode, mensaje…); nunca tokens ni la respuesta cruda
   outcomeUnknown Boolean       @default(false) // la red pudo publicar aunque no respondió
   attempts       Int           @default(0)
   claimToken     String?       @db.VarChar(191)

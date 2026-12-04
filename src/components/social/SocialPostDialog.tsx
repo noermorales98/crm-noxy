@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, Cancel01Icon, RefreshIcon } from "@hugeicons/core-free-icons";
 import { Chip, useDialog } from "@/src/components/ui";
-import { KIND_LABEL, NETWORK_LABEL, canDeletePost, canRetryTarget, cancunDay, networksToDelete, postBadge, targetState, type UiKind } from "@/src/lib/social/ui-rules";
+import { KIND_LABEL, NETWORK_LABEL, canDeletePost, canRetryTarget, cancunDay, failureNotice, networksToDelete, postBadge, targetState, type UiKind } from "@/src/lib/social/ui-rules";
 import { TONE } from "./SocialCalendar";
 import { NetworkIcon } from "./NetworkIcon";
 import { SocialErrorNotice } from "./SocialErrorNotice";
@@ -79,12 +79,33 @@ export function SocialPostDialog({ dayKey, clientId, posts, onClose, onChanged }
                     const s = targetState(t);
                     const canRetry = canRetryTarget(t, p.status);
                     const reconnect = t.failKind === "RECONNECT" && t.status === "FAILED";
+                    const notice = failureNotice(t);
                     return (
                       <li key={t.id} className="flex flex-wrap items-center gap-2 py-2.5">
                         <NetworkIcon network={t.account.network} size={24} />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium text-text-primary">{t.account.name}</p>
-                          {t.error && t.status !== "PUBLISHED" && <p className="text-xs text-text-secondary-strong">{t.error}</p>}
+                          {notice ? (
+                            <div className="mt-0.5 text-xs text-text-secondary-strong">
+                              <p>{notice.headline}</p>
+                              {notice.hint && <p className="mt-0.5 text-text-primary">{notice.hint}</p>}
+                              {notice.rows.length > 0 && (
+                                <details className="mt-1">
+                                  <summary className="cursor-pointer select-none font-medium text-action-ink">Detalles técnicos</summary>
+                                  <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-control bg-surface-app p-2">
+                                    {notice.rows.map((r) => (
+                                      <div key={r.label} className="contents">
+                                        <dt className="text-text-secondary">{r.label}</dt>
+                                        <dd className="min-w-0 break-words tabular-nums text-text-primary">{r.value}</dd>
+                                      </div>
+                                    ))}
+                                  </dl>
+                                </details>
+                              )}
+                            </div>
+                          ) : (
+                            t.error && t.status !== "PUBLISHED" && <p className="text-xs text-text-secondary-strong">{t.error}</p>
+                          )}
                         </div>
                         <Chip tone={TONE[s.tone]}>{s.label}</Chip>
                         {t.permalink && (

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
-import { KIND_LABEL, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
+import { KIND_LABEL, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
 
 const NOW = new Date("2026-12-03T17:00:00Z"); // 12:00 en Cancún (UTC−5)
 
@@ -203,4 +203,52 @@ test("networksToDelete: las redes donde sí quedó publicada, sin repetir y en o
   const t = (status: string, network: string) => ({ status, account: { network } });
   assert.deepEqual(networksToDelete([t("PUBLISHED", "INSTAGRAM"), t("FAILED", "FACEBOOK"), t("PUBLISHED", "FACEBOOK"), t("PUBLISHED", "INSTAGRAM")] as never), ["FACEBOOK", "INSTAGRAM"]);
   assert.deepEqual(networksToDelete([t("FAILED", "FACEBOOK")] as never), []);
+});
+
+// ───────────── Detalle de errores de Meta ─────────────
+const tgt = (o: Record<string, unknown>) => ({ status: "FAILED", error: null, failKind: null, outcomeUnknown: false, nextCheckAt: null, errorDetail: null, ...o }) as never;
+
+test("failureNotice: una cuenta publicada no tiene aviso de fallo", () => {
+  assert.equal(failureNotice(tgt({ status: "PUBLISHED" })), null);
+  assert.equal(failureNotice(tgt({ status: "PENDING" })), null);
+});
+
+test("failureNotice: código 100 sin subcódigo → causa indeterminada, sin culpar a token, bloqueo ni límite", () => {
+  const n = failureNotice(tgt({ error: "Meta rechazó la publicación (código 100).", failKind: "PERMANENT", errorDetail: { httpStatus: 400, code: 100, traceId: "AbC123xy" } }));
+  assert.match(String(n?.headline), /indetermin/i);
+  assert.doesNotMatch(`${n?.headline} ${n?.hint}`, /token|vencid|límite|bloque/i);
+  assert.match(String(n?.hint), /AbC123xy/, "ofrece el id de seguimiento para soporte");
+});
+
+test("failureNotice: con mensaje de Meta para el usuario lo muestra y sugiere corregir", () => {
+  const n = failureNotice(tgt({ error: "Meta rechazó la publicación (código 100, subcódigo 2207026).", failKind: "PERMANENT", errorDetail: { code: 100, subcode: 2207026, userTitle: "Video no admitido", userMsg: "Usa MP4 H.264." } }));
+  assert.match(String(n?.headline), /Video no admitido/);
+  assert.match(String(n?.hint), /corrige|vuelve a publicar/i);
+});
+
+test("failureNotice: la acción depende de la clase del fallo, no de adivinar la causa", () => {
+  assert.match(String(failureNotice(tgt({ error: "x", failKind: "RECONNECT", errorDetail: { code: 190, subcode: 463 } }))?.hint), /reconect/i);
+  assert.match(String(failureNotice(tgt({ error: "x", failKind: "TRANSIENT", nextCheckAt: "2026-12-10T12:00:00Z", errorDetail: { code: 2, transient: true } }))?.hint), /sola/i);
+  assert.match(String(failureNotice(tgt({ error: "x", outcomeUnknown: true, failKind: "UNKNOWN", errorDetail: { code: 1 } }))?.hint), /Revisa en la red/i);
+});
+
+test("failureNotice: un error antiguo sin detalle lo dice sin prometer recuperarlo", () => {
+  const n = failureNotice(tgt({ error: "Meta rechazó la publicación (código 100).", failKind: "PERMANENT" }));
+  assert.equal(n?.headline, "Meta rechazó la publicación (código 100).");
+  assert.match(String(n?.hint), /antes de guardar|no se puede recuperar/i);
+  assert.deepEqual(n?.rows, []);
+});
+
+test("failureNotice: sin detalle y sin ser de Meta, muestra solo el texto guardado", () => {
+  const n = failureNotice(tgt({ error: "La red tardó demasiado en procesar el archivo. Vuelve a publicarlo.", failKind: "PERMANENT" }));
+  assert.equal(n?.headline, "La red tardó demasiado en procesar el archivo. Vuelve a publicarlo.");
+  assert.equal(n?.hint, null);
+});
+
+test("failureNotice: las filas del panel técnico solo traen lo presente, con etiquetas claras", () => {
+  const n = failureNotice(tgt({ error: "x", failKind: "PERMANENT", errorDetail: { httpStatus: 400, code: 100, subcode: 33, type: "OAuthException", message: "Unsupported", userTitle: "T", userMsg: "M", traceId: "AbC123xy", transient: false } }));
+  assert.deepEqual(n?.rows.map((r: { label: string }) => r.label), ["Código", "Subcódigo", "Tipo", "Mensaje de Meta", "Título para el usuario", "Mensaje para el usuario", "ID de seguimiento (fbtrace_id)", "Estado HTTP", "Fallo pasajero"]);
+  assert.equal(n?.rows.find((r: { label: string; value: string }) => r.label === "Fallo pasajero")?.value, "No");
+  const only = failureNotice(tgt({ error: "x", failKind: "PERMANENT", errorDetail: { code: 100 } }));
+  assert.deepEqual(only?.rows, [{ label: "Código", value: "100" }]);
 });
