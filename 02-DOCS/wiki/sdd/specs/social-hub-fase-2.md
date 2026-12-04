@@ -6,12 +6,12 @@ tags: [sdd, spec, social-hub, contenido]
 timestamp: 2026-12-03T00:00:00Z
 topic: sdd
 slug: social-hub-fase-2
-status: draft
+status: approved
 ---
 
 # Spec — Social Hub, fase 2
 
-> Slug: `social-hub-fase-2` · Status: **draft** (pendiente de que la dueña lo lea y lo apruebe) · Created: 2026-12-03
+> Slug: `social-hub-fase-2` · Status: **approved** (la dueña lo aprobó el 2026-12-03) · Created: 2026-12-03
 > Inherits: [constitution](../constitution.md) · Continúa: [fase 1](social-hub-fase-1.md) (construida; verificación manual pendiente)
 > Origen: lo que la fase 1 dejó diferido (spec fase 1, líneas «Non-goals» y «decisión diferida») y tres respuestas de la dueña del 2026-12-03.
 
