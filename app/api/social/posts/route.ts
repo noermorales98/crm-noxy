@@ -53,7 +53,7 @@ export async function GET(req: Request) {
         contentClientId: clientId,
         ...(range ? { OR: [{ publishedAt: range }, { scheduledAt: range }, { publishedAt: null, scheduledAt: null, createdAt: range }] } : {}),
       },
-      select: { id: true, captionBase: true, kind: true, contentItemId: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
+      select: { id: true, captionBase: true, kind: true, contentItemId: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, failKind: true, nextCheckAt: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
       orderBy: { createdAt: "desc" },
       take: (range ? CAL_MAX : 30) + 1,
     });

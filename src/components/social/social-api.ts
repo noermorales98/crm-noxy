@@ -1,6 +1,6 @@
 export type SocialAccount = { id: string; network: string; name: string; status: string; contentClientId: string };
-export type PostTarget = { id: string; status: string; permalink: string | null; error: string | null; outcomeUnknown: boolean; account: { id: string; network: string; name: string } };
-export type SocialPost = { id: string; captionBase: string; status: string; scheduledAt: string | null; createdAt: string; publishedAt: string | null; targets: PostTarget[] };
+export type PostTarget = { id: string; status: string; permalink: string | null; error: string | null; outcomeUnknown: boolean; failKind?: string | null; nextCheckAt?: string | null; account: { id: string; network: string; name: string } };
+export type SocialPost = { id: string; captionBase: string; kind?: string; contentItemId?: string | null; status: string; scheduledAt: string | null; createdAt: string; publishedAt: string | null; targets: PostTarget[] };
 export type Usage = { used: number; max: number; percent: number; retained: number };
 export type ApiResult<T> = { ok: boolean; status: number; data: T };
 
@@ -35,3 +35,30 @@ export const errorText = (d: unknown, fallback: string): string => {
 };
 
 export const formatBytes = (n: number): string => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2).replace(".", ",")} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/** Sube el archivo con progreso (fetch no informa el avance de una subida). Devuelve `null` si salió bien o el estado HTTP (0 = sin conexión). */
+export function uploadWithProgress(url: string, headers: Record<string, string>, file: File, onProgress: (fraction: number) => void): Promise<number | null> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300 ? null : xhr.status);
+    xhr.onerror = () => resolve(0);
+    xhr.send(file);
+  });
+}
+
+export type VideoMeta = { width: number; height: number; durationSec: number };
+/** Lee duración y medidas del video en el navegador; `null` si no se puede leer (el servidor lo rechazará con un motivo). */
+export function readVideoMeta(url: string): Promise<VideoMeta | null> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    v.muted = true;
+    const done = (m: VideoMeta | null) => { v.removeAttribute("src"); v.load(); resolve(m); };
+    v.onloadedmetadata = () => (Number.isFinite(v.duration) && v.duration > 0 && v.videoWidth > 0 ? done({ width: v.videoWidth, height: v.videoHeight, durationSec: v.duration }) : done(null));
+    v.onerror = () => done(null);
+    v.src = url;
+  });
+}

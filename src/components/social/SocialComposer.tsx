@@ -2,26 +2,28 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Image01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, Image01Icon } from "@hugeicons/core-free-icons";
 import { DateField, Segmented, TimeField, useDialog } from "@/src/components/ui";
-import { validateImage, type SocialNetwork } from "@/src/lib/social/rules/image";
-import { NETWORK_LABEL, captionLimit, composerBlock, limitOf, scheduleFrom, textFor } from "@/src/lib/social/ui-rules";
+import { formatKindOf, validateFormat, type FormatFile, type FormatNetwork } from "@/src/lib/social/rules/format";
+import { KIND_LABEL, MAX_FILES, NETWORK_LABEL, acceptFor, allowsMany, captionLimit, composerBlock, filesBlock, limitOf, moveItem, scheduleFrom, textFor, type UiKind } from "@/src/lib/social/ui-rules";
 import { NetworkIcon } from "./NetworkIcon";
 import { SocialErrorNotice } from "./SocialErrorNotice";
-import { api, formatBytes, toUiError, type SocialAccount, type UiError } from "./social-api";
+import { api, formatBytes, readVideoMeta, toUiError, uploadWithProgress, type SocialAccount, type UiError } from "./social-api";
 import { useNow } from "./useNow";
 
 type Props = {
   clientId: string;
   accounts: SocialAccount[];
   onClose: () => void;
-  /** Se llama al terminar (publicada o programada) para refrescar calendario y espacio. */
+  /** Se llama al terminar (publicada, programada o enviada a procesar) para refrescar calendario y espacio. */
   onDone: (message: string) => void;
+  /** Al publicar desde una pieza del calendario: su texto, su tipo y su id (la publicación queda vinculada a ella). */
+  initial?: { text?: string; contentItemId?: string; kind?: UiKind };
 };
 
-type Picked = { file: File; url: string; width: number; height: number };
+type Picked = { id: string; file: File; url: string; video: boolean; width: number; height: number; durationSec?: number };
 
-const readSize = (url: string) =>
+const readImageSize = (url: string) =>
   new Promise<{ width: number; height: number } | null>((resolve) => {
     const img = new Image();
     img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
@@ -29,101 +31,187 @@ const readSize = (url: string) =>
     img.src = url;
   });
 
-export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
+const PICK_HELP: Record<UiKind, string> = {
+  POST: "JPEG o PNG. Hasta 10 imágenes forman un carrusel.",
+  REEL: "Video MP4 o MOV. Se revisa antes de subir.",
+  STORY: "Imagen JPEG o video MP4 o MOV. Se revisa antes de subir.",
+};
+
+export function SocialComposer({ clientId, accounts, onClose, onDone, initial }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   useDialog(ref, true, onClose);
 
   const usable = accounts.filter((a) => a.status === "CONNECTED");
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [kind, setKind] = useState<UiKind>(initial?.kind ?? "POST");
+  const [picked, setPicked] = useState<Picked[]>([]);
   const [selected, setSelected] = useState<string[]>(usable.map((a) => a.id));
   const [mode, setMode] = useState<"same" | "diff">("same");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initial?.text ?? "");
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<string>("");
   const [when, setWhen] = useState<"now" | "later">("now");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("09:00");
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Record<string, number>>({});
   const [error, setError] = useState<UiError | null>(null);
+  const [readIssue, setReadIssue] = useState<string | null>(null);
   const now = useNow(15_000);
 
-  useEffect(() => () => { if (picked) URL.revokeObjectURL(picked.url); }, [picked]);
+  // Libera las vistas previas al cerrar la ventana (no en cada cambio: cambiar de imagen no debe invalidar las demás).
+  const urls = useRef<string[]>([]);
+  useEffect(() => { urls.current = picked.map((p) => p.url); }, [picked]);
+  useEffect(() => () => { for (const u of urls.current) URL.revokeObjectURL(u); }, []);
 
   const chosen = useMemo(() => usable.filter((a) => selected.includes(a.id)), [usable, selected]);
   const networks = chosen.map((a) => a.network);
   const scheduledAt = when === "later" ? scheduleFrom(date, time) : null;
   const activeTab = chosen.some((a) => a.id === tab) ? tab : (chosen[0]?.id ?? "");
 
-  // Reglas por red, con la imagen ya elegida: se muestra el motivo antes de subir nada.
-  const imageIssue = useMemo(() => {
-    if (!picked || chosen.length === 0) return null;
-    const r = validateImage({ contentType: picked.file.type, bytes: picked.file.size, width: picked.width, height: picked.height }, [...new Set(networks)] as SocialNetwork[]);
-    return r.ok ? null : r.message;
-  }, [picked, chosen.length, networks]);
+  // Reglas por red con los archivos ya elegidos: el motivo se ve antes de subir nada.
+  const fileIssue = useMemo(() => {
+    if (picked.length === 0) return null;
+    const count = filesBlock(kind, picked.length);
+    if (count) return count;
+    if (chosen.length === 0) return null;
+    const files: FormatFile[] = picked.map((p) => ({ contentType: p.file.type, bytes: p.file.size, width: p.width, height: p.height, durationSec: p.durationSec }));
+    const v = validateFormat(formatKindOf(kind, files.length), files, [...new Set(networks)] as FormatNetwork[]);
+    for (const [net, c] of Object.entries(v.byNetwork)) if (c && !c.ok) return `${NETWORK_LABEL[net] ?? net}: ${c.message}`;
+    return null;
+  }, [picked, kind, chosen.length, networks]);
 
-  const block = composerBlock({ hasImage: !!picked && !imageIssue, accountIds: chosen.map((a) => a.id), networks, mode, text, texts, when, scheduledAt, now, busy });
-  const shown = imageIssue ?? block;
+  const issue = readIssue ?? fileIssue;
+  const block = composerBlock({ hasImage: picked.length > 0 && !issue, kind, accountIds: chosen.map((a) => a.id), networks, mode, text, texts, when, scheduledAt, now, busy });
+  const shown = issue ?? block;
 
-  async function choose(file: File | undefined) {
-    if (!file) return;
+  function clearPicked() {
+    setPicked([]);
+    setReadIssue(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+  function changeKind(next: UiKind) {
+    if (next === kind) return;
+    setKind(next);
+    clearPicked(); // los archivos de un tipo no sirven para otro
     setError(null);
-    const url = URL.createObjectURL(file);
-    const size = await readSize(url);
-    if (!size) {
-      URL.revokeObjectURL(url);
-      setError({ context: "Leer la imagen", status: 422, detail: "No se pudo leer la imagen. Prueba con otro archivo JPEG o PNG." });
-      return;
+  }
+
+  async function choose(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    setError(null);
+    setReadIssue(null);
+    const room = allowsMany(kind) ? MAX_FILES - picked.length : 1;
+    const files = Array.from(list).slice(0, Math.max(room, 0) || 1);
+    const next: Picked[] = [];
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      const video = file.type.startsWith("video/");
+      if (video) {
+        const meta = await readVideoMeta(url);
+        if (!meta) { URL.revokeObjectURL(url); setReadIssue("No se pudo leer el video. Prueba con otro archivo MP4."); continue; }
+        next.push({ id: crypto.randomUUID(), file, url, video: true, ...meta });
+      } else {
+        const size = await readImageSize(url);
+        if (!size) { URL.revokeObjectURL(url); setReadIssue("No se pudo leer la imagen. Prueba con otro archivo JPEG o PNG."); continue; }
+        next.push({ id: crypto.randomUUID(), file, url, video: false, ...size });
+      }
     }
-    setPicked({ file, url, ...size });
+    if (next.length === 0) return;
+    if (allowsMany(kind)) setPicked((cur) => [...cur, ...next]);
+    else {
+      for (const p of picked) URL.revokeObjectURL(p.url);
+      setPicked(next.slice(0, 1));
+    }
+    if (fileRef.current) fileRef.current.value = "";
+  }
+  function remove(id: string) {
+    setPicked((cur) => {
+      const gone = cur.find((p) => p.id === id);
+      if (gone) URL.revokeObjectURL(gone.url);
+      return cur.filter((p) => p.id !== id);
+    });
+  }
+
+  /** Quita lo que ya se subió si algo falla a mitad: nada queda ocupando espacio. */
+  async function discard(ids: string[]) {
+    await Promise.all(ids.map((id) => api(`/api/social/media/${id}`, { method: "DELETE" })));
   }
 
   async function submit() {
-    if (!picked || block || imageIssue) return;
+    if (picked.length === 0 || block || issue) return;
     setBusy(true);
     setError(null);
+    const uploaded: string[] = [];
+    const fail = async (e: UiError) => { await discard(uploaded); setError(e); };
     try {
       const ids = chosen.map((a) => a.id);
-      const pre = await api<{ mediaId?: string; uploadUrl?: string; headers?: Record<string, string>; code?: string; free?: number; retainedBy?: unknown[] }>("/api/social/media/presign", {
+      const postKind = kind;
+      // Revisión conjunta antes de subir nada: si un archivo no cumple, se dice cuál.
+      setStage("Revisando los archivos…");
+      const pre = await api<{ code?: string; message?: string; fileIndex?: number | null }>("/api/social/media/precheck", {
         method: "POST",
-        body: JSON.stringify({ clientId, fileName: picked.file.name, contentType: picked.file.type, bytes: picked.file.size, accountIds: ids }),
+        body: JSON.stringify({ clientId, accountIds: ids, postKind, files: picked.map((p) => ({ contentType: p.file.type, bytes: p.file.size, width: p.width, height: p.height, ...(p.durationSec ? { durationSec: p.durationSec } : {}) })) }),
       });
-      if (pre.status === 409 && pre.data.code === "quota") {
-        const n = Array.isArray(pre.data.retainedBy) ? pre.data.retainedBy.length : 0;
-        setError({ context: "Subir la imagen", status: 409, code: "quota", detail: `Quedan ${formatBytes(pre.data.free ?? 0)} libres${n ? ` y ${n} publicaciones aún retienen archivos` : ""}.` });
-        return;
-      }
-      if (!pre.ok || !pre.data.mediaId || !pre.data.uploadUrl) return setError(toUiError("Preparar la subida", pre));
-      let put: Response;
-      try {
-        put = await fetch(pre.data.uploadUrl, { method: "PUT", headers: pre.data.headers ?? {}, body: picked.file });
-      } catch {
-        return setError({ context: "Subir la imagen", status: 0 });
-      }
-      if (!put.ok) return setError({ context: "Subir la imagen", status: 502, detail: "El almacenamiento rechazó el archivo (revisa el CORS del bucket de R2)." });
-      const conf = await api("/api/social/media/confirm", { method: "POST", body: JSON.stringify({ mediaId: pre.data.mediaId, accountIds: ids }) });
-      if (!conf.ok) return setError(toUiError("Confirmar la imagen", conf));
+      if (!pre.ok) return await fail(toUiError("Revisar los archivos", pre));
 
+      for (let n = 0; n < picked.length; n++) {
+        const p = picked[n];
+        const label = picked.length > 1 ? `archivo ${n + 1} de ${picked.length}` : "archivo";
+        setStage(`Subiendo ${label}…`);
+        const ps = await api<{ mediaId?: string; uploadUrl?: string; headers?: Record<string, string>; code?: string; free?: number; retainedBy?: unknown[] }>("/api/social/media/presign", {
+          method: "POST",
+          body: JSON.stringify({ clientId, fileName: p.file.name, contentType: p.file.type, bytes: p.file.size, accountIds: ids, postKind, width: p.width, height: p.height, ...(p.durationSec ? { durationSec: p.durationSec } : {}) }),
+        });
+        if (ps.status === 409 && ps.data.code === "quota") {
+          const held = Array.isArray(ps.data.retainedBy) ? ps.data.retainedBy.length : 0;
+          return await fail({ context: "Subir el archivo", status: 409, code: "quota", detail: `Quedan ${formatBytes(ps.data.free ?? 0)} libres${held ? ` y ${held} publicaciones aún retienen archivos` : ""}.` });
+        }
+        if (!ps.ok || !ps.data.mediaId || !ps.data.uploadUrl) return await fail(toUiError("Preparar la subida", ps));
+        uploaded.push(ps.data.mediaId);
+        const bad = await uploadWithProgress(ps.data.uploadUrl, ps.data.headers ?? {}, p.file, (f) => setProgress((cur) => ({ ...cur, [p.id]: f })));
+        if (bad !== null) return await fail({ context: "Subir el archivo", status: bad === 0 ? 0 : 502, detail: bad === 0 ? undefined : "El almacenamiento rechazó el archivo (revisa el CORS del bucket de R2)." });
+        const conf = await api("/api/social/media/confirm", {
+          method: "POST",
+          body: JSON.stringify({ mediaId: ps.data.mediaId, accountIds: ids, postKind, width: p.width, height: p.height, ...(p.durationSec ? { durationSec: p.durationSec } : {}) }),
+        });
+        if (!conf.ok) {
+          uploaded.pop(); // el servidor ya descartó este archivo al rechazarlo
+          return await fail(toUiError("Confirmar el archivo", conf));
+        }
+      }
+
+      setStage("Preparando la publicación…");
       const per = chosen.map((a) => ({ accountId: a.id, text: textFor(mode, text, texts, a.id) }));
       const post = await api<{ postId?: string }>("/api/social/posts", {
         method: "POST",
         body: JSON.stringify({
           clientId,
           caption: per[0]?.text ?? text,
-          mediaId: pre.data.mediaId,
-          accounts: per.map((p) => (mode === "diff" ? { accountId: p.accountId, caption: p.text } : { accountId: p.accountId })),
+          kind: postKind,
+          ...(uploaded.length === 1 ? { mediaId: uploaded[0] } : { mediaIds: uploaded }),
+          ...(initial?.contentItemId ? { contentItemId: initial.contentItemId } : {}),
+          accounts: per.map((x) => (mode === "diff" ? { accountId: x.accountId, caption: x.text } : { accountId: x.accountId })),
           ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
         }),
       });
-      if (!post.ok || !post.data.postId) return setError(toUiError("Preparar la publicación", post));
+      if (!post.ok || !post.data.postId) return await fail(toUiError("Preparar la publicación", post));
+      uploaded.length = 0; // ya pertenecen a la publicación
       if (scheduledAt) return onDone("Publicación programada.");
+      setStage("Enviando a las redes…");
       const pub = await api<{ status?: string }>(`/api/social/posts/${post.data.postId}/publish`, { method: "POST" });
       if (!pub.ok) return setError(toUiError("Publicar", pub));
-      onDone(pub.data.status === "PUBLISHED" ? "Publicada." : "Publicación enviada: revisa el estado de cada cuenta.");
+      const s = pub.data.status;
+      onDone(s === "PUBLISHED" ? "Publicada." : s === "PROCESSING" ? "Enviado. La red está procesando el video; el estado se actualiza solo." : "Publicación enviada: revisa el estado de cada cuenta.");
     } finally {
       setBusy(false);
+      setStage(null);
     }
   }
+
+  const full = allowsMany(kind) && picked.length >= MAX_FILES;
+  const showPicker = picked.length === 0 || (allowsMany(kind) && !full);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-brand-obsidian/35 p-0 sm:items-center sm:p-4">
@@ -137,26 +225,58 @@ export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
 
         <div className="flex flex-col gap-5 overflow-y-auto px-5 py-5">
           <div>
-            <span className="crm-section-label mb-2 block">Imagen</span>
-            {picked ? (
-              <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={picked.url} alt="Vista previa de la imagen elegida" className="h-24 w-20 rounded-control object-cover" />
-                <div className="min-w-0 text-sm">
-                  <p className="truncate font-medium text-text-primary">{picked.file.name}</p>
-                  <p className="tabular-nums text-text-secondary">{picked.width}×{picked.height} · {formatBytes(picked.file.size)}</p>
-                  <button type="button" onClick={() => { setPicked(null); if (fileRef.current) fileRef.current.value = ""; }} className="mt-1 text-sm font-medium text-action-ink hover:underline">Quitar</button>
-                </div>
-              </div>
-            ) : (
-              <button type="button" onClick={() => fileRef.current?.click()} className="flex min-h-28 w-full flex-col items-center justify-center gap-1.5 rounded-surface border border-dashed border-brand-memory bg-surface-app px-4 text-center text-sm text-text-secondary-strong hover:bg-nav-hover">
+            <span className="crm-section-label mb-2 block">Tipo</span>
+            <Segmented label="Tipo de publicación" value={kind} onChange={(v) => changeKind(v as UiKind)} options={(Object.keys(KIND_LABEL) as UiKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))} />
+          </div>
+
+          <div>
+            <span className="crm-section-label mb-2 block">{kind === "REEL" ? "Video" : kind === "STORY" ? "Imagen o video" : picked.length > 1 ? "Imágenes del carrusel" : "Imagen"}</span>
+            {picked.length > 0 && (
+              <ul className="mb-3 flex flex-wrap gap-3" aria-label="Archivos elegidos">
+                {picked.map((p, n) => (
+                  <li key={p.id} className="w-24">
+                    <div className="relative">
+                      {p.video ? (
+                        <video src={p.url} muted playsInline preload="metadata" aria-label={`Vista previa de ${p.file.name}`} className="h-32 w-24 rounded-control bg-brand-obsidian object-cover" />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.url} alt={`Vista previa de ${p.file.name}`} className="h-32 w-24 rounded-control object-cover" />
+                      )}
+                      {picked.length > 1 && n === 0 && <span className="absolute left-1 top-1 rounded bg-brand-obsidian/70 px-1.5 py-0.5 text-[10px] font-medium text-white">Portada</span>}
+                      <button type="button" aria-label={`Quitar ${p.file.name}`} onClick={() => remove(p.id)} disabled={busy} className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-brand-obsidian/70 text-white disabled:opacity-40">
+                        <HugeiconsIcon icon={Cancel01Icon} size={13} aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p className="mt-1 truncate text-xs text-text-primary">{p.file.name}</p>
+                    <p className="text-xs tabular-nums text-text-secondary">{p.width}×{p.height}{p.durationSec ? ` · ${Math.round(p.durationSec)} s` : ""} · {formatBytes(p.file.size)}</p>
+                    {busy && progress[p.id] !== undefined && (
+                      <span role="progressbar" aria-label={`Subiendo ${p.file.name}`} aria-valuenow={Math.round(progress[p.id] * 100)} aria-valuemin={0} aria-valuemax={100} className="mt-1 block h-1 overflow-hidden rounded-full bg-line">
+                        <span className="block h-full bg-action-primary" style={{ width: `${Math.round(progress[p.id] * 100)}%` }} />
+                      </span>
+                    )}
+                    {picked.length > 1 && !busy && (
+                      <div className="mt-1 flex gap-1">
+                        <button type="button" aria-label={`Mover ${p.file.name} a la izquierda`} disabled={n === 0} onClick={() => setPicked(moveItem(picked, n, -1))} className="flex size-8 items-center justify-center rounded-control border border-line text-text-secondary-strong hover:bg-nav-hover disabled:opacity-30">
+                          <HugeiconsIcon icon={ArrowLeft01Icon} size={14} aria-hidden="true" />
+                        </button>
+                        <button type="button" aria-label={`Mover ${p.file.name} a la derecha`} disabled={n === picked.length - 1} onClick={() => setPicked(moveItem(picked, n, 1))} className="flex size-8 items-center justify-center rounded-control border border-line text-text-secondary-strong hover:bg-nav-hover disabled:opacity-30">
+                          <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {showPicker && (
+              <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="flex min-h-24 w-full flex-col items-center justify-center gap-1.5 rounded-surface border border-dashed border-brand-memory bg-surface-app px-4 text-center text-sm text-text-secondary-strong hover:bg-nav-hover disabled:opacity-50">
                 <HugeiconsIcon icon={Image01Icon} size={22} aria-hidden="true" />
-                <span className="font-medium text-text-primary">Elegir imagen</span>
-                <span>JPEG o PNG. Se revisa antes de subir.</span>
+                <span className="font-medium text-text-primary">{picked.length > 0 ? "Agregar más imágenes" : kind === "REEL" ? "Elegir video" : kind === "STORY" ? "Elegir imagen o video" : "Elegir imagen"}</span>
+                <span>{PICK_HELP[kind]}</span>
               </button>
             )}
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png" className="sr-only" aria-label="Archivo de imagen" onChange={(e) => void choose(e.target.files?.[0])} />
-            {imageIssue && <p role="alert" className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{imageIssue}</p>}
+            <input ref={fileRef} type="file" accept={acceptFor(kind)} multiple={allowsMany(kind)} className="sr-only" aria-label="Archivos de la publicación" onChange={(e) => void choose(e.target.files)} />
+            {issue && <p role="alert" className="mt-2 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{issue}</p>}
           </div>
 
           <div>
@@ -231,7 +351,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">
-          <p role="status" className="min-w-0 flex-1 text-xs text-text-secondary-strong">{shown ?? (when === "later" ? "Se publicará solo a esa hora." : `Se publica ahora en ${chosen.length} ${chosen.length === 1 ? "cuenta" : "cuentas"}, una a una.`)}</p>
+          <p role="status" className="min-w-0 flex-1 text-xs text-text-secondary-strong">{stage ?? shown ?? (when === "later" ? "Se publicará solo a esa hora." : `Se publica ahora en ${chosen.length} ${chosen.length === 1 ? "cuenta" : "cuentas"}, una a una.`)}</p>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="crm-btn-ghost">Cancelar</button>
             <button type="button" onClick={() => void submit()} disabled={!!shown} className="crm-btn-primary disabled:cursor-not-allowed disabled:opacity-40">{busy ? "Publicando…" : when === "later" ? "Programar" : "Publicar ahora"}</button>

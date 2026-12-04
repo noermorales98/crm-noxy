@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon } from "@hugeicons/core-free-icons";
 import { EmptyState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
-import { calendarWindow, canDisconnect, usageTone } from "@/src/lib/social/ui-rules";
+import { calendarWindow, canDisconnect, needsPolling, reconnectNeeded, usageTone } from "@/src/lib/social/ui-rules";
 import { SocialAccounts } from "./SocialAccounts";
 import { SocialCalendar } from "./SocialCalendar";
 import { SocialComposer } from "./SocialComposer";
@@ -32,7 +32,7 @@ export default function SocialHubView({ role, clients }: Props) {
   const now = useNow(60_000);
   const [ym, setYm] = useState(() => { const d = new Date(Date.now() - 5 * 3600_000); return { year: d.getUTCFullYear(), month: d.getUTCMonth() }; });
   const [composer, setComposer] = useState(false);
-  const [day, setDay] = useState<{ key: string; posts: SocialPost[] } | null>(null);
+  const [day, setDay] = useState<{ key: string; ids: string[] } | null>(null);
   const [toDisconnect, setToDisconnect] = useState<SocialAccount | null>(null);
   const [notice, setNotice] = useState<string | null>(fromUrl && params.get("conectado") ? "Cuenta conectada." : null);
   const [error, setError] = useState<UiError | null>(null);
@@ -70,6 +70,14 @@ export default function SocialHubView({ role, clients }: Props) {
   }, [clientId, ym, loadPosts]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  // Mientras algo se procesa o espera un reintento, la pantalla se actualiza sola cada 30 s.
+  const polling = needsPolling(posts);
+  useEffect(() => {
+    if (!polling || !clientId) return;
+    const t = setInterval(() => { void loadPosts(clientId, ym.year, ym.month); }, 30_000);
+    return () => clearInterval(t);
+  }, [polling, clientId, ym, loadPosts]);
+
   const refresh = () => {
     void loadUsage();
     if (clientId) {
@@ -100,7 +108,7 @@ export default function SocialHubView({ role, clients }: Props) {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8">
       <PageHeader
         title="Social Hub"
-        subtitle="Publica una imagen en Instagram y Facebook de tus clientes."
+        subtitle="Publica imágenes, carruseles, Reels e historias en Instagram y Facebook de tus clientes."
         actions={
           <button type="button" disabled={connected === 0} onClick={() => setComposer(true)} className="crm-btn-primary gap-1.5 disabled:cursor-not-allowed disabled:opacity-40">
             <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
@@ -111,6 +119,14 @@ export default function SocialHubView({ role, clients }: Props) {
 
       {notice && <p role="status" className="mb-3 rounded-control bg-success-soft px-3 py-2 text-sm text-success">{notice}</p>}
       {error && <div className="mb-3"><SocialErrorNotice error={error} /></div>}
+      {accounts !== null && reconnectNeeded(accounts).length > 0 && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control bg-warning-soft px-3 py-2.5 text-sm text-text-primary">
+          <span className="min-w-0 flex-1">
+            {reconnectNeeded(accounts).length === 1 ? `La cuenta ${reconnectNeeded(accounts)[0].name} perdió el acceso.` : `${reconnectNeeded(accounts).length} cuentas perdieron el acceso.`} Mientras tanto no se puede publicar en {reconnectNeeded(accounts).length === 1 ? "ella" : "ellas"}.
+          </span>
+          <a href={`/api/social/connect/meta?clientId=${encodeURIComponent(clientId)}`} className="crm-btn-ghost min-h-9! px-3!">Reconectar</a>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line pb-4">
         <label className="sr-only" htmlFor="social-client">Cliente de contenido</label>
@@ -133,13 +149,13 @@ export default function SocialHubView({ role, clients }: Props) {
       )}
 
       <div className="mt-6">
-        <SocialCalendar year={ym.year} month={ym.month} posts={posts} truncated={truncated} loading={loading} todayKey={cancunKey(now)} onMonth={moveMonth} onPick={(key, list) => setDay({ key, posts: list })} />
+        <SocialCalendar year={ym.year} month={ym.month} posts={posts} truncated={truncated} loading={loading} todayKey={cancunKey(now)} onMonth={moveMonth} onPick={(key, list) => setDay({ key, ids: list.map((p) => p.id) })} />
       </div>
 
       {composer && accounts && (
         <SocialComposer clientId={clientId} accounts={accounts} onClose={() => setComposer(false)} onDone={(m) => { setComposer(false); setNotice(m); refresh(); }} />
       )}
-      {day && <SocialPostDialog dayKey={day.key} posts={day.posts} onClose={() => setDay(null)} onChanged={() => { setDay(null); refresh(); }} />}
+      {day && <SocialPostDialog dayKey={day.key} clientId={clientId} posts={posts.filter((p) => day.ids.includes(p.id))} onClose={() => setDay(null)} onChanged={() => { setDay(null); refresh(); }} />}
       {toDisconnect && (
         <DisconnectDialog
           account={toDisconnect}

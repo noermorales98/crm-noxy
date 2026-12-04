@@ -14,6 +14,7 @@ import {
 } from "./ContentCalendar";
 import { matchesPublishFilter, type PublishListFilter, type PublishStatus } from "@/src/lib/content-publish";
 import { useHeader } from "@/src/context/HeaderContext";
+import { PublishToSocialButton } from "@/src/components/social/PublishToSocialButton";
 import { formatMesParam, isCurrentMonth, parseMesParam, shiftMonth } from "@/src/lib/content-month";
 import {
   reminderDaysLabel,
@@ -1004,6 +1005,7 @@ export default function ContentCalendarView({ client }: { client: ClientData }) 
           }
           actions={
             <>
+              <PublishToSocialButton clientId={client.id} item={selected} onPublished={() => { setSelected(null); loadItems(); }} />
               <button
                 onClick={() => notifyItem(selected)}
                 disabled={notifyBusy || phones.length === 0}

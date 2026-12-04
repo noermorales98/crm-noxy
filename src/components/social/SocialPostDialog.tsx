@@ -4,26 +4,19 @@ import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, Cancel01Icon, RefreshIcon } from "@hugeicons/core-free-icons";
 import { Chip, useDialog } from "@/src/components/ui";
-import { cancunDay, postBadge } from "@/src/lib/social/ui-rules";
+import { KIND_LABEL, canRetryTarget, cancunDay, postBadge, targetState, type UiKind } from "@/src/lib/social/ui-rules";
 import { TONE } from "./SocialCalendar";
 import { NetworkIcon } from "./NetworkIcon";
 import { SocialErrorNotice } from "./SocialErrorNotice";
 import { api, toUiError, type PostTarget, type SocialPost, type UiError } from "./social-api";
 
-type Props = { dayKey: string; posts: SocialPost[]; onClose: () => void; onChanged: () => void };
+type Props = { dayKey: string; clientId: string; posts: SocialPost[]; onClose: () => void; onChanged: () => void };
 
 const DAY = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", timeZone: "America/Cancun" });
 const HOUR = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", timeZone: "America/Cancun" });
 
-function targetState(t: PostTarget): { tone: "ok" | "warn" | "err" | "info"; label: string } {
-  if (t.status === "PUBLISHED") return { tone: "ok", label: "Publicada" };
-  if (t.status === "CLAIMED") return { tone: "info", label: "Publicando" };
-  if (t.status === "FAILED") return t.outcomeUnknown ? { tone: "warn", label: "Sin confirmar" } : { tone: "err", label: "Falló" };
-  return t.error ? { tone: "warn", label: "Pendiente" } : { tone: "info", label: "Pendiente" };
-}
-
 /** Detalle de un día: estado por cuenta, enlace, «Reintentar» y cancelar una programada. */
-export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
+export function SocialPostDialog({ dayKey, clientId, posts, onClose, onChanged }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   useDialog(ref, true, onClose);
   const [busy, setBusy] = useState<string | null>(null);
@@ -64,14 +57,15 @@ export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
             return (
               <section key={p.id} aria-label={`Publicación ${badge.label}`}>
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <p className="text-xs tabular-nums text-text-secondary">{when && cancunDay(when) === dayKey ? HOUR.format(new Date(when)) : ""}</p>
+                  <p className="text-xs tabular-nums text-text-secondary">{[p.kind && p.kind !== "POST" ? KIND_LABEL[p.kind as UiKind] ?? null : null, when && cancunDay(when) === dayKey ? HOUR.format(new Date(when)) : ""].filter(Boolean).join(" · ")}</p>
                   <Chip tone={TONE[badge.tone]}>{badge.label}</Chip>
                 </div>
                 <p className="line-clamp-3 text-sm text-text-primary">{p.captionBase || "Sin texto"}</p>
                 <ul className="mt-2 divide-y divide-line border-y border-line">
                   {p.targets.map((t) => {
                     const s = targetState(t);
-                    const canRetry = (t.status === "FAILED" || t.status === "PENDING") && p.status !== "SCHEDULED";
+                    const canRetry = canRetryTarget(t, p.status);
+                    const reconnect = t.failKind === "RECONNECT" && t.status === "FAILED";
                     return (
                       <li key={t.id} className="flex flex-wrap items-center gap-2 py-2.5">
                         <NetworkIcon network={t.account.network} size={24} />
@@ -85,7 +79,13 @@ export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
                             Ver<HugeiconsIcon icon={ArrowUpRight01Icon} size={14} aria-hidden="true" />
                           </a>
                         )}
-                        {canRetry && (
+                        {reconnect && (
+                          <a href={`/api/social/connect/meta?clientId=${encodeURIComponent(clientId)}`} className="crm-btn-ghost inline-flex min-h-9! items-center gap-1.5 px-2.5!">
+                            <HugeiconsIcon icon={RefreshIcon} size={15} aria-hidden="true" />
+                            Reconectar
+                          </a>
+                        )}
+                        {canRetry && !reconnect && (
                           <button type="button" disabled={busy === t.id} onClick={() => void retry(p, t)} className="crm-btn-ghost min-h-9! gap-1.5 px-2.5! disabled:opacity-50">
                             <HugeiconsIcon icon={RefreshIcon} size={15} aria-hidden="true" />
                             {t.outcomeUnknown ? "Reintentar igual" : "Reintentar"}
@@ -95,6 +95,12 @@ export function SocialPostDialog({ dayKey, posts, onClose, onChanged }: Props) {
                     );
                   })}
                 </ul>
+                {p.targets.some((t) => t.status === "PROCESSING") && (
+                  <p className="mt-2 text-xs text-text-secondary-strong">La red está procesando el video. Esta pantalla se actualiza sola; no hace falta hacer nada.</p>
+                )}
+                {p.targets.some((t) => t.status === "FAILED" && t.failKind === "TRANSIENT" && t.nextCheckAt) && (
+                  <p className="mt-2 text-xs text-text-secondary-strong">Una cuenta falló por un problema pasajero. Se volverá a intentar sola.</p>
+                )}
                 {p.targets.some((t) => t.outcomeUnknown && t.status === "FAILED") && (
                   <p className="mt-2 text-xs text-text-secondary-strong">La conexión se cortó al publicar. Revisa primero en la red si ya salió; si reintentas podría duplicarse.</p>
                 )}

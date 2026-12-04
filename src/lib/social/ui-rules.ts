@@ -38,8 +38,37 @@ export function textFor(mode: "same" | "diff", base: string, texts: Record<strin
   return own && own.trim() ? own : base;
 }
 
+/** Tipos que se ofrecen en la ventana de publicación (un video normal se publica como Reel). */
+export type UiKind = "POST" | "REEL" | "STORY";
+export const KIND_LABEL: Record<UiKind, string> = { POST: "Publicación", REEL: "Reel", STORY: "Historia" };
+export const MAX_FILES = 10;
+/** Solo una publicación lleva varias imágenes (carrusel). */
+export const allowsMany = (kind: UiKind): boolean => kind === "POST";
+/** Clases de archivo que acepta el selector de cada tipo. */
+export function acceptFor(kind: UiKind): string {
+  if (kind === "POST") return "image/jpeg,image/png";
+  if (kind === "REEL") return "video/mp4,video/quicktime";
+  return "image/jpeg,image/png,video/mp4,video/quicktime";
+}
+const MEDIA_PROMPT: Record<UiKind, string> = { POST: "Elige una imagen.", REEL: "Elige un video.", STORY: "Elige una imagen o un video." };
+/** Reorden sin mutar: mueve el elemento `from` una posición (`delta` = -1 o 1); fuera de los bordes no hace nada. */
+export function moveItem<T>(list: T[], from: number, delta: number): T[] {
+  const to = from + delta;
+  if (from < 0 || from >= list.length || to < 0 || to >= list.length) return list.slice();
+  const out = list.slice();
+  [out[from], out[to]] = [out[to], out[from]];
+  return out;
+}
+/** Motivo por el que la cantidad de archivos no sirve para ese tipo, o `null`. */
+export function filesBlock(kind: UiKind, count: number): string | null {
+  if (allowsMany(kind)) return count > MAX_FILES ? `Un carrusel lleva hasta ${MAX_FILES} imágenes.` : null;
+  return count > 1 ? `${KIND_LABEL[kind]} lleva un solo archivo.` : null;
+}
+
 export type ComposerInput = {
+  /** Hay al menos un archivo elegido y válido (en la fase 1 era «una imagen»; el nombre se conserva). */
   hasImage: boolean;
+  kind?: UiKind;
   accountIds: string[];
   networks: string[];
   mode: "same" | "diff";
@@ -54,7 +83,7 @@ export type ComposerInput = {
 /** Motivo por el que todavía no se puede publicar o programar, o `null` si ya se puede. */
 export function composerBlock(i: ComposerInput): string | null {
   if (i.busy) return "Publicando…";
-  if (!i.hasImage) return "Elige una imagen.";
+  if (!i.hasImage) return MEDIA_PROMPT[i.kind ?? "POST"];
   if (i.accountIds.length === 0) return "Elige al menos una cuenta.";
   if (i.mode === "same") {
     if (!i.text.trim()) return "Escribe el texto.";
@@ -83,6 +112,7 @@ export function postBadge(status: string): { tone: Tone; label: string } {
     case "FAILED": return { tone: "err", label: "Falló" };
     case "SCHEDULED": return { tone: "info", label: "Programada" };
     case "PUBLISHING": return { tone: "info", label: "Publicando" };
+    case "PROCESSING": return { tone: "info", label: "Procesando" };
     default: return { tone: "idle", label: "Borrador" };
   }
 }
@@ -119,4 +149,40 @@ export function monthGrid(year: number, month: number): GridCell[] {
 /** Día (YYYY-MM-DD, hora de Cancún) al que pertenece un instante. */
 export function cancunDay(iso: string): string {
   return new Date(new Date(iso).getTime() - CANCUN_OFFSET_H * 3600_000).toISOString().slice(0, 10);
+}
+
+type TargetLike = { status: string; outcomeUnknown?: boolean; error?: string | null; failKind?: string | null; nextCheckAt?: string | null };
+/** Estado de una cuenta dentro de una publicación, en una palabra y un tono. */
+export function targetState(t: TargetLike): { tone: "ok" | "warn" | "err" | "info"; label: string } {
+  if (t.status === "PUBLISHED") return { tone: "ok", label: "Publicada" };
+  if (t.status === "PROCESSING") return { tone: "info", label: "Procesando" };
+  if (t.status === "CLAIMED") return { tone: "info", label: "Publicando" };
+  if (t.status === "FAILED") {
+    if (t.failKind === "RECONNECT") return { tone: "warn", label: "Reconectar" };
+    if (t.outcomeUnknown) return { tone: "warn", label: "Sin confirmar" };
+    if (t.failKind === "TRANSIENT" && t.nextCheckAt) return { tone: "info", label: "Reintentará" };
+    return { tone: "err", label: "Falló" };
+  }
+  return t.error ? { tone: "warn", label: "Pendiente" } : { tone: "info", label: "Pendiente" };
+}
+
+/** «Reintentar» a mano: no mientras la red procesa, no si ya hay un reintento automático, no en una programada. */
+export function canRetryTarget(t: TargetLike, postStatus: string): boolean {
+  if (postStatus === "SCHEDULED") return false;
+  if (t.status === "PENDING") return true;
+  if (t.status !== "FAILED") return false;
+  return !(t.failKind === "TRANSIENT" && t.nextCheckAt);
+}
+
+/** Cuentas cuyo acceso venció o fue revocado. */
+export const reconnectNeeded = <T extends { status: string }>(accounts: T[]): T[] => accounts.filter((a) => a.status === "RECONNECT_NEEDED");
+
+/** La pantalla se refresca sola mientras algo esté procesándose o esperando un reintento. */
+export const needsPolling = (posts: { status: string }[]): boolean => posts.some((p) => p.status === "PROCESSING" || p.status === "PUBLISHING");
+
+/** Tipo de publicación que se sugiere al publicar desde una pieza del calendario (la persona lo puede cambiar). */
+export function kindForPiece(type: string): UiKind {
+  if (type === "reel" || type === "video") return "REEL";
+  if (type === "historia") return "STORY";
+  return "POST";
 }
