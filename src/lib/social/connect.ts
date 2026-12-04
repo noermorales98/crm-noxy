@@ -19,6 +19,8 @@ export interface ConnectDeps {
   graph: (url: string) => Promise<unknown>;
   appId: string;
   appSecret: string;
+  /** ID de la configuración de Facebook Login for Business con token de usuario. */
+  loginConfigId: string;
   redirectUri: string;
   graphVersion?: string;
   now?: () => Date;
@@ -50,7 +52,7 @@ export class ConnectService {
     if (!(await this.d.db.findClient(i.orgId, i.clientId))) return { status: 404, body: { error: "No encontrado" } };
     const nonce = (this.d.newNonce ?? (() => crypto.randomUUID()))();
     const state = signState({ orgId: i.orgId, userId: i.userId, clientId: i.clientId }, nonce, this.now());
-    const p = new URLSearchParams({ client_id: this.d.appId, redirect_uri: this.d.redirectUri, state, scope: META_SCOPES.join(","), response_type: "code" });
+    const p = new URLSearchParams({ client_id: this.d.appId, config_id: this.d.loginConfigId, redirect_uri: this.d.redirectUri, state, scope: META_SCOPES.join(","), response_type: "code" });
     return { status: 200, body: { url: `https://www.facebook.com/${this.d.graphVersion ?? "v21.0"}/dialog/oauth?${p.toString()}`, nonce } };
   }
 
