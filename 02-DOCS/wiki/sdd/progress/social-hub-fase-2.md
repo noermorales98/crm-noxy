@@ -42,3 +42,31 @@ El código de T107/T108 lee y escribe `failKind`, `SocialPost.kind` y `SocialMed
 
 ### Pendiente de verificar con cuentas reales (no se puede automatizar)
 Publicación con varias fotos en Facebook (`attached_media`), Reels y historias de Facebook por `rupload.facebook.com`, el límite diario de Instagram (la documentación se contradice) y el tiempo real de procesamiento.
+
+## Migración aplicada — 2026-12-04
+Con el OK explícito de la dueña («aplica lo de la BD») se aplicó `prisma/sql/social-hub-fase-2.up.sql` a la base compartida (MariaDB 11.8). Antes se comprobó, solo en lectura, que no existía nada de la fase 2 y que las tablas `Social*` estaban vacías. Resultado: 6 de 6 sentencias, sin errores; se verificaron las columnas nuevas, el valor `SOCIAL_POST_FAILED` del enum, la tabla `SocialJobRun` y que Prisma las lee. Reversa disponible: `social-hub-fase-2.down.sql`. **Esto retira la condición de despliegue de la tanda A**: el código ya puede subirse sin romper producción, pero el push sigue esperando la orden de la dueña.
+
+## Tanda B (T109–T113 + T117) — 2026-12-04
+Estado: **complete** en local, sin subir a `main`. Controles de cierre: `npm test` 1135/1135 · `tsc` 52 (sin cambio) · eslint `src/lib/social` 0 errores (3 avisos anteriores).
+
+| Tarea | Commit | Pruebas nuevas | Mutantes (todos mueren) | Archivos |
+| --- | --- | --- | --- | --- |
+| T109 medios: video, historias y carrusel | 0d0cbe3 | 16 (+2 de redondeo después) | sin cabecera MP4; presign sin formato; precheck permisivo; sin guardar duración; no descartar al fallar | `media-service.ts` |
+| T110 revisión diaria del acceso | 21e8cc1 | 14 | aviso repetido; acusar sin respuesta de Meta; ignorar acceso a datos vencido; aviso previo repetido; un error frena a las demás | `access-check.ts`, `access-db.prisma.ts`, `server.ts` |
+| T111 reconciliación + marca diaria | 9f11550 | 11 + 6 + 2 de R2 | borrar con fila viva; sin margen de 24 h; tocar claves ajenas; liberar filas con archivo; sin tope; marca sin liberar; un error tumba a las demás | `reconcile.ts`, `daily-jobs.ts`, `reconcile-db.prisma.ts`, `storage/*` |
+| T112 rutas | 4c64cc3 | 10 + 1 de inventario | no revalidar formato; archivos repetidos; perder pieza o tipo; archivo ausente sin 404 | `publisher.ts`, `publisher-db.prisma.ts`, 4 rutas |
+| T113 vínculo con el calendario | 569cfdb | 3 + 5 | parcial marca «subido»; marcar sin pieza; el fallo del calendario tumba la publicación; no llamar a la base | `calendar-link.ts`, `publisher.ts` |
+| T117 ayuda de errores | 7333d19 | 6 | sin ayuda de reconexión; duración al genérico; «imagen» en la ayuda de espacio | `error-help.ts` |
+
+Riesgo (`rsc risk --base 9831b3d`): tier 2 por `.claude/settings.json` (cambio ajeno, sin commitear, ya presente antes de la fase). Las rutas de esta tanda son clase «default».
+
+Revisión: igual que en la tanda A, **sin revisor de contexto limpio** (los subagentes solo se lanzan si la dueña los pide); autorrevisión + mutantes + pruebas de la fase 1 intactas.
+
+### Desviaciones del plan de esta tanda
+- **`StorageProvider.list` trae `lastModified`** (nulo si no se informa o llega ilegible). El plan no lo preveía: sin fecha no se puede cumplir «huérfano de más de 24 h». Nunca se interpreta «sin fecha» como antiguo.
+- **Ruta nueva `POST /api/social/media/precheck`**: revisa todos los archivos antes de subir y señala cuál falla (AC1, «rechazo antes de subir señalando cuál»). El plan solo hablaba de `presign`/`confirm`.
+- **Tareas diarias con reclamo y liberación** (`SocialJobRun`): se toma la marca antes de correr y se devuelve si la tarea falla o queda a medias, para no perder un día. Sin claves de Meta, la revisión de acceso se salta con `skipped: config` sin ensuciar el registro.
+- **La revisión de acceso lee el token cifrado** (para preguntar a Meta con `debug_token`): se añadió `access-db.prisma.ts` a la lista permitida de la prueba que vigila quién toca el token. La respuesta de Meta nunca sale al cliente.
+- **Presign hasta 4 GiB** (era 20 MB): cabe en una sola subida a R2; el tope real lo ponen la red y el espacio.
+- **Duración con decimales:** se valida el valor real y se guarda redondeado (la columna es entera).
+
