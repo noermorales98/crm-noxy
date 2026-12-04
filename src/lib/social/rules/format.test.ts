@@ -88,8 +88,8 @@ test("con varias redes cada una se juzga aparte y se dice en cuáles se puede pu
   const r = validateFormat("REEL", [vid({ durationSec: 120 })], ["INSTAGRAM", "FACEBOOK"]);
   assert.equal(r.ok, false);
   assert.deepEqual(r.publishable, ["INSTAGRAM"]);
-  assert.equal(r.byNetwork.INSTAGRAM.ok, true);
-  assert.equal(r.byNetwork.FACEBOOK.ok, false);
+  assert.equal(r.byNetwork.INSTAGRAM?.ok, true);
+  assert.equal(r.byNetwork.FACEBOOK?.ok, false);
   assert.equal(validateFormat("REEL", [vid()], ["INSTAGRAM", "FACEBOOK"]).ok, true);
 });
 
