@@ -193,3 +193,19 @@ Context   — el spec dejó los límites de Meta como pregunta abierta y las fue
 Decision   — se aplican solo los números que la documentación oficial afirma (Reel de Instagram 3 s–15 min y ≤ 300 MB; historia de video 3–60 s y ≤ 100 MB; Reel de Facebook 3–90 s). Lo que no dice (video normal de Facebook, tipos de cuenta para historias) no se rechaza de antemano: lo rechaza Meta y se traduce su motivo. Carrusel de 2 a 10 por decisión de la dueña (Instagram admite 20).
 Why        — un límite inventado rechazaría publicaciones válidas; un límite omitido solo se descubre al enviar, con un motivo claro.
 
+## 2026-12-04 — Fase 2: migración aplicada a la base compartida  (feature: social-hub-fase-2, task: T104)
+Context   — la base local y la de producción son la misma; el código de la fase 2 lee columnas nuevas.
+Decision   — con el OK explícito de la dueña se aplicó la migración aditiva (6 sentencias) antes de cualquier despliegue. Antes se leyó la base para confirmar que no había nada de la fase 2 y que las tablas `Social*` estaban vacías.
+Why        — aplicar primero evita que el publicador falle en producción; es aditiva y tiene reversa (`down.sql`).
+
+## 2026-12-04 — Fase 2: el listado de R2 informa la fecha de cada archivo  (feature: social-hub-fase-2, task: T111)
+Context   — «huérfano de más de 24 h» no se puede decidir sin saber cuándo se guardó el archivo; el listado de la fase 1 solo traía clave y tamaño.
+Options    — (a) borrar todo archivo sin fila, sin margen; (b) llevar una tabla propia de fechas; (c) leer `LastModified` del listado de R2.
+Decision   — (c): `list` devuelve `lastModified`, nulo si no llega o es ilegible, y un archivo sin fecha nunca se borra. Tope de 100 borrados por pasada y solo claves con la forma `social/<org>/<cliente>/<archivo>`.
+Why        — (a) arriesga borrar una subida en curso; (b) añade una tabla que duplica lo que R2 ya sabe. El tope y la forma de la clave acotan el daño de un error de lógica.
+
+## 2026-12-04 — Fase 2: tareas diarias con reclamo y devolución de la marca  (feature: social-hub-fase-2, task: T111)
+Context   — la revisión de acceso y la reconciliación corren una vez al día colgadas del reloj de 5 min; si fallan, no deben esperar otras 24 h, y dos llamadas a la vez no deben duplicarlas.
+Decision   — `SocialJobRun` se reclama de forma atómica antes de correr y se devuelve a su valor anterior si la tarea falla o queda a medias. Una falta de configuración (por ejemplo, sin claves de Meta) se informa por nombre y no ensucia el registro.
+Why        — evita tanto la doble ejecución como perder un día; mantiene la regla de no añadir otro trabajo externo.
+
