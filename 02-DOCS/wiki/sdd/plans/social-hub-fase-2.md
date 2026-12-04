@@ -6,7 +6,7 @@ tags: [sdd, plan, social-hub, contenido]
 timestamp: 2026-12-03T00:00:00Z
 topic: sdd
 slug: social-hub-fase-2
-status: draft
+status: approved
 ---
 
 # Plan — Social Hub, fase 2
@@ -124,17 +124,17 @@ Numeración de los 15 criterios del spec, en el orden en que están escritos.
 Además: la verificación manual con cuentas reales queda registrada como pendiente, igual que en la fase 1 (spec §Cómo lo demuestra).
 
 ## 7. Riesgos y puntos abiertos
-- **R1 (bloquea publicar; alto).** `R2_PUBLIC_BASE_URL` no está en Vercel y `media.noxthy.co` no resuelve. Sin una URL pública Meta no puede descargar nada, y hoy ni siquiera se puede firmar una subida. *Retiro:* conectar el dominio personalizado al bucket (Cloudflare › R2 › Settings › Custom Domains) y poner la variable. Es un paso de la dueña, anterior a la verificación real.
+- **R1 (resuelto el 2026-12-03).** `media.noxthy.co` ya sirve archivos públicos (200 con el agente de Meta) y `R2_PUBLIC_BASE_URL` está en Vercel. Antes no estaban: Sin una URL pública Meta no puede descargar nada, y hoy ni siquiera se puede firmar una subida. *Retiro:* conectar el dominio personalizado al bucket (Cloudflare › R2 › Settings › Custom Domains) y poner la variable. Es un paso de la dueña, anterior a la verificación real.
 - **R2 (medio).** Meta no dice cuánto tarda en descargar la URL ni si reintenta. *Mitigación:* el archivo se conserva hasta que termine y los fallos de descarga se traducen a un motivo y a un reintento.
 - **R3 (medio).** Las páginas de Meta se contradicen en el límite diario de publicaciones (100/50/400). *Mitigación:* no se precalcula; el error de Meta por límite ya se clasifica como reintento con espera (fase 1, código 4/17/32/613). Se revisa al probar con cuentas reales.
 - **R4 (medio).** Publicación con varias fotos en Facebook: la documentación leída no la describe. *Mitigación:* se implementa con fotos no publicadas + `attached_media` (técnica conocida) y se marca como «a verificar con cuenta real»; el contrato del spec no cambia.
 - **R5 (bajo).** `facebookexternalhit` debe poder leer la URL: el bucket no debe bloquearlo con `robots.txt`. Se documenta en la guía.
 - **R6 (medio).** El acceso de página puede dejar de valer «bajo ciertas condiciones» que la documentación no lista. *Mitigación:* el chequeo diario existe justo para eso.
 
-### Decisiones que necesito de la dueña
-- **D1 — Máximo del carrusel.** Instagram dice **20**; Facebook no dice. El spec decía 10. *Recomendación:* **10** (el límite de la propia app de Instagram, y seguro en Facebook), guardado en una sola constante para subirlo después sin tocar nada más. *Efecto en el spec:* el criterio «11 imágenes se rechazan» queda tal cual.
-- **D2 — Historias.** La documentación no dice qué cuentas pueden publicarlas. *Recomendación:* no rechazar de antemano y mostrar el motivo que dé Meta. *Efecto:* el spec decía «solo empresa»; se vuelve «lo que Meta permita».
-- **D3 — Espera máxima de un video procesando:** *recomendación* 30 min (Meta recomienda consultar máximo 5 min; los contenedores caducan a las 24 h).
+### Decisiones de la dueña (2026-12-03: aceptó las tres recomendaciones)
+- **D1 — Máximo del carrusel (decidido: 10).** Instagram dice **20**; Facebook no dice. El spec decía 10. *Recomendación:* **10** (el límite de la propia app de Instagram, y seguro en Facebook), guardado en una sola constante para subirlo después sin tocar nada más. *Efecto en el spec:* el criterio «11 imágenes se rechazan» queda tal cual.
+- **D2 — Historias (decidido: sin rechazo previo).** La documentación no dice qué cuentas pueden publicarlas. *Recomendación:* no rechazar de antemano y mostrar el motivo que dé Meta. *Efecto:* el spec decía «solo empresa»; se vuelve «lo que Meta permita».
+- **D3 — Espera máxima de un video procesando (decidido: 30 min):** *recomendación* 30 min (Meta recomienda consultar máximo 5 min; los contenedores caducan a las 24 h).
 
 ## 8. Orden y dependencias
 Reglas puras → migración → proveedor → publicador/estado → tick/cron → servicios diarios → rutas → **maqueta aprobada** → UI → calendario → documentación y verificación.
@@ -151,7 +151,7 @@ Riesgo = pronóstico de `rsc risk` por rutas; `implement` lo recalcula sobre el 
 | T104 | [P] | Migración SQL fase 2 (`up`/`down`) y `schema.prisma` (sin aplicar) | `npx prisma validate` y `npx prisma generate` verdes; `up` y `down` aplican en copia local; **sin aplicar en producción** | — | AC8, AC11 | 1 |
 | T105 |  | `MetaProvider`: carrusel de Instagram y publicación con varias fotos de Facebook | `node --test src/lib/social/providers/meta.test.ts` (casos nuevos): orden de hijas, un solo `media_publish`, hija fallida → error claro | T101 | AC1 | 1 |
 | T106 |  | `MetaProvider`: `start/check/finish` para video (Reel y historia de Instagram; video, Reel e historia de Facebook) sin esperar dentro de la petición | pruebas con `GraphHttp` guionado: `start` devuelve `containerId` sin dormir; `check` mapea `IN_PROGRESS/READY/ERROR/EXPIRED`; error de historia → motivo claro | T105 | AC3, AC7 | 1 |
-| T107 |  | `Publisher`: estado `PROCESSING` con `nextCheckAt`, `continueTarget`, reintento con espera, borrado del video al terminar todo | `node --test src/lib/social/publisher.test.ts` (nuevos): AC3, AC4, AC5, AC6, AC8, AC9 verdes | T102, T103, T106 | AC3–AC6, AC8, AC9 | 1 |
+| T107 |  | `Publisher`: estado `PROCESSING` con `nextCheckAt`, `continueTarget`, reintento con espera, borrado del video al terminar todo | `node --test src/lib/social/publisher.test.ts` (nuevos): AC3, AC4, AC5, AC6, AC8, AC9 verdes; al agotar los 3 intentos queda «Falló» con el motivo y se crea **una** notificación (no se repite) | T102, T103, T106 | AC3–AC6, AC8, AC9 | 1 |
 | T108 |  | `Tick` y cron: consultar procesando + reintentos + publicar vencidas; reclamo atómico entre llamadas | prueba de dos llamadas simultáneas → una publicación por destino; `cron-handler.test.ts` verde | T107 | AC10 | 1 |
 | T109 | [P] | Servicio de medios: varios archivos (carrusel) y video (tamaño real por `HEAD`, tipo por cabecera) | `node --test src/lib/social/media-service.test.ts` (nuevos): rechazo antes de subir señalando cuál | T101 | AC1, AC2 | 1 |
 | T110 |  | `AccessCheck` diario con `debug_token`, notificación, correo y sin repetir | `node --test src/lib/social/access-check.test.ts`: vencido → `RECONNECT_NEEDED`, 1 aviso, segunda pasada sin aviso | T104 | AC11 | 1 |
