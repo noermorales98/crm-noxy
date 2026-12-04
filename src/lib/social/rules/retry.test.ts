@@ -5,7 +5,7 @@ import { MAX_AUTO_ATTEMPTS, nextRetry } from "./retry.ts";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
 const MIN = 60_000;
-const at = (d: any) => (d.final ? assert.fail("se esperaba un reintento") : d.at.getTime() - NOW.getTime());
+const at = (d: { final: boolean; at?: Date }) => (d.final ? assert.fail("se esperaba un reintento") : (d.at as Date).getTime() - NOW.getTime());
 
 test("el tope son 3 intentos en total", () => assert.equal(MAX_AUTO_ATTEMPTS, 3));
 

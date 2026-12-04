@@ -7,7 +7,8 @@ const MB = 1024 * 1024;
 const img = (over: Record<string, unknown> = {}) => ({ contentType: "image/jpeg", bytes: 2 * MB, width: 1080, height: 1350, ...over });
 const vid = (over: Record<string, unknown> = {}) => ({ contentType: "video/mp4", bytes: 50 * MB, width: 1080, height: 1920, durationSec: 30, ...over });
 const many = (n: number, over: Record<string, unknown> = {}) => Array.from({ length: n }, () => img(over));
-const bad = (r: any) => (r.ok ? assert.fail("se esperaba un rechazo") : r);
+type Bad = { ok: boolean; code: string; message: string; fileIndex?: number };
+const bad = (r: unknown): Bad => ((r as Bad).ok ? assert.fail("se esperaba un rechazo") : (r as Bad));
 
 test("el carrusel admite de 2 a 10 imágenes y los límites son los de la dueña", () => {
   assert.equal(CAROUSEL_MIN, 2);
