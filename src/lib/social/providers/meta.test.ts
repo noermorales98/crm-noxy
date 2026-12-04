@@ -9,7 +9,7 @@ type Reply = { status: number; json: unknown } | Error;
 function setup(script: (c: Call, n: number) => Reply, opts: { clock?: { t: number } } = {}) {
   const calls: Call[] = [];
   const clock = opts.clock ?? { t: 0 };
-  const http = async (method: "GET" | "POST", url: string, body?: Record<string, string>) => {
+  const http = async (method: "GET" | "POST" | "DELETE", url: string, body?: Record<string, string>) => {
     const c = { method, url, body };
     calls.push(c);
     const r = script(c, calls.length);

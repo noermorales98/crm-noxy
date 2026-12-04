@@ -8,7 +8,7 @@ type Reply = { status: number; json: unknown } | Error;
 function setup(script: (c: Call, n: number) => Reply) {
   const calls: Call[] = [];
   const clock = { t: 0 };
-  const http = async (method: "GET" | "POST", url: string, body?: Record<string, string>, headers?: Record<string, string>) => {
+  const http = async (method: "GET" | "POST" | "DELETE", url: string, body?: Record<string, string>, headers?: Record<string, string>) => {
     const c = { method, url, body, headers };
     calls.push(c);
     const r = script(c, calls.length);

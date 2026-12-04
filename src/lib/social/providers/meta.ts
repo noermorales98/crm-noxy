@@ -1,6 +1,6 @@
 // Publicación en Instagram y Facebook por la Graph API (T015). Sin SDK: la red se inyecta para probarla.
 export type GraphReply = { status: number; json: unknown };
-export type GraphHttp = (method: "GET" | "POST", url: string, body?: Record<string, string>, headers?: Record<string, string>) => Promise<GraphReply>;
+export type GraphHttp = (method: "GET" | "POST" | "DELETE", url: string, body?: Record<string, string>, headers?: Record<string, string>) => Promise<GraphReply>;
 
 export type PublishTarget = { network: "INSTAGRAM" | "FACEBOOK" | string; externalId: string; accessToken: string; caption: string };
 export type PublishMedia = { url: string };
@@ -38,7 +38,7 @@ const fail = (reason: string, o: { retriable?: boolean; outcomeUnknown?: boolean
   reconnect: o.reconnect ?? false,
 });
 
-type GraphError = { code?: number; message?: string };
+type GraphError = { code?: number; error_subcode?: number; message?: string };
 const errorOf = (r: GraphReply): GraphError | null => {
   const e = (r.json as { error?: GraphError } | null)?.error;
   return e && typeof e === "object" ? e : null;
@@ -69,6 +69,10 @@ function classify(r: GraphReply, afterSend: boolean): StepFail {
   return fail(`Meta respondió con un error (${r.status}).`);
 }
 
+/** Resultado de borrar en la red. `gone`: ya no existía (se cuenta como borrado). */
+export type RemoveResult = { ok: true; gone: boolean } | { ok: false; reason: string; retriable: boolean; reconnect: boolean };
+const NET_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook" };
+
 export class MetaProvider {
   private readonly d: MetaDeps;
   constructor(deps: MetaDeps) {
@@ -82,6 +86,28 @@ export class MetaProvider {
   }
   private sleep(ms: number) {
     return this.d.sleep ? this.d.sleep(ms) : new Promise<void>((r) => setTimeout(r, ms));
+  }
+
+  /** Borra una publicación ya hecha. Idempotente: si la red dice que ya no existe, cuenta como borrada. */
+  async remove(target: { network: string; accessToken: string }, externalPostId: string): Promise<RemoveResult> {
+    const net = NET_LABEL[target.network] ?? "la red";
+    let r: GraphReply;
+    try {
+      r = await this.d.http("DELETE", `${this.base}/${encodeURIComponent(externalPostId)}?${new URLSearchParams({ access_token: target.accessToken })}`);
+    } catch {
+      return { ok: false, reason: `No se pudo contactar a ${net}. Intenta de nuevo.`, retriable: true, reconnect: false };
+    }
+    if (isOk(r)) return { ok: true, gone: false };
+    const e = errorOf(r);
+    const code = typeof e?.code === "number" ? e.code : null;
+    if (r.status === 404 || (code === 100 && (e?.error_subcode === 33 || /does not exist/i.test(e?.message ?? "")))) return { ok: true, gone: true };
+    if (code === 190 || code === 102 || code === 10 || (code !== null && code >= 200 && code <= 299)) {
+      return { ok: false, reason: `${net} no permitió borrarlo con esta cuenta (acceso vencido o falta un permiso). Reconecta la cuenta o bórralo desde la app.`, retriable: false, reconnect: true };
+    }
+    if ((code !== null && [1, 2, 4, 17, 32, 613].includes(code)) || r.status === 429 || r.status >= 500 || r.status === 0) {
+      return { ok: false, reason: `${net} no respondió bien. Intenta de nuevo en unos minutos.`, retriable: true, reconnect: false };
+    }
+    return { ok: false, reason: `${net} rechazó el borrado (código ${code ?? r.status}). Bórralo desde la app.`, retriable: false, reconnect: false };
   }
 
   async publishStep(target: PublishTarget, media: PublishMedia): Promise<StepResult> {

@@ -14,7 +14,7 @@ import type { AuditData, AuditEvent } from "./disconnect";
 import type { StorageProvider } from "./storage/types";
 import type { FailKind } from "./rules/retention";
 import type { FormatFile, FormatNetwork, PostKind } from "./rules/format";
-import type { CheckResult, PostFormat, PublishMedia, PublishTarget, StartResult, StepResult } from "./providers/meta";
+import type { CheckResult, PostFormat, RemoveResult, PublishMedia, PublishTarget, StartResult, StepResult } from "./providers/meta";
 
 export type TargetStatus = "PENDING" | "CLAIMED" | "PROCESSING" | "PUBLISHED" | "FAILED";
 export type PubTarget = {
@@ -22,6 +22,8 @@ export type PubTarget = {
   status: string; attempts: number; lastAttemptAt: Date | null; outcomeUnknown: boolean; permalink: string | null; error: string | null; captionOverride: string | null;
   /** Fase 2: el video que la red procesa, cuándo volver a mirar y la clase del último fallo. */
   containerId?: string | null; nextCheckAt?: Date | null; failKind?: string | null;
+  /** Id de la publicación en la red (para borrarla allá). */
+  externalPostId?: string | null;
 };
 export type PubPost = {
   id: string; clientId: string; captionBase: string; status: string; targets: PubTarget[];
@@ -43,6 +45,8 @@ export interface PublisherDb {
   accountNetworks(orgId: string, clientId: string, accountIds: string[]): Promise<string[] | null>;
   /** Programada → borrador de forma atómica (solo gana quien la encuentre aún SCHEDULED). */
   reopenScheduled(orgId: string, postId: string): Promise<boolean>;
+  /** Borra una publicación de cualquier estado con sus destinos; los archivos quedan sin dueño (ya se borraron antes). */
+  deletePost(orgId: string, postId: string): Promise<void>;
   /** Borra un post en borrador y sus destinos. */
   deleteDraftPost(orgId: string, postId: string): Promise<void>;
   getPost(orgId: string, postId: string): Promise<PubPost | null>;
@@ -70,6 +74,7 @@ export interface PublisherDeps {
     start(t: PublishTarget, spec: { format: PostFormat; media: { url: string; kind: "IMAGE" | "VIDEO" }[] }): Promise<StartResult>;
     check(t: PublishTarget, containerId: string): Promise<CheckResult>;
     finish(t: PublishTarget, containerId: string): Promise<StepResult>;
+    remove(t: { network: string; accessToken: string }, externalPostId: string): Promise<RemoveResult>;
   };
   storage: StorageProvider;
   quota: { release(orgId: string, mediaId: string): Promise<unknown> };
@@ -182,6 +187,53 @@ export class Publisher {
     await this.d.db.deleteDraftPost(orgId, postId);
     await this.tryAudit(orgId, "POST_CANCELLED", { detail: { postId, by: by ?? null } });
     return { status: 200, body: { ok: true } };
+  }
+
+  /**
+   * Borra una publicación: en las redes (si `network`), sus archivos de R2 y el registro.
+   * Si una red no la borra, no se toca nada local y se dice cuál falló: se puede reintentar (borrar lo ya borrado cuenta como hecho)
+   * o elegir «solo del CRM». Programadas y borradores se cancelan como siempre.
+   */
+  async deletePost(orgId: string, postId: string, o: { network: boolean; by?: string }): Promise<Result> {
+    const post = await this.d.db.getPost(orgId, postId);
+    if (!post) return notFound();
+    if (post.status === "SCHEDULED" || post.status === "DRAFT") return this.cancelScheduled(orgId, postId, o.by);
+    if (post.status === "PUBLISHING" || post.status === "PROCESSING" || post.targets.some((t) => t.status === "CLAIMED" || t.status === "PROCESSING")) {
+      return { status: 409, body: { code: "busy", message: "Esta publicación se está publicando ahora. Espera a que termine para borrarla." } };
+    }
+    const removedOn: string[] = [];
+    if (o.network) {
+      const failures: { targetId: string; account: string; network: string; message: string; reconnect: boolean }[] = [];
+      for (const t of post.targets.filter((x) => x.status === "PUBLISHED" && x.externalPostId)) {
+        const token = t.accountStatus === "CONNECTED" && t.tokenEnc !== null ? openToken(t.tokenEnc) : null;
+        if (token === null) {
+          failures.push({ targetId: t.id, account: t.accountName, network: t.network, message: "La cuenta no tiene acceso vigente. Reconéctala o bórralo desde la app.", reconnect: true });
+          continue;
+        }
+        let r: RemoveResult;
+        try {
+          r = await this.d.provider.remove({ network: t.network, accessToken: token }, t.externalPostId as string);
+        } catch (e) {
+          this.report("remove", e);
+          r = { ok: false, reason: "No se pudo contactar a la red. Intenta de nuevo.", retriable: true, reconnect: false };
+        }
+        if (r.ok) removedOn.push(t.network);
+        else failures.push({ targetId: t.id, account: t.accountName, network: t.network, message: r.reason, reconnect: r.reconnect });
+      }
+      if (failures.length > 0) return { status: 409, body: { code: "network", message: "No se pudo borrar en todas las redes. No se borró nada del CRM.", failures } };
+    }
+    try {
+      for (const m of post.media.filter((x) => x.deletedAt === null)) {
+        await this.d.storage.delete(m.r2Key);
+        await this.d.quota.release(orgId, m.id);
+      }
+    } catch (e) {
+      this.report("delete", e);
+      return { status: 502, body: { code: "storage", message: "No se pudieron borrar los archivos. La publicación sigue en el CRM; intenta de nuevo en unos minutos." } };
+    }
+    await this.d.db.deletePost(orgId, postId);
+    await this.tryAudit(orgId, "POST_DELETED", { detail: { postId, by: o.by ?? null, network: o.network, removedOn } });
+    return { status: 200, body: { ok: true, removedOn } };
   }
 
   async retryTarget(orgId: string, postId: string, targetId: string, o: { confirm?: boolean }): Promise<Result> {

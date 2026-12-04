@@ -51,6 +51,10 @@ export const prismaPublisherDb: PublisherDb = {
     const r = await prisma.socialPost.updateMany({ where: { id: postId, organizationId: orgId, status: "SCHEDULED" }, data: { status: "DRAFT", scheduledAt: null } });
     return r.count === 1;
   },
+  async deletePost(orgId, postId) {
+    // Los destinos se van en cascada; los archivos ya se borraron de R2 y quedan con la marca de borrado.
+    await prisma.socialPost.deleteMany({ where: { id: postId, organizationId: orgId } });
+  },
   async deleteDraftPost(orgId, postId) {
     await prisma.socialPost.deleteMany({ where: { id: postId, organizationId: orgId, status: "DRAFT" } });
   },
@@ -59,14 +63,14 @@ export const prismaPublisherDb: PublisherDb = {
       where: { id: postId, organizationId: orgId },
       select: {
         id: true, contentClientId: true, captionBase: true, status: true, kind: true, contentItemId: true,
-        targets: { select: { id: true, accountId: true, status: true, attempts: true, lastAttemptAt: true, outcomeUnknown: true, permalink: true, error: true, captionOverride: true, containerId: true, nextCheckAt: true, failKind: true, account: { select: { network: true, externalId: true, name: true, status: true, accessTokenEnc: true } } }, orderBy: { createdAt: "asc" }, take: 20 },
+        targets: { select: { id: true, accountId: true, status: true, attempts: true, lastAttemptAt: true, outcomeUnknown: true, permalink: true, error: true, captionOverride: true, containerId: true, nextCheckAt: true, failKind: true, externalPostId: true, account: { select: { network: true, externalId: true, name: true, status: true, accessTokenEnc: true } } }, orderBy: { createdAt: "asc" }, take: 20 },
         media: { select: { id: true, url: true, r2Key: true, deletedAt: true, kind: true, sortOrder: true }, orderBy: { sortOrder: "asc" }, take: 10 },
       },
     });
     if (!p) return null;
     return {
       id: p.id, clientId: p.contentClientId, captionBase: p.captionBase, status: p.status, kind: p.kind, contentItemId: p.contentItemId,
-      targets: p.targets.map((t) => ({ id: t.id, accountId: t.accountId, network: t.account.network, externalId: t.account.externalId, accountName: t.account.name, accountStatus: t.account.status, tokenEnc: t.account.accessTokenEnc, status: t.status, attempts: t.attempts, lastAttemptAt: t.lastAttemptAt, outcomeUnknown: t.outcomeUnknown, permalink: t.permalink, error: t.error, captionOverride: t.captionOverride, containerId: t.containerId, nextCheckAt: t.nextCheckAt, failKind: t.failKind })),
+      targets: p.targets.map((t) => ({ id: t.id, accountId: t.accountId, network: t.account.network, externalId: t.account.externalId, accountName: t.account.name, accountStatus: t.account.status, tokenEnc: t.account.accessTokenEnc, status: t.status, attempts: t.attempts, lastAttemptAt: t.lastAttemptAt, outcomeUnknown: t.outcomeUnknown, permalink: t.permalink, error: t.error, captionOverride: t.captionOverride, containerId: t.containerId, nextCheckAt: t.nextCheckAt, failKind: t.failKind, externalPostId: t.externalPostId })),
       media: p.media,
     };
   },

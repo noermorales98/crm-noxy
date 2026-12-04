@@ -209,3 +209,9 @@ Context   — la revisión de acceso y la reconciliación corren una vez al día
 Decision   — `SocialJobRun` se reclama de forma atómica antes de correr y se devuelve a su valor anterior si la tarea falla o queda a medias. Una falta de configuración (por ejemplo, sin claves de Meta) se informa por nombre y no ensucia el registro.
 Why        — evita tanto la doble ejecución como perder un día; mantiene la regla de no añadir otro trabajo externo.
 
+
+## 2026-12-04 — Borrar publicaciones también en las redes y en R2  (feature: social-hub-fase-2, post-cierre)
+Context   — El usuario pidió poder borrar contenido y que se borre también en redes y en Cloudflare. R2 ya se vacía solo al terminar todos los destinos; lo nuevo es borrar lo publicado en la red y el registro.
+Options    — (a) borrar solo local; (b) borrar en red y, si falla, dejar todo igual y avisar; (c) borrar local aunque la red falle.
+Decision   — (b) con salida explícita «Borrar solo del CRM». `DELETE /api/social/posts/:id` borra en Facebook/Instagram (`DELETE /{id}` con el token de cada cuenta), luego archivos de R2 y por último el registro; `?scope=crm` omite las redes. Si una red falla (acceso vencido, sin permiso, caída) no se borra nada local y se lista cuál; reintentar es seguro porque «ya no existe» cuenta como borrado. Programadas y borradores siguen el camino de cancelar. No se borra mientras se publica o la red procesa. Sin migración: la auditoría guarda el evento `POST_DELETED` como texto.
+Why        — Si se borrara el registro con la publicación aún viva en la red, el CRM perdería la única referencia para borrarla después. Facebook se borra con `pages_manage_posts` (ya pedido). Instagram añadió borrado por API en dic-2025 pero el permiso exacto no está confirmado y hoy no se pide `instagram_manage_contents`; si Meta lo rechaza, el aviso lo dice y queda «solo del CRM». Agregar el permiso exigiría reconectar cuentas y nueva revisión de Meta: decisión pendiente del usuario.

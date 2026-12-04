@@ -186,3 +186,10 @@ export function kindForPiece(type: string): UiKind {
   if (type === "historia") return "STORY";
   return "POST";
 }
+
+/** Se puede borrar una publicación que no esté publicándose ni procesándose (una programada se cancela, no se borra). */
+export const canDeletePost = (status: string): boolean => !["PUBLISHING", "PROCESSING", "SCHEDULED"].includes(status);
+
+/** Redes donde la publicación quedó publicada (las únicas donde hay algo que borrar), sin repetir y en orden alfabético. */
+export const networksToDelete = (targets: { status: string; account: { network: string } }[]): string[] =>
+  [...new Set(targets.filter((t) => t.status === "PUBLISHED").map((t) => t.account.network))].sort();

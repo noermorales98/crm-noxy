@@ -74,6 +74,7 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
     async staleClaimed(_o: string, before: Date) { return st.targets.filter((t) => t.status === "CLAIMED" && t.claimedAt && t.claimedAt < before).map((t) => ({ id: t.id, postId: t.postId, accountId: t.accountId, claimToken: t.claimToken, attempts: t.attempts })); },
     async notifyReconnect(_o: string, a: { id: string; name: string }) { notes.push(a.name); },
     async reopenScheduled(_o: string, id: string) { if (!st.post || st.post.id !== id || st.post.status !== "SCHEDULED") return false; st.post.status = "DRAFT"; return true; },
+    async deletePost() {},
     async deleteDraftPost(_o: string, id: string) { if (st.post && st.post.id === id && st.post.status === "DRAFT") { st.post = null; st.targets = []; st.media.forEach((m) => { if (m.postId === id) m.postId = null; }); } },
     async markMediaGone(_o: string, id: string) { const m = st.media.find((x) => x.id === id)!; m.deletedAt = NOW; },
     // Fase 2: la imagen no usa estos caminos.
@@ -96,6 +97,7 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
     async start(): Promise<never> { throw new Error("no se usa en imágenes"); },
     async check(): Promise<never> { throw new Error("no se usa en imágenes"); },
     async finish(): Promise<never> { throw new Error("no se usa en imágenes"); },
+    async remove(): Promise<never> { throw new Error("no se usa aquí"); },
   };
   const quota = { async release(_o: string, id: string) { released.push(id); } };
   const errors: string[] = [];

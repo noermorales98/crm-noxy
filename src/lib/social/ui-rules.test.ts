@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
-import { KIND_LABEL, acceptFor, allowsMany, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
+import { KIND_LABEL, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
 
 const NOW = new Date("2026-12-03T17:00:00Z"); // 12:00 en Cancún (UTC−5)
 
@@ -192,4 +192,15 @@ test("kindForPiece: el tipo de la pieza del calendario sugiere el tipo de public
   assert.equal(kindForPiece("video"), "REEL");
   assert.equal(kindForPiece("historia"), "STORY");
   for (const t of ["flyer", "entrega", "edicion", "", "otro"]) assert.equal(kindForPiece(t), "POST", t);
+});
+
+test("canDeletePost: no mientras se publica o la red procesa", () => {
+  for (const s of ["PUBLISHED", "PARTIAL", "FAILED", "DRAFT"]) assert.equal(canDeletePost(s), true, s);
+  for (const s of ["PUBLISHING", "PROCESSING", "SCHEDULED"]) assert.equal(canDeletePost(s), false, s);
+});
+
+test("networksToDelete: las redes donde sí quedó publicada, sin repetir y en orden", () => {
+  const t = (status: string, network: string) => ({ status, account: { network } });
+  assert.deepEqual(networksToDelete([t("PUBLISHED", "INSTAGRAM"), t("FAILED", "FACEBOOK"), t("PUBLISHED", "FACEBOOK"), t("PUBLISHED", "INSTAGRAM")] as never), ["FACEBOOK", "INSTAGRAM"]);
+  assert.deepEqual(networksToDelete([t("FAILED", "FACEBOOK")] as never), []);
 });

@@ -44,6 +44,7 @@ function setup(o: { kind?: string; media?: { id: string; kind: string; key: stri
     async accountNetworks() { return null; },
     async reopenScheduled() { return false; },
     async deleteDraftPost() {},
+    async deletePost() {},
     async getPost(_o: string, id: string) {
       if (id !== st.post.id) return null;
       return {
@@ -87,6 +88,7 @@ function setup(o: { kind?: string; media?: { id: string; kind: string; key: stri
       return q.start[a]?.shift() ?? { state: "PROCESSING", containerId: `c-${a}` };
     },
     async check(t: { network: string }): Promise<Check> { log.check++; return q.check[acct(t.network)]?.shift() ?? { state: "READY" }; },
+    async remove(): Promise<never> { throw new Error("no se usa aquí"); },
     async finish(t: { network: string }): Promise<Fin> { log.finish++; return q.finish[acct(t.network)]?.shift() ?? { ok: true, externalPostId: `post-${acct(t.network)}`, permalink: `https://x/${acct(t.network)}` }; },
   };
   const quota = { async release(_o: string, id: string) { log.released.push(id); } };
