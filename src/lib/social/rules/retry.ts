@@ -15,3 +15,8 @@ export function nextRetry(i: { attempts: number; retriable: boolean; outcomeUnkn
   if (done >= MAX_AUTO_ATTEMPTS) return { final: true };
   return { final: false, at: new Date(now.getTime() + RETRY_DELAYS_MS[done - 1]) };
 }
+
+/** Cada cuánto se consulta a la red un video que procesa (el cron corre cada 5 min). */
+export const CHECK_EVERY_MS = 5 * 60_000;
+/** Un video que sigue procesando a los 30 min se da por fallado (decisión de la dueña, 2026-12-03). */
+export const PROCESSING_TIMEOUT_MS = 30 * 60_000;

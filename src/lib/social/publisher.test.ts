@@ -76,6 +76,10 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
     async reopenScheduled(_o: string, id: string) { if (!st.post || st.post.id !== id || st.post.status !== "SCHEDULED") return false; st.post.status = "DRAFT"; return true; },
     async deleteDraftPost(_o: string, id: string) { if (st.post && st.post.id === id && st.post.status === "DRAFT") { st.post = null; st.targets = []; st.media.forEach((m) => { if (m.postId === id) m.postId = null; }); } },
     async markMediaGone(_o: string, id: string) { const m = st.media.find((x) => x.id === id)!; m.deletedAt = NOW; },
+    // Fase 2: la imagen no usa estos caminos.
+    async markProcessing() {},
+    async claimCheck() { return false; },
+    async notifyPostFailed() {},
   };
   const provider = {
     async publishStep(t: { externalId: string; accessToken: string; caption: string; network: string }) {
@@ -87,6 +91,10 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
       const r = s?.shift();
       return r ?? { ok: true as const, externalPostId: `${id}-post`, permalink: `https://x/${id}` };
     },
+    // Fase 2: la imagen sigue por publishStep.
+    async start(): Promise<never> { throw new Error("no se usa en imágenes"); },
+    async check(): Promise<never> { throw new Error("no se usa en imágenes"); },
+    async finish(): Promise<never> { throw new Error("no se usa en imágenes"); },
   };
   const quota = { async release(_o: string, id: string) { released.push(id); } };
   const errors: string[] = [];

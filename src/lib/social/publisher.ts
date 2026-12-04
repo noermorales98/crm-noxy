@@ -3,23 +3,30 @@ import { openToken } from "./token-vault.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { MAX_ATTEMPTS, mediaDeletable, retryWindowOpen } from "./rules/retention.ts";
 // @ts-expect-error Node runner requires an explicit extension.
+import { CHECK_EVERY_MS, PROCESSING_TIMEOUT_MS, nextRetry } from "./rules/retry.ts";
+// @ts-expect-error Node runner requires an explicit extension.
 import { scrub } from "./disconnect.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { validateImage } from "./rules/image.ts";
 import type { AuditData, AuditEvent } from "./disconnect";
 import type { StorageProvider } from "./storage/types";
-import type { PublishMedia, PublishTarget, StepResult } from "./providers/meta";
+import type { FailKind } from "./rules/retention";
+import type { CheckResult, PostFormat, PublishMedia, PublishTarget, StartResult, StepResult } from "./providers/meta";
 
-export type TargetStatus = "PENDING" | "CLAIMED" | "PUBLISHED" | "FAILED";
+export type TargetStatus = "PENDING" | "CLAIMED" | "PROCESSING" | "PUBLISHED" | "FAILED";
 export type PubTarget = {
   id: string; accountId: string; network: string; externalId: string; accountName: string; accountStatus: string; tokenEnc: string | null;
   status: string; attempts: number; lastAttemptAt: Date | null; outcomeUnknown: boolean; permalink: string | null; error: string | null; captionOverride: string | null;
+  /** Fase 2: el video que la red procesa, cuándo volver a mirar y la clase del último fallo. */
+  containerId?: string | null; nextCheckAt?: Date | null; failKind?: string | null;
 };
 export type PubPost = {
   id: string; clientId: string; captionBase: string; status: string; targets: PubTarget[];
-  media: { id: string; url: string; r2Key: string; deletedAt: Date | null }[];
+  /** POST | REEL | STORY | VIDEO (fase 2); vacío en filas de la fase 1. */
+  kind?: string;
+  media: { id: string; url: string; r2Key: string; deletedAt: Date | null; kind?: string; sortOrder?: number }[];
 };
-export type FinishInput = { status: TargetStatus; externalPostId?: string; permalink?: string; error?: string | null; outcomeUnknown: boolean; attempts: number; at: Date };
+export type FinishInput = { status: TargetStatus; externalPostId?: string; permalink?: string; error?: string | null; outcomeUnknown: boolean; attempts: number; at: Date; failKind?: FailKind | null; nextCheckAt?: Date | null };
 
 export interface PublisherDb {
   /** Valida dentro de la organización y del cliente (cuentas y medio) y crea el post con sus destinos; `ok:false` si algo no cuadra. */
@@ -40,11 +47,22 @@ export interface PublisherDb {
   setPostStatus(orgId: string, postId: string, status: string, publishedAt: Date | null): Promise<void>;
   staleClaimed(orgId: string, before: Date): Promise<{ id: string; postId: string; accountId: string; claimToken: string | null; attempts: number }[]>;
   notifyReconnect(orgId: string, account: { id: string; name: string }): Promise<void>;
+  /** CLAIMED → PROCESSING: la red recibió el archivo y lo procesa. `startedAt` solo al enviar (marca el inicio de la espera de 30 min). */
+  markProcessing(orgId: string, targetId: string, claimToken: string, i: { containerId: string; nextCheckAt: Date; attempts: number; startedAt?: Date }): Promise<void>;
+  /** Reclamo atómico de una consulta: solo gana quien encuentre el destino PROCESSING y ya vencido (dos llamadas del cron no duplican). */
+  claimCheck(orgId: string, targetId: string, claimToken: string, now: Date): Promise<boolean>;
+  /** Aviso de que una cuenta de una publicación falló de forma definitiva. Una por destino. */
+  notifyPostFailed(orgId: string, i: { postId: string; accountName: string; reason: string }): Promise<void>;
 }
 
 export interface PublisherDeps {
   db: PublisherDb;
-  provider: { publishStep(t: PublishTarget, m: PublishMedia): Promise<StepResult> };
+  provider: {
+    publishStep(t: PublishTarget, m: PublishMedia): Promise<StepResult>;
+    start(t: PublishTarget, spec: { format: PostFormat; media: { url: string; kind: "IMAGE" | "VIDEO" }[] }): Promise<StartResult>;
+    check(t: PublishTarget, containerId: string): Promise<CheckResult>;
+    finish(t: PublishTarget, containerId: string): Promise<StepResult>;
+  };
   storage: StorageProvider;
   quota: { release(orgId: string, mediaId: string): Promise<unknown> };
   audit: (orgId: string, event: AuditEvent, data: AuditData) => Promise<void>;
@@ -102,7 +120,7 @@ export class Publisher {
     const posts = new Set<string>();
     for (const s of stale) {
       if (!s.claimToken) continue;
-      await this.d.db.finishTarget(orgId, s.id, s.claimToken, { status: "FAILED", error: "No se supo si la publicación se hizo. Revisa la red antes de reintentar.", outcomeUnknown: true, attempts: s.attempts + 1, at: this.now() });
+      await this.d.db.finishTarget(orgId, s.id, s.claimToken, { status: "FAILED", error: "No se supo si la publicación se hizo. Revisa la red antes de reintentar.", outcomeUnknown: true, attempts: s.attempts + 1, at: this.now(), failKind: "UNKNOWN" });
       posts.add(s.postId);
       await this.tryAudit(orgId, "OUTCOME_UNKNOWN", { targetId: s.id, detail: { postId: s.postId, accountId: s.accountId, motivo: "envío sin respuesta" } });
       n++;
@@ -151,11 +169,11 @@ export class Publisher {
     const t = post?.targets.find((x) => x.id === targetId);
     if (!post || !t) return notFound();
     if (t.status === "PUBLISHED") return { status: 409, body: { code: "already_published", message: "Esta cuenta ya publicó." } };
-    if (t.status === "CLAIMED") return { status: 409, body: { code: "busy", message: "Esta cuenta está publicando ahora mismo." } };
+    if (t.status === "CLAIMED" || t.status === "PROCESSING") return { status: 409, body: { code: "busy", message: "Esta cuenta está publicando ahora mismo." } };
     if (t.outcomeUnknown && !o.confirm) {
       return { status: 409, body: { code: "confirm_needed", message: "No se supo si esta cuenta publicó. Revisa la red; si no aparece, confirma para reintentar." } };
     }
-    if (t.status === "FAILED" && !retryWindowOpen({ status: "FAILED", attempts: t.attempts, lastAttemptAt: t.lastAttemptAt }, this.now())) {
+    if (t.status === "FAILED" && !retryWindowOpen({ status: "FAILED", attempts: t.attempts, lastAttemptAt: t.lastAttemptAt, failKind: t.failKind as FailKind | null }, this.now())) {
       return { status: 409, body: { code: "closed", message: "Ya no se puede reintentar esta cuenta (3 intentos o 7 días)." } };
     }
     if (post.media.every((m) => m.deletedAt !== null)) {
@@ -166,10 +184,19 @@ export class Publisher {
     return this.finalize(orgId, postId);
   }
 
+  private formatOf(post: PubPost, files: number): PostFormat {
+    if (post.kind === "REEL" || post.kind === "STORY" || post.kind === "VIDEO") return post.kind;
+    return files > 1 ? "CAROUSEL" : "IMAGE";
+  }
+
+  private target(t: PubTarget, post: PubPost, token: string): PublishTarget {
+    return { network: t.network, externalId: t.externalId, accessToken: token, caption: t.captionOverride ?? post.captionBase };
+  }
+
   private async runTarget(orgId: string, post: PubPost, t: PubTarget, allowUnknown: boolean): Promise<void> {
-    const media = post.media.find((m) => m.deletedAt === null);
+    const live = post.media.filter((m) => m.deletedAt === null).sort((x, y) => (x.sortOrder ?? 0) - (y.sortOrder ?? 0));
     const token = t.accountStatus === "CONNECTED" && t.tokenEnc !== null ? openToken(t.tokenEnc) : null;
-    if (!media) return; // sin imagen no hay nada que publicar; la cuenta no tiene la culpa
+    if (live.length === 0) return; // sin archivo no hay nada que publicar; la cuenta no tiene la culpa
     if (token === null) {
       // Sin acceso válido: no se publica ni se consume intento.
       if (t.accountStatus === "CONNECTED") await this.markReconnect(orgId, t);
@@ -178,28 +205,134 @@ export class Publisher {
     }
     const claim = (this.d.newToken ?? (() => crypto.randomUUID()))();
     if (!(await this.d.db.claimTarget(orgId, t.id, claim, this.now(), allowUnknown))) return; // otra solicitud ya lo tomó
-    let r: StepResult;
+    const format = this.formatOf(post, live.length);
+    const target = this.target(t, post, token);
+    let r: StartResult;
     try {
-      r = await this.d.provider.publishStep({ network: t.network, externalId: t.externalId, accessToken: token, caption: t.captionOverride ?? post.captionBase }, { url: media.url });
+      if (format === "IMAGE") {
+        const step = await this.d.provider.publishStep(target, { url: live[0].url });
+        r = step.ok ? { state: "DONE", externalPostId: step.externalPostId, permalink: step.permalink } : { state: "FAILED", reason: step.reason, retriable: step.retriable, outcomeUnknown: step.outcomeUnknown, reconnect: step.reconnect };
+      } else {
+        r = await this.d.provider.start(target, { format, media: live.map((m) => ({ url: m.url, kind: m.kind === "VIDEO" ? "VIDEO" : "IMAGE" })) });
+      }
     } catch (e) {
       this.report("provider", e);
-      r = { ok: false, reason: "Error interno al publicar. Intenta de nuevo.", retriable: true, outcomeUnknown: false, reconnect: false };
+      r = { state: "FAILED", reason: "Error interno al publicar. Intenta de nuevo.", retriable: true, outcomeUnknown: false, reconnect: false };
     }
     const at = this.now();
-    if (r.ok) {
-      await this.d.db.finishTarget(orgId, t.id, claim, { status: "PUBLISHED", externalPostId: r.externalPostId, permalink: r.permalink, error: null, outcomeUnknown: false, attempts: t.attempts + 1, at });
-      return;
+    if (r.state === "DONE") {
+      await this.d.db.finishTarget(orgId, t.id, claim, { status: "PUBLISHED", externalPostId: r.externalPostId, permalink: r.permalink, error: null, outcomeUnknown: false, attempts: t.attempts + 1, at, failKind: null, nextCheckAt: null });
+    } else if (r.state === "PROCESSING") {
+      // Enviado: la red lo procesa. Se consulta en la siguiente llamada del cron; nada se espera dentro de esta petición.
+      await this.d.db.markProcessing(orgId, t.id, claim, { containerId: r.containerId, nextCheckAt: at, attempts: t.attempts + 1, startedAt: at });
+    } else {
+      await this.settle(orgId, post, t, claim, r, "send");
     }
+  }
+
+  /** Cierra un intento fallido: según la clase del fallo programa un reintento, lo da por definitivo o pide reconectar. */
+  private async settle(orgId: string, post: PubPost, t: PubTarget, claim: string, r: { reason: string; retriable: boolean; outcomeUnknown: boolean; reconnect: boolean }, phase: "send" | "process"): Promise<void> {
+    const at = this.now();
     const reason = String(scrub(r.reason)).slice(0, 500);
+    const notifyFinal = () => this.d.db.notifyPostFailed(orgId, { postId: post.id, accountName: t.accountName, reason }).catch((e) => this.report("notify-failed", e));
     if (r.reconnect) {
-      await this.d.db.finishTarget(orgId, t.id, claim, { status: "PENDING", error: reason, outcomeUnknown: false, attempts: t.attempts, at });
+      if (phase === "send") {
+        await this.d.db.finishTarget(orgId, t.id, claim, { status: "PENDING", error: reason, outcomeUnknown: false, attempts: t.attempts, at });
+      } else {
+        await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: false, attempts: t.attempts, at, failKind: "RECONNECT", nextCheckAt: null });
+      }
       await this.markReconnect(orgId, t);
       return;
     }
-    // No reintentable: se agotan los intentos para que el archivo pueda borrarse y no se ofrezca reintentar.
-    const attempts = r.retriable || r.outcomeUnknown ? t.attempts + 1 : MAX_ATTEMPTS;
-    await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: r.outcomeUnknown, attempts, at });
-    if (r.outcomeUnknown) await this.tryAudit(orgId, "OUTCOME_UNKNOWN", { targetId: t.id, detail: { postId: post.id, accountId: t.accountId, motivo: "la red no confirmó" } });
+    if (r.outcomeUnknown) {
+      await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: true, attempts: phase === "send" ? t.attempts + 1 : t.attempts, at, failKind: "UNKNOWN", nextCheckAt: null });
+      await this.tryAudit(orgId, "OUTCOME_UNKNOWN", { targetId: t.id, detail: { postId: post.id, accountId: t.accountId, motivo: "la red no confirmó" } });
+      return;
+    }
+    if (!r.retriable) {
+      // No reintentable: se agotan los intentos para que el archivo pueda borrarse y no se ofrezca reintentar.
+      await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: false, attempts: MAX_ATTEMPTS, at, failKind: "PERMANENT", nextCheckAt: null });
+      await notifyFinal();
+      return;
+    }
+    const attempts = t.attempts + 1;
+    const d = nextRetry({ attempts, retriable: true, outcomeUnknown: false }, at);
+    await this.d.db.finishTarget(orgId, t.id, claim, { status: "FAILED", error: reason, outcomeUnknown: false, attempts, at, failKind: "TRANSIENT", nextCheckAt: d.final ? null : d.at });
+    if (d.final) await notifyFinal();
+  }
+
+  /** Un destino que la red está procesando: consulta y, si ya terminó, publica. Lo llama el cron; es seguro repetirlo y solaparlo. */
+  async continueTarget(orgId: string, postId: string, targetId: string): Promise<Result> {
+    const post = await this.d.db.getPost(orgId, postId);
+    const t = post?.targets.find((x) => x.id === targetId);
+    if (!post || !t) return notFound();
+    if (t.status !== "PROCESSING" || !t.containerId) return { status: 409, body: { code: "not_processing", message: "Esta cuenta no está procesando ningún archivo." } };
+    const now = this.now();
+    if (t.nextCheckAt && t.nextCheckAt.getTime() > now.getTime()) return { status: 200, body: { waiting: true } };
+    const claim = (this.d.newToken ?? (() => crypto.randomUUID()))();
+    if (!(await this.d.db.claimCheck(orgId, t.id, claim, now))) return { status: 409, body: { code: "busy", message: "Esta cuenta ya se está revisando." } };
+    try {
+      await this.advance(orgId, post, t, claim);
+    } catch (e) {
+      this.report("continue", e); // el destino queda CLAIMED: si nadie lo retoma, `reapStale` lo marca incierto en 5 min
+    }
+    return this.finalize(orgId, postId);
+  }
+
+  private async advance(orgId: string, post: PubPost, t: PubTarget, claim: string): Promise<void> {
+    const containerId = t.containerId as string;
+    const token = t.accountStatus === "CONNECTED" && t.tokenEnc !== null ? openToken(t.tokenEnc) : null;
+    if (token === null) return this.settle(orgId, post, t, claim, { reason: "La cuenta perdió el acceso mientras la red procesaba el archivo. Vuelve a conectarla y reintenta.", retriable: false, outcomeUnknown: false, reconnect: true }, "process");
+    const target = this.target(t, post, token);
+    let c: CheckResult;
+    try {
+      c = await this.d.provider.check(target, containerId);
+    } catch (e) {
+      this.report("check", e);
+      c = { state: "FAILED", reason: "No se pudo consultar a la red.", retriable: true, outcomeUnknown: false, reconnect: false };
+    }
+    if (c.state === "IN_PROGRESS") return this.keepProcessing(orgId, post, t, claim);
+    if (c.state === "FAILED") {
+      // Un problema al CONSULTAR no es un problema del archivo: se vuelve a mirar sin gastar intentos.
+      if (c.retriable && !c.reconnect && !c.outcomeUnknown) return this.keepProcessing(orgId, post, t, claim);
+      return this.settle(orgId, post, t, claim, c, "process");
+    }
+    let f: StepResult;
+    try {
+      f = await this.d.provider.finish(target, containerId);
+    } catch (e) {
+      this.report("finish", e);
+      f = { ok: false, reason: "Meta no confirmó si la publicación se hizo.", retriable: false, outcomeUnknown: true, reconnect: false };
+    }
+    if (f.ok) {
+      await this.d.db.finishTarget(orgId, t.id, claim, { status: "PUBLISHED", externalPostId: f.externalPostId, permalink: f.permalink, error: null, outcomeUnknown: false, attempts: t.attempts, at: this.now(), failKind: null, nextCheckAt: null });
+      return;
+    }
+    if (f.retriable && !f.reconnect && !f.outcomeUnknown) return this.keepProcessing(orgId, post, t, claim); // listo pero sin publicar: se intenta cerrar en la siguiente pasada
+    return this.settle(orgId, post, t, claim, f, "process");
+  }
+
+  /** Sigue procesando: se vuelve a mirar en 5 min, salvo que ya pasaron 30 min desde el envío. */
+  private async keepProcessing(orgId: string, post: PubPost, t: PubTarget, claim: string): Promise<void> {
+    const now = this.now();
+    const started = (t.lastAttemptAt ?? now).getTime();
+    if (now.getTime() - started >= PROCESSING_TIMEOUT_MS) {
+      return this.settle(orgId, post, t, claim, { reason: "La red tardó demasiado en procesar el archivo. Vuelve a publicarlo.", retriable: false, outcomeUnknown: false, reconnect: false }, "process");
+    }
+    await this.d.db.markProcessing(orgId, t.id, claim, { containerId: t.containerId as string, nextCheckAt: new Date(now.getTime() + CHECK_EVERY_MS), attempts: t.attempts });
+  }
+
+  /** Reintento automático: un destino con fallo pasajero cuya espera ya se cumplió. Lo incierto y lo permanente nunca llegan aquí. */
+  async runDueTarget(orgId: string, postId: string, targetId: string): Promise<Result> {
+    const post = await this.d.db.getPost(orgId, postId);
+    const t = post?.targets.find((x) => x.id === targetId);
+    if (!post || !t) return notFound();
+    const now = this.now();
+    const due = t.status === "FAILED" && t.failKind === "TRANSIENT" && !t.outcomeUnknown && t.attempts < MAX_ATTEMPTS && t.nextCheckAt != null && t.nextCheckAt.getTime() <= now.getTime();
+    if (!due) return { status: 409, body: { code: "not_due", message: "Esta cuenta no tiene un reintento pendiente." } };
+    await this.d.db.setPostStatus(orgId, postId, "PUBLISHING", null);
+    await this.runTarget(orgId, post, t, false).catch((e) => this.report("target", e));
+    return this.finalize(orgId, postId);
   }
 
   private async markReconnect(orgId: string, t: PubTarget) {
@@ -212,10 +345,13 @@ export class Publisher {
     const post = await this.d.db.getPost(orgId, postId);
     if (!post) return notFound();
     const published = post.targets.filter((t) => t.status === "PUBLISHED").length;
-    const status = published === post.targets.length ? "PUBLISHED" : published > 0 ? "PARTIAL" : "FAILED";
+    const now = this.now();
+    const processing = post.targets.some((t) => t.status === "PROCESSING");
+    const retryPending = post.targets.some((t) => t.status === "FAILED" && t.failKind === "TRANSIENT" && t.nextCheckAt != null && retryWindowOpen({ status: "FAILED", attempts: t.attempts, lastAttemptAt: t.lastAttemptAt, failKind: "TRANSIENT" }, now));
+    const status = processing ? "PROCESSING" : retryPending ? "PUBLISHING" : published === post.targets.length ? "PUBLISHED" : published > 0 ? "PARTIAL" : "FAILED";
     const inFlight = post.targets.some((t) => t.status === "CLAIMED");
     if (!inFlight && status !== post.status) await this.d.db.setPostStatus(orgId, postId, status, status === "PUBLISHED" ? this.now() : null);
-    if (mediaDeletable({ targets: post.targets.map((t) => ({ status: t.status as TargetStatus, attempts: t.attempts, lastAttemptAt: t.lastAttemptAt })) }, this.now())) {
+    if (mediaDeletable({ targets: post.targets.map((t) => ({ status: t.status as TargetStatus, attempts: t.attempts, lastAttemptAt: t.lastAttemptAt, failKind: t.failKind as FailKind | null | undefined })) }, now)) {
       for (const m of post.media.filter((x) => x.deletedAt === null)) {
         try {
           await this.d.storage.delete(m.r2Key);

@@ -31,3 +31,10 @@ test("lo que no es pasajero no se reintenta", () => {
 test("si el contador viniera en 0 se trata como el primer fallo", () => {
   assert.equal(at(nextRetry({ attempts: 0, retriable: true, outcomeUnknown: false }, NOW)), 5 * MIN);
 });
+
+test("un video se consulta cada 5 minutos y se da por fallado a los 30", async () => {
+  // @ts-expect-error: node --test carga el .ts directo
+  const m = await import("./retry.ts");
+  assert.equal(m.CHECK_EVERY_MS, 5 * MIN);
+  assert.equal(m.PROCESSING_TIMEOUT_MS, 30 * MIN);
+});
