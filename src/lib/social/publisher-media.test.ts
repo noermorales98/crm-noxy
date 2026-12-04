@@ -20,7 +20,7 @@ type Fin = { ok: true; externalPostId: string; permalink: string } | ({ ok: fals
 const F = (o: Partial<Fail> = {}): Fail => ({ reason: "falló", retriable: false, outcomeUnknown: false, reconnect: false, ...o });
 const KEY = "social/o1/c1/v1.mp4";
 
-function setup(o: { kind?: string; media?: { id: string; kind: string; key: string }[]; accounts?: string[] } = {}) {
+function setup(o: { kind?: string; media?: { id: string; kind: string; key: string }[]; accounts?: string[]; contentItemId?: string | null; uploadFails?: boolean } = {}) {
   const clock = { now: new Date(T0) };
   const storage = new MemoryStorage();
   const media = o.media ?? [{ id: "m1", kind: "VIDEO", key: KEY }];
@@ -31,11 +31,11 @@ function setup(o: { kind?: string; media?: { id: string; kind: string; key: stri
   };
   const ids = o.accounts ?? ["ig", "fb"];
   const st = {
-    post: { id: "p1", orgId: "o1", clientId: "c1", caption: "Hola", status: "DRAFT", kind: o.kind ?? "REEL" },
+    post: { id: "p1", orgId: "o1", clientId: "c1", caption: "Hola", status: "DRAFT", kind: o.kind ?? "REEL", contentItemId: o.contentItemId ?? null },
     targets: ids.map((a, n): Tgt => ({ id: `t${n + 1}`, postId: "p1", accountId: a, status: "PENDING", attempts: 0, lastAttemptAt: null, outcomeUnknown: false, permalink: null, error: null, captionOverride: null, claimToken: null, claimedAt: null, containerId: null, nextCheckAt: null, failKind: null })),
     media: media.map((m, i) => ({ id: m.id, kind: m.kind, sortOrder: i, r2Key: m.key, url: `https://media.noxthy.co/${m.key}`, deletedAt: null as Date | null })),
   };
-  const log = { start: [] as { acct: string; format: string; urls: string[] }[], check: 0, finish: 0, step: 0, failed: [] as string[], reconnect: [] as string[], released: [] as string[], audits: [] as string[], errors: [] as string[] };
+  const log = { uploaded: [] as { itemId: string; at: Date }[], start: [] as { acct: string; format: string; urls: string[] }[], check: 0, finish: 0, step: 0, failed: [] as string[], reconnect: [] as string[], released: [] as string[], audits: [] as string[], errors: [] as string[] };
   const q = { start: {} as Record<string, Start[]>, check: {} as Record<string, Check[]>, finish: {} as Record<string, Fin[]> };
   const acct = (net: string) => (net === "INSTAGRAM" ? "ig" : "fb");
   const db = {
@@ -47,7 +47,7 @@ function setup(o: { kind?: string; media?: { id: string; kind: string; key: stri
     async getPost(_o: string, id: string) {
       if (id !== st.post.id) return null;
       return {
-        id: st.post.id, clientId: st.post.clientId, captionBase: st.post.caption, status: st.post.status, kind: st.post.kind,
+        id: st.post.id, clientId: st.post.clientId, captionBase: st.post.caption, status: st.post.status, kind: st.post.kind, contentItemId: st.post.contentItemId,
         targets: st.targets.map((t) => { const a = acc[t.accountId]; return { ...t, network: a.network, externalId: a.externalId, accountName: a.name, accountStatus: a.status, tokenEnc: a.tokenEnc }; }),
         media: st.media.map((m) => ({ ...m })),
       };
@@ -77,6 +77,7 @@ function setup(o: { kind?: string; media?: { id: string; kind: string; key: stri
     async staleClaimed() { return []; },
     async notifyReconnect(_o: string, a: { id: string; name: string }) { log.reconnect.push(a.name); },
     async notifyPostFailed(_o: string, i: { postId: string; accountName: string }) { log.failed.push(i.accountName); },
+    async markContentUploaded(_o: string, itemId: string, at: Date) { if (o.uploadFails) throw new Error("bd"); log.uploaded.push({ itemId, at }); },
   };
   const provider = {
     async publishStep() { log.step++; return { ok: true as const, externalPostId: "img", permalink: "https://x/img" }; },
@@ -277,4 +278,62 @@ test("una publicación que no está procesando no se puede continuar", async () 
   const c = setup({ accounts: ["ig"] });
   assert.equal((await ready(c, "t1")).status, 409);
   assert.equal((await ready(c, "nope")).status, 404);
+});
+
+// ───────────── Vínculo con la pieza del calendario (T113) ─────────────
+test("al completarse todas las cuentas, la pieza vinculada pasa a «subido» una sola vez", async () => {
+  const c = setup({ contentItemId: "pieza1" });
+  await c.pub.publish("o1", "p1");
+  assert.equal(c.log.uploaded.length, 0, "aún procesando: la pieza no cambia");
+  c.tick(MIN);
+  await ready(c, "t1");
+  assert.equal(c.log.uploaded.length, 0, "falta una cuenta: la pieza no cambia");
+  await ready(c, "t2");
+  assert.equal(c.st.post.status, "PUBLISHED");
+  assert.deepEqual(c.log.uploaded.map((u) => u.itemId), ["pieza1"]);
+  assert.equal(c.log.uploaded[0].at.getTime(), c.clock.now.getTime());
+});
+
+test("una publicación parcial no cambia la pieza; al completarse el reintento, sí", async () => {
+  const c = setup({ contentItemId: "pieza1" });
+  c.q.start.ig = [{ state: "DONE", externalPostId: "x", permalink: "https://x/ig" }];
+  c.q.start.fb = [{ state: "FAILED", ...F({ reason: "no", retriable: true }) }];
+  await c.pub.publish("o1", "p1");
+  assert.equal(c.st.post.status, "PUBLISHING", "hay un reintento pendiente");
+  assert.equal(c.log.uploaded.length, 0);
+  c.tick(6 * MIN);
+  c.q.start.fb = [{ state: "DONE", externalPostId: "y", permalink: "https://x/fb" }];
+  await c.pub.runDueTarget("o1", "p1", "t2");
+  assert.equal(c.st.post.status, "PUBLISHED");
+  assert.deepEqual(c.log.uploaded.map((u) => u.itemId), ["pieza1"]);
+});
+
+test("una publicación que queda fallida del todo no cambia la pieza", async () => {
+  const c = setup({ contentItemId: "pieza1" });
+  c.q.start.ig = [{ state: "FAILED", ...F({ reason: "rechazado" }) }];
+  c.q.start.fb = [{ state: "FAILED", ...F({ reason: "rechazado" }) }];
+  await c.pub.publish("o1", "p1");
+  assert.equal(c.st.post.status, "FAILED");
+  assert.equal(c.log.uploaded.length, 0);
+});
+
+test("sin pieza vinculada no se toca ninguna pieza", async () => {
+  const c = setup({ contentItemId: null });
+  await c.pub.publish("o1", "p1");
+  c.tick(MIN);
+  await ready(c, "t1");
+  await ready(c, "t2");
+  assert.equal(c.st.post.status, "PUBLISHED");
+  assert.equal(c.log.uploaded.length, 0);
+});
+
+test("si no se puede actualizar la pieza, la publicación igual queda publicada y el archivo se borra", async () => {
+  const c = setup({ contentItemId: "pieza1", uploadFails: true });
+  await c.pub.publish("o1", "p1");
+  c.tick(MIN);
+  await ready(c, "t1");
+  await ready(c, "t2");
+  assert.equal(c.st.post.status, "PUBLISHED");
+  assert.equal(await has(c), false);
+  assert.ok(c.log.errors.includes("calendar"));
 });

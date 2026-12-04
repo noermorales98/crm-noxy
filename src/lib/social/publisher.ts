@@ -7,6 +7,8 @@ import { CHECK_EVERY_MS, PROCESSING_TIMEOUT_MS, nextRetry } from "./rules/retry.
 // @ts-expect-error Node runner requires an explicit extension.
 import { scrub } from "./disconnect.ts";
 // @ts-expect-error Node runner requires an explicit extension.
+import { pieceStatusAfter } from "./calendar-link.ts";
+// @ts-expect-error Node runner requires an explicit extension.
 import { CAROUSEL_MAX, formatKindOf, validateFormat } from "./rules/format.ts";
 import type { AuditData, AuditEvent } from "./disconnect";
 import type { StorageProvider } from "./storage/types";
@@ -25,6 +27,8 @@ export type PubPost = {
   id: string; clientId: string; captionBase: string; status: string; targets: PubTarget[];
   /** POST | REEL | STORY | VIDEO (fase 2); vacío en filas de la fase 1. */
   kind?: string;
+  /** Pieza del calendario desde la que se publicó (fase 2). */
+  contentItemId?: string | null;
   media: { id: string; url: string; r2Key: string; deletedAt: Date | null; kind?: string; sortOrder?: number }[];
 };
 export type FinishInput = { status: TargetStatus; externalPostId?: string; permalink?: string; error?: string | null; outcomeUnknown: boolean; attempts: number; at: Date; failKind?: FailKind | null; nextCheckAt?: Date | null };
@@ -55,6 +59,8 @@ export interface PublisherDb {
   claimCheck(orgId: string, targetId: string, claimToken: string, now: Date): Promise<boolean>;
   /** Aviso de que una cuenta de una publicación falló de forma definitiva. Una por destino. */
   notifyPostFailed(orgId: string, i: { postId: string; accountName: string; reason: string }): Promise<void>;
+  /** Pasa la pieza del calendario a «subido» con la fecha. Idempotente: una pieza ya subida conserva su fecha. */
+  markContentUploaded(orgId: string, itemId: string, at: Date): Promise<void>;
 }
 
 export interface PublisherDeps {
@@ -366,6 +372,10 @@ export class Publisher {
     const status = processing ? "PROCESSING" : retryPending ? "PUBLISHING" : published === post.targets.length ? "PUBLISHED" : published > 0 ? "PARTIAL" : "FAILED";
     const inFlight = post.targets.some((t) => t.status === "CLAIMED");
     if (!inFlight && status !== post.status) await this.d.db.setPostStatus(orgId, postId, status, status === "PUBLISHED" ? this.now() : null);
+    // Un fallo aquí no debe deshacer lo publicado ni impedir borrar el archivo: se registra y se sigue.
+    if (!inFlight && pieceStatusAfter({ postStatus: status, contentItemId: post.contentItemId }) && post.contentItemId) {
+      await this.d.db.markContentUploaded(orgId, post.contentItemId, now).catch((e) => this.report("calendar", e));
+    }
     if (mediaDeletable({ targets: post.targets.map((t) => ({ status: t.status as TargetStatus, attempts: t.attempts, lastAttemptAt: t.lastAttemptAt, failKind: t.failKind as FailKind | null | undefined })) }, now)) {
       for (const m of post.media.filter((x) => x.deletedAt === null)) {
         try {

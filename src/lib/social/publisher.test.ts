@@ -80,6 +80,7 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
     async markProcessing() {},
     async claimCheck() { return false; },
     async notifyPostFailed() {},
+    async markContentUploaded() {},
   };
   const provider = {
     async publishStep(t: { externalId: string; accessToken: string; caption: string; network: string }) {
