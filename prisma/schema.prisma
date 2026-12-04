@@ -1173,6 +1173,7 @@ enum NotificationType {
   DIGEST_ERROR
   STORAGE_ALERT
   SOCIAL_ACCOUNT_RECONNECT
+  SOCIAL_POST_FAILED
 }
 
 model Notification {
@@ -1906,6 +1907,9 @@ model SocialAccount {
   accessTokenEnc String?       @db.Text // cifrado AES-256-GCM
   scopes         String?       @db.Text
   status         String        @default("CONNECTED") @db.VarChar(32) // CONNECTED | RECONNECT_NEEDED | DISCONNECTED
+  tokenCheckedAt DateTime? // fase 2: última revisión diaria del acceso
+  tokenExpiresAt DateTime? // fase 2: vencimiento informado por Meta
+  reconnectNotifiedAt DateTime? // fase 2: evita repetir el aviso
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -1924,6 +1928,7 @@ model SocialPost {
   contentClient   ContentClient @relation(fields: [contentClientId], references: [id], onDelete: Cascade)
   contentItemId   String? // fase 2: vínculo con la pieza del calendario
   captionBase     String        @db.Text
+  kind            String        @default("POST") @db.VarChar(16) // POST | REEL | STORY | VIDEO (fase 2)
   status          String        @default("DRAFT") @db.VarChar(32) // DRAFT | PUBLISHING | PUBLISHED | PARTIAL | FAILED
   scheduledAt     DateTime? // fase 2
   publishedAt     DateTime?
@@ -1948,7 +1953,8 @@ model SocialPostTarget {
   account        SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   captionOverride String?      @db.Text
   mediaType      String        @default("IMAGE") @db.VarChar(32)
-  status         String        @default("PENDING") @db.VarChar(32) // PENDING | CLAIMED | PUBLISHED | FAILED
+  status         String        @default("PENDING") @db.VarChar(32) // PENDING | CLAIMED | PROCESSING | PUBLISHED | FAILED
+  failKind       String?       @db.VarChar(16) // PERMANENT | TRANSIENT | UNKNOWN | RECONNECT (fase 2)
   containerId    String?       @db.VarChar(191)
   externalPostId String?       @db.VarChar(191)
   permalink      String?       @db.Text
@@ -1984,6 +1990,7 @@ model SocialMedia {
   sortOrder       Int           @default(0)
   width           Int?
   height          Int?
+  durationSec     Int? // video (fase 2)
   bytes           Int // reserva desde el presign; cuenta hasta deletedAt
   createdAt       DateTime      @default(now())
   confirmedAt     DateTime?
@@ -1992,6 +1999,13 @@ model SocialMedia {
   @@index([organizationId, deletedAt])
   @@index([postId])
   @@index([contentClientId])
+}
+
+// Marca de los pasos diarios del cron (acceso, reconciliación): no se repiten antes de 24 h (fase 2).
+model SocialJobRun {
+  id        String   @id @default(cuid())
+  name      String   @unique @db.VarChar(64)
+  lastRunAt DateTime
 }
 
 // Un aviso por umbral (70/85/95). Al bajar 5 puntos bajo el umbral la fila se borra y puede volver a avisar.
