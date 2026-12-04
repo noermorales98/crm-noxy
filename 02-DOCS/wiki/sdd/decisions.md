@@ -181,3 +181,15 @@ Why        — la persona necesita saber qué hacer; el mensaje crudo puede filt
 Context   — la prueba de acceso mostró que `permissions.ts` trata como públicas todas las rutas bajo esos dos prefijos.
 Decision   — no se cambia (afecta a todo el CRM). Cada ruta nueva bajo esos prefijos debe autenticarse sola: el cron con `handleCron`, los avisos de Meta con la firma. `access.test.ts` fija la lista exacta de rutas públicas de Social Hub, así una nueva obliga a decidir.
 Why        — cambiar el prefijo rompería los crons y formularios públicos existentes; la prueba cubre el riesgo en Social Hub.
+
+## 2026-12-04 — Fase 2: esperas de reintento, clase del fallo y un solo reloj  (feature: social-hub-fase-2, task: T102–T108)
+Context   — el spec pedía 3 intentos con esperas «5 min, 30 min y 2 h»; con 3 intentos en total solo hay 2 esperas. Además, borrar de inmediato un video que la red rechazó (y no reintentar lo incierto) exige saber de qué clase fue el último fallo.
+Options    — (a) tres esperas y 4 intentos; (b) 3 intentos con dos esperas; (c) inferir la clase del fallo por los intentos y el texto del error.
+Decision   — (b) y una columna `failKind` (PERMANENT | TRANSIENT | UNKNOWN | RECONNECT) más el valor `SOCIAL_POST_FAILED` del enum de notificaciones. Los pasos diarios y las consultas de video cuelgan del mismo cron de 5 min; no se añade un segundo trabajo en cron-job.org.
+Why        — respeta «3 intentos en total» del spec y de la fase 1; la clase explícita evita borrar o reintentar por una deducción frágil; un solo reloj no añade pasos manuales ni otro secreto. La migración es aditiva y reversible.
+
+## 2026-12-04 — Fase 2: límites de formato leídos de la documentación oficial de Meta  (feature: social-hub-fase-2, task: T101)
+Context   — el spec dejó los límites de Meta como pregunta abierta y las fuentes de terceros se contradecían.
+Decision   — se aplican solo los números que la documentación oficial afirma (Reel de Instagram 3 s–15 min y ≤ 300 MB; historia de video 3–60 s y ≤ 100 MB; Reel de Facebook 3–90 s). Lo que no dice (video normal de Facebook, tipos de cuenta para historias) no se rechaza de antemano: lo rechaza Meta y se traduce su motivo. Carrusel de 2 a 10 por decisión de la dueña (Instagram admite 20).
+Why        — un límite inventado rechazaría publicaciones válidas; un límite omitido solo se descubre al enviar, con un motivo claro.
+
