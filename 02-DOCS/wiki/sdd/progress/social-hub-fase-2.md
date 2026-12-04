@@ -70,3 +70,11 @@ Revisión: igual que en la tanda A, **sin revisor de contexto limpio** (los suba
 - **Presign hasta 4 GiB** (era 20 MB): cabe en una sola subida a R2; el tope real lo ponen la red y el espacio.
 - **Duración con decimales:** se valida el valor real y se guarda redondeado (la columna es entera).
 
+
+## Tanda C — 2026-12-04 (local, sin subir)
+- T114 complete: referencia escrita en `verifications/social-hub-fase-2-pantallas.md` (el usuario pidió seguir con la tanda sin esperar aprobación formal; ajustable).
+- T115 complete: composer con tipo, carrusel con orden, video con progreso (XHR), revisión previa por red y `precheck`, descarte de lo subido si falla; estados Procesando/Reintentará/Reconectar; aviso de reconexión; refresco cada 30 s mientras algo procesa. Reglas puras en `ui-rules.ts` con pruebas (`allowsMany`, `acceptFor`, `filesBlock`, `moveItem`, `targetState`, `canRetryTarget`, `needsPolling`, `reconnectNeeded`, `kindForPiece`).
+- T116 complete: `PublishToSocialButton` en la ventana de la pieza; la publicación queda vinculada (`contentItemId`) y «subido» lo marca el servidor al completarse.
+- T118 complete: guía de verificación manual (pendiente de ejecutar) enlazada en el índice. Sin variables de entorno nuevas.
+- Controles: npm test 1146/1146; tsc 52 (base); eslint 0 errores en `src/components/social` y `src/lib/social`; verificación a 375 px NO hecha en navegador (queda en la lista manual, fila 9).
+- Commit: b49f860.
