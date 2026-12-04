@@ -43,7 +43,7 @@ function setup(over: { graph?: (url: string) => Promise<unknown>; clients?: stri
       return saved.filter((s) => s.orgId === orgId && s.clientId === clientId).map((s, i) => ({ id: `a${i}`, network: s.network, name: s.name, status: "CONNECTED", contentClientId: s.clientId, accessTokenEnc: s.accessTokenEnc }));
     },
   };
-  const svc = new ConnectService({ db, graph, appId: "APP", appSecret: "SECRET", redirectUri: "https://www.noxthy.co/api/social/callback/meta", now: () => NOW, newNonce: () => "nonce-1" });
+  const svc = new ConnectService({ db, graph, appId: "APP", appSecret: "SECRET", loginConfigId: "LOGIN-CONFIG", redirectUri: "https://www.noxthy.co/api/social/callback/meta", now: () => NOW, newNonce: () => "nonce-1" });
   return { svc, saved, urls, clients };
 }
 
@@ -60,9 +60,10 @@ test("start: URL de Meta con client_id, redirect_uri exacto, estado firmado y pe
   const { url, state } = await started(svc);
   assert.equal(url.origin + url.pathname.replace(/\/v[\d.]+\//, "/"), "https://www.facebook.com/dialog/oauth");
   assert.equal(url.searchParams.get("client_id"), "APP");
+  assert.equal(url.searchParams.get("config_id"), "LOGIN-CONFIG");
   assert.equal(url.searchParams.get("redirect_uri"), "https://www.noxthy.co/api/social/callback/meta");
   assert.ok(state.includes("."));
-  for (const s of ["pages_show_list", "pages_manage_posts", "instagram_basic", "instagram_content_publish"]) assert.ok(url.searchParams.get("scope")?.includes(s), s);
+  for (const s of ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"]) assert.ok(url.searchParams.get("scope")?.includes(s), s);
   assert.ok(!url.toString().includes("SECRET"));
 });
 

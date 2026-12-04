@@ -19,7 +19,8 @@ Cuesta $0: todo cabe en los planes gratuitos de Meta, Cloudflare R2 y Vercel. El
 - [ ] Páginas legales (las crea la tarea T012; comprueba que cargan antes de pegarlas en Meta): Política de privacidad `https://www.noxthy.co/privacidad`, Términos `https://www.noxthy.co/terminos`, Eliminación de datos `https://www.noxthy.co/eliminacion-de-datos`.
 - [ ] URL de **desautorización** y de **solicitud de eliminación de datos**: `https://www.noxthy.co/api/public/social/meta/deauthorize` y `https://www.noxthy.co/api/public/social/meta/data-deletion`.
 - [ ] Copia **App ID** y **App Secret** a las variables `META_APP_ID` y `META_APP_SECRET`.
-- [ ] Permisos de la fase 1, y solo estos: `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `business_management`. (`instagram_manage_insights` se pide en la fase 3.)
+- [ ] En Facebook Login for Business crea una configuración con **Token de acceso de usuario** (cuenta personal), no token de usuario del sistema. Guarda su identificador en `META_LOGIN_CONFIG_ID`.
+- [ ] Permisos de la fase 1, y solo estos: `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`. `business_management` solo hace falta si se usa un token de usuario del sistema. (`instagram_manage_insights` se pide en la fase 3.)
 - [ ] Para usar la app con clientes reales hay que pasar la **revisión de la app** de Meta. Prepara capturas de pantalla del flujo y el video de uso; en modo desarrollo la revisión no es necesaria para el equipo.
 - [ ] Cada cuenta de Instagram debe ser **profesional** (Business o Creator) y estar vinculada a una Página de Facebook.
 
@@ -51,6 +52,7 @@ Cuesta $0: todo cabe en los planes gratuitos de Meta, Cloudflare R2 y Vercel. El
 | --- | --- |
 | `TOKEN_ENC_KEY` | `openssl rand -base64 48`. **Distinta de `AUTH_SECRET`**: el cifrado se niega a funcionar si las dos son iguales. |
 | `META_APP_ID`, `META_APP_SECRET` | De tu app de Meta |
+| `META_LOGIN_CONFIG_ID` | ID de la configuración de Facebook Login for Business con token de usuario |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | Del token de R2 |
 | `R2_PUBLIC_BASE_URL`, `R2_MAX_BYTES` | `https://media.noxthy.co` y `8589934592` |
 | `CRON_SECRET` | El mismo secreto que ya usan los demás crons del CRM. Sin él, el cron de Social Hub responde 503 y no publica nada |
