@@ -14,7 +14,7 @@
 | Spec — Granola en las citas: resúmenes, notas y pasos (aprobada en autopiloto) | `02-DOCS/wiki/sdd/specs/granola-citas.md` |
 | Spec — Social Hub, fase 1: Instagram y Facebook, medios con tope, páginas legales (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-1.md` |
 | Spec — Social Hub, fase 2: formatos, reintentos, renovación de acceso y vínculo con el calendario (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-2.md` |
-| Plan — Social Hub, fase 2 (borrador, con tareas T101–T119; decisiones D1–D3 pendientes) | `02-DOCS/wiki/sdd/plans/social-hub-fase-2.md` |
+| Plan — Social Hub, fase 2 (aprobado, con tareas T101–T119) | `02-DOCS/wiki/sdd/plans/social-hub-fase-2.md` |
 | Plan — Social Hub, fase 1 (aprobado, con tareas) | `02-DOCS/wiki/sdd/plans/social-hub-fase-1.md` |
 | Análisis — Social Hub, fase 1 (PASS tras correcciones) | `02-DOCS/wiki/sdd/analysis/social-hub-fase-1.md` |
 | Plan — Granola en las citas | `02-DOCS/wiki/sdd/plans/granola-citas.md` |

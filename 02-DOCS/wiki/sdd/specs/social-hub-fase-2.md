@@ -77,7 +77,7 @@ El mismo equipo de la agencia de la fase 1 (módulo Contenido). Hoy publican a m
 - **Acceso de las cuentas:** una vez al día se revisa el acceso de cada cuenta; si venció o fue revocado, pasa a «Reconectar», se crea una notificación y se envía un correo; no se repite el aviso mientras siga igual. Si la red permite renovar el acceso sin intervención, se renueva antes de que venza.
 - **Reconciliación del almacenamiento:** una vez al día se compara lo que hay en el almacenamiento con lo que la base cree que existe; los archivos sin dueño de más de 24 horas se borran, y el espacio usado se corrige. Todo lo borrado queda en auditoría.
 - **Publicar desde el calendario:** el botón «Publicar en redes» abre la ventana con el texto de la pieza; la publicación queda vinculada a la pieza. Cuando la publicación queda completa, la pieza pasa a «subido». Una publicación parcial o fallida deja la pieza como estaba y lo muestra.
-- **Historias:** solo se admiten en cuentas de Instagram de empresa; una cuenta de otro tipo se rechaza con el motivo.
+- **Historias:** no se rechazan de antemano por tipo de cuenta (la documentación de Meta no dice cuáles pueden); se envían y, si Meta las rechaza, se muestra su motivo en lenguaje claro y no se publica. *(Decisión de la dueña, 2026-12-03.)*
 - **Edge cases:** video que la red rechaza → «Falló» con el motivo y el archivo se borra; carrusel con una imagen que no cumple → se rechaza antes de subir señalando cuál; acceso vencido a mitad de un video procesando → falla con motivo y pide reconectar; dos llamadas simultáneas del reloj → cada cuenta recibe una sola publicación.
 - **Error paths:** el motivo se dice en lenguaje claro y nunca incluye tokens; los errores de configuración dicen qué falta y cómo arreglarlo, con el botón de explicación con IA de la fase 1.
 
@@ -88,7 +88,7 @@ El mismo equipo de la agencia de la fase 1 (módulo Contenido). Hoy publican a m
 - Given un video que se está procesando, When se mira el almacenamiento, Then el archivo existe; When todas las cuentas terminaron, Then el archivo ya no existe y el espacio usado bajó en su peso.
 - Given un video publicado en una cuenta y fallado de forma definitiva en otra, When la última cuenta termina, Then el video se borra.
 - Given un video con una cuenta que aún puede reintentar, When se revisa, Then el video NO se borra.
-- Given una historia, When la cuenta elegida no es de empresa, Then se rechaza con el motivo y no se publica.
+- Given una historia, When Meta rechaza la cuenta elegida, Then se muestra el motivo en lenguaje claro y no se publica.
 - Given un envío fallado por una causa pasajera, When pasa la espera, Then se reintenta solo; y al tercer intento fallido queda «Falló» con el motivo y hay un aviso.
 - Given un envío de resultado incierto, When pasa el tiempo, Then NO se reintenta solo.
 - Given el reloj externo llamando dos veces a la vez, When hay un video listo, Then cada cuenta recibe una sola publicación.
@@ -104,7 +104,9 @@ El mismo equipo de la agencia de la fase 1 (módulo Contenido). Hoy publican a m
 - **suposición tomada** — Reintentos: 3 intentos en total con esperas crecientes (aprox. 5 min, 30 min y 2 h). *Base:* el reloj es cada 5 minutos y la ventana de la fase 1 es de 7 días. *Riesgo:* si prefieres más intentos o más espera, cambia un número.
 - **suposición tomada** — El video se borra apenas todas las cuentas terminan, igual que las imágenes. *Base:* tu respuesta «que después de subir un video se borre de R2 para que no ocupe espacio» y la regla de la fase 1. *Riesgo:* si Meta aún necesitara el archivo después de «terminar», se vería como fallo.
 - **suposición tomada** — La pieza del calendario pasa a «subido» solo cuando la publicación queda completa. *Base:* una publicación parcial aún requiere acción. *Riesgo:* si prefieres que pase con la primera cuenta publicada, es un cambio de una regla.
-- **suposición tomada** — Las historias solo se publican en Instagram de empresa. *Base:* restricción de la API de Meta. *Riesgo:* cuentas de creador no podrán publicar historias.
+- **suposición tomada** — Las historias no se rechazan de antemano; manda lo que responda Meta. *Base:* la documentación oficial no dice qué cuentas pueden publicarlas; decisión de la dueña el 2026-12-03. *Riesgo:* una cuenta no admitida falla al enviar en vez de antes de subir.
+- **suposición tomada** — Carrusel de 2 a 10 imágenes. *Base:* decisión de la dueña el 2026-12-03 (Instagram admite hasta 20, Facebook no lo dice). *Riesgo:* subirlo a 20 es cambiar una constante.
+- **suposición tomada** — Un video «Procesando» se da por fallado a los 30 minutos. *Base:* decisión de la dueña el 2026-12-03; Meta recomienda consultar máximo 5 min y los contenedores caducan a las 24 h. *Riesgo:* un video muy pesado podría tardar más.
 - **suposición tomada** — La fase 2 se construye y prueba sin las claves de Meta (que aún no existen); su verificación real queda pendiente. R2 ya existe: el 2026-12-03 se comprobó subir, consultar, borrar y CORS contra el bucket real. *Base:* lo dijiste el 2026-12-03 y es el mismo método de la fase 1. *Riesgo:* defectos que solo aparecen con Meta real se descubren después.
 - **suposición tomada** — La limpieza de archivos huérfanos vive solo en el CRM (reconciliación diaria); no se configura regla de ciclo de vida en Cloudflare. *Base:* decisión de la dueña el 2026-12-03 («solo en el CRM»). *Riesgo:* si el cron diario falla, los huérfanos se acumulan hasta que vuelva a correr.
 - **decisión diferida** — Métricas de rendimiento y reportes: fase 3.

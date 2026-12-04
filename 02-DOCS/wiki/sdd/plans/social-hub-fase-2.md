@@ -6,7 +6,7 @@ tags: [sdd, plan, social-hub, contenido]
 timestamp: 2026-12-03T00:00:00Z
 topic: sdd
 slug: social-hub-fase-2
-status: draft
+status: approved
 ---
 
 # Plan — Social Hub, fase 2
@@ -124,17 +124,17 @@ Numeración de los 15 criterios del spec, en el orden en que están escritos.
 Además: la verificación manual con cuentas reales queda registrada como pendiente, igual que en la fase 1 (spec §Cómo lo demuestra).
 
 ## 7. Riesgos y puntos abiertos
-- **R1 (bloquea publicar; alto).** `R2_PUBLIC_BASE_URL` no está en Vercel y `media.noxthy.co` no resuelve. Sin una URL pública Meta no puede descargar nada, y hoy ni siquiera se puede firmar una subida. *Retiro:* conectar el dominio personalizado al bucket (Cloudflare › R2 › Settings › Custom Domains) y poner la variable. Es un paso de la dueña, anterior a la verificación real.
+- **R1 (resuelto el 2026-12-03).** `media.noxthy.co` ya sirve archivos públicos (200 con el agente de Meta) y `R2_PUBLIC_BASE_URL` está en Vercel. Antes no estaban: Sin una URL pública Meta no puede descargar nada, y hoy ni siquiera se puede firmar una subida. *Retiro:* conectar el dominio personalizado al bucket (Cloudflare › R2 › Settings › Custom Domains) y poner la variable. Es un paso de la dueña, anterior a la verificación real.
 - **R2 (medio).** Meta no dice cuánto tarda en descargar la URL ni si reintenta. *Mitigación:* el archivo se conserva hasta que termine y los fallos de descarga se traducen a un motivo y a un reintento.
 - **R3 (medio).** Las páginas de Meta se contradicen en el límite diario de publicaciones (100/50/400). *Mitigación:* no se precalcula; el error de Meta por límite ya se clasifica como reintento con espera (fase 1, código 4/17/32/613). Se revisa al probar con cuentas reales.
 - **R4 (medio).** Publicación con varias fotos en Facebook: la documentación leída no la describe. *Mitigación:* se implementa con fotos no publicadas + `attached_media` (técnica conocida) y se marca como «a verificar con cuenta real»; el contrato del spec no cambia.
 - **R5 (bajo).** `facebookexternalhit` debe poder leer la URL: el bucket no debe bloquearlo con `robots.txt`. Se documenta en la guía.
 - **R6 (medio).** El acceso de página puede dejar de valer «bajo ciertas condiciones» que la documentación no lista. *Mitigación:* el chequeo diario existe justo para eso.
 
-### Decisiones que necesito de la dueña
-- **D1 — Máximo del carrusel.** Instagram dice **20**; Facebook no dice. El spec decía 10. *Recomendación:* **10** (el límite de la propia app de Instagram, y seguro en Facebook), guardado en una sola constante para subirlo después sin tocar nada más. *Efecto en el spec:* el criterio «11 imágenes se rechazan» queda tal cual.
-- **D2 — Historias.** La documentación no dice qué cuentas pueden publicarlas. *Recomendación:* no rechazar de antemano y mostrar el motivo que dé Meta. *Efecto:* el spec decía «solo empresa»; se vuelve «lo que Meta permita».
-- **D3 — Espera máxima de un video procesando:** *recomendación* 30 min (Meta recomienda consultar máximo 5 min; los contenedores caducan a las 24 h).
+### Decisiones de la dueña (2026-12-03: aceptó las tres recomendaciones)
+- **D1 — Máximo del carrusel (decidido: 10).** Instagram dice **20**; Facebook no dice. El spec decía 10. *Recomendación:* **10** (el límite de la propia app de Instagram, y seguro en Facebook), guardado en una sola constante para subirlo después sin tocar nada más. *Efecto en el spec:* el criterio «11 imágenes se rechazan» queda tal cual.
+- **D2 — Historias (decidido: sin rechazo previo).** La documentación no dice qué cuentas pueden publicarlas. *Recomendación:* no rechazar de antemano y mostrar el motivo que dé Meta. *Efecto:* el spec decía «solo empresa»; se vuelve «lo que Meta permita».
+- **D3 — Espera máxima de un video procesando (decidido: 30 min):** *recomendación* 30 min (Meta recomienda consultar máximo 5 min; los contenedores caducan a las 24 h).
 
 ## 8. Orden y dependencias
 Reglas puras → migración → proveedor → publicador/estado → tick/cron → servicios diarios → rutas → **maqueta aprobada** → UI → calendario → documentación y verificación.
