@@ -63,3 +63,38 @@ test("isAbandonedUpload: una publicación preparada (DRAFT) que nunca se public�
   assert.equal(isAbandonedUpload({ createdAt: ago(25 * H), postId: "p1", postStatus: "DRAFT", deletedAt: null }, NOW), true);
   assert.equal(isAbandonedUpload({ createdAt: ago(2 * H), postId: "p1", postStatus: "DRAFT", deletedAt: null }, NOW), false);
 });
+
+// ── Fase 2 (T103): video asíncrono y fallos de distinta clase ──────────────────────────────────────────────────────
+test("un destino PROCESSING (la red aún procesa el video) impide borrar, aunque los demás hayan terminado", () => {
+  const processing = { status: "PROCESSING", attempts: 1, lastAttemptAt: ago(H) } as const;
+  assert.equal(mediaDeletable({ targets: [published, processing] }, NOW), false);
+  assert.equal(mediaDeletable({ targets: [processing] }, NOW), false);
+});
+
+test("un destino CLAIMED o PENDING impide borrar", () => {
+  assert.equal(mediaDeletable({ targets: [published, { status: "CLAIMED", attempts: 1, lastAttemptAt: ago(H) }] }, NOW), false);
+  assert.equal(mediaDeletable({ targets: [published, { status: "PENDING", attempts: 0, lastAttemptAt: null }] }, NOW), false);
+});
+
+test("un fallo PERMANENTE (la red rechazó el video) no tiene reintento y el archivo se borra de inmediato", () => {
+  const permanent = { status: "FAILED", attempts: 1, lastAttemptAt: ago(H), failKind: "PERMANENT" } as const;
+  assert.equal(retryWindowOpen(permanent, NOW), false);
+  assert.equal(mediaDeletable({ targets: [published, permanent] }, NOW), true);
+  assert.equal(mediaDeletable({ targets: [permanent] }, NOW), true);
+});
+
+test("un fallo pasajero con espera pendiente, uno incierto o uno que pide reconectar CONSERVAN el archivo", () => {
+  for (const failKind of ["TRANSIENT", "UNKNOWN", "RECONNECT"] as const) {
+    const t = { status: "FAILED", attempts: 1, lastAttemptAt: ago(H), failKind } as const;
+    assert.equal(mediaDeletable({ targets: [published, t] }, NOW), false, failKind);
+  }
+});
+
+test("un fallo sin clase (filas de la fase 1) se rige por intentos y ventana, como antes", () => {
+  assert.equal(mediaDeletable({ targets: [published, failedFresh] }, NOW), false);
+  assert.equal(mediaDeletable({ targets: [published, { status: "FAILED", attempts: 3, lastAttemptAt: ago(H) }] }, NOW), true);
+});
+
+test("un fallo pasajero que agotó los 3 intentos ya es definitivo y el archivo se borra", () => {
+  assert.equal(mediaDeletable({ targets: [published, { status: "FAILED", attempts: 3, lastAttemptAt: ago(H), failKind: "TRANSIENT" }] }, NOW), true);
+});

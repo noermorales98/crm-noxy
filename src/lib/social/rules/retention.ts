@@ -1,6 +1,8 @@
 // Cuándo se borran los archivos de una publicación (T005). Pura.
-export type TargetStatus = "PENDING" | "CLAIMED" | "PUBLISHED" | "FAILED";
-export type TargetState = { status: TargetStatus; attempts: number; lastAttemptAt: Date | null };
+export type TargetStatus = "PENDING" | "CLAIMED" | "PROCESSING" | "PUBLISHED" | "FAILED";
+/** Clase del último fallo: PERMANENT (la red rechazó el archivo: reintentar no sirve), TRANSIENT (causa pasajera), UNKNOWN (resultado incierto), RECONNECT (acceso vencido). Vacía en filas de la fase 1. */
+export type FailKind = "PERMANENT" | "TRANSIENT" | "UNKNOWN" | "RECONNECT";
+export type TargetState = { status: TargetStatus; attempts: number; lastAttemptAt: Date | null; failKind?: FailKind | null };
 
 /** Intentos máximos por destino (spec: «3 intentos»). */
 export const MAX_ATTEMPTS = 3;
@@ -12,6 +14,7 @@ export const ABANDONED_UPLOAD_MS = 24 * 3600 * 1000;
 /** Un destino fallido aún puede reintentarse: le quedan intentos y no han pasado 7 días del último. */
 export function retryWindowOpen(t: TargetState, now: Date): boolean {
   if (t.status !== "FAILED") return false;
+  if (t.failKind === "PERMANENT") return false; // la red rechazó el archivo: ni solo ni a mano tiene sentido repetirlo
   if (t.attempts >= MAX_ATTEMPTS) return false;
   if (t.lastAttemptAt === null) return true;
   return now.getTime() - t.lastAttemptAt.getTime() <= RETRY_WINDOW_MS;
