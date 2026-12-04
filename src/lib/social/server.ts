@@ -17,6 +17,10 @@ import { Scheduler } from "./scheduler";
 import { prismaSchedulerDb } from "./scheduler-db.prisma";
 import { prismaMetaCallbacksDb } from "./meta-callbacks-db.prisma";
 import { prismaConnectDb } from "./connect-db.prisma";
+import { AccessCheck, parseDebugToken } from "./access-check";
+import { prismaAccessDb } from "./access-db.prisma";
+import { openToken } from "./token-vault";
+import { sendEmail } from "@/src/lib/email";
 
 export { quotaService } from "./services";
 export { SocialConfigError } from "./config-error";
@@ -102,4 +106,26 @@ export function metaCallbacks(): MetaCallbacks {
 /** Publica lo programado que ya toca (lo llama el cron externo). */
 export function scheduler(): Scheduler {
   return new Scheduler({ db: prismaSchedulerDb, publisher: publisher() });
+}
+
+/** Revisión diaria del acceso de las cuentas. Usa el token de la APP (no el de la cuenta) para preguntar a Meta. */
+export function accessCheck(): AccessCheck {
+  const missing = configMissing(process.env, ["META_APP_ID", "META_APP_SECRET"]);
+  if (missing.length) throw new SocialConfigError(missing);
+  const appToken = `${process.env.META_APP_ID}|${process.env.META_APP_SECRET}`;
+  return new AccessCheck({
+    db: prismaAccessDb,
+    debug: async (token) => {
+      try {
+        const q = new URLSearchParams({ input_token: token, access_token: appToken });
+        return parseDebugToken(await graphGet(`https://graph.facebook.com/v21.0/debug_token?${q}`));
+      } catch {
+        return null; // sin respuesta no se acusa a nadie
+      }
+    },
+    open: openToken,
+    sendEmail,
+    audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data),
+    contactEmail: process.env.CONTACT_EMAIL ?? "info@noxy.digital",
+  });
 }

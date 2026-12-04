@@ -1,6 +1,6 @@
 import type { StorageProvider } from "./storage/types";
 
-export type AuditEvent = "ACCOUNT_DISCONNECTED" | "META_DATA_DELETION" | "META_DEAUTHORIZE" | "CLIENT_PURGED" | "OUTCOME_UNKNOWN" | "POST_CANCELLED";
+export type AuditEvent = "ACCOUNT_DISCONNECTED" | "META_DATA_DELETION" | "META_DEAUTHORIZE" | "CLIENT_PURGED" | "OUTCOME_UNKNOWN" | "POST_CANCELLED" | "ACCESS_EXPIRED" | "STORAGE_RECONCILED";
 export type AuditData = { targetId?: string; detail: Record<string, unknown> };
 export interface AuditSink {
   insertAudit(row: { organizationId: string; targetId: string | null; event: AuditEvent; detail: unknown }): Promise<void>;

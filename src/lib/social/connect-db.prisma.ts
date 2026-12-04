@@ -12,7 +12,8 @@ export const prismaConnectDb: ConnectDb = {
     await prisma.socialAccount.upsert({
       where: key,
       create: { organizationId: a.orgId, contentClientId: a.clientId, network: a.network, externalId: a.externalId, name: a.name, metaUserId: a.metaUserId, accessTokenEnc: a.accessTokenEnc, scopes: a.scopes, status: "CONNECTED" },
-      update: { name: a.name, metaUserId: a.metaUserId, accessTokenEnc: a.accessTokenEnc, scopes: a.scopes, status: "CONNECTED" },
+      // Al reconectar se reinician la revisión y los avisos: el acceso es nuevo.
+      update: { name: a.name, metaUserId: a.metaUserId, accessTokenEnc: a.accessTokenEnc, scopes: a.scopes, status: "CONNECTED", tokenCheckedAt: null, tokenExpiresAt: null, reconnectNotifiedAt: null },
     });
     return !before ? "created" : before.contentClientId === a.clientId ? "updated" : "other_client";
   },
