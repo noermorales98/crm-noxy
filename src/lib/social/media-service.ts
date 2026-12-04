@@ -2,7 +2,7 @@ import type { StorageProvider } from "./storage/types";
 // @ts-expect-error Node runner requires an explicit extension.
 import { readImageSize, type SocialNetwork } from "./rules/image.ts";
 // @ts-expect-error Node runner requires an explicit extension.
-import { checkFormat, validateFormat, type FormatFile, type FormatKind } from "./rules/format.ts";
+import { checkFormat, formatKindOf, validateFormat, type FormatFile, type PostKind } from "./rules/format.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { isAbandonedUpload, ABANDONED_UPLOAD_MS } from "./rules/retention.ts";
 
@@ -56,14 +56,13 @@ const HEAD_BYTES = 1024 * 1024; // alcanza el marcador SOF de un JPEG con EXIF/X
 const CLEANUP_BATCH = 50;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "video/mp4": "mp4", "video/quicktime": "mov" };
 const HEADER_BYTES = 4096; // alcanza la caja `ftyp` de un MP4/MOV
-export type PostKind = "POST" | "REEL" | "STORY" | "VIDEO";
+export type { PostKind };
 export type PrecheckFile = { contentType: string; bytes: number; width?: number; height?: number; durationSec?: number };
 
 const isVideoType = (t: string) => t.toLowerCase().startsWith("video/");
 /** Un MP4 o MOV empieza con una caja `ftyp` (bytes 4 a 8). Es la comprobación del tipo real, sin analizar todo el archivo. */
 const hasMp4Header = (b: Uint8Array) => b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
-/** Formato a validar según el tipo de publicación y cuántos archivos lleva. */
-const formatKind = (postKind: PostKind | undefined, files: number): FormatKind => (postKind === undefined || postKind === "POST" ? (files > 1 ? "CAROUSEL" : "IMAGE") : postKind);
+const formatKind = formatKindOf;
 
 const notFound = (): Result<{ error: string }> => ({ status: 404, body: { error: "No encontrado" } });
 const fail422 = (code: string, message: string): Result<{ code: string; message: string }> => ({ status: 422, body: { code, message } });
@@ -211,8 +210,9 @@ export class MediaService {
       const dims = { width: i.width, height: i.height, durationSec: i.durationSec };
       const bad = await verify({ contentType: type, bytes: head.bytes, ...dims });
       if (bad) return bad;
-      await this.d.db.confirmMedia(m.id, { bytes: head.bytes, width: i.width ?? null, height: i.height ?? null, durationSec: i.durationSec ?? null, at: this.now() });
-      return answer(i.width ?? null, i.height ?? null, head.bytes, i.durationSec ?? null);
+      const seconds = typeof i.durationSec === "number" ? Math.round(i.durationSec) : null; // la columna es entera; la regla ya se aplicó al valor real
+      await this.d.db.confirmMedia(m.id, { bytes: head.bytes, width: i.width ?? null, height: i.height ?? null, durationSec: seconds, at: this.now() });
+      return answer(i.width ?? null, i.height ?? null, head.bytes, seconds);
     }
 
     const size = readImageSize(bytes);

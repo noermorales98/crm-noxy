@@ -5,7 +5,7 @@ export const prismaPublisherDb: PublisherDb = {
   async mediaInfo(orgId, clientId, mediaId) {
     return prisma.socialMedia.findFirst({
       where: { id: mediaId, organizationId: orgId, contentClientId: clientId, postId: null, deletedAt: null, confirmedAt: { not: null } },
-      select: { contentType: true, bytes: true, width: true, height: true },
+      select: { contentType: true, bytes: true, width: true, height: true, durationSec: true },
     });
   },
   async accountNetworks(orgId, clientId, ids) {
@@ -16,24 +16,31 @@ export const prismaPublisherDb: PublisherDb = {
   async createPost(i) {
     const ids = [...new Set(i.accounts.map((a) => a.accountId))];
     if (ids.length === 0 || ids.length !== i.accounts.length) return { ok: false };
-    // Cuentas y medio deben ser de la misma organización y del mismo cliente del post; si el conteo no cuadra → no se crea nada.
+    if (i.mediaIds.length === 0 || new Set(i.mediaIds).size !== i.mediaIds.length) return { ok: false };
+    // Cuentas, archivos y pieza deben ser de la misma organización y del mismo cliente del post; si algo no cuadra → no se crea nada.
     const accounts = await prisma.socialAccount.count({ where: { id: { in: ids }, organizationId: i.orgId, contentClientId: i.clientId } });
     if (accounts !== ids.length) return { ok: false };
     return prisma.$transaction(async (tx) => {
-      const media = await tx.socialMedia.findFirst({
-        where: { id: i.mediaId, organizationId: i.orgId, contentClientId: i.clientId, postId: null, deletedAt: null, confirmedAt: { not: null } },
-        select: { id: true },
+      if (i.contentItemId) {
+        const item = await tx.contentItem.count({ where: { id: i.contentItemId, organizationId: i.orgId, clientId: i.clientId } });
+        if (item !== 1) return { ok: false as const };
+      }
+      const free = await tx.socialMedia.count({
+        where: { id: { in: i.mediaIds }, organizationId: i.orgId, contentClientId: i.clientId, postId: null, deletedAt: null, confirmedAt: { not: null } },
       });
-      if (!media) return { ok: false as const };
+      if (free !== i.mediaIds.length) return { ok: false as const };
       const post = await tx.socialPost.create({
-        data: { organizationId: i.orgId, contentClientId: i.clientId, captionBase: i.caption, status: i.scheduledAt ? "SCHEDULED" : "DRAFT", scheduledAt: i.scheduledAt ?? null, createdById: i.userId },
+        data: { organizationId: i.orgId, contentClientId: i.clientId, captionBase: i.caption, kind: i.kind, contentItemId: i.contentItemId ?? null, status: i.scheduledAt ? "SCHEDULED" : "DRAFT", scheduledAt: i.scheduledAt ?? null, createdById: i.userId },
         select: { id: true },
       });
       await tx.socialPostTarget.createMany({
         data: i.accounts.map((a) => ({ organizationId: i.orgId, postId: post.id, accountId: a.accountId, captionOverride: a.caption ?? null })),
       });
-      const claimed = await tx.socialMedia.updateMany({ where: { id: media.id, organizationId: i.orgId, postId: null }, data: { postId: post.id } });
-      if (claimed.count !== 1) throw new Error("medio ya tomado");
+      // Cada archivo se toma de forma atómica y recibe su lugar en el carrusel; si otro se lo llevó antes, todo se deshace.
+      for (let n = 0; n < i.mediaIds.length; n++) {
+        const claimed = await tx.socialMedia.updateMany({ where: { id: i.mediaIds[n], organizationId: i.orgId, postId: null }, data: { postId: post.id, sortOrder: n } });
+        if (claimed.count !== 1) throw new Error("medio ya tomado");
+      }
       return { ok: true as const, postId: post.id };
     }).catch((e) => {
       if (e instanceof Error && e.message === "medio ya tomado") return { ok: false as const };

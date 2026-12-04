@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error: node --test carga el .ts directo
-import { CAROUSEL_MAX, CAROUSEL_MIN, checkFormat, validateFormat } from "./format.ts";
+import { CAROUSEL_MAX, CAROUSEL_MIN, checkFormat, formatKindOf, validateFormat } from "./format.ts";
 
 const MB = 1024 * 1024;
 const img = (over: Record<string, unknown> = {}) => ({ contentType: "image/jpeg", bytes: 2 * MB, width: 1080, height: 1350, ...over });
@@ -98,4 +98,14 @@ test("sin cuentas elegidas no hay nada que publicar", () => {
   const r = validateFormat("IMAGE", [img()], []);
   assert.equal(r.ok, false);
   assert.deepEqual(r.publishable, []);
+});
+
+test("formatKindOf: una publicación con una imagen es IMAGE, con varias es CAROUSEL; Reel, historia y video se respetan", () => {
+  assert.equal(formatKindOf(undefined, 1), "IMAGE");
+  assert.equal(formatKindOf("POST", 1), "IMAGE");
+  assert.equal(formatKindOf("POST", 3), "CAROUSEL");
+  assert.equal(formatKindOf("POST", 0), "IMAGE");
+  assert.equal(formatKindOf("REEL", 2), "REEL"); // dos archivos en un Reel es un error que `checkFormat` informa
+  assert.equal(formatKindOf("STORY", 1), "STORY");
+  assert.equal(formatKindOf("VIDEO", 1), "VIDEO");
 });

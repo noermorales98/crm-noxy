@@ -8,11 +8,16 @@ const CAL_MAX = 300;
 const body = z.object({
   clientId: z.string().min(1).max(191),
   caption: z.string().max(63206),
-  mediaId: z.string().min(1).max(191),
+  /** Forma de la fase 1 (una sola imagen). Con varios archivos se usa `mediaIds`, en el orden elegido. */
+  mediaId: z.string().min(1).max(191).optional(),
+  mediaIds: z.array(z.string().min(1).max(191)).min(1).max(10).optional(),
+  kind: z.enum(["POST", "REEL", "STORY", "VIDEO"]).default("POST"),
+  /** Pieza del calendario desde la que se publica (el servicio comprueba que sea de la organización y del cliente). */
+  contentItemId: z.string().min(1).max(191).optional(),
   /** ISO 8601 con zona (p. ej. 2026-12-18T14:30:00.000Z). Sin él se queda como borrador listo para «Publicar ahora». */
   scheduledAt: z.string().datetime({ offset: true }).optional(),
   accounts: z.array(z.object({ accountId: z.string().min(1).max(191), caption: z.string().max(63206).optional() })).min(1).max(10),
-});
+}).refine((v) => (v.mediaId !== undefined) !== (v.mediaIds !== undefined), { message: "Usa mediaId o mediaIds, no ambos" });
 
 export async function POST(req: Request) {
   const ctx = await requireOrg();
@@ -48,7 +53,7 @@ export async function GET(req: Request) {
         contentClientId: clientId,
         ...(range ? { OR: [{ publishedAt: range }, { scheduledAt: range }, { publishedAt: null, scheduledAt: null, createdAt: range }] } : {}),
       },
-      select: { id: true, captionBase: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
+      select: { id: true, captionBase: true, kind: true, contentItemId: true, status: true, scheduledAt: true, createdAt: true, publishedAt: true, targets: { select: { id: true, status: true, permalink: true, error: true, outcomeUnknown: true, account: { select: { id: true, network: true, name: true } } }, take: 20 } },
       orderBy: { createdAt: "desc" },
       take: (range ? CAL_MAX : 30) + 1,
     });

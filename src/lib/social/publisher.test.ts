@@ -34,9 +34,9 @@ function setup(script: Record<string, Reply[] | (() => Promise<Reply>)> = {}) {
   const released: string[] = [];
   const calls: { accountId: string; token: string; caption: string }[] = [];
   const db = {
-    async createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string; scheduledAt?: Date | null }) {
+    async createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaIds: string[]; kind: string; contentItemId?: string | null; scheduledAt?: Date | null }) {
       const ok = i.accounts.every((a) => { const x = st.accounts.get(a.accountId); return x && x.orgId === i.orgId && x.clientId === i.clientId; });
-      const m = st.media.find((x) => x.id === i.mediaId && x.orgId === i.orgId && x.clientId === i.clientId && x.confirmed && !x.deletedAt && !x.postId);
+      const m = st.media.find((x) => x.id === i.mediaIds[0] && x.orgId === i.orgId && x.clientId === i.clientId && x.confirmed && !x.deletedAt && !x.postId);
       if (!ok || !m || i.accounts.length === 0) return { ok: false as const };
       st.post = { id: "p1", orgId: i.orgId, clientId: i.clientId, caption: i.caption, status: i.scheduledAt ? "SCHEDULED" : "DRAFT" };
       m.postId = "p1";

@@ -34,6 +34,7 @@ test("inventario: si aparece una ruta nueva en /api/social, esta prueba obliga a
     "app/api/social/explain/route.ts",
     "app/api/social/media/[id]/route.ts",
     "app/api/social/media/confirm/route.ts",
+    "app/api/social/media/precheck/route.ts",
     "app/api/social/media/presign/route.ts",
     "app/api/social/posts/[id]/publish/route.ts",
     "app/api/social/posts/[id]/route.ts",

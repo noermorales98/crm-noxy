@@ -7,10 +7,11 @@ import { CHECK_EVERY_MS, PROCESSING_TIMEOUT_MS, nextRetry } from "./rules/retry.
 // @ts-expect-error Node runner requires an explicit extension.
 import { scrub } from "./disconnect.ts";
 // @ts-expect-error Node runner requires an explicit extension.
-import { validateImage } from "./rules/image.ts";
+import { CAROUSEL_MAX, formatKindOf, validateFormat } from "./rules/format.ts";
 import type { AuditData, AuditEvent } from "./disconnect";
 import type { StorageProvider } from "./storage/types";
 import type { FailKind } from "./rules/retention";
+import type { FormatFile, FormatNetwork, PostKind } from "./rules/format";
 import type { CheckResult, PostFormat, PublishMedia, PublishTarget, StartResult, StepResult } from "./providers/meta";
 
 export type TargetStatus = "PENDING" | "CLAIMED" | "PROCESSING" | "PUBLISHED" | "FAILED";
@@ -30,9 +31,10 @@ export type FinishInput = { status: TargetStatus; externalPostId?: string; perma
 
 export interface PublisherDb {
   /** Valida dentro de la organización y del cliente (cuentas y medio) y crea el post con sus destinos; `ok:false` si algo no cuadra. */
-  createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string; scheduledAt?: Date | null }): Promise<{ ok: true; postId: string } | { ok: false }>;
+  /** `mediaIds` en el orden elegido (el primero es la portada). `contentItemId`: pieza del calendario, que debe ser de la misma organización y cliente. */
+  createPost(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaIds: string[]; kind: PostKind; contentItemId?: string | null; scheduledAt?: Date | null }): Promise<{ ok: true; postId: string } | { ok: false }>;
   /** Datos del medio elegible (confirmado, sin publicar, de esa organización y cliente) o `null`. */
-  mediaInfo(orgId: string, clientId: string, mediaId: string): Promise<{ contentType: string; bytes: number; width: number | null; height: number | null } | null>;
+  mediaInfo(orgId: string, clientId: string, mediaId: string): Promise<{ contentType: string; bytes: number; width: number | null; height: number | null; durationSec?: number | null } | null>;
   /** Redes de las cuentas pedidas; `null` si alguna no es de esa organización y cliente. */
   accountNetworks(orgId: string, clientId: string, accountIds: string[]): Promise<string[] | null>;
   /** Programada → borrador de forma atómica (solo gana quien la encuentre aún SCHEDULED). */
@@ -96,20 +98,33 @@ export class Publisher {
     }
   }
 
-  async create(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId: string; scheduledAt?: Date | null }): Promise<Result> {
+  async create(i: { orgId: string; clientId: string; userId: string; caption: string; accounts: { accountId: string; caption?: string }[]; mediaId?: string; mediaIds?: string[]; kind?: PostKind; contentItemId?: string | null; scheduledAt?: Date | null }): Promise<Result> {
+    // `mediaId` es la forma de la fase 1 (una sola imagen); `mediaIds` lleva varios archivos en el orden elegido.
+    const mediaIds = i.mediaIds ?? (i.mediaId ? [i.mediaId] : []);
+    if (mediaIds.length === 0) return { status: 422, body: { code: "media", message: "Elige al menos un archivo." } };
+    if (mediaIds.length > CAROUSEL_MAX || new Set(mediaIds).size !== mediaIds.length) return { status: 422, body: { code: "count", message: `Elige de 1 a ${CAROUSEL_MAX} archivos distintos.` } };
+    const kind: PostKind = i.kind ?? "POST";
     const ids = i.accounts.map((a) => a.accountId);
-    const [media, networks] = await Promise.all([this.d.db.mediaInfo(i.orgId, i.clientId, i.mediaId), this.d.db.accountNetworks(i.orgId, i.clientId, ids)]);
-    if (!media || !networks) return notFound();
-    // Las reglas de cada red se revalidan aquí: la confirmación del medio pudo hacerse con otras cuentas.
-    const check = validateImage({ contentType: media.contentType, bytes: media.bytes, width: media.width ?? 0, height: media.height ?? 0 }, [...new Set(networks)] as ("INSTAGRAM" | "FACEBOOK")[]);
-    if (!check.ok) return { status: 422, body: { code: check.code, message: check.message } };
+    const [infos, networks] = await Promise.all([Promise.all(mediaIds.map((m) => this.d.db.mediaInfo(i.orgId, i.clientId, m))), this.d.db.accountNetworks(i.orgId, i.clientId, ids)]);
+    if (!networks || infos.some((m) => m === null)) return notFound();
+    // Las reglas de cada red se revalidan aquí: la confirmación de los archivos pudo hacerse con otras cuentas.
+    const files: FormatFile[] = (infos as NonNullable<(typeof infos)[number]>[]).map((m) => {
+      const video = m.contentType.toLowerCase().startsWith("video/");
+      return video ? { contentType: m.contentType, bytes: m.bytes, width: m.width ?? undefined, height: m.height ?? undefined, durationSec: m.durationSec ?? undefined } : { contentType: m.contentType, bytes: m.bytes, width: m.width ?? 0, height: m.height ?? 0 };
+    });
+    const nets = [...new Set(networks)] as FormatNetwork[];
+    const v = validateFormat(formatKindOf(kind, files.length), files, nets);
+    for (const n of nets) {
+      const c = v.byNetwork[n];
+      if (c && !c.ok) return { status: 422, body: { code: c.code, message: c.message, fileIndex: c.fileIndex ?? null, network: n } };
+    }
     if (i.scheduledAt != null) {
       const t = i.scheduledAt.getTime();
       const now = this.now().getTime();
       if (!Number.isFinite(t) || t <= now) return { status: 422, body: { code: "schedule", message: "Elige una fecha y hora futuras." } };
       if (t > now + MAX_SCHEDULE_MS) return { status: 422, body: { code: "schedule", message: "Solo se puede programar hasta con 60 días de anticipación." } };
     }
-    const r = await this.d.db.createPost(i);
+    const r = await this.d.db.createPost({ orgId: i.orgId, clientId: i.clientId, userId: i.userId, caption: i.caption, accounts: i.accounts, mediaIds, kind, contentItemId: i.contentItemId ?? null, scheduledAt: i.scheduledAt ?? null });
     return r.ok ? { status: 200, body: { postId: r.postId } } : notFound();
   }
 

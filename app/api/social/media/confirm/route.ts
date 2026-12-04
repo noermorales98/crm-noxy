@@ -7,6 +7,10 @@ export const maxDuration = 30;
 const body = z.object({
   mediaId: z.string().min(1).max(191),
   accountIds: z.array(z.string().min(1).max(191)).min(1).max(10),
+  postKind: z.enum(["POST", "REEL", "STORY", "VIDEO"]).optional(),
+  width: z.number().int().positive().max(20000).optional(),
+  height: z.number().int().positive().max(20000).optional(),
+  durationSec: z.number().positive().max(86400).optional(),
 });
 
 export async function POST(req: Request) {
@@ -18,6 +22,6 @@ export async function POST(req: Request) {
     const r = await mediaService().confirm({ orgId: ctx.orgId, ...parsed.data });
     return NextResponse.json(r.body, { status: r.status });
   } catch (e) {
-    return socialError(e, "No se pudo confirmar la imagen");
+    return socialError(e, "No se pudo confirmar el archivo");
   }
 }

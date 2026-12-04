@@ -11,6 +11,12 @@ export type FormatKind = "IMAGE" | "CAROUSEL" | "REEL" | "STORY" | "VIDEO";
 export type FormatFile = { contentType: string; bytes: number; width?: number; height?: number; durationSec?: number };
 export type FormatCheck = { ok: true } | { ok: false; code: "count" | "format" | "size" | "duration" | "ratio" | "resolution" | "width" | "unreadable"; message: string; fileIndex?: number };
 
+export type PostKind = "POST" | "REEL" | "STORY" | "VIDEO";
+/** Formato a validar según el tipo de publicación y cuántos archivos lleva: una publicación con varias imágenes es un carrusel. */
+export function formatKindOf(postKind: PostKind | undefined, files: number): FormatKind {
+  return postKind === undefined || postKind === "POST" ? (files > 1 ? "CAROUSEL" : "IMAGE") : postKind;
+}
+
 /** Carrusel de la dueña (2026-12-03): de 2 a 10 imágenes. Instagram admite hasta 20; subirlo es cambiar esta constante. */
 export const CAROUSEL_MIN = 2;
 export const CAROUSEL_MAX = 10;

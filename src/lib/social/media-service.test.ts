@@ -531,3 +531,17 @@ test("precheck: un Reel con dos archivos se rechaza", async () => {
   assert.equal(r.status, 422);
   assert.equal((r.body as { code: string }).code, "count");
 });
+
+test("confirm de video: la duración con decimales se valida tal cual pero se guarda como entero", async () => {
+  const { svc, mediaId, db } = await uploadedVideo();
+  const r = await svc.confirm(confirmVideo(mediaId, { durationSec: 30.4 }));
+  assert.equal(r.status, 200);
+  assert.equal(db.media.get(mediaId)!.durationSec, 30);
+});
+
+test("confirm de video: 2,6 s no llega al mínimo de 3 s aunque redondee a 3", async () => {
+  const { svc, mediaId } = await uploadedVideo();
+  const r = await svc.confirm(confirmVideo(mediaId, { durationSec: 2.6 }));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "duration");
+});
