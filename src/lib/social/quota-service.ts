@@ -5,7 +5,7 @@ export type MediaRow = { id: string; organizationId: string; postId: string | nu
 export interface QuotaTx {
   sumBytes(orgId: string): Promise<number>;
   retainedBy(orgId: string): Promise<{ postId: string | null; bytes: number }[]>;
-  createMedia(input: { organizationId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number }): Promise<{ id: string }>;
+  createMedia(input: { organizationId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number; kind?: "IMAGE" | "VIDEO" }): Promise<{ id: string }>;
   markDeleted(orgId: string, mediaId: string, at: Date): Promise<number | null>;
   activeThresholds(orgId: string): Promise<Threshold[]>;
   insertAlert(orgId: string, threshold: Threshold): Promise<boolean>;
@@ -18,7 +18,7 @@ export interface QuotaStore {
   notify(input: { organizationId: string; title: string; body: string; link: string }): Promise<void>;
 }
 export type QuotaDeps = { store: QuotaStore; sendEmail: (m: { to: string; subject: string; html: string }) => Promise<unknown>; maxBytes: number; contactEmail: string; now?: () => Date; alertTimeoutMs?: number; onError?: (where: string, e: unknown) => void };
-export type ReserveInput = { orgId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number };
+export type ReserveInput = { orgId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number; kind?: "IMAGE" | "VIDEO" };
 export type ReserveResult = { ok: true; mediaId: string } | { ok: false; free: number; retainedBy: { postId: string | null; bytes: number }[] };
 
 const fmtGb = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
@@ -58,6 +58,7 @@ export class QuotaService {
         url: i.url,
         contentType: i.contentType,
         bytes: i.bytes,
+        kind: i.kind,
       });
       const active = await tx.activeThresholds(i.orgId);
       const crossed = crossedThresholds((used / max) * 100, ((used + i.bytes) / max) * 100, active);

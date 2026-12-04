@@ -43,9 +43,9 @@ class FakeDb implements MediaDb {
     const m = this.media.get(mediaId);
     return m && m.organizationId === orgId ? m : null;
   }
-  async confirmMedia(mediaId: string, d: { bytes: number; width: number; height: number; at: Date }) {
+  async confirmMedia(mediaId: string, d: { bytes: number; width: number | null; height: number | null; at: Date; durationSec?: number | null }) {
     const m = this.media.get(mediaId)!;
-    Object.assign(m, { bytes: d.bytes, width: d.width, height: d.height, confirmedAt: d.at });
+    Object.assign(m, { bytes: d.bytes, width: d.width, height: d.height, confirmedAt: d.at, durationSec: d.durationSec ?? null });
   }
   async listAbandonedCandidates(orgId: string, cutoff: Date, take: number): Promise<AbandonedCandidate[]> {
     return [...this.media.values()]
@@ -383,4 +383,151 @@ test("la limpieza perezosa también elimina el borrador cuya imagen abandonada b
   storage.put("social/o1/c1/d.jpg", Buffer.alloc(1), "image/jpeg");
   assert.equal(await svc.cleanupAbandoned("o1"), 1);
   assert.deepEqual(db.deletedPosts, ["pD"]);
+});
+
+// ───────────── Fase 2: video, historias y carrusel (T109) ─────────────
+function mp4(pad = 5000): Buffer {
+  return Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom", "ascii"), Buffer.alloc(pad)]);
+}
+const videoReq = (over: Record<string, unknown> = {}) => presignReq({ contentType: "video/mp4", bytes: 20 * MB, accountIds: ["ig1"], postKind: "REEL", durationSec: 30, width: 1080, height: 1920, ...over });
+
+test("presign de video: un Reel de 30 s reserva con extensión mp4 y firma con el tipo de video", async () => {
+  const { svc, db } = setup(500 * MB);
+  const r = await svc.presign(videoReq());
+  assert.equal(r.status, 200);
+  const b = r.body as { mediaId: string; headers: Record<string, string> };
+  assert.equal(b.headers["content-type"], "video/mp4");
+  assert.ok(db.media.get(b.mediaId)!.r2Key.endsWith(".mp4"));
+});
+
+test("presign de video: un tipo que no es MP4 ni MOV se rechaza antes de reservar", async () => {
+  const { svc, db } = setup(500 * MB);
+  const r = await svc.presign(videoReq({ contentType: "video/webm" }));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "format");
+  assert.equal(db.media.size, 0);
+});
+
+test("presign de video: más largo que el tope de Instagram → 422 de duración, sin reservar", async () => {
+  const { svc, db } = setup(500 * MB);
+  const r = await svc.presign(videoReq({ durationSec: 16 * 60 }));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "duration");
+  assert.equal(db.media.size, 0);
+});
+
+test("presign de video: sobre 300 MB en un Reel de Instagram → 422 de peso aunque quepa en el espacio", async () => {
+  const { svc, db } = setup(2000 * MB);
+  const r = await svc.presign(videoReq({ bytes: 301 * MB }));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "size");
+  assert.equal(db.media.size, 0);
+});
+
+test("presign: una imagen en un Reel y un video en una publicación de imagen se rechazan", async () => {
+  const { svc, db } = setup(500 * MB);
+  assert.equal((await svc.presign(videoReq({ contentType: "image/jpeg", bytes: 2 * MB }))).status, 422);
+  assert.equal((await svc.presign(videoReq({ postKind: "POST" }))).status, 422);
+  assert.equal(db.media.size, 0);
+});
+
+test("presign de historia con imagen: Instagram solo acepta JPEG", async () => {
+  const { svc } = setup();
+  const png = await svc.presign(presignReq({ contentType: "image/png", accountIds: ["ig1"], postKind: "STORY" }));
+  assert.equal(png.status, 422);
+  assert.equal((await svc.presign(presignReq({ accountIds: ["ig1"], postKind: "STORY" }))).status, 200);
+});
+
+async function uploadedVideo(over: { data?: Buffer; declared?: number; durationSec?: number | null } = {}) {
+  const ctx = setup(500 * MB);
+  const data = over.data ?? mp4();
+  const r = await ctx.svc.presign(videoReq({ bytes: over.declared ?? data.length, durationSec: over.durationSec === null ? undefined : over.durationSec ?? 30 }));
+  assert.equal(r.status, 200);
+  const mediaId = (r.body as { mediaId: string }).mediaId;
+  ctx.storage.put(ctx.db.media.get(mediaId)!.r2Key, data, "video/mp4");
+  return { ...ctx, mediaId, data };
+}
+const confirmVideo = (mediaId: string, over: { durationSec?: number } = {}) => ({ orgId: "o1", mediaId, accountIds: ["ig1"], postKind: "REEL" as const, width: 1080, height: 1920, durationSec: 30, ...over });
+
+test("confirm de video: el tipo sale de la cabecera del archivo y guarda la duración", async () => {
+  const { svc, mediaId, db, data } = await uploadedVideo();
+  const r = await svc.confirm(confirmVideo(mediaId));
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { width: 1080, height: 1920, bytes: data.length, durationSec: 30 });
+  assert.equal(db.media.get(mediaId)!.durationSec, 30);
+  assert.equal(db.media.get(mediaId)!.confirmedAt?.getTime(), NOW.getTime());
+});
+
+test("confirm de video: un archivo que dice ser MP4 pero no lo es se borra y libera el espacio", async () => {
+  const { svc, mediaId, quota } = await uploadedVideo({ data: Buffer.alloc(6000, 7) });
+  const r = await svc.confirm(confirmVideo(mediaId));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "format");
+  assert.deepEqual(quota.released, [mediaId]);
+});
+
+test("confirm de video: si el archivo pesa más de lo declarado se descarta", async () => {
+  const { svc, mediaId, quota } = await uploadedVideo({ declared: 1000 });
+  const r = await svc.confirm(confirmVideo(mediaId));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "size");
+  assert.deepEqual(quota.released, [mediaId]);
+});
+
+test("confirm de video: sin duración legible para un Reel → 422 y se descarta", async () => {
+  const { svc, mediaId, quota } = await uploadedVideo();
+  const r = await svc.confirm(confirmVideo(mediaId, { durationSec: undefined }));
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "unreadable");
+  assert.deepEqual(quota.released, [mediaId]);
+});
+
+test("confirm de video es idempotente y no vuelve a leer el archivo", async () => {
+  const { svc, mediaId, storage } = await uploadedVideo();
+  await svc.confirm(confirmVideo(mediaId));
+  storage.getRange = async () => {
+    throw new Error("no debería leer otra vez");
+  };
+  const again = await svc.confirm(confirmVideo(mediaId));
+  assert.equal(again.status, 200);
+  assert.equal((again.body as { durationSec: number }).durationSec, 30);
+});
+
+const jpgFile = { contentType: "image/jpeg", bytes: 2 * MB, width: 1080, height: 1080 };
+const pngFile = { contentType: "image/png", bytes: 2 * MB, width: 1080, height: 1080 };
+
+test("precheck: un carrusel con un PNG en Instagram se rechaza antes de subir y señala cuál", async () => {
+  const { svc, db } = setup();
+  const r = await svc.precheck({ orgId: "o1", clientId: "c1", postKind: "POST" as const, accountIds: ["ig1"], files: [jpgFile, jpgFile, pngFile] });
+  assert.equal(r.status, 422);
+  const b = r.body as { fileIndex: number; message: string };
+  assert.equal(b.fileIndex, 2);
+  assert.match(b.message, /Imagen 3/);
+  assert.equal(db.media.size, 0);
+});
+
+test("precheck: de 2 a 10 imágenes pasa; 11 o ninguna no; una sola imagen es una publicación normal", async () => {
+  const { svc } = setup();
+  const ok = (n: number) => svc.precheck({ orgId: "o1", clientId: "c1", postKind: "POST" as const, accountIds: ["ig1", "fb1"], files: Array(n).fill(jpgFile) });
+  assert.equal((await ok(2)).status, 200);
+  assert.equal((await ok(10)).status, 200);
+  assert.equal((await ok(1)).status, 200);
+  const many = await ok(11);
+  assert.equal(many.status, 422);
+  assert.equal((many.body as { code: string }).code, "count");
+  assert.equal((await ok(0)).status, 422);
+});
+
+test("precheck: cuentas ajenas → 404, sin cuentas → 422", async () => {
+  const { svc } = setup();
+  assert.equal((await svc.precheck({ orgId: "o1", clientId: "c1", postKind: "POST" as const, accountIds: ["igX"], files: [jpgFile] })).status, 404);
+  assert.equal((await svc.precheck({ orgId: "o1", clientId: "c1", postKind: "POST" as const, accountIds: [], files: [jpgFile] })).status, 422);
+});
+
+test("precheck: un Reel con dos archivos se rechaza", async () => {
+  const { svc } = setup();
+  const v = { contentType: "video/mp4", bytes: 10 * MB, width: 1080, height: 1920, durationSec: 20 };
+  const r = await svc.precheck({ orgId: "o1", clientId: "c1", postKind: "REEL" as const, accountIds: ["ig1"], files: [v, v] });
+  assert.equal(r.status, 422);
+  assert.equal((r.body as { code: string }).code, "count");
 });

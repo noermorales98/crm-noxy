@@ -17,14 +17,14 @@ export const prismaMediaDb: MediaDb = {
   async findMedia(orgId, mediaId) {
     const m = await prisma.socialMedia.findFirst({
       where: { id: mediaId, organizationId: orgId },
-      select: { id: true, contentClientId: true, r2Key: true, bytes: true, contentType: true, width: true, height: true, postId: true, createdAt: true, confirmedAt: true, deletedAt: true, post: { select: { status: true } } },
+      select: { id: true, contentClientId: true, r2Key: true, bytes: true, contentType: true, width: true, height: true, durationSec: true, postId: true, createdAt: true, confirmedAt: true, deletedAt: true, post: { select: { status: true } } },
     });
     if (!m) return null;
     const { post, ...rest } = m;
     return { ...rest, postStatus: post?.status ?? null };
   },
   async confirmMedia(mediaId, d) {
-    await prisma.socialMedia.updateMany({ where: { id: mediaId, deletedAt: null }, data: { bytes: d.bytes, width: d.width, height: d.height, confirmedAt: d.at } });
+    await prisma.socialMedia.updateMany({ where: { id: mediaId, deletedAt: null }, data: { bytes: d.bytes, width: d.width, height: d.height, confirmedAt: d.at, ...(d.durationSec !== undefined ? { durationSec: d.durationSec } : {}) } });
   },
   async listAbandonedCandidates(orgId, cutoff, take) {
     const rows = await prisma.socialMedia.findMany({

@@ -1,6 +1,8 @@
 import type { StorageProvider } from "./storage/types";
 // @ts-expect-error Node runner requires an explicit extension.
-import { readImageSize, validateImage, type SocialNetwork } from "./rules/image.ts";
+import { readImageSize, type SocialNetwork } from "./rules/image.ts";
+// @ts-expect-error Node runner requires an explicit extension.
+import { checkFormat, validateFormat, type FormatFile, type FormatKind } from "./rules/format.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { isAbandonedUpload, ABANDONED_UPLOAD_MS } from "./rules/retention.ts";
 
@@ -17,6 +19,8 @@ export type MediaRecord = {
   createdAt: Date;
   confirmedAt: Date | null;
   deletedAt: Date | null;
+  /** Fase 2: duración del video en segundos; vacío en imágenes. */
+  durationSec?: number | null;
 };
 export type AbandonedCandidate = { id: string; r2Key: string; createdAt: Date; postId: string | null; postStatus: string | null; deletedAt: Date | null };
 
@@ -24,13 +28,13 @@ export interface MediaDb {
   findClient(orgId: string, clientId: string): Promise<{ id: string } | null>;
   findAccounts(orgId: string, clientId: string, ids: string[]): Promise<{ id: string; network: SocialNetwork }[]>;
   findMedia(orgId: string, mediaId: string): Promise<MediaRecord | null>;
-  confirmMedia(mediaId: string, data: { bytes: number; width: number; height: number; at: Date }): Promise<void>;
+  confirmMedia(mediaId: string, data: { bytes: number; width: number | null; height: number | null; at: Date; durationSec?: number | null }): Promise<void>;
   listAbandonedCandidates(orgId: string, cutoff: Date, take: number): Promise<AbandonedCandidate[]>;
   retainedBytes(orgId: string): Promise<number>;
   deleteDraftPost(orgId: string, postId: string): Promise<void>;
 }
 export interface MediaQuota {
-  reserve(i: { orgId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number }): Promise<
+  reserve(i: { orgId: string; contentClientId: string; r2Key: string; url: string; contentType: string; bytes: number; kind?: "IMAGE" | "VIDEO" }): Promise<
     { ok: true; mediaId: string } | { ok: false; free: number; retainedBy: { postId: string | null; bytes: number }[] }
   >;
   release(orgId: string, mediaId: string): Promise<void>;
@@ -50,7 +54,17 @@ export type Result<T> = { status: number; body: T };
 const PRESIGN_TTL_SECONDS = 600;
 const HEAD_BYTES = 1024 * 1024; // alcanza el marcador SOF de un JPEG con EXIF/XMP/ICC grandes
 const CLEANUP_BATCH = 50;
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png" };
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "video/mp4": "mp4", "video/quicktime": "mov" };
+const HEADER_BYTES = 4096; // alcanza la caja `ftyp` de un MP4/MOV
+const ALL_FORMATS = ["POST", "REEL", "STORY", "VIDEO"] as const;
+export type PostKind = (typeof ALL_FORMATS)[number];
+export type PrecheckFile = { contentType: string; bytes: number; width?: number; height?: number; durationSec?: number };
+
+const isVideoType = (t: string) => t.toLowerCase().startsWith("video/");
+/** Un MP4 o MOV empieza con una caja `ftyp` (bytes 4 a 8). Es la comprobación del tipo real, sin analizar todo el archivo. */
+const hasMp4Header = (b: Uint8Array) => b.length >= 8 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70;
+/** Formato a validar según el tipo de publicación y cuántos archivos lleva. */
+const formatKind = (postKind: PostKind | undefined, files: number): FormatKind => (postKind === undefined || postKind === "POST" ? (files > 1 ? "CAROUSEL" : "IMAGE") : postKind);
 
 const notFound = (): Result<{ error: string }> => ({ status: 404, body: { error: "No encontrado" } });
 const fail422 = (code: string, message: string): Result<{ code: string; message: string }> => ({ status: 422, body: { code, message } });
@@ -80,14 +94,40 @@ export class MediaService {
     return [...new Set(found.map((a) => a.network))];
   }
 
-  async presign(i: { orgId: string; clientId: string; contentType: string; bytes: number; accountIds: string[] }): Promise<Result<Record<string, unknown>>> {
+  /**
+   * Revisa los archivos elegidos ANTES de subir nada: devuelve el primero que no sirve y en qué posición está.
+   * Las medidas del video las manda el navegador; el peso y el tipo reales se verifican al confirmar.
+   */
+  async precheck(i: { orgId: string; clientId: string; postKind?: PostKind; accountIds: string[]; files: PrecheckFile[] }): Promise<Result<Record<string, unknown>>> {
     if (!(await this.d.db.findClient(i.orgId, i.clientId))) return notFound();
     if (i.accountIds.length === 0) return fail422("accounts", "Elige al menos una cuenta destino.");
     const networks = await this.networksOf(i.orgId, i.clientId, i.accountIds);
     if (!networks) return notFound();
-    // Aún no hay imagen que medir: dimensiones neutras (1080×1080) para que solo falle por formato o peso.
-    const pre = validateImage({ contentType: i.contentType, bytes: i.bytes, width: 1080, height: 1080 }, networks);
-    if (!pre.ok) return fail422(pre.code, pre.message);
+    const kind = formatKind(i.postKind, i.files.length);
+    const files: FormatFile[] = i.files.map((f) => ({ ...f, contentType: f.contentType.toLowerCase() }));
+    const v = validateFormat(kind, files, networks);
+    for (const n of networks) {
+      const c = v.byNetwork[n];
+      if (c && !c.ok) return { status: 422, body: { code: c.code, message: c.message, fileIndex: c.fileIndex ?? null, network: n } };
+    }
+    return { status: 200, body: { ok: true, count: i.files.length } };
+  }
+
+  async presign(i: { orgId: string; clientId: string; contentType: string; bytes: number; accountIds: string[]; postKind?: PostKind; width?: number; height?: number; durationSec?: number }): Promise<Result<Record<string, unknown>>> {
+    if (!(await this.d.db.findClient(i.orgId, i.clientId))) return notFound();
+    if (i.accountIds.length === 0) return fail422("accounts", "Elige al menos una cuenta destino.");
+    const networks = await this.networksOf(i.orgId, i.clientId, i.accountIds);
+    if (!networks) return notFound();
+    const type = i.contentType.toLowerCase();
+    const video = isVideoType(type);
+    // Una imagen aún no se puede medir: dimensiones neutras (1080×1080) para que solo falle por formato o peso.
+    const file: FormatFile = video ? { contentType: type, bytes: i.bytes, width: i.width, height: i.height, durationSec: i.durationSec } : { contentType: type, bytes: i.bytes, width: 1080, height: 1080 };
+    // Un carrusel se revisa completo en `precheck`; aquí cada imagen se valida como una sola.
+    const kind = formatKind(i.postKind, 1);
+    for (const n of networks) {
+      const c = checkFormat(kind, [file], n);
+      if (!c.ok) return fail422(c.code, c.message);
+    }
 
     await this.cleanupAbandoned(i.orgId); // libera lo abandonado antes de decidir si cabe
 
@@ -97,12 +137,13 @@ export class MediaService {
       contentClientId: i.clientId,
       r2Key: key,
       url: `${this.d.publicBaseUrl.replace(/\/$/, "")}/${key}`,
-      contentType: i.contentType.toLowerCase(),
+      contentType: type,
       bytes: i.bytes,
+      kind: video ? "VIDEO" : "IMAGE",
     });
     if (!reserved.ok) return { status: 409, body: { code: "quota", free: reserved.free, retainedBy: reserved.retainedBy } };
     try {
-      const signed = await this.d.storage.presignPut(key, i.contentType.toLowerCase(), i.bytes, PRESIGN_TTL_SECONDS);
+      const signed = await this.d.storage.presignPut(key, type, i.bytes, PRESIGN_TTL_SECONDS);
       const usage = await this.d.quota.getUsage(i.orgId);
       return { status: 200, body: { mediaId: reserved.mediaId, uploadUrl: signed.url, headers: signed.headers, free: Math.max(0, usage.max - usage.used), used: usage.used } };
     } catch (e) {
@@ -124,20 +165,31 @@ export class MediaService {
     return true;
   }
 
-  async confirm(i: { orgId: string; mediaId: string; accountIds?: string[] }): Promise<Result<Record<string, unknown>>> {
+  async confirm(i: { orgId: string; mediaId: string; accountIds?: string[]; postKind?: PostKind; width?: number; height?: number; durationSec?: number }): Promise<Result<Record<string, unknown>>> {
     const m = await this.d.db.findMedia(i.orgId, i.mediaId);
     if (!m || m.deletedAt) return notFound();
     // Sin cuentas destino no hay contra qué validar (AC7): se exige siempre.
     if (!i.accountIds || i.accountIds.length === 0) return fail422("accounts", "Elige al menos una cuenta destino.");
     const networks = await this.networksOf(i.orgId, m.contentClientId, i.accountIds);
     if (!networks) return notFound();
-    if (m.confirmedAt && m.width && m.height) {
-      const again = validateImage({ contentType: m.contentType.toLowerCase(), bytes: m.bytes, width: m.width, height: m.height }, networks);
-      if (!again.ok) {
-        await this.dropMedia(i.orgId, m);
-        return fail422(again.code, again.message);
+    const type = m.contentType.toLowerCase();
+    const video = isVideoType(type);
+    const kind = formatKind(i.postKind, 1);
+    const verify = async (f: FormatFile) => {
+      for (const n of networks) {
+        const c = checkFormat(kind, [f], n);
+        if (!c.ok) {
+          await this.dropMedia(i.orgId, m);
+          return fail422(c.code, c.message);
+        }
       }
-      return { status: 200, body: { width: m.width, height: m.height, bytes: m.bytes } };
+      return null;
+    };
+    const answer = (w: number | null, h: number | null, bytes: number, durationSec: number | null) => ({ status: 200, body: video ? { width: w, height: h, bytes, durationSec } : { width: w, height: h, bytes } });
+
+    if (m.confirmedAt && (video || (m.width && m.height))) {
+      const again = await verify({ contentType: type, bytes: m.bytes, width: m.width ?? undefined, height: m.height ?? undefined, durationSec: m.durationSec ?? undefined });
+      return again ?? answer(m.width, m.height, m.bytes, m.durationSec ?? null);
     }
 
     const head = await this.d.storage.head(m.r2Key);
@@ -150,24 +202,33 @@ export class MediaService {
       await this.dropMedia(i.orgId, m);
       return fail422("unreadable", "El archivo llegó vacío. Súbelo de nuevo.");
     }
-    const bytes = await this.d.storage.getRange(m.r2Key, 0, Math.min(head.bytes, HEAD_BYTES) - 1);
+    const bytes = await this.d.storage.getRange(m.r2Key, 0, Math.min(head.bytes, video ? HEADER_BYTES : HEAD_BYTES) - 1);
+
+    if (video) {
+      if (!hasMp4Header(bytes)) {
+        await this.dropMedia(i.orgId, m);
+        return fail422("format", "El contenido del archivo no es un video MP4 o MOV. Expórtalo de nuevo como MP4.");
+      }
+      const dims = { width: i.width, height: i.height, durationSec: i.durationSec };
+      const bad = await verify({ contentType: type, bytes: head.bytes, ...dims });
+      if (bad) return bad;
+      await this.d.db.confirmMedia(m.id, { bytes: head.bytes, width: i.width ?? null, height: i.height ?? null, durationSec: i.durationSec ?? null, at: this.now() });
+      return answer(i.width ?? null, i.height ?? null, head.bytes, i.durationSec ?? null);
+    }
+
     const size = readImageSize(bytes);
     if (!size) {
       await this.dropMedia(i.orgId, m);
       return fail422("unreadable", "No se pudo leer la imagen. Prueba con otro archivo JPEG o PNG.");
     }
-    const declaredType = m.contentType.toLowerCase();
-    if (`image/${size.type}` !== declaredType) {
+    if (`image/${size.type}` !== type) {
       await this.dropMedia(i.orgId, m);
       return fail422("format", "El contenido del archivo no coincide con su formato. Expórtalo de nuevo como JPEG o PNG.");
     }
-    const check = validateImage({ contentType: declaredType, bytes: head.bytes, width: size.width, height: size.height }, networks);
-    if (!check.ok) {
-      await this.dropMedia(i.orgId, m);
-      return fail422(check.code, check.message);
-    }
+    const bad = await verify({ contentType: type, bytes: head.bytes, width: size.width, height: size.height });
+    if (bad) return bad;
     await this.d.db.confirmMedia(m.id, { bytes: head.bytes, width: size.width, height: size.height, at: this.now() });
-    return { status: 200, body: { width: size.width, height: size.height, bytes: head.bytes } };
+    return answer(size.width, size.height, head.bytes, null);
   }
 
   async discard(i: { orgId: string; mediaId: string }): Promise<Result<Record<string, unknown>>> {
