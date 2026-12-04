@@ -13,6 +13,7 @@
 | Análisis — Rediseño del CRM privado (marco claro) | `02-DOCS/wiki/sdd/analysis/rediseno-obsidiana-estructural.md` |
 | Spec — Granola en las citas: resúmenes, notas y pasos (aprobada en autopiloto) | `02-DOCS/wiki/sdd/specs/granola-citas.md` |
 | Spec — Social Hub, fase 1: Instagram y Facebook, medios con tope, páginas legales (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-1.md` |
+| Spec — Métricas de Instagram y Facebook guardadas en el CRM (borrador; entrega 1 de 6 de «Contenido conectado») | `02-DOCS/wiki/sdd/specs/contenido-metricas-meta.md` |
 | Spec — Social Hub, fase 2: formatos, reintentos, renovación de acceso y vínculo con el calendario (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-2.md` |
 | Plan — Social Hub, fase 2 (aprobado, con tareas T101–T119) | `02-DOCS/wiki/sdd/plans/social-hub-fase-2.md` |
 | Análisis — Social Hub, fase 2 (PASS) | `02-DOCS/wiki/sdd/analysis/social-hub-fase-2.md` |
