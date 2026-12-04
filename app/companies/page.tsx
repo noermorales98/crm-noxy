@@ -392,7 +392,7 @@ export default function CompaniesPage() {
                     <p className="text-xs text-text-secondary">Dejar vacío para no cambiar la contraseña actual.</p>
                   </div>
                   <label className="flex items-center gap-2.5 cursor-pointer">
-                    <input type="checkbox" checked={smtpData.smtpSecure} onChange={e => setSmtpData({ ...smtpData, smtpSecure: e.target.checked })} className="rounded border-line w-4 h-4" />
+                    <input type="checkbox" role="switch" checked={smtpData.smtpSecure} onChange={e => setSmtpData({ ...smtpData, smtpSecure: e.target.checked })} />
                     <span className="text-sm font-medium text-text-primary">Usar conexión segura (SSL/TLS)</span>
                   </label>
 
