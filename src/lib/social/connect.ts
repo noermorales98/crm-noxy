@@ -46,7 +46,7 @@ const MAX_PAGES = 5;
 export const PICK_TTL_MS = 15 * 60 * 1000;
 export const META_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"];
 /** Estadísticas: se piden, pero NO se exigen. Sin ellas la cuenta se conecta igual y publica; solo queda sin medición (ver `hasInsightsScope`). */
-export const META_OPTIONAL_SCOPES = ["instagram_manage_insights", "read_insights"];
+export const META_OPTIONAL_SCOPES = ["instagram_manage_insights", "read_insights", "pages_read_user_content"];
 
 type PageRow = { id?: unknown; name?: unknown; access_token?: unknown; instagram_business_account?: { id?: unknown; username?: unknown } | null };
 const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
