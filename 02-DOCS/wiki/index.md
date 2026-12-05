@@ -30,3 +30,4 @@
 | Prompt — Social Hub multi-red, fase 0 (base común; va primero) | `02-DOCS/wiki/prompts/social-multired-fase-0.md` |
 | Prompt — Social Hub: YouTube (conectar, publicar, medir) | `02-DOCS/wiki/prompts/social-youtube.md` |
 | Prompt — Social Hub: TikTok (Parte A medir, Parte B publicar condicionada) | `02-DOCS/wiki/prompts/social-tiktok.md` |
+| Spec — Social Hub, fase 0 multi-red: aislamiento y seguridad antes de añadir otras redes (aprobada) | `02-DOCS/wiki/sdd/specs/social-multired-fase-0.md` |
