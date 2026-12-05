@@ -11,9 +11,10 @@ const item = (id: string, daysAgo: number) => ({ externalId: id, mediaType: "REE
 
 type Fail = { ok: false; kind: string };
 function setup(o: { accounts?: Acc[]; items?: ReturnType<typeof item>[]; stored?: { externalId: string; publishedAt: Date; measuredAt: Date | null }[]; account?: unknown; media?: (id: string) => unknown; list?: unknown } = {}) {
-  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[], asked: [] as [number, number][] };
+  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[], asked: [] as [number, number][], claimed: [] as string[], scopes: [] as unknown[] };
   const db = {
-    accountsToMeasure: async (limit: number, since: Date) => (log.asked.push([limit, since.getTime()]), o.accounts ?? [ig()]),
+    accountsToMeasure: async (limit: number, since: Date, scope?: unknown) => (log.asked.push([limit, since.getTime()]), log.scopes.push(scope), o.accounts ?? [ig()]),
+    claim: async (_o: string, id: string) => (log.claimed.includes(id) ? false : (log.claimed.push(id), true)),
     setStatus: async (_o: string, id: string, s: string) => void log.status.push([id, s]),
     flagReconnect: async (_o: string, id: string) => void log.reconnect.push(id),
     saveDaily: async (_o: string, id: string, day: Date, n: unknown) => void log.daily.set(`${id}|${day.toISOString()}`, n),
@@ -153,4 +154,27 @@ test("con exactamente el máximo de cuentas pendientes no queda nada por hacer",
   const ten = Array.from({ length: 10 }, (_, i) => ig({ id: `a${i}`, externalId: `ig${i}` }));
   const { c } = setup({ accounts: ten });
   assert.equal((await c.run()).remaining, false);
+});
+
+test("actualizar ahora: mide solo la marca pedida, con el corte de 10 min y tope de cuentas", async () => {
+  const { c, log } = setup();
+  const r = await c.runFor("o1", "c1");
+  assert.deepEqual(log.scopes[0], { orgId: "o1", clientId: "c1" });
+  assert.deepEqual(log.asked[0], [6, NOW.getTime() - 10 * 60_000]);
+  assert.deepEqual([r.accounts, r.measured], [1, 1]);
+  assert.equal(log.daily.size, 1);
+});
+
+test("actualizar ahora: dos clics a la vez miden la cuenta una sola vez (el segundo ve 0 cuentas)", async () => {
+  const { c, log } = setup();
+  const [a, b] = await Promise.all([c.runFor("o1", "c1"), c.runFor("o1", "c1")]);
+  assert.equal(a.accounts + b.accounts, 1);
+  assert.equal(log.meta.filter((m) => m === "account").length, 1);
+});
+
+test("actualizar ahora sin permiso de estadísticas: dice el estado y no llama a Meta", async () => {
+  const { c, log } = setup({ accounts: [ig({ scopes: "instagram_basic" })] });
+  await c.runFor("o1", "c1");
+  assert.deepEqual(log.status, [["a1", "NO_PERMISSION"]]);
+  assert.deepEqual(log.meta, []);
 });

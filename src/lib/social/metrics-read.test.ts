@@ -9,6 +9,7 @@ function svc(o: { posts?: ReturnType<typeof post>[]; links?: { externalPostId: s
   const db = {
     posts: async (org: string, client: string) => (calls.push(`posts:${org}:${client}`), o.posts ?? []),
     accounts: async (org: string, client: string) => (calls.push(`accounts:${org}:${client}`), o.accounts ?? [{ id: "a1", network: "INSTAGRAM", name: "noxy.digital", insightsStatus: "OK", insightsCheckedAt: new Date("2026-11-02T00:00:00Z") }]),
+    dailies: async (org: string, client: string) => (calls.push(`dailies:${org}:${client}`), []),
     pieceLinks: async (org: string, client: string) => (calls.push(`links:${org}:${client}`), o.links ?? []),
   };
   return { s: new MetricsRead(db), calls };
@@ -47,4 +48,12 @@ test("estado de medición de cada cuenta en español, sin tokens", async () => {
   assert.match(r.body.accounts[0].text, /permiso de estadísticas/);
   assert.equal(r.body.accounts[1].status, "PENDING");
   assert.ok(!JSON.stringify(r.body).toLowerCase().includes("token"));
+});
+
+test("el reporte consulta con organización y marca y devuelve el periodo pedido", async () => {
+  const { s, calls } = svc({ posts: [post("m1", { publishedAt: new Date("2026-11-20T00:00:00Z"), views: 4 })] });
+  const r = await s.report("o1", "c1", 30, new Date("2026-11-30T10:00:00Z"));
+  assert.deepEqual([...calls].sort(), ["dailies:o1:c1", "posts:o1:c1"]);
+  assert.equal(r.body.period.days, 30);
+  assert.equal(r.body.totals.views, 4);
 });

@@ -38,6 +38,8 @@ test("inventario: si aparece una ruta nueva en /api/social, esta prueba obliga a
     "app/api/social/media/precheck/route.ts",
     "app/api/social/media/presign/route.ts",
     "app/api/social/metrics/ranking/route.ts",
+    "app/api/social/metrics/refresh/route.ts",
+    "app/api/social/metrics/report/route.ts",
     "app/api/social/posts/[id]/publish/route.ts",
     "app/api/social/posts/[id]/route.ts",
     "app/api/social/posts/[id]/targets/[targetId]/retry/route.ts",
@@ -46,23 +48,36 @@ test("inventario: si aparece una ruta nueva en /api/social, esta prueba obliga a
   ]);
 });
 
-test("visitante: toda ruta privada de /api/social exige sesión (no es pública) y pertenece al módulo content", () => {
+test("visitante: toda ruta privada de /api/social exige sesión (no es pública) y pertenece al módulo content (las estadísticas, a insights)", () => {
   for (const f of PRIVATE) {
     const url = urlOf(f);
     assert.equal(isPublicApiPath(url), false, `${url} no debe ser pública`);
-    assert.deepEqual(resolveRouteAccess(url), { kind: "module", module: "content" }, url);
+    assert.deepEqual(resolveRouteAccess(url), { kind: "module", module: f.includes("/metrics/") ? "insights" : "content" }, url);
   }
 });
 
 test("sin el módulo content → sin permiso; con él, o siendo propietario/administrador → permiso", () => {
   const sin = normalizePermissions({ crm: true }, "MEMBER");
-  const con = normalizePermissions({ content: true }, "MEMBER");
+  const con = normalizePermissions({ content: true, insights: true }, "MEMBER");
   for (const f of PRIVATE) {
     const access = resolveRouteAccess(urlOf(f)) as { kind: string; module: string };
     assert.equal(hasPermission("MEMBER", sin, access.module as never), false, `${f}: miembro sin content`);
     assert.equal(hasPermission("MEMBER", con, access.module as never), true, `${f}: miembro con content`);
     assert.equal(hasPermission("ADMIN", normalizePermissions({}, "ADMIN"), access.module as never), true);
   }
+});
+
+test("estadísticas: el permiso insights es independiente de content (se asigna en /settings/equipo)", () => {
+  const soloContenido = normalizePermissions({ content: true }, "MEMBER");
+  const soloEstadisticas = normalizePermissions({ insights: true }, "MEMBER");
+  assert.equal(hasPermission("MEMBER", soloContenido, "insights"), false);
+  assert.equal(hasPermission("MEMBER", soloContenido, "content"), true);
+  assert.equal(hasPermission("MEMBER", soloEstadisticas, "insights"), true);
+  assert.equal(hasPermission("MEMBER", soloEstadisticas, "content"), false);
+  assert.equal(hasPermission("OWNER", normalizePermissions({}, "OWNER"), "insights"), true);
+  assert.equal(hasPermission("ADMIN", normalizePermissions({}, "ADMIN"), "insights"), true);
+  assert.deepEqual(resolveRouteAccess("/api/social/metrics/refresh"), { kind: "module", module: "insights" });
+  assert.deepEqual(resolveRouteAccess("/api/social/posts"), { kind: "module", module: "content" });
 });
 
 test("el callback `authorized` responde 401 al visitante y 403 al que no tiene el módulo, en ese orden", () => {

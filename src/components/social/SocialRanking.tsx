@@ -19,19 +19,17 @@ const date = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "
 const num = (v: number | null) => <span className="tabular-nums text-text-secondary">{cell(v)}</span>;
 
 /** Ranking de publicaciones medidas de una marca (Instagram y Facebook), con el estado de medición de sus cuentas. */
-export function SocialRanking({ clients }: { clients: { id: string; name: string }[] }) {
-  const [picked, setPicked] = useState("");
+export function SocialRanking({ clientId, hasClients, refreshKey = 0 }: { clientId: string; hasClients: boolean; refreshKey?: number }) {
   const [sort, setSort] = useState<SortKey>("views");
   const [tick, setTick] = useState(0);
-  const [res, setRes] = useState<{ key: string; data: Data | null } | null>(null);
+  const [res, setRes] = useState<{ key: string; data: Data | null; denied?: boolean } | null>(null);
 
-  const clientId = picked || clients[0]?.id || "";
-  const key = `${clientId}|${sort}|${tick}`;
+  const key = `${clientId}|${sort}|${tick}|${refreshKey}`;
   useEffect(() => {
     if (!clientId) return;
     let off = false;
     void api<Data>(`/api/social/metrics/ranking?clientId=${encodeURIComponent(clientId)}&orden=${sort}`).then((r) => {
-      if (!off) setRes({ key, data: r.ok && Array.isArray(r.data.rows) ? r.data : null });
+      if (!off) setRes({ key, data: r.ok && Array.isArray(r.data.rows) ? r.data : null, denied: r.status === 403 });
     });
     return () => { off = true; };
   }, [clientId, sort, key]);
@@ -40,6 +38,7 @@ export function SocialRanking({ clients }: { clients: { id: string; name: string
   const data = current?.data ?? res?.data ?? null; // mientras llega lo nuevo se sigue viendo lo anterior
   const loading = !!clientId && !current;
   const failed = !!current && current.data === null;
+  const denied = current?.denied === true;
 
   const attention = data?.accounts.filter((a) => a.status !== "OK") ?? [];
 
@@ -51,10 +50,6 @@ export function SocialRanking({ clients }: { clients: { id: string; name: string
           <p className="text-xs text-text-secondary">Instagram y Facebook, medido por el CRM. Se actualiza una vez al día.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="rank-client">Marca</label>
-          <select id="rank-client" value={clientId} onChange={(e) => setPicked(e.target.value)} className="crm-input w-auto min-w-40 max-w-56">
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
           <label className="sr-only" htmlFor="rank-sort">Ordenar por</label>
           <select id="rank-sort" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="crm-input w-auto">
             {SORT_KEYS.map((k) => <option key={k} value={k}>Ordenar por {SORT_LABEL[k].toLowerCase()}</option>)}
@@ -73,12 +68,12 @@ export function SocialRanking({ clients }: { clients: { id: string; name: string
         </ul>
       )}
 
-      {loading && !data ? <Skeleton shape="rows" count={4} label="Cargando estadísticas" /> : failed ? <ErrorState title="No se pudieron cargar las estadísticas" onRetry={() => setTick((t) => t + 1)} /> : (
+      {denied ? <EmptyState title="No tienes permiso para ver las estadísticas" body="Pide al dueño de la cuenta que active «Estadísticas de redes» para ti en Configuración > Equipo." /> : loading && !data ? <Skeleton shape="rows" count={4} label="Cargando estadísticas" /> : failed ? <ErrorState title="No se pudieron cargar las estadísticas" onRetry={() => setTick((t) => t + 1)} /> : (
         <DataTable
           label="Ranking de publicaciones en redes"
           rows={data?.rows ?? []}
           getKey={(r) => r.id}
-          empty={<EmptyState title="Aún no hay publicaciones medidas" body={clients.length === 0 ? "Crea una marca y conecta sus cuentas en Social Hub." : "Conecta las cuentas de esta marca en Social Hub con el permiso de estadísticas. La primera medición llega en la próxima pasada diaria."} action={clientId ? <Link href={`/contenido/social?cliente=${encodeURIComponent(clientId)}`} className="text-sm font-semibold text-action-primary hover:underline">Abrir Social Hub</Link> : undefined} />}
+          empty={<EmptyState title="Aún no hay publicaciones medidas" body={!hasClients ? "Crea una marca y conecta sus cuentas en Social Hub." : "Conecta las cuentas de esta marca en Social Hub con el permiso de estadísticas. La primera medición llega en la próxima pasada diaria."} action={clientId ? <Link href={`/contenido/social?cliente=${encodeURIComponent(clientId)}`} className="text-sm font-semibold text-action-primary hover:underline">Abrir Social Hub</Link> : undefined} />}
           columns={[
             { key: "date", header: "Fecha", render: (r) => <span className="whitespace-nowrap tabular-nums text-text-secondary">{date(r.publishedAt)}</span> },
             { key: "post", header: "Publicación", render: (r) => (

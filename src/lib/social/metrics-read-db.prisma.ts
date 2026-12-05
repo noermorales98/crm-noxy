@@ -11,6 +11,15 @@ export const prismaMetricsReadDb: MetricsReadDb = {
     });
     return rows;
   },
+  async dailies(orgId, clientId, from, to) {
+    const rows = await prisma.socialAccountDaily.findMany({
+      where: { organizationId: orgId, account: { contentClientId: clientId, organizationId: orgId }, day: { gte: from, lte: to } },
+      select: { day: true, followers: true, reach: true, account: { select: { network: true } } },
+      orderBy: { day: "asc" },
+      take: 2000,
+    });
+    return rows.map((r) => ({ network: r.account.network, day: r.day, followers: r.followers, reach: r.reach }));
+  },
   async accounts(orgId, clientId) {
     return prisma.socialAccount.findMany({
       where: { organizationId: orgId, contentClientId: clientId, status: { not: "DISCONNECTED" } },

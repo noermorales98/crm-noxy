@@ -5,6 +5,7 @@ export const PERMISSION_MODULES = [
   { key: "assistant", label: "Asistente", description: "Chat con IA" },
   { key: "vault", label: "Bóveda", description: "Contraseñas y datos sensibles de clientes" },
   { key: "content", label: "Gestión de contenido", description: "Calendarios y avisos de grabación" },
+  { key: "insights", label: "Estadísticas de redes", description: "Ver métricas, rankings y reportes de Instagram y Facebook, y pedir su actualización" },
   { key: "settings", label: "Configuración", description: "Ajustes, digest e integraciones" },
   { key: "agency", label: "Panel de clientes", description: "Resumen de todas las sub-cuentas (clientes) de las que eres miembro. Solo el dueño, o quien él asigne" },
 ] as const;
@@ -20,6 +21,7 @@ export const ALL_PERMISSIONS: ModulePermissions = {
   assistant: true,
   vault: true,
   content: true,
+  insights: true,
   settings: true,
   agency: false, // el panel de clientes nunca se concede por rol: solo OWNER o asignación explícita
 };
@@ -31,6 +33,7 @@ export const MEMBER_DEFAULT_PERMISSIONS: ModulePermissions = {
   assistant: false,
   vault: false,
   content: false,
+  insights: false,
   settings: false,
   agency: false,
 };
@@ -149,6 +152,7 @@ const API_MODULE_PREFIXES: Array<[string, PermissionModule]> = [
   ["/api/assistant", "assistant"],
   ["/api/ai", "assistant"],
   ["/api/content", "content"],
+  ["/api/social/metrics", "insights"], // antes que /api/social: las estadísticas tienen su propio permiso
   ["/api/social", "content"],
   ["/api/settings", "settings"],
   ["/api/google-calendar", "settings"],
@@ -238,6 +242,7 @@ export function parsePermissionsFromBody(raw: unknown): ModulePermissions {
     assistant: false,
     vault: false,
     content: false,
+    insights: false,
     settings: false,
     agency: false,
   };

@@ -8,9 +8,9 @@ const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.ur
 test("lectura: cada consulta de estadísticas filtra por organización y la de publicaciones también por marca", () => {
   const src = read("src/lib/social/metrics-read-db.prisma.ts");
   const wheres = [...src.matchAll(/where:\s*\{([^\n]*)\}/g)].map((m) => m[1]);
-  assert.equal(wheres.length, 3);
+  assert.equal(wheres.length, 4);
   for (const w of wheres) assert.match(w, /organizationId: orgId/);
-  assert.equal(wheres.filter((w) => /contentClientId: clientId/.test(w)).length, 3);
+  assert.equal(wheres.filter((w) => /contentClientId: clientId/.test(w)).length, 4);
   assert.match(src, /post: \{ contentClientId: clientId \}/);
 });
 

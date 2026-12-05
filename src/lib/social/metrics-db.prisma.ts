@@ -2,14 +2,21 @@ import { prisma } from "@/src/lib/db";
 import type { MetricsDb } from "./metrics-collector";
 
 export const prismaMetricsDb: MetricsDb = {
-  async accountsToMeasure(limit, notCheckedSince) {
+  async accountsToMeasure(limit, notCheckedSince, scope) {
     const rows = await prisma.socialAccount.findMany({
-      where: { status: "CONNECTED", OR: [{ insightsCheckedAt: null }, { insightsCheckedAt: { lt: notCheckedSince } }] },
+      where: { status: "CONNECTED", ...(scope ? { organizationId: scope.orgId, contentClientId: scope.clientId } : {}), OR: [{ insightsCheckedAt: null }, { insightsCheckedAt: { lt: notCheckedSince } }] },
       select: { id: true, organizationId: true, contentClientId: true, network: true, externalId: true, accessTokenEnc: true, scopes: true },
       orderBy: [{ insightsCheckedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
       take: limit,
     });
     return rows.map((r) => ({ id: r.id, orgId: r.organizationId, clientId: r.contentClientId, network: r.network, externalId: r.externalId, tokenEnc: r.accessTokenEnc, scopes: r.scopes }));
+  },
+  async claim(orgId, accountId, notCheckedSince, at) {
+    const r = await prisma.socialAccount.updateMany({
+      where: { id: accountId, organizationId: orgId, status: "CONNECTED", OR: [{ insightsCheckedAt: null }, { insightsCheckedAt: { lt: notCheckedSince } }] },
+      data: { insightsCheckedAt: at },
+    });
+    return r.count === 1;
   },
   async setStatus(orgId, accountId, status, at) {
     await prisma.socialAccount.updateMany({ where: { id: accountId, organizationId: orgId }, data: { insightsStatus: status, insightsCheckedAt: at } });

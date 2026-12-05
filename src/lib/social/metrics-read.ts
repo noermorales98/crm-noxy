@@ -2,11 +2,15 @@
 // @ts-expect-error Node runner requires an explicit extension.
 import { rank, type RankRow, type SortKey } from "./metrics-ranking.ts";
 // @ts-expect-error Node runner requires an explicit extension.
+import { buildReport, periodOf, type DailyPoint, type Report } from "./metrics-report.ts";
+// @ts-expect-error Node runner requires an explicit extension.
 import { engagement, STATUS_TEXT, type MetricsStatus } from "./metrics-rules.ts";
 
 export type MetricRow = Omit<RankRow, "contentItemId" | "accountName"> & { accountId: string };
 export interface MetricsReadDb {
   posts(orgId: string, clientId: string, limit: number): Promise<MetricRow[]>;
+  /** Fotos diarias de las cuentas de la marca entre dos días (UTC, ambos incluidos). */
+  dailies(orgId: string, clientId: string, from: Date, to: Date): Promise<DailyPoint[]>;
   accounts(orgId: string, clientId: string): Promise<{ id: string; network: string; name: string; insightsStatus: string | null; insightsCheckedAt: Date | null }[]>;
   /** Publicaciones hechas desde el CRM: id remoto → pieza del calendario. */
   pieceLinks(orgId: string, clientId: string, externalIds: string[]): Promise<{ externalPostId: string; contentItemId: string | null }[]>;
@@ -21,6 +25,13 @@ export class MetricsRead {
   private readonly db: MetricsReadDb;
   constructor(db: MetricsReadDb) {
     this.db = db;
+  }
+
+  /** Reporte de los últimos `days` días de una marca. Solo lee lo guardado. */
+  async report(orgId: string, clientId: string, days: number, now: Date = new Date()): Promise<{ status: number; body: Report }> {
+    const period = periodOf(days, now);
+    const [dailies, posts] = await Promise.all([this.db.dailies(orgId, clientId, period.from, period.to), this.db.posts(orgId, clientId, POOL)]);
+    return { status: 200, body: buildReport({ period, dailies, posts }) };
   }
 
   async ranking(orgId: string, clientId: string, sort: SortKey, limit = 50): Promise<{ status: number; body: { rows: (Omit<RankRow, "publishedAt"> & { publishedAt: string; engagementPct: number | null; fromCrm: boolean })[]; accounts: AccountState[] } }> {

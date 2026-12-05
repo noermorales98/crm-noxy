@@ -6,7 +6,7 @@ import { Calendar01Icon, Cancel01Icon, CheckmarkBadge01Icon, PencilEdit02Icon, U
 import { useHeader } from "@/src/context/HeaderContext";
 import { Chip, DataTable, EmptyState, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 import { input as inputCls } from "@/src/lib/crm-ui";
-import { SocialRanking } from "@/src/components/social/SocialRanking";
+import { SocialInsights } from "@/src/components/social/SocialInsights";
 
 type VideoRow = {
   key: string;
@@ -389,7 +389,7 @@ export default function VideosPage() {
         selectedIds={selectedIds} onToggle={toggleSelect} />
       {selectedIds.size > 0 && <SelectionBar count={selectedIds.size} total={videos.length} allSelected={videos.length > 0 && selectedIds.size === videos.length}
         onToggleAll={toggleSelectAll} onClear={clearSelection} onDelete={requestBatchDelete} deleting={deleting} confirmingDelete={confirmingDelete} />}
-      <SocialRanking clients={options.clients} />
+      <SocialInsights clients={options.clients} />
       <div className="space-y-5"><VideoTable title="Mejor 20 %" rows={withKeys(summary?.best ?? [], "best")} empty="Aún no hay videos destacados" /><VideoTable title="Peor 20 %" rows={withKeys(summary?.worst ?? [], "worst")} empty="Aún no hay videos para comparar" /></div>
       <p className="mt-4 text-xs text-text-secondary">Interacción = (compartidos + guardados) ÷ alcance. Las horas se muestran en UTC.</p>
     </>}
