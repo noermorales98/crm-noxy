@@ -112,6 +112,8 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     await removeContentItemEvent(orgId, item.googleEventId);
   }
 
+  // Los videos que creó la medición automática llevan texto de Meta: se van con la marca (la FK solo los dejaría sin marca ni enlace).
+  await prisma.video.deleteMany({ where: { organizationId: orgId, contentClientId: id, source: "SOCIAL" } });
   await prisma.contentClient.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

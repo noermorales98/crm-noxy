@@ -10,8 +10,8 @@ const ig = (o: Partial<Acc> = {}): Acc => ({ id: "a1", orgId: "o1", clientId: "c
 const item = (id: string, daysAgo: number) => ({ externalId: id, mediaType: "REEL", publishedAt: new Date(NOW.getTime() - daysAgo * D), permalink: `https://i/${id}`, caption: "x", thumbnailUrl: null, likes: 4, comments: 1, shares: null });
 
 type Fail = { ok: false; kind: string };
-function setup(o: { accounts?: Acc[]; items?: ReturnType<typeof item>[]; stored?: { externalId: string; publishedAt: Date; measuredAt: Date | null }[]; account?: unknown; media?: (id: string) => unknown; list?: unknown } = {}) {
-  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[], asked: [] as [number, number][], claimed: [] as string[], leases: [] as number[], scopes: [] as unknown[] };
+function setup(o: { accounts?: Acc[]; items?: ReturnType<typeof item>[]; stored?: { externalId: string; publishedAt: Date; measuredAt: Date | null }[]; account?: unknown; media?: (id: string) => unknown; list?: unknown; syncFails?: boolean } = {}) {
+  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[], asked: [] as [number, number][], claimed: [] as string[], leases: [] as number[], synced: [] as string[], scopes: [] as unknown[] };
   const db = {
     accountsToMeasure: async (limit: number, since: Date, scope?: unknown) => (log.asked.push([limit, since.getTime()]), log.scopes.push(scope), o.accounts ?? [ig()]),
     claim: async (_o: string, id: string, _s: Date, at: Date) => (log.claimed.includes(id) ? false : (log.claimed.push(id), log.leases.push(at.getTime()), true)),
@@ -20,6 +20,7 @@ function setup(o: { accounts?: Acc[]; items?: ReturnType<typeof item>[]; stored?
     saveDaily: async (_o: string, id: string, day: Date, n: unknown) => void log.daily.set(`${id}|${day.toISOString()}`, n),
     storedPosts: async () => o.stored ?? [],
     savePost: async (_o: string, a: Acc, it: { externalId: string }, n: unknown) => void log.posts.set(`${a.id}|${it.externalId}`, { n }),
+    syncVideos: async (_o: string, a: Acc) => { if (o.syncFails) throw new Error("x"); log.synced.push(a.id); },
   };
   const insights = {
     readAccount: async () => (log.meta.push("account"), o.account ?? { ok: true, followers: 120, mediaCount: 30, reach: 11 }),
@@ -194,4 +195,14 @@ test("actualizar ahora cuenta como fallidas las cuentas que no se pudieron leer"
   assert.equal((await boom.c.runFor("o1", "c1")).failed, 1);
   const good = setup();
   assert.equal((await good.c.runFor("o1", "c1")).failed, 0);
+});
+
+test("videos registrados: se sincronizan una vez por cuenta, después de medir; si fallan, la medición y el estado OK se conservan", async () => {
+  const ok = setup();
+  await ok.c.run();
+  assert.deepEqual(ok.log.synced, ["a1"]);
+  const bad = setup({ syncFails: true });
+  const r = await bad.c.run();
+  assert.equal(r.measured, 1);
+  assert.deepEqual(bad.log.status.at(-1), ["a1", "OK"]);
 });

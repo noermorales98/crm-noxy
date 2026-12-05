@@ -20,6 +20,8 @@ export interface MetricsDb {
   storedPosts(orgId: string, accountId: string, externalIds: string[]): Promise<StoredPost[]>;
   /** Una fila por publicación remota (única por cuenta + id remoto); manda el dato más reciente. */
   savePost(orgId: string, a: MetricsAccount, item: MediaItem, n: PostNumbers, at: Date): Promise<void>;
+  /** «Videos registrados»: tras medir TODA la cuenta, crea o enlaza los videos (así se ven todas las publicaciones del día antes de decidir un enlace). */
+  syncVideos(orgId: string, a: MetricsAccount): Promise<void>;
 }
 export type CollectorDeps = {
   db: MetricsDb;
@@ -143,6 +145,8 @@ export class MetricsCollector {
       done++;
       out.measured++;
     }
+    // Un fallo de los videos no debe tirar la medición ya guardada.
+    await this.d.db.syncVideos(a.orgId, a).catch((e: unknown) => this.report("videos", e));
     await this.d.db.setStatus(a.orgId, a.id, "OK", at);
     return false;
   }

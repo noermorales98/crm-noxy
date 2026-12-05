@@ -64,14 +64,14 @@ test("rutas de estadísticas: validan la entrada, usan la sesión y refresh resp
 
 test("Videos registrados: la medición crea o enlaza el video, y desconectar borra solo los automáticos de esa cuenta", () => {
   const db = read("src/lib/social/metrics-db.prisma.ts");
-  assert.match(db, /isVideoType\(item\.mediaType\)/);
+  assert.match(db, /isVideoType\(r\.mediaType\)/);
   assert.match(db, /source: "SOCIAL"/);
   assert.match(db, /source: null, socialPostMetricId: null/); // solo se enlaza con videos de una persona aún sin enlazar
-  assert.match(db, /where: \{ id: matched, organizationId: orgId, socialPostMetricId: null \}/);
-  assert.match(db, /\.catch\(\(e\) => console\.error/); // un fallo del video no pierde la medición
+  assert.match(db, /where: \{ id: videoId, organizationId: orgId, socialPostMetricId: null \}/);
+  assert.match(db, /where: \{ organizationId: orgId, contentClientId: a\.clientId, network: a\.network \}/); // los pares del día, de la misma marca y red
   const dis = read("src/lib/social/disconnect-db.prisma.ts");
   const del = dis.slice(dis.indexOf("async deleteAccount("));
-  assert.ok(del.indexOf("prisma.video.deleteMany") > -1 && del.indexOf("prisma.video.deleteMany") < del.indexOf("prisma.socialAccount.deleteMany"));
+  assert.match(del, /\$transaction\(\[\s*prisma\.video\.deleteMany[\s\S]*prisma\.socialAccount\.deleteMany/);
   assert.match(del, /organizationId: orgId, source: "SOCIAL", socialPostMetric: \{ accountId \}/);
 });
 
@@ -86,4 +86,12 @@ test("migración de Videos: columnas nuevas, índice único y enlace que se anul
   assert.match(up, /UNIQUE INDEX `Video_socialPostMetricId_key`/);
   assert.match(up, /ON DELETE SET NULL/);
   assert.match(read("prisma/sql/videos-social-link.down.sql"), /DELETE FROM `Video` WHERE `source` = 'SOCIAL'/);
+});
+
+test("borrar una marca borra también sus videos automáticos (con la organización de la sesión)", () => {
+  const route = read("app/api/content/clients/[id]/route.ts");
+  assert.match(route, /prisma\.video\.deleteMany\(\{ where: \{ organizationId: orgId, contentClientId: id, source: "SOCIAL" \} \}\)/);
+});
+test("editar un video enlazado no copia los números en vivo a sus columnas", () => {
+  assert.match(read("app/api/videos/[id]/route.ts"), /stripLive\(data as Record<string, unknown>, existing\.socialPostMetricId !== null\)/);
 });

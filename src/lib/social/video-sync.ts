@@ -39,3 +39,40 @@ export function mergeLive<T extends Nums>(video: T, live: Nums | null | undefine
   const pick = (a: number | null, b: number | null) => (a !== null ? a : b);
   return { ...video, views: pick(live.views, video.views), reach: pick(live.reach, video.reach), shares: pick(live.shares, video.shares), saves: pick(live.saves, video.saves), comments: pick(live.comments, video.comments) };
 }
+
+const LIVE_FIELDS = ["views", "reach", "shares", "saves", "comments"] as const;
+/** Al editar un video enlazado a una medición, los números en vivo no se copian a sus columnas propias (se borran con la cuenta y no deben quedarse). */
+export function stripLive<T extends Record<string, unknown>>(data: T, linked: boolean): T {
+  if (!linked) return data;
+  const out: Record<string, unknown> = { ...data };
+  for (const k of LIVE_FIELDS) delete out[k];
+  return out as T;
+}
+
+export type VideoPort = {
+  isLinked(orgId: string, metricId: string): Promise<boolean>;
+  candidates(orgId: string, clientId: string, from: Date, to: Date): Promise<ManualCandidate[]>;
+  link(orgId: string, videoId: string, metricId: string): Promise<boolean>;
+  contentItemFor(orgId: string, clientId: string, remoteIds: string[]): Promise<string | null>;
+  create(row: { orgId: string; clientId: string; contentItemId: string | null; metricId: string; title: string; platform: string; publishedAt: Date }): Promise<"created" | "duplicate">;
+};
+
+/** Una publicación de video medida = una fila en «Videos registrados». Idempotente. */
+export async function syncVideo(
+  db: VideoPort,
+  orgId: string,
+  a: { clientId: string; network: string },
+  item: { externalId: string; mediaType: string; caption: string | null; publishedAt: Date },
+  metricId: string,
+  /** Fechas de TODOS los videos medidos de esta marca y red: si hay más de uno ese día, no se adivina cuál es el manual. */
+  peers: Date[],
+): Promise<"already" | "linked" | "created" | "duplicate"> {
+  if (await db.isLinked(orgId, metricId)) return "already";
+  const near = await db.candidates(orgId, a.clientId, new Date(item.publishedAt.getTime() - 2 * DAY_MS), new Date(item.publishedAt.getTime() + 2 * DAY_MS));
+  const sameDay = peers.filter((p) => cancunDay(p) === cancunDay(item.publishedAt)).length;
+  const matched = sameDay <= 1 ? pickManualMatch(near, a.network, item.publishedAt) : null;
+  // Si otra pasada ya se llevó ese manual, esta publicación igual tiene que quedar con su video.
+  if (matched && (await db.link(orgId, matched, metricId))) return "linked";
+  const contentItemId = await db.contentItemFor(orgId, a.clientId, [item.externalId, item.externalId.split("_").pop() ?? item.externalId]);
+  return db.create({ orgId, clientId: a.clientId, contentItemId, metricId, title: videoTitle(item.caption, item.publishedAt, item.mediaType), platform: PLATFORM_LABEL[a.network] ?? a.network, publishedAt: item.publishedAt });
+}
