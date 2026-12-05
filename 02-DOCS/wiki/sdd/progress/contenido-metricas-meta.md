@@ -16,3 +16,11 @@
 - tests added: hito de 30 días, límites exactos de isDue, redondeo, día UTC, respaldo de compartidos, límite exacto de cuentas, guardas de filtros por organización/marca, cascada en la migración, solo lectura
 - not fixed (declarado): ranking sobre las 500 publicaciones más recientes (nit); CA4 demografía, CA14 «actualizar ahora», CA13 auditoría sin prueba propia (el recolector no escribe auditoría); lectura sin restricción de rol (igual que accounts) — decisión de la dueña pendiente
 - controls: npm test 1279/1279 · tsc 52 (igual que la base) · eslint 0 errores
+
+## Actualizar ahora, permiso de lectura, gráficos y PDF — 2026-12-04
+- permiso nuevo `insights` («Estadísticas de redes») en `PERMISSION_MODULES`: aparece solo en /settings/equipo; `/api/social/metrics/*` → insights (antes que /api/social → content). Owner y Admin lo tienen; Member no, salvo asignación. La pantalla muestra «no tienes permiso» ante un 403.
+- POST /api/social/metrics/refresh: `runFor(org, marca)`; una cuenta medida hace <10 min se rechaza (429); `claim` atómico evita doble medición por dos clics; solo GET a Meta.
+- GET /api/social/metrics/report (7/30/90 días): totales (sin dato = null), seguidores por red, alcance diario, por tipo, top 5. Gráficos SVG (`charts.tsx`) y PDF con jsPDF (`metrics-pdf.ts`) comparten la geometría (`chart-geometry.ts`). PDF verificado generándolo y abriéndolo.
+- controls: npm test 1300/1300 · tsc 52 (igual) · eslint 0 errores · build no ejecutado (dev en :3000)
+- sin migración nueva.
+- pendiente: demografía mensual; refutadores del segundo lote no ejecutados (permiso nuevo = zona de auth).
