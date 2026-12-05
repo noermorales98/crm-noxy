@@ -6,12 +6,12 @@ tags: [sdd, spec, social-hub, multi-red, seguridad]
 timestamp: 2026-12-04T00:00:00Z
 topic: sdd
 slug: social-multired-fase-0
-status: draft
+status: approved
 ---
 
 # Spec — Social Hub, fase 0 multi-red
 
-> Slug: `social-multired-fase-0` · Status: **draft** (pendiente de aprobación de la dueña) · Created: 2026-12-04
+> Slug: `social-multired-fase-0` · Status: **approved** (la dueña lo aprobó el 2026-12-04, en modo manual) · Created: 2026-12-04
 > Inherits: [constitution](../constitution.md) · Continúa: [fase 2](social-hub-fase-2.md) y [métricas Meta](contenido-metricas-meta.md)
 > Origen: prompt `02-DOCS/wiki/prompts/social-multired-fase-0.md` y el informe de lectura del repo del 2026-12-04. Los hechos citados se comprobaron en el código ese mismo día.
 
@@ -46,7 +46,7 @@ El equipo de la agencia, que usa el Social Hub desde el CRM (los clientes no ent
 Nada nuevo. Lo que ya hacen con Facebook e Instagram (conectar, publicar, programar, medir, reconectar, desconectar) funciona igual. La diferencia es de seguridad: lo que antes asumía Meta ahora pregunta por la red de la cuenta.
 
 ## What result they get
-- **Para el equipo:** pantallas idénticas a las de hoy para Facebook e Instagram. Referencia: el aspecto actual del Social Hub en el entorno de producción (iconos de cada red, lista de cuentas, botón de reconectar, estados). *La dueña confirma esta referencia al aprobar la spec.*
+- **Para el equipo:** pantallas idénticas a las de hoy para Facebook e Instagram. Referencia: el aspecto actual del Social Hub en el entorno de producción (iconos de cada red, lista de cuentas, botón de reconectar, estados). *Aprobada por la dueña el 2026-12-04.*
 - **Para el sistema:** con una cuenta de prueba de una red distinta de Meta, la revisión diaria no hace ninguna llamada a Meta con su token, y el resultado es una omisión registrada, no un error ni una marca de «reconectar». Referencia verificable: la prueba automática que lo comprueba y su salida.
 
 ## What it must respect
@@ -74,7 +74,7 @@ Nada nuevo. Lo que ya hacen con Facebook e Instagram (conectar, publicar, progra
 - **Errores:** un fallo con una cuenta no detiene el lote; no se revela el token ni el detalle del proveedor.
 
 ## Acceptance criteria
-- Given una cuenta conectada de una red distinta de Facebook e Instagram, When corre la revisión diaria de acceso, Then no se hace ninguna llamada a Meta con su token, la cuenta no cambia de estado y queda un registro de que se omitió.
+- Given una cuenta conectada de una red distinta de Facebook e Instagram, When corre la revisión diaria de acceso, Then no se hace ninguna llamada a Meta con su token, la cuenta no cambia de estado y queda un registro de que se omitió en la auditoría del Social Hub, visible para el equipo.
 - Given un lote con cuentas de Facebook, de Instagram y de otra red, When corren la revisión de acceso y la recolección de métricas, Then las de Meta se procesan igual que antes y la de otra red se omite sin afectar al resto.
 - Given una red no declarada o apagada, When se intenta publicar, programar, validar formato o calcular el límite de texto, Then se rechaza con un mensaje claro en español y no se aplica ningún valor de Meta.
 - Given cuentas de Facebook e Instagram, When se abre el Social Hub, Then los iconos, la lista de cuentas, los estados y el botón de reconectar se ven y funcionan igual que en la referencia aprobada.
@@ -84,12 +84,13 @@ Nada nuevo. Lo que ya hacen con Facebook e Instagram (conectar, publicar, progra
 - Given el diff completo, When se revisa, Then no contiene migraciones ni cambios de esquema.
 
 ## Points to clarify
-- **suposición tomada** — hoy no hay cuentas de otra red en producción. *Base:* la conexión solo sabe conectar Meta (`connect.ts`). *Riesgo:* si hubiera alguna, el filtro la dejaría sin revisión de acceso; hay que comprobarlo en la base antes de desplegar.
-- **suposición tomada** — una cuenta de red desconocida se omite y se registra, no se marca como «reconectar». *Base:* marcarla actuaría sobre una cuenta que no se sabe leer y generaría avisos falsos. *Riesgo:* quizá la dueña prefiere verla marcada para notarla.
-- **pregunta abierta** — ¿el registro de lo omitido va a la auditoría existente (`SocialAuditLog`) o solo a los logs? Cambia dónde lo ve el equipo.
+- **suposición tomada** — (validada por la dueña el 2026-12-04) hoy no hay cuentas de otra red en producción. *Base:* la conexión solo sabe conectar Meta (`connect.ts`). *Riesgo:* si hubiera alguna, el filtro la dejaría sin revisión de acceso; hay que comprobarlo en la base antes de desplegar.
+- **suposición tomada** — (validada por la dueña el 2026-12-04) una cuenta de red desconocida se omite y se registra, no se marca como «reconectar». *Base:* marcarla actuaría sobre una cuenta que no se sabe leer y generaría avisos falsos. *Riesgo:* quizá la dueña prefiere verla marcada para notarla.
+- **suposición tomada** — (decidida por la dueña el 2026-12-04) lo omitido se registra en la auditoría existente (`SocialAuditLog`) para que el equipo lo vea, no solo en logs. *Base:* respuesta directa de la dueña. *Riesgo:* si una pasada omite muchas cuentas, el registro debe agrupar o acotar las entradas para no inundar la auditoría.
 - **decisión diferida** — interfaz común de proveedor, credenciales renovables, renovación concurrente, cuotas por proveedor, borrado por proveedor y reportes por red. Se hacen con YouTube, cuando haya requisitos reales.
 - **decisión diferida** — cómo se «enciende» una red cuando llegue su fase (qué paso lo activa y quién lo decide).
 - **área no formulable** — cómo se rotularán y separarán en reportes las cifras de YouTube, dado que sus políticas prohíben mezclarlas con las de otras fuentes. Depende de la política vigente que verifique esa fase.
 
 ## Revisions
 - 2026-12-04 — Borrador. Se registró una objeción antes de redactar: la fuga es hoy solo latente (no hay cuentas de otra red) y diseñar la interfaz común con un solo proveedor es prematuro. La dueña eligió el alcance «aislamiento y seguridad», que acoge la parte de la objeción sobre diseñar sin segundo proveedor y mantiene lo que cierra la fuga. Las tareas de credenciales renovables, cuotas, renovación concurrente y borrado por proveedor pasan a la fase de YouTube.
+- 2026-12-04 — Aprobada por la dueña, modo manual. Confirmó la referencia visual (el Social Hub actual), validó las dos suposiciones y decidió que lo omitido va a la auditoría.
