@@ -151,3 +151,23 @@ test("ids raros se descartan y solo se guardan enlaces https", async () => {
   const r = (await m.listMedia("INSTAGRAM", "ig1", "T", 5)) as { items: { externalId: string; permalink: string | null; thumbnailUrl: string | null }[] };
   assert.deepEqual(r.items.map((i) => [i.externalId, i.permalink, i.thumbnailUrl]), [["ok1", null, "https://x/m.jpg"]]);
 });
+
+test("Facebook sin permiso de contenido de usuarios: reintenta sin reacciones ni comentarios y deja esos dos en «—»", async () => {
+  const { m, urls } = setup((url) =>
+    url.includes("reactions") ? err(10) : ok({ data: [{ id: "p1", message: "Hola", created_time: "2026-11-02T10:00:00+0000", permalink_url: "https://fb.com/p1", shares: { count: 3 } }] }),
+  );
+  const r = (await m.listMedia("FACEBOOK", "pg1", "PT", 20)) as { ok: true; items: Record<string, unknown>[] };
+  assert.equal(r.ok, true);
+  assert.deepEqual([r.items[0].likes, r.items[0].comments, r.items[0].shares], [null, null, 3]);
+  assert.equal(urls.length, 2);
+  assert.ok(!urls[1].includes("reactions") && !urls[1].includes("comments"));
+});
+
+test("Facebook: si también el reintento falla por permiso, sigue siendo NO_PERMISSION; en Instagram no hay reintento", async () => {
+  const f = setup(() => err(10));
+  assert.deepEqual(await f.m.listMedia("FACEBOOK", "pg1", "PT", 20), { ok: false, kind: "NO_PERMISSION" });
+  assert.equal(f.urls.length, 2);
+  const i = setup(() => err(10));
+  assert.deepEqual(await i.m.listMedia("INSTAGRAM", "ig1", "T", 20), { ok: false, kind: "NO_PERMISSION" });
+  assert.equal(i.urls.length, 1);
+});

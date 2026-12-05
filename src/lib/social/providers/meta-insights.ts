@@ -98,12 +98,13 @@ export class MetaInsights {
   /** Últimas publicaciones de la cuenta (con tope). */
   async listMedia(network: Network, externalId: string, token: string, limit: number): Promise<{ ok: true; items: MediaItem[] } | Fail> {
     const ig = network === "INSTAGRAM";
-    const r = await this.call(ig ? `${externalId}/media` : `${externalId}/published_posts`, {
-      fields: ig
-        ? "id,media_type,media_product_type,timestamp,permalink,caption,thumbnail_url,media_url,like_count,comments_count"
-        : "id,message,created_time,permalink_url,full_picture,attachments{media_type},shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)",
-      limit: String(Math.max(1, Math.min(limit, 100))),
-    }, token);
+    const path = ig ? `${externalId}/media` : `${externalId}/published_posts`;
+    const lim = String(Math.max(1, Math.min(limit, 100)));
+    const igFields = "id,media_type,media_product_type,timestamp,permalink,caption,thumbnail_url,media_url,like_count,comments_count";
+    const fbBase = "id,message,created_time,permalink_url,full_picture,attachments{media_type},shares";
+    let r = await this.call(path, { fields: ig ? igFields : `${fbBase},reactions.summary(true).limit(0),comments.summary(true).limit(0)`, limit: lim }, token);
+    // Reacciones y comentarios de una publicación de Facebook exigen un permiso aparte (pages_read_user_content): sin él se leen las vistas y el alcance igual y esos dos quedan en «—».
+    if (!ig && !r.ok && r.kind === "NO_PERMISSION") r = await this.call(path, { fields: fbBase, limit: lim }, token);
     if (!r.ok) return r;
     const data = (r.json as { data?: unknown }).data;
     const items: MediaItem[] = [];
