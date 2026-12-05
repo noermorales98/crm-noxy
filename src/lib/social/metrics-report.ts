@@ -92,3 +92,8 @@ export function pdfFileName(brand: string, report: Report): string {
   return `reporte-redes-${slug}-${report.period.from}_${report.period.to}.pdf`;
 }
 
+
+/** Texto apto para las fuentes estándar del PDF (WinAnsi): quita emoji y símbolos fuera de ese juego en vez de imprimir basura. */
+export function pdfText(text: string): string {
+  return text.replace(/\s+/g, " ").replace(/[^\u0020-\u007E\u00A1-\u00FF\u2013\u2014\u2018-\u201D\u2026\u20AC]/g, "").replace(/\s+/g, " ").trim();
+}

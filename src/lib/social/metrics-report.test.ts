@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
-import { buildReport, isReportDays, pdfFileName, periodOf, sumOrNull } from "./metrics-report.ts";
+import { buildReport, isReportDays, pdfFileName, pdfText, periodOf, sumOrNull } from "./metrics-report.ts";
 
 const NOW = new Date("2026-11-30T15:00:00Z");
 const period = periodOf(30, NOW);
@@ -61,4 +61,9 @@ test("nombre del PDF: sin acentos ni símbolos y con el periodo", () => {
   assert.equal(pdfFileName("Kmorfin · Reconstructing Lives!", r), "reporte-redes-kmorfin-reconstructing-lives-2026-11-01_2026-11-30.pdf");
   assert.equal(pdfFileName("¡¿?!", r), "reporte-redes-marca-2026-11-01_2026-11-30.pdf");
   assert.equal(pdfFileName("Café Ñandú", r), "reporte-redes-cafe-nandu-2026-11-01_2026-11-30.pdf");
+});
+
+test("texto del PDF: conserva acentos y puntuación, quita emoji y saltos de línea", () => {
+  assert.equal(pdfText("Reconstruyendo vidas 💪🔥 — ñandú\ny más…"), "Reconstruyendo vidas — ñandú y más…");
+  assert.equal(pdfText("🔥🔥"), "");
 });

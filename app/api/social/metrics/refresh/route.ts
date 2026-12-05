@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   try {
     const r = await metricsCollector().runFor(ctx.orgId, parsed.data.clientId);
     if (r.accounts === 0) return NextResponse.json({ error: "Ya se actualizó hace menos de 10 minutos, o la marca no tiene cuentas conectadas." }, { status: 429, headers: { "Retry-After": "600" } });
-    return NextResponse.json({ accounts: r.accounts, measured: r.measured }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ accounts: r.accounts, measured: r.measured, failed: r.failed }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return socialError(e, "No se pudo actualizar");
   }

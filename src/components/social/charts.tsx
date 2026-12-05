@@ -41,7 +41,8 @@ export function LineChart({ title, series, labels, summary, zeroBased }: { title
 }
 
 export function BarChart({ title, items, summary }: { title: string; items: { label: string; value: number | null }[]; summary: string }) {
-  const box: Box = { w: 640, h: Math.max(60, items.length * 34 + 16), left: 150, right: 60, top: 8, bottom: 8 };
+  const shown = items.filter((i) => i.value !== null).length;
+  const box: Box = { w: 640, h: Math.max(60, shown * 34 + 16), left: 210, right: 60, top: 8, bottom: 8 };
   const g = barGeometry(items, box);
   if (!g) return <p className="px-1 py-6 text-center text-sm text-text-secondary">Sin datos en este periodo.</p>;
   return (

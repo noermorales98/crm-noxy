@@ -11,10 +11,10 @@ const item = (id: string, daysAgo: number) => ({ externalId: id, mediaType: "REE
 
 type Fail = { ok: false; kind: string };
 function setup(o: { accounts?: Acc[]; items?: ReturnType<typeof item>[]; stored?: { externalId: string; publishedAt: Date; measuredAt: Date | null }[]; account?: unknown; media?: (id: string) => unknown; list?: unknown } = {}) {
-  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[], asked: [] as [number, number][], claimed: [] as string[], scopes: [] as unknown[] };
+  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[], asked: [] as [number, number][], claimed: [] as string[], leases: [] as number[], scopes: [] as unknown[] };
   const db = {
     accountsToMeasure: async (limit: number, since: Date, scope?: unknown) => (log.asked.push([limit, since.getTime()]), log.scopes.push(scope), o.accounts ?? [ig()]),
-    claim: async (_o: string, id: string) => (log.claimed.includes(id) ? false : (log.claimed.push(id), true)),
+    claim: async (_o: string, id: string, _s: Date, at: Date) => (log.claimed.includes(id) ? false : (log.claimed.push(id), log.leases.push(at.getTime()), true)),
     setStatus: async (_o: string, id: string, s: string) => void log.status.push([id, s]),
     flagReconnect: async (_o: string, id: string) => void log.reconnect.push(id),
     saveDaily: async (_o: string, id: string, day: Date, n: unknown) => void log.daily.set(`${id}|${day.toISOString()}`, n),
@@ -34,7 +34,7 @@ function setup(o: { accounts?: Acc[]; items?: ReturnType<typeof item>[]; stored?
 test("mide: guarda la foto del día y los números de la publicación; me gusta y comentarios vienen de la lista", async () => {
   const { c, log } = setup();
   const r = await c.run();
-  assert.deepEqual(r, { accounts: 1, measured: 1, skipped: 0, remaining: false });
+  assert.deepEqual(r, { accounts: 1, measured: 1, skipped: 0, failed: 0, remaining: false });
   assert.equal(log.daily.size, 1);
   assert.deepEqual(log.posts.get("a1|m1")?.n, { views: 23, reach: 10, likes: 4, comments: 1, saves: 0, shares: 0, interactions: 2 });
   assert.deepEqual(log.status, [["a1", "OK"]]);
@@ -177,4 +177,21 @@ test("actualizar ahora sin permiso de estadísticas: dice el estado y no llama a
   await c.runFor("o1", "c1");
   assert.deepEqual(log.status, [["a1", "NO_PERMISSION"]]);
   assert.deepEqual(log.meta, []);
+});
+
+test("actualizar ahora: la reserva es corta (2 min) para que una función cortada no deje la cuenta bloqueada 10 min", async () => {
+  const { c, log } = setup();
+  await c.runFor("o1", "c1");
+  assert.equal(log.leases[0], NOW.getTime() - 8 * 60_000);
+});
+
+test("actualizar ahora cuenta como fallidas las cuentas que no se pudieron leer", async () => {
+  const noPerm = setup({ accounts: [ig({ scopes: "instagram_basic" })] });
+  assert.equal((await noPerm.c.runFor("o1", "c1")).failed, 1);
+  const tok = setup({ account: { ok: false, kind: "TOKEN" } as Fail });
+  assert.equal((await tok.c.runFor("o1", "c1")).failed, 1);
+  const boom = setup({ media: () => { throw new Error("x"); } });
+  assert.equal((await boom.c.runFor("o1", "c1")).failed, 1);
+  const good = setup();
+  assert.equal((await good.c.runFor("o1", "c1")).failed, 0);
 });

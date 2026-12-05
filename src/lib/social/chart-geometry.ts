@@ -32,7 +32,8 @@ export function lineGeometry(series: Series[], box: Box, opts: { zeroBased?: boo
   const t0 = Math.min(...times);
   const t1 = Math.max(...times);
   const values = all.map((p) => p.value);
-  const ticks = niceTicks(opts.zeroBased ? 0 : Math.min(...values), Math.max(...values));
+  // Con base en cero y todo en 0 el eje es 0..1 (nunca valores negativos).
+  const ticks = opts.zeroBased ? niceTicks(0, Math.max(...values, 1)) : niceTicks(Math.min(...values), Math.max(...values));
   const y0 = ticks[0];
   const y1 = ticks[ticks.length - 1];
   const iw = box.w - box.left - box.right;

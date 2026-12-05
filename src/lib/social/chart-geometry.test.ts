@@ -46,3 +46,9 @@ test("barras: sin dato se omiten (no son una barra de 0) y la mayor ocupa el anc
   assert.equal(g[0].w, box.w - box.left - box.right);
   assert.equal(g[1].w, (box.w - box.left - box.right) / 2);
 });
+
+test("base en cero con todo en 0: el eje no baja de 0", () => {
+  const g = lineGeometry([{ key: "r", points: [{ day: "2026-11-01", value: 0 }, { day: "2026-11-02", value: 0 }] }], box, { zeroBased: true });
+  assert.ok(g);
+  assert.ok(g.yTicks.every((t: { value: number }) => t.value >= 0));
+});

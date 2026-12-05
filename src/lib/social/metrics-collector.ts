@@ -31,13 +31,16 @@ export type CollectorDeps = {
   mediaLimit?: number;
   onError?: (where: string, e: unknown) => void;
 };
-export type CollectorResult = { accounts: number; measured: number; skipped: number; remaining: boolean };
+/** `failed`: cuentas que no se pudieron leer (permiso faltante, acceso vencido, límite o error de la red). */
+export type CollectorResult = { accounts: number; measured: number; skipped: number; failed: number; remaining: boolean };
 
 /** Una cuenta medida hace menos de esto no vuelve a entrar en la pasada (el reloj corre cada 5 min; la marca diaria la pone el cron). */
 export const RECHECK_AFTER_MS = 20 * 3_600_000;
 /** «Actualizar ahora»: una cuenta medida hace menos de esto se rechaza (límite de peticiones repetidas). */
 export const MANUAL_GAP_MS = 10 * 60_000;
 export const MANUAL_MAX_ACCOUNTS = 6;
+/** Al reclamar una cuenta solo se la «reserva» este rato: si la función se corta a mitad, vuelve a estar disponible pronto. */
+export const CLAIM_LEASE_MS = 2 * 60_000;
 export const DEFAULT_MAX_ACCOUNTS = 10;
 export const DEFAULT_MAX_POSTS = 25;
 export const DEFAULT_MEDIA_LIMIT = 50;
@@ -57,7 +60,7 @@ export class MetricsCollector {
   }
 
   async run(): Promise<CollectorResult> {
-    const out: CollectorResult = { accounts: 0, measured: 0, skipped: 0, remaining: false };
+    const out: CollectorResult = { accounts: 0, measured: 0, skipped: 0, failed: 0, remaining: false };
     const max = this.d.maxAccounts ?? DEFAULT_MAX_ACCOUNTS;
     const accounts = await this.d.db.accountsToMeasure(max + 1, new Date(this.now().getTime() - RECHECK_AFTER_MS));
     out.remaining = accounts.length > max;
@@ -70,7 +73,7 @@ export class MetricsCollector {
    * menos de `MANUAL_GAP_MS` se rechaza: `accounts: 0` significa «ya se actualizó hace poco» (o no hay cuentas).
    */
   async runFor(orgId: string, clientId: string): Promise<CollectorResult> {
-    const out: CollectorResult = { accounts: 0, measured: 0, skipped: 0, remaining: false };
+    const out: CollectorResult = { accounts: 0, measured: 0, skipped: 0, failed: 0, remaining: false };
     const since = new Date(this.now().getTime() - MANUAL_GAP_MS);
     const accounts = await this.d.db.accountsToMeasure(MANUAL_MAX_ACCOUNTS, since, { orgId, clientId });
     await this.pass(accounts, out, since);
@@ -79,7 +82,8 @@ export class MetricsCollector {
 
   private async pass(accounts: MetricsAccount[], out: CollectorResult, claimSince: Date | null): Promise<void> {
     for (const a of accounts) {
-      if (claimSince && !(await this.d.db.claim(a.orgId, a.id, claimSince, this.now()))) continue;
+      // La reserva simula una medición hecha hace (10 min − 2 min): bloquea el doble clic, y si la función muere sin terminar, en 2 min se puede reintentar.
+      if (claimSince && !(await this.d.db.claim(a.orgId, a.id, claimSince, new Date(this.now().getTime() - (MANUAL_GAP_MS - CLAIM_LEASE_MS))))) continue;
       out.accounts++;
       try {
         const stop = await this.one(a, out);
@@ -91,6 +95,7 @@ export class MetricsCollector {
         }
       } catch (e) {
         this.report("account", e);
+        out.failed++;
         await this.d.db.setStatus(a.orgId, a.id, "ERROR", this.now()).catch((er) => this.report("status", er));
       }
     }
@@ -104,21 +109,23 @@ export class MetricsCollector {
     // Cuenta conectada antes de este cambio (o sin el permiso): se dice claro y publicar no se toca.
     if (!hasInsightsScope(net, a.scopes)) {
       await this.d.db.setStatus(a.orgId, a.id, "NO_PERMISSION", at);
+      out.failed++;
       return false;
     }
     const token = a.tokenEnc ? this.d.open(a.tokenEnc) : null;
     if (!token) {
       // Un fallo LOCAL al abrir el token (clave rotada, fila dañada) no es un acceso vencido en Meta: solo se anota, sin tocar el estado de publicar.
       await this.d.db.setStatus(a.orgId, a.id, "ERROR", at);
+      out.failed++;
       return false;
     }
 
     const acc = await this.d.insights.readAccount(net, a.externalId, token);
-    if (!acc.ok) return this.failed(a, acc, at);
+    if (!acc.ok) return this.failed(a, acc, at, out);
     await this.d.db.saveDaily(a.orgId, a.id, utcDay(at), { followers: acc.followers, mediaCount: acc.mediaCount, reach: acc.reach });
 
     const list = await this.d.insights.listMedia(net, a.externalId, token, this.d.mediaLimit ?? DEFAULT_MEDIA_LIMIT);
-    if (!list.ok) return this.failed(a, list, at);
+    if (!list.ok) return this.failed(a, list, at, out);
     const stored = new Map((await this.d.db.storedPosts(a.orgId, a.id, list.items.map((i: MediaItem) => i.externalId))).map((s) => [s.externalId, s]));
     let done = 0;
     for (const item of list.items) {
@@ -131,7 +138,7 @@ export class MetricsCollector {
         break;
       }
       const m = await this.d.insights.readMedia(net, item.externalId, token);
-      if (!m.ok) return this.failed(a, m, at);
+      if (!m.ok) return this.failed(a, m, at, out);
       await this.d.db.savePost(a.orgId, a, item, mergeNumbers(item, m), at);
       done++;
       out.measured++;
@@ -140,7 +147,8 @@ export class MetricsCollector {
     return false;
   }
 
-  private async failed(a: MetricsAccount, f: Fail, at: Date): Promise<boolean> {
+  private async failed(a: MetricsAccount, f: Fail, at: Date, out: CollectorResult): Promise<boolean> {
+    out.failed++;
     if (f.kind === "RATE_LIMIT") return true;
     if (f.kind === "TOKEN") {
       await this.d.db.flagReconnect(a.orgId, a.id);

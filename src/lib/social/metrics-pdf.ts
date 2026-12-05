@@ -1,4 +1,4 @@
-import { pdfFileName, type Report } from "./metrics-report";
+import { pdfFileName, pdfText, type Report } from "./metrics-report";
 export { pdfFileName };
 import { lineGeometry, type Box } from "./chart-geometry";
 
@@ -22,7 +22,8 @@ export async function buildMetricsPdf(report: Report, brand: string, generatedAt
 
   doc.setTextColor(...TEXT).setFont("helvetica", "bold").setFontSize(18).text("Reporte de redes", M, y + 5);
   doc.setFont("helvetica", "normal").setFontSize(11).setTextColor(...GREY);
-  doc.text(brand, M, y + 12);
+  const brandLines = doc.splitTextToSize(pdfText(brand) || "Marca", W) as string[];
+  doc.text(brandLines[0], M, y + 12);
   doc.text(`${day(report.period.from)} al ${day(report.period.to)} (${report.period.days} días)`, M, y + 18);
   doc.setDrawColor(...INK).setLineWidth(0.6).line(M, y + 22, M + W, y + 22);
   y += 28;
@@ -75,7 +76,7 @@ export async function buildMetricsPdf(report: Report, brand: string, generatedAt
       startY: y, margin: { left: M, right: M }, theme: "striped", styles: { fontSize: 9, textColor: TEXT, overflow: "linebreak" }, headStyles: { fillColor: INK, textColor: 255 },
       head: [["Fecha", "Red", "Publicación", "Vistas", "Alcance", "Interacción"]],
       columnStyles: { 2: { cellWidth: 70 } },
-      body: report.top.map((r) => [day(r.publishedAt.slice(0, 10)), LABEL[r.network] ?? r.network, (r.caption ?? "Sin texto").slice(0, 90), n(r.views), n(r.reach), pct(r.engagementPct)]),
+      body: report.top.map((r) => [day(r.publishedAt.slice(0, 10)), LABEL[r.network] ?? r.network, (pdfText(r.caption ?? "").slice(0, 90) || "Sin texto"), n(r.views), n(r.reach), pct(r.engagementPct)]),
     });
   }
   const pages = doc.getNumberOfPages();
