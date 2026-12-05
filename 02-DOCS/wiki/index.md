@@ -27,3 +27,6 @@
 | Verificación — Granola en las citas (2026-11-17) | `02-DOCS/wiki/sdd/verifications/granola-citas-2026-11-17.md` |
 | Progreso — Rediseño del CRM privado | `02-DOCS/wiki/sdd/progress/rediseno-obsidiana-estructural.md` |
 | Plan — Mejora del asistente de IA (control de tareas) | `02-DOCS/wiki/plan-mejora-ia.md` |
+| Prompt — Social Hub multi-red, fase 0 (base común; va primero) | `02-DOCS/wiki/prompts/social-multired-fase-0.md` |
+| Prompt — Social Hub: YouTube (conectar, publicar, medir) | `02-DOCS/wiki/prompts/social-youtube.md` |
+| Prompt — Social Hub: TikTok (Parte A medir, Parte B publicar condicionada) | `02-DOCS/wiki/prompts/social-tiktok.md` |
