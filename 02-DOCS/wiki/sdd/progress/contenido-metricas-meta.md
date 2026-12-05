@@ -37,3 +37,10 @@
 - savePost crea o enlaza el video (solo REEL/VIDEO); enlaza con un video manual solo si hay exactamente uno de la misma marca, red y día (Cancún); números en vivo por `mergeLive` en /api/videos y /api/videos/weekly (Mejor/Peor 20 % los incluyen); desconectar borra los automáticos de esa cuenta.
 - controls: npm test 1322/1322 · tsc 52 (igual) · eslint 0 errores · sin revisión tier 2 todavía (migración)
 - limitación: borrar un video automático lo vuelve a crear la próxima medición si su publicación aún está en hitos (≤30 días).
+
+## Revisión tier 2 de Videos registrados — 2026-12-04
+- migración videos-social-link APLICADA con el OK de la dueña (2 columnas + índice único; Video tenía 0 filas).
+- 3 refutadores sobre 17c1169: seguridad 2 should-fix; corrección 4 should-fix; pruebas 3 should-fix.
+- fixed: editar un video enlazado ya no copia números en vivo (stripLive); borrar una marca borra sus videos automáticos; borrar cuenta en transacción; el enlace con un manual se decide tras medir toda la cuenta y solo si ese día hay una sola publicación medida (antes podía enlazar el manual de un Reel con otro); si el enlace pierde la carrera se crea el video; syncVideo con puerto inyectado y 7 pruebas de comportamiento; bordes de Cancún y de título.
+- not fixed (a decir a la dueña): un video borrado a mano reaparece mientras su publicación se siga midiendo (≤30 días); /api/videos lee solo 500 filas; un video manual enlazado mezcla alcance manual con compartidos en vivo si la red no da alcance.
+- controls: npm test 1335/1335 · tsc 52 (igual) · eslint 0 errores en social/componentes/videos
