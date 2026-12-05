@@ -35,3 +35,29 @@ test("solo lectura: el recolector y el lector no importan ningún módulo de pub
     assert.doesNotMatch(src, /publisher|MetaProvider|method:\s*"(POST|DELETE|PUT|PATCH)"|http\(\s*"(POST|DELETE)"|media_publish/, f);
   }
 });
+
+test("«actualizar ahora» en la base: el alcance por organización y marca, el claim atómico y el corte de tiempo no se pierden", () => {
+  const src = read("src/lib/social/metrics-db.prisma.ts");
+  assert.match(src, /\.\.\.\(scope \? \{ organizationId: scope\.orgId, contentClientId: scope\.clientId \} : \{\}\)/);
+  const claim = src.slice(src.indexOf("async claim("), src.indexOf("async setStatus("));
+  assert.match(claim, /updateMany/);
+  assert.match(claim, /organizationId: orgId/);
+  assert.match(claim, /status: "CONNECTED"/);
+  assert.match(claim, /insightsCheckedAt: \{ lt: notCheckedSince \}/);
+  assert.match(claim, /data: \{ insightsCheckedAt: at \}/);
+  assert.match(claim, /r\.count === 1/);
+});
+
+test("rutas de estadísticas: validan la entrada, usan la sesión y refresh responde 429 con Retry-After", () => {
+  const refresh = read("app/api/social/metrics/refresh/route.ts");
+  assert.match(refresh, /clientId: z\.string\(\)\.min\(1\)\.max\(191\)/);
+  assert.match(refresh, /req\.json\(\)\.catch\(\(\) => null\)/);
+  assert.match(refresh, /status: 400/);
+  assert.match(refresh, /runFor\(ctx\.orgId, parsed\.data\.clientId\)/);
+  assert.match(refresh, /r\.accounts === 0[\s\S]*status: 429[\s\S]*"Retry-After": "600"/);
+  const report = read("app/api/social/metrics/report/route.ts");
+  assert.match(report, /clientId: z\.string\(\)\.min\(1\)\.max\(191\)/);
+  assert.match(report, /isReportDays\(parsed\.data\.dias\) \? parsed\.data\.dias : 30/);
+  assert.match(report, /ctx\.orgId/);
+  for (const f of [refresh, report, read("app/api/social/metrics/ranking/route.ts")]) assert.match(f, /await requireOrg\(\)/);
+});

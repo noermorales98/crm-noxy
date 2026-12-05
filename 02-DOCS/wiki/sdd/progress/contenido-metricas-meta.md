@@ -24,3 +24,10 @@
 - controls: npm test 1300/1300 · tsc 52 (igual) · eslint 0 errores · build no ejecutado (dev en :3000)
 - sin migración nueva.
 - pendiente: demografía mensual; refutadores del segundo lote no ejecutados (permiso nuevo = zona de auth).
+
+## Revisión tier 2, lote 2 — 2026-12-04
+- 3 refutadores sobre 54b3e85: seguridad sin hallazgos (1 nit de producto: insights necesita también content para abrir /contenido/videos — decisión de la dueña pendiente); corrección 3 should-fix + 3 nits; pruebas 4 should-fix + 4 nits.
+- fixed (dbfebb8): PDF solo con el reporte vigente; reserva de 2 min en «actualizar ahora» (antes 10); aviso de cuentas fallidas; error de reporte con reintento; texto seguro en PDF; barras y ejes.
+- tests added: filtro por org/marca y claim atómico en metrics-db (guardas), validación y 429 de las rutas (guardas), períodos permitidos, borde del rango, orden, desempates, geometría, permiso insights.
+- controls: npm test 1312/1312 · tsc 52 (igual) · eslint 0 errores
+- not fixed: periodOf usa el día UTC (coherente con las fotos diarias); la atomicidad del claim se verifica por guarda de código fuente, no contra la base real.

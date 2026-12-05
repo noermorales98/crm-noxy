@@ -52,3 +52,17 @@ test("base en cero con todo en 0: el eje no baja de 0", () => {
   assert.ok(g);
   assert.ok(g.yTicks.every((t: { value: number }) => t.value >= 0));
 });
+
+test("puntos desordenados se dibujan de izquierda a derecha y hay marcas de fecha en los extremos", () => {
+  const g = lineGeometry([{ key: "ig", points: [{ day: "2026-11-03", value: 30 }, { day: "2026-11-01", value: 10 }] }], box);
+  assert.ok(g);
+  const xs = g.lines[0].points.map((p: { x: number }) => p.x);
+  assert.ok(xs[0] < xs[1]);
+  assert.deepEqual(g.xTicks.map((k: { label: string }) => k.label), ["01/11", "03/11"]);
+});
+test("barras: ancho mínimo de 2 para un valor pequeño y una sola barra de 0 no divide por cero", () => {
+  const g = barGeometry([{ label: "a", value: 1 }, { label: "b", value: 1000 }], box);
+  assert.ok(g && g[0].w >= 2);
+  const z = barGeometry([{ label: "a", value: 0 }], box);
+  assert.ok(z && Number.isFinite(z[0].w) && z[0].w >= 2);
+});

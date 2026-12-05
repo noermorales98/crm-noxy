@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 // @ts-expect-error Node runner requires an explicit extension.
-import { hasPermission, isPublicApiPath, normalizePermissions, resolveRouteAccess } from "../permissions.ts";
+import { ALL_PERMISSIONS as ALL_PERMS, MEMBER_DEFAULT_PERMISSIONS, hasPermission, isPublicApiPath, normalizePermissions, parsePermissionsFromBody, resolveRouteAccess } from "../permissions.ts";
 
 // Contrato de acceso del Social Hub (T020). Las rutas necesitan sesión y base reales para ejecutarse, así que esta
 // prueba revisa el código (contrato) y la lógica de permisos (comportamiento). El aislamiento entre organizaciones a
@@ -78,6 +78,14 @@ test("estadísticas: el permiso insights es independiente de content (se asigna 
   assert.equal(hasPermission("ADMIN", normalizePermissions({}, "ADMIN"), "insights"), true);
   assert.deepEqual(resolveRouteAccess("/api/social/metrics/refresh"), { kind: "module", module: "insights" });
   assert.deepEqual(resolveRouteAccess("/api/social/posts"), { kind: "module", module: "content" });
+});
+
+test("permiso insights: el dueño y los administradores lo tienen, el formulario de equipo no lo concede por omisión", () => {
+  assert.equal(ALL_PERMS.insights, true);
+  assert.equal(parsePermissionsFromBody({}).insights, false);
+  assert.equal(parsePermissionsFromBody({ insights: true }).insights, true);
+  assert.equal(parsePermissionsFromBody({ insights: "true" }).insights, false);
+  assert.equal(MEMBER_DEFAULT_PERMISSIONS.insights, false);
 });
 
 test("el callback `authorized` responde 401 al visitante y 403 al que no tiene el módulo, en ese orden", () => {

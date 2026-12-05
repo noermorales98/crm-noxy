@@ -14,6 +14,8 @@ test("el periodo de 30 días termina hoy (UTC) e incluye hoy", () => {
   assert.equal(buildReport({ period, dailies: [], posts: [] }).period.days, 30);
 });
 test("solo se aceptan periodos de 7, 30 o 90 días", () => {
+  for (const ok of [7, 30, 90]) assert.equal(isReportDays(ok), true, String(ok));
+  for (const bad of [0, -7, 365, 8, NaN]) assert.equal(isReportDays(bad), false, String(bad));
   assert.equal(isReportDays(30), true);
   assert.equal(isReportDays(15), false);
   assert.equal(isReportDays("30"), false);
@@ -66,4 +68,23 @@ test("nombre del PDF: sin acentos ni símbolos y con el periodo", () => {
 test("texto del PDF: conserva acentos y puntuación, quita emoji y saltos de línea", () => {
   assert.equal(pdfText("Reconstruyendo vidas 💪🔥 — ñandú\ny más…"), "Reconstruyendo vidas — ñandú y más…");
   assert.equal(pdfText("🔥🔥"), "");
+});
+
+test("borde superior: lo publicado a las 00:00 UTC del día siguiente al periodo no entra, y el último instante del último día sí", () => {
+  const fuera = { ...post("fuera", "2026-11-30", { views: 9 }), publishedAt: new Date("2026-12-01T00:00:00Z") };
+  const dentro = { ...post("dentro", "2026-11-30", { views: 1 }), publishedAt: new Date("2026-11-30T23:59:59Z") };
+  const r = buildReport({ period, posts: [fuera, dentro], dailies: [daily("INSTAGRAM", "2026-12-01", 7, 7)] });
+  assert.equal(r.totals.views, 1);
+  assert.equal(r.followers.length, 0);
+});
+test("alcance diario sale ordenado por día aunque lleguen desordenados", () => {
+  const r = buildReport({ period, posts: [], dailies: [daily("INSTAGRAM", "2026-11-03", 1, 3), daily("INSTAGRAM", "2026-11-02", 1, 2)] });
+  assert.deepEqual(r.reachDaily.map((d: { day: string }) => d.day), ["2026-11-02", "2026-11-03"]);
+});
+test("mejores: una publicación con 0 vistas va antes que una sin dato; sin tope pedido salen 5; el empate conserva el orden", () => {
+  const a = buildReport({ period, dailies: [], posts: [post("sin", "2026-11-05"), post("cero", "2026-11-06", { views: 0 })] });
+  assert.deepEqual(a.top.map((t: { id: string }) => t.id), ["cero", "sin"]);
+  const many = Array.from({ length: 8 }, (_, i) => post(`p${i}`, "2026-11-05", { views: 10 }));
+  const b = buildReport({ period, dailies: [], posts: many });
+  assert.deepEqual(b.top.map((t: { id: string }) => t.id), ["p0", "p1", "p2", "p3", "p4"]);
 });
