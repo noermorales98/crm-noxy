@@ -45,6 +45,8 @@ const MAX_PAGES = 5;
 /** Cuánto vive el acceso guardado entre el regreso de Meta y la elección de cuentas. */
 export const PICK_TTL_MS = 15 * 60 * 1000;
 export const META_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "instagram_basic", "instagram_content_publish"];
+/** Estadísticas: se piden, pero NO se exigen. Sin ellas la cuenta se conecta igual y publica; solo queda sin medición (ver `hasInsightsScope`). */
+export const META_OPTIONAL_SCOPES = ["instagram_manage_insights", "read_insights"];
 
 type PageRow = { id?: unknown; name?: unknown; access_token?: unknown; instagram_business_account?: { id?: unknown; username?: unknown } | null };
 const str = (v: unknown): v is string => typeof v === "string" && v.length > 0;
@@ -67,7 +69,7 @@ export class ConnectService {
     if (!(await this.d.db.findClient(i.orgId, i.clientId))) return { status: 404, body: { error: "No encontrado" } };
     const nonce = (this.d.newNonce ?? (() => crypto.randomUUID()))();
     const state = signState({ orgId: i.orgId, userId: i.userId, clientId: i.clientId }, nonce, this.now());
-    const p = new URLSearchParams({ client_id: this.d.appId, config_id: this.d.loginConfigId, redirect_uri: this.d.redirectUri, state, scope: META_SCOPES.join(","), response_type: "code" });
+    const p = new URLSearchParams({ client_id: this.d.appId, config_id: this.d.loginConfigId, redirect_uri: this.d.redirectUri, state, scope: [...META_SCOPES, ...META_OPTIONAL_SCOPES].join(","), response_type: "code" });
     return { status: 200, body: { url: `https://www.facebook.com/${this.d.graphVersion ?? "v21.0"}/dialog/oauth?${p.toString()}`, nonce } };
   }
 

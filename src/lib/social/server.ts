@@ -12,6 +12,11 @@ import { prismaDisconnectDb } from "./disconnect-db.prisma";
 import { Publisher } from "./publisher";
 import { prismaPublisherDb } from "./publisher-db.prisma";
 import { MetaProvider, fetchGraphHttp } from "./providers/meta";
+import { MetaInsights } from "./providers/meta-insights";
+import { MetricsCollector } from "./metrics-collector";
+import { prismaMetricsDb } from "./metrics-db.prisma";
+import { MetricsRead } from "./metrics-read";
+import { prismaMetricsReadDb } from "./metrics-read-db.prisma";
 import { MetaCallbacks } from "./meta-callbacks";
 import { Scheduler } from "./scheduler";
 import { prismaSchedulerDb } from "./scheduler-db.prisma";
@@ -144,6 +149,20 @@ export function reconcile(): Reconcile {
   });
 }
 
+/** Estadísticas de Instagram y Facebook. Solo lectura (GET); cada cuenta se abre con su propio token cifrado. */
+export function metricsCollector(): MetricsCollector {
+  return new MetricsCollector({
+    db: prismaMetricsDb,
+    insights: new MetaInsights({ get: (url) => fetchGraphHttp("GET", url) }),
+    open: openToken,
+  });
+}
+
+/** Lectura de estadísticas guardadas para las pantallas. */
+export function metricsRead(): MetricsRead {
+  return new MetricsRead(prismaMetricsReadDb);
+}
+
 /** Tareas de una vez al día, colgadas del reloj de 5 minutos. Cada una crea sus dependencias solo si le toca correr. */
 export function dailyJobs(): DailyJobs {
   return new DailyJobs({
@@ -151,6 +170,7 @@ export function dailyJobs(): DailyJobs {
     jobs: [
       { name: "access-check", run: async () => ({ ...(await accessCheck().run()) }) },
       { name: "reconcile", run: async () => ({ ...(await reconcile().run()) }) },
+      { name: "social-metrics", run: async () => ({ ...(await metricsCollector().run()) }) },
     ],
   });
 }

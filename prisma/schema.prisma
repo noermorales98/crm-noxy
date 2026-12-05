@@ -1910,6 +1910,11 @@ model SocialAccount {
   tokenCheckedAt DateTime? // fase 2: última revisión diaria del acceso
   tokenExpiresAt DateTime? // fase 2: vencimiento informado por Meta
   reconnectNotifiedAt DateTime? // fase 2: evita repetir el aviso
+  insightsStatus    String?    @db.VarChar(32) // métricas: OK | NO_PERMISSION | RECONNECT | ERROR (null = aún no medida)
+  insightsCheckedAt DateTime?
+
+  dailyMetrics SocialAccountDaily[]
+  postMetrics  SocialPostMetric[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -1918,6 +1923,49 @@ model SocialAccount {
   @@unique([organizationId, network, externalId])
   @@index([contentClientId])
   @@index([metaUserId])
+}
+
+model SocialAccountDaily {
+  id             String        @id @default(cuid())
+  organizationId String        // la organización viene de la cuenta; se guarda para filtrar sin unir (constitución #11)
+  accountId      String
+  account        SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  day            DateTime      @db.Date // día UTC de la foto
+  followers      Int?
+  mediaCount     Int?
+  reach          Int?
+  createdAt      DateTime      @default(now())
+
+  @@unique([accountId, day])
+  @@index([organizationId, day])
+}
+
+model SocialPostMetric {
+  id              String        @id @default(cuid())
+  organizationId  String
+  contentClientId String
+  accountId       String
+  account         SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  network         String        @db.VarChar(32)
+  externalId      String        @db.VarChar(191) // id de la publicación en la red
+  mediaType       String        @db.VarChar(32)
+  permalink       String?       @db.Text
+  caption         String?       @db.Text
+  thumbnailUrl    String?       @db.Text
+  publishedAt     DateTime
+  views           Int?
+  reach           Int?
+  likes           Int?
+  comments        Int?
+  saves           Int?
+  shares          Int?
+  interactions    Int?
+  measuredAt      DateTime
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([accountId, externalId])
+  @@index([organizationId, contentClientId, publishedAt])
 }
 
 model SocialPost {

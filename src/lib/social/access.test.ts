@@ -37,6 +37,7 @@ test("inventario: si aparece una ruta nueva en /api/social, esta prueba obliga a
     "app/api/social/media/confirm/route.ts",
     "app/api/social/media/precheck/route.ts",
     "app/api/social/media/presign/route.ts",
+    "app/api/social/metrics/ranking/route.ts",
     "app/api/social/posts/[id]/publish/route.ts",
     "app/api/social/posts/[id]/route.ts",
     "app/api/social/posts/[id]/targets/[targetId]/retry/route.ts",
@@ -121,6 +122,7 @@ test("ninguna ruta ni respuesta toca el token cifrado: solo los archivos de dato
     "src/lib/social/meta-callbacks-db.prisma.ts",
     "src/lib/social/publisher-db.prisma.ts",
     "src/lib/social/access-db.prisma.ts", // fase 2: la revisión diaria lee el token para preguntarle a Meta si sigue vigente; nunca sale en una respuesta
+    "src/lib/social/metrics-db.prisma.ts", // métricas: lee el token cifrado para medir la cuenta con su propio acceso; nunca sale en una respuesta
     "src/lib/social/connect.test.ts",
     "src/lib/social/access.test.ts", // este mismo archivo nombra el campo para vigilarlo
   ]);

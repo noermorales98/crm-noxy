@@ -72,6 +72,13 @@ test("start: URL de Meta con client_id, redirect_uri exacto, estado firmado y pe
   assert.ok(!url.toString().includes("SECRET"));
 });
 
+test("start: también pide los permisos de estadísticas, sin quitar ninguno de publicación", async () => {
+  const { svc } = setup();
+  const { url } = await started(svc);
+  const scope = (url.searchParams.get("scope") ?? "").split(",");
+  for (const s of ["instagram_manage_insights", "read_insights", "pages_manage_posts", "instagram_content_publish"]) assert.ok(scope.includes(s), s);
+});
+
 test("start: cliente de otra organización → 404", async () => {
   const { svc } = setup();
   assert.equal((await svc.start({ orgId: "o1", userId: "u1", clientId: "otro" })).status, 404);
