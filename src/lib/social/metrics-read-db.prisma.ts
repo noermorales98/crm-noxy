@@ -26,7 +26,7 @@ export const prismaMetricsReadDb: MetricsReadDb = {
     const rows = await prisma.socialPostTarget.findMany({
       where: { organizationId: orgId, externalPostId: { in: ids }, post: { contentClientId: clientId } },
       select: { externalPostId: true, post: { select: { contentItemId: true } } },
-      take: 500,
+      take: 1000,
     });
     return rows.flatMap((r) => (r.externalPostId ? [{ externalPostId: r.externalPostId, contentItemId: r.post.contentItemId }] : []));
   },

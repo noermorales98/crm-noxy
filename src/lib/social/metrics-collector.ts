@@ -8,8 +8,8 @@ import type { AccountNumbers, Fail, MediaItem, MediaNumbers, MetaInsights, Netwo
 export type MetricsAccount = { id: string; orgId: string; clientId: string; network: string; externalId: string; tokenEnc: string | null; scopes: string | null };
 export type StoredPost = { externalId: string; publishedAt: Date; measuredAt: Date | null };
 export interface MetricsDb {
-  /** Cuentas CONNECTED, las medidas hace más tiempo (o nunca) primero. */
-  accountsToMeasure(limit: number): Promise<MetricsAccount[]>;
+  /** Cuentas CONNECTED sin medir desde `notCheckedSince` (o nunca), las más atrasadas primero. Sin este corte la pasada nunca converge. */
+  accountsToMeasure(limit: number, notCheckedSince: Date): Promise<MetricsAccount[]>;
   setStatus(orgId: string, accountId: string, status: MetricsStatus, at: Date): Promise<void>;
   /** CONNECTED → RECONNECT_NEEDED (la misma marca que usa la revisión diaria del acceso). */
   flagReconnect(orgId: string, accountId: string): Promise<void>;
@@ -31,6 +31,8 @@ export type CollectorDeps = {
 };
 export type CollectorResult = { accounts: number; measured: number; skipped: number; remaining: boolean };
 
+/** Una cuenta medida hace menos de esto no vuelve a entrar en la pasada (el reloj corre cada 5 min; la marca diaria la pone el cron). */
+export const RECHECK_AFTER_MS = 20 * 3_600_000;
 export const DEFAULT_MAX_ACCOUNTS = 10;
 export const DEFAULT_MAX_POSTS = 25;
 export const DEFAULT_MEDIA_LIMIT = 50;
@@ -52,14 +54,16 @@ export class MetricsCollector {
   async run(): Promise<CollectorResult> {
     const out: CollectorResult = { accounts: 0, measured: 0, skipped: 0, remaining: false };
     const max = this.d.maxAccounts ?? DEFAULT_MAX_ACCOUNTS;
-    const accounts = await this.d.db.accountsToMeasure(max + 1);
+    const accounts = await this.d.db.accountsToMeasure(max + 1, new Date(this.now().getTime() - RECHECK_AFTER_MS));
     out.remaining = accounts.length > max;
     for (const a of accounts.slice(0, max)) {
       out.accounts++;
       try {
         const stop = await this.one(a, out);
         if (stop) {
-          out.remaining = true; // la red limita las consultas: lo guardado se conserva y sigue en la próxima pasada
+          // La red limita las consultas: lo guardado se conserva y se retoma en la próxima pasada DIARIA. No se pide reintento
+          // inmediato (`remaining`), porque repetir cada 5 minutos golpearía a Meta justo cuando está limitando.
+          out.remaining = false;
           break;
         }
       } catch (e) {
@@ -81,7 +85,11 @@ export class MetricsCollector {
       return false;
     }
     const token = a.tokenEnc ? this.d.open(a.tokenEnc) : null;
-    if (!token) return this.failed(a, { ok: false, kind: "TOKEN" }, at);
+    if (!token) {
+      // Un fallo LOCAL al abrir el token (clave rotada, fila dañada) no es un acceso vencido en Meta: solo se anota, sin tocar el estado de publicar.
+      await this.d.db.setStatus(a.orgId, a.id, "ERROR", at);
+      return false;
+    }
 
     const acc = await this.d.insights.readAccount(net, a.externalId, token);
     if (!acc.ok) return this.failed(a, acc, at);

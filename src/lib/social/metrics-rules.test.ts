@@ -37,3 +37,13 @@ test("permiso de estadísticas por red", () => {
   assert.equal(hasInsightsScope("INSTAGRAM", null), false);
   assert.equal(hasInsightsScope("TIKTOK", "read_insights"), false);
 });
+
+test("hito de 30 días: medida a los 7 y ya pasados 30, toca de nuevo", () => {
+  assert.equal(isDue(pub, at(7.5), at(31)), true);
+  assert.equal(isDue(pub, at(7.5), at(29)), false);
+});
+test("límites exactos: el hito cuenta justo en su instante y una medición hecha justo en el hito ya lo cubre", () => {
+  assert.equal(isDue(pub, at(0.5), at(1)), true);
+  assert.equal(isDue(pub, at(1), at(2)), false);
+});
+test("engagement se redondea a 2 decimales", () => assert.equal(engagement(n({ reach: 3, interactions: 1 })), 33.33));

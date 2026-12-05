@@ -33,9 +33,17 @@ const errorOf = (r: InsightsReply): GraphError | null => {
   const e = (r.json as { error?: GraphError } | null)?.error;
   return e && typeof e === "object" ? e : null;
 };
-const okReply = (r: InsightsReply) => r.status >= 200 && r.status < 300 && !errorOf(r);
+// Una respuesta 2xx sin un objeto JSON (cuerpo vacío, HTML de un proxy) no es éxito: se trata como «no disponible».
+const okReply = (r: InsightsReply) => r.status >= 200 && r.status < 300 && typeof r.json === "object" && r.json !== null && !errorOf(r);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const text = (v: unknown): string | null => (typeof v === "string" && v.length > 0 ? v : null);
+/** Solo enlaces https: lo que Meta devuelve se muestra y se abre desde la pantalla. */
+const https = (v: unknown): string | null => {
+  const t = text(v);
+  return t !== null && /^https:\/\//i.test(t) ? t : null;
+};
+/** Un id de Meta es alfanumérico (Facebook añade «_»): cualquier otra cosa no entra a una ruta de consulta. */
+const SAFE_ID = /^[A-Za-z0-9_-]+$/;
 
 /** Error de Graph → clase fija. 100 = métrica o campo que no existe para ese objeto: es «no disponible», no un fallo de acceso. */
 export function classifyFail(r: InsightsReply): FailKind {
@@ -103,14 +111,14 @@ export class MetaInsights {
       const m = raw as Record<string, unknown>;
       const id = text(m.id);
       const when = new Date(String(ig ? m.timestamp : m.created_time));
-      if (!id || Number.isNaN(when.getTime())) continue;
+      if (!id || !SAFE_ID.test(id) || Number.isNaN(when.getTime())) continue;
       if (ig) {
         const kind = text(m.media_product_type) === "REELS" ? "REEL" : (text(m.media_type) ?? "IMAGE");
-        items.push({ externalId: id, mediaType: kind, publishedAt: when, permalink: text(m.permalink), caption: text(m.caption), thumbnailUrl: text(m.thumbnail_url) ?? text(m.media_url), likes: num(m.like_count), comments: num(m.comments_count), shares: null });
+        items.push({ externalId: id, mediaType: kind, publishedAt: when, permalink: https(m.permalink), caption: text(m.caption), thumbnailUrl: https(m.thumbnail_url) ?? https(m.media_url), likes: num(m.like_count), comments: num(m.comments_count), shares: null });
       } else {
         const att = (m.attachments as { data?: { media_type?: unknown }[] } | undefined)?.data?.[0]?.media_type;
         items.push({
-          externalId: id, mediaType: (text(att) ?? "POST").toUpperCase(), publishedAt: when, permalink: text(m.permalink_url), caption: text(m.message), thumbnailUrl: text(m.full_picture),
+          externalId: id, mediaType: (text(att) ?? "POST").toUpperCase(), publishedAt: when, permalink: https(m.permalink_url), caption: text(m.message), thumbnailUrl: https(m.full_picture),
           likes: num((m.reactions as { summary?: { total_count?: unknown } } | undefined)?.summary?.total_count),
           comments: num((m.comments as { summary?: { total_count?: unknown } } | undefined)?.summary?.total_count),
           shares: num((m.shares as { count?: unknown } | undefined)?.count),

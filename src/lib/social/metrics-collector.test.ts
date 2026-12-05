@@ -11,9 +11,9 @@ const item = (id: string, daysAgo: number) => ({ externalId: id, mediaType: "REE
 
 type Fail = { ok: false; kind: string };
 function setup(o: { accounts?: Acc[]; items?: ReturnType<typeof item>[]; stored?: { externalId: string; publishedAt: Date; measuredAt: Date | null }[]; account?: unknown; media?: (id: string) => unknown; list?: unknown } = {}) {
-  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[] };
+  const log = { status: [] as [string, string][], reconnect: [] as string[], daily: new Map<string, unknown>(), posts: new Map<string, { n: unknown }>(), meta: [] as string[], asked: [] as [number, number][] };
   const db = {
-    accountsToMeasure: async () => o.accounts ?? [ig()],
+    accountsToMeasure: async (limit: number, since: Date) => (log.asked.push([limit, since.getTime()]), o.accounts ?? [ig()]),
     setStatus: async (_o: string, id: string, s: string) => void log.status.push([id, s]),
     flagReconnect: async (_o: string, id: string) => void log.reconnect.push(id),
     saveDaily: async (_o: string, id: string, day: Date, n: unknown) => void log.daily.set(`${id}|${day.toISOString()}`, n),
@@ -71,17 +71,29 @@ test("acceso vencido: la cuenta pasa a reconectar y se marca", async () => {
   assert.deepEqual(log.status, [["a1", "RECONNECT"]]);
 });
 
-test("token que no se puede abrir también pide reconectar", async () => {
+test("token que no se puede abrir solo anota error: no toca el estado de publicar ni pide reconectar", async () => {
   const { c, log } = setup({ accounts: [ig({ tokenEnc: "CORRUPTO" })] });
   await c.run();
-  assert.deepEqual(log.status, [["a1", "RECONNECT"]]);
+  assert.deepEqual(log.status, [["a1", "ERROR"]]);
+  assert.deepEqual(log.reconnect, []);
   assert.deepEqual(log.meta, []);
 });
 
-test("límite de tasa a mitad: lo ya guardado se conserva, no se marca error y queda pendiente", async () => {
+test("solo entran a la pasada las cuentas sin medir en las últimas 20 h, y con más de 10 pendientes queda lo demás", async () => {
+  const many = Array.from({ length: 11 }, (_, i) => ig({ id: `a${i}`, externalId: `ig${i}` }));
+  const { c, log } = setup({ accounts: many });
+  const r = await c.run();
+  assert.deepEqual(log.asked[0], [11, NOW.getTime() - 20 * 3_600_000]);
+  assert.equal(r.accounts, 10);
+  assert.equal(r.remaining, true);
+  const { c: c2 } = setup({ accounts: many.slice(0, 3) });
+  assert.equal((await c2.run()).remaining, false); // ya convergió: la marca diaria se queda
+});
+
+test("límite de tasa a mitad: lo ya guardado se conserva, no se marca error y NO se pide reintento inmediato", async () => {
   const { c, log } = setup({ items: [item("m1", 2), item("m2", 2)], media: (id) => (id === "m2" ? { ok: false, kind: "RATE_LIMIT" } : undefined) });
   const r = await c.run();
-  assert.equal(r.remaining, true);
+  assert.equal(r.remaining, false); // reintentar cada 5 min golpearía a Meta mientras limita
   assert.equal(log.posts.size, 1);
   assert.equal(log.daily.size, 1);
   assert.deepEqual(log.status, []);
@@ -119,4 +131,26 @@ test("redes que no son Instagram ni Facebook no se tocan", async () => {
   await c.run();
   assert.deepEqual(log.meta, []);
   assert.deepEqual(log.status, []);
+});
+
+test("dos pasadas a distinta hora del mismo día UTC guardan la foto con la misma fecha", async () => {
+  const { c, log } = setup();
+  const at = (h: number) => new MetricsCollector({ ...(c as unknown as { d: ConstructorParameters<typeof MetricsCollector>[0] }).d, now: () => new Date(`2026-11-10T${h}:00:00Z`) });
+  await at(10).run();
+  await at(18).run();
+  assert.equal(log.daily.size, 1);
+  assert.ok([...log.daily.keys()][0].endsWith("2026-11-10T00:00:00.000Z"));
+});
+
+test("compartidos: si insights no los da, se usan los de la lista (Facebook)", async () => {
+  const fb = { ...item("p1", 2), shares: 3 };
+  const { c, log } = setup({ accounts: [ig({ network: "FACEBOOK", scopes: "read_insights" })], items: [fb], media: () => ({ ok: true, views: null, reach: 40, saves: null, shares: null, interactions: null }) });
+  await c.run();
+  assert.equal((log.posts.get("a1|p1")?.n as { shares: number }).shares, 3);
+});
+
+test("con exactamente el máximo de cuentas pendientes no queda nada por hacer", async () => {
+  const ten = Array.from({ length: 10 }, (_, i) => ig({ id: `a${i}`, externalId: `ig${i}` }));
+  const { c } = setup({ accounts: ten });
+  assert.equal((await c.run()).remaining, false);
 });

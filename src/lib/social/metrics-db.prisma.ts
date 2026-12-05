@@ -2,9 +2,9 @@ import { prisma } from "@/src/lib/db";
 import type { MetricsDb } from "./metrics-collector";
 
 export const prismaMetricsDb: MetricsDb = {
-  async accountsToMeasure(limit) {
+  async accountsToMeasure(limit, notCheckedSince) {
     const rows = await prisma.socialAccount.findMany({
-      where: { status: "CONNECTED" },
+      where: { status: "CONNECTED", OR: [{ insightsCheckedAt: null }, { insightsCheckedAt: { lt: notCheckedSince } }] },
       select: { id: true, organizationId: true, contentClientId: true, network: true, externalId: true, accessTokenEnc: true, scopes: true },
       orderBy: [{ insightsCheckedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
       take: limit,

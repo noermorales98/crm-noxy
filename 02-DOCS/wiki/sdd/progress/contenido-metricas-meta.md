@@ -8,3 +8,11 @@
 - controls: npm test 1266/1266 ✅ · tsc 52 errores (los mismos de antes) ✅ · eslint 0 errores en social/ y videos ✅ · build NO ejecutado (hay un `npm run dev` en :3000 y pisaría su `.next`)
 - decision: `page_follows` no se usa; los seguidores de Facebook salen del campo `followers_count` de la página (con fallback a `fan_count`). Alcance diario de página de Facebook: sin dato por ahora (nombre de métrica sin comprobar).
 - pendiente de esta entrega (spec): demografía mensual, botón «actualizar ahora», marcar «borrada en la red», verificación manual con cuenta real.
+
+## Revisión tier 2 — 2026-12-04
+- migración aplicada con OK de la dueña; verificada (2 tablas, 2 columnas, 0 filas, 4 cuentas intactas)
+- review: 3 refutadores (corrección, seguridad, pruebas) → corrección 1 blocker + 3 should-fix + 1 nit; seguridad 3 nits; pruebas 1 blocker + 6 should-fix. Todo verificado contra el código.
+- fixed: la pasada no convergía con >10 cuentas (ahora filtra por «sin medir en 20 h»); RATE_LIMIT ya no pide reintento cada 5 min; token que no se abre ya no marca «reconectar» (no toca publicar); respuesta 2xx sin JSON ya no lanza; ids de Meta validados y solo enlaces https; pieceLinks take 1000
+- tests added: hito de 30 días, límites exactos de isDue, redondeo, día UTC, respaldo de compartidos, límite exacto de cuentas, guardas de filtros por organización/marca, cascada en la migración, solo lectura
+- not fixed (declarado): ranking sobre las 500 publicaciones más recientes (nit); CA4 demografía, CA14 «actualizar ahora», CA13 auditoría sin prueba propia (el recolector no escribe auditoría); lectura sin restricción de rol (igual que accounts) — decisión de la dueña pendiente
+- controls: npm test 1279/1279 · tsc 52 (igual que la base) · eslint 0 errores

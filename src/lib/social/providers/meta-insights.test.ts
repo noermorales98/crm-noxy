@@ -134,3 +134,20 @@ test("solo hace consultas GET de lectura: ninguna URL pertenece a publicar o bor
   assert.ok(urls.every((u) => !/media_publish|\/photos|\/videos/.test(u)));
   assert.ok(has(urls[0], "ig1"));
 });
+
+test("2xx sin JSON (cuerpo vacío o HTML) no es éxito ni lanza: queda como no disponible", async () => {
+  const { m } = setup(() => ({ status: 200, json: null }));
+  assert.deepEqual(await m.readAccount("INSTAGRAM", "ig1", "T"), { ok: false, kind: "UNAVAILABLE" });
+  assert.deepEqual(await m.listMedia("INSTAGRAM", "ig1", "T", 5), { ok: false, kind: "UNAVAILABLE" });
+  // Una publicación sin ninguna métrica disponible conserva lo que dio la lista (me gusta, comentarios): todo «—», sin lanzar.
+  assert.deepEqual(await m.readMedia("INSTAGRAM", "m1", "T"), { ok: true, views: null, reach: null, saves: null, shares: null, interactions: null });
+});
+
+test("ids raros se descartan y solo se guardan enlaces https", async () => {
+  const { m } = setup(() => ok({ data: [
+    { id: "../../me", timestamp: "2026-11-02T10:00:00+0000" },
+    { id: "ok1", timestamp: "2026-11-02T10:00:00+0000", permalink: "javascript:alert(1)", thumbnail_url: "http://x/t.jpg", media_url: "https://x/m.jpg" },
+  ] }));
+  const r = (await m.listMedia("INSTAGRAM", "ig1", "T", 5)) as { items: { externalId: string; permalink: string | null; thumbnailUrl: string | null }[] };
+  assert.deepEqual(r.items.map((i) => [i.externalId, i.permalink, i.thumbnailUrl]), [["ok1", null, "https://x/m.jpg"]]);
+});
