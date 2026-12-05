@@ -61,3 +61,29 @@ test("rutas de estadísticas: validan la entrada, usan la sesión y refresh resp
   assert.match(report, /ctx\.orgId/);
   for (const f of [refresh, report, read("app/api/social/metrics/ranking/route.ts")]) assert.match(f, /await requireOrg\(\)/);
 });
+
+test("Videos registrados: la medición crea o enlaza el video, y desconectar borra solo los automáticos de esa cuenta", () => {
+  const db = read("src/lib/social/metrics-db.prisma.ts");
+  assert.match(db, /isVideoType\(item\.mediaType\)/);
+  assert.match(db, /source: "SOCIAL"/);
+  assert.match(db, /source: null, socialPostMetricId: null/); // solo se enlaza con videos de una persona aún sin enlazar
+  assert.match(db, /where: \{ id: matched, organizationId: orgId, socialPostMetricId: null \}/);
+  assert.match(db, /\.catch\(\(e\) => console\.error/); // un fallo del video no pierde la medición
+  const dis = read("src/lib/social/disconnect-db.prisma.ts");
+  const del = dis.slice(dis.indexOf("async deleteAccount("));
+  assert.ok(del.indexOf("prisma.video.deleteMany") > -1 && del.indexOf("prisma.video.deleteMany") < del.indexOf("prisma.socialAccount.deleteMany"));
+  assert.match(del, /organizationId: orgId, source: "SOCIAL", socialPostMetric: \{ accountId \}/);
+});
+
+test("Videos registrados: la lista y el resumen semanal leen los números en vivo con la misma regla", () => {
+  assert.match(read("app/api/videos/route.ts"), /mergeLive\(v,socialPostMetric\)/);
+  assert.match(read("app/api/videos/weekly/route.ts"), /mergeLive\(v,socialPostMetric\)/);
+});
+
+test("migración de Videos: columnas nuevas, índice único y enlace que se anula (no borra) al perder la publicación", () => {
+  const up = read("prisma/sql/videos-social-link.up.sql");
+  assert.match(up, /ADD COLUMN `socialPostMetricId`/);
+  assert.match(up, /UNIQUE INDEX `Video_socialPostMetricId_key`/);
+  assert.match(up, /ON DELETE SET NULL/);
+  assert.match(read("prisma/sql/videos-social-link.down.sql"), /DELETE FROM `Video` WHERE `source` = 'SOCIAL'/);
+});

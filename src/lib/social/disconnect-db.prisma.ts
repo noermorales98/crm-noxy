@@ -51,6 +51,8 @@ export const prismaDisconnectDb: DisconnectDb & AuditSink = {
     }
   },
   async deleteAccount(orgId, accountId) {
+    // Los videos que creó la medición automática se van con la cuenta (borrado de datos); los que registró una persona se quedan y solo pierden el enlace.
+    await prisma.video.deleteMany({ where: { organizationId: orgId, source: "SOCIAL", socialPostMetric: { accountId } } });
     await prisma.socialAccount.deleteMany({ where: { id: accountId, organizationId: orgId } });
   },
   async insertAudit(r) {

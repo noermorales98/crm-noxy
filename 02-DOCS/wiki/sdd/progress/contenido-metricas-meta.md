@@ -31,3 +31,9 @@
 - tests added: filtro por org/marca y claim atómico en metrics-db (guardas), validación y 429 de las rutas (guardas), períodos permitidos, borde del rango, orden, desempates, geometría, permiso insights.
 - controls: npm test 1312/1312 · tsc 52 (igual) · eslint 0 errores
 - not fixed: periodOf usa el día UTC (coherente con las fotos diarias); la atomicidad del claim se verifica por guarda de código fuente, no contra la base real.
+
+## Videos registrados integrado — 2026-12-04
+- migración `prisma/sql/videos-social-link.{up,down}.sql` (Video.socialPostMetricId único + Video.source) ESCRITA, NO APLICADA: el sistema bloqueó aplicarla porque el mensaje de la dueña autorizó construir, no aplicar. Hay que aplicarla ANTES de desplegar este commit.
+- savePost crea o enlaza el video (solo REEL/VIDEO); enlaza con un video manual solo si hay exactamente uno de la misma marca, red y día (Cancún); números en vivo por `mergeLive` en /api/videos y /api/videos/weekly (Mejor/Peor 20 % los incluyen); desconectar borra los automáticos de esa cuenta.
+- controls: npm test 1322/1322 · tsc 52 (igual) · eslint 0 errores · sin revisión tier 2 todavía (migración)
+- limitación: borrar un video automático lo vuelve a crear la próxima medición si su publicación aún está en hitos (≤30 días).

@@ -3,11 +3,12 @@ import { auth } from '@/auth';
 import { prisma } from '@/src/lib/db';
 import { engagement } from '@/src/lib/video-analytics';
 import { parseVideoFormBody } from '@/src/lib/video-import';
+import { mergeLive } from '@/src/lib/social/video-sync';
 export async function GET(){
  const session=await auth(); const organizationId=(session as any)?.currentOrganizationId;
  if(!session?.user||!organizationId)return NextResponse.json({error:'Unauthorized'},{status:401});
- const videos=await prisma.video.findMany({where:{organizationId},orderBy:{publishedAt:'desc'},take:500});
- return NextResponse.json(videos.map(v=>({...v,engagementPct:engagement(v)})));
+ const videos=await prisma.video.findMany({where:{organizationId},orderBy:{publishedAt:'desc'},take:500,include:{socialPostMetric:{select:{views:true,reach:true,shares:true,saves:true,comments:true,permalink:true,network:true,measuredAt:true}}}});
+ return NextResponse.json(videos.map(({socialPostMetric,...v})=>{const live=mergeLive(v,socialPostMetric);return {...live,engagementPct:engagement(live),social:socialPostMetric?{permalink:socialPostMetric.permalink,network:socialPostMetric.network,measuredAt:socialPostMetric.measuredAt,auto:v.source==='SOCIAL'}:null};}));
 }
 export async function POST(req:Request){
  const session=await auth(); const organizationId=(session as any)?.currentOrganizationId;

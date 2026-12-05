@@ -1731,6 +1731,11 @@ model Video {
   contentClient ContentClient? @relation(fields: [contentClientId], references: [id], onDelete: SetNull)
   contentItemId String?
   contentItem ContentItem? @relation(fields: [contentItemId], references: [id], onDelete: SetNull)
+  /// Publicación medida por el CRM de la que salen los números en vivo (Estadísticas de redes). Una publicación, un video.
+  socialPostMetricId String? @unique @db.VarChar(191)
+  socialPostMetric SocialPostMetric? @relation(fields: [socialPostMetricId], references: [id], onDelete: SetNull)
+  /// 'SOCIAL' = lo creó la medición automática (se borra con la cuenta); null = lo registró una persona.
+  source String? @db.VarChar(16)
   @@index([organizationId, publishedAt])
   @@index([clientId])
   @@index([contentClientId])
@@ -1963,6 +1968,7 @@ model SocialPostMetric {
   measuredAt      DateTime
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+  video           Video?
 
   @@unique([accountId, externalId])
   @@index([organizationId, contentClientId, publishedAt])
