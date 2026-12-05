@@ -144,7 +144,7 @@ test("dos pasadas a distinta hora del mismo día UTC guardan la foto con la mism
 
 test("compartidos: si insights no los da, se usan los de la lista (Facebook)", async () => {
   const fb = { ...item("p1", 2), shares: 3 };
-  const { c, log } = setup({ accounts: [ig({ network: "FACEBOOK", scopes: "read_insights" })], items: [fb], media: () => ({ ok: true, views: null, reach: 40, saves: null, shares: null, interactions: null }) });
+  const { c, log } = setup({ accounts: [ig({ network: "FACEBOOK", scopes: "read_insights" })], items: [fb as never], media: () => ({ ok: true, views: null, reach: 40, saves: null, shares: null, interactions: null }) });
   await c.run();
   assert.equal((log.posts.get("a1|p1")?.n as { shares: number }).shares, 3);
 });
