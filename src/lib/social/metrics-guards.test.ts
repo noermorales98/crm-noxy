@@ -15,7 +15,7 @@ test("lectura: cada consulta de estadísticas filtra por organización y la de p
 });
 
 test("recolección: solo se miden cuentas CONNECTED y las escrituras de estado van atadas a la organización", () => {
-  const src = read("src/lib/social/metrics-db.prisma.ts");
+  const src = read("src/lib/social/metrics-db.factory.ts");
   assert.match(src, /status: "CONNECTED"/);
   assert.equal([...src.matchAll(/updateMany\(\{ where: \{ id: accountId, organizationId: orgId/g)].length, 2);
   assert.match(src, /accountId_day/);
@@ -37,7 +37,7 @@ test("solo lectura: el recolector y el lector no importan ningún módulo de pub
 });
 
 test("«actualizar ahora» en la base: el alcance por organización y marca, el claim atómico y el corte de tiempo no se pierden", () => {
-  const src = read("src/lib/social/metrics-db.prisma.ts");
+  const src = read("src/lib/social/metrics-db.factory.ts");
   assert.match(src, /\.\.\.\(scope \? \{ organizationId: scope\.orgId, contentClientId: scope\.clientId \} : \{\}\)/);
   const claim = src.slice(src.indexOf("async claim("), src.indexOf("async setStatus("));
   assert.match(claim, /updateMany/);
@@ -63,7 +63,7 @@ test("rutas de estadísticas: validan la entrada, usan la sesión y refresh resp
 });
 
 test("Videos registrados: la medición crea o enlaza el video, y desconectar borra solo los automáticos de esa cuenta", () => {
-  const db = read("src/lib/social/metrics-db.prisma.ts");
+  const db = read("src/lib/social/metrics-db.factory.ts");
   assert.match(db, /isVideoType\(r\.mediaType\)/);
   assert.match(db, /source: "SOCIAL"/);
   assert.match(db, /source: null, socialPostMetricId: null/); // solo se enlaza con videos de una persona aún sin enlazar

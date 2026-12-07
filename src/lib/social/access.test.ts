@@ -144,9 +144,11 @@ test("ninguna ruta ni respuesta toca el token cifrado: solo los archivos de dato
     "src/lib/social/connect.ts",
     "src/lib/social/meta-callbacks-db.prisma.ts",
     "src/lib/social/publisher-db.prisma.ts",
-    "src/lib/social/access-db.prisma.ts", // fase 2: la revisión diaria lee el token para preguntarle a Meta si sigue vigente; nunca sale en una respuesta
-    "src/lib/social/metrics-db.prisma.ts", // métricas: lee el token cifrado para medir la cuenta con su propio acceso; nunca sale en una respuesta
+    "src/lib/social/access-db.factory.ts", // fase 2: la revisión diaria lee el token para preguntarle a Meta si sigue vigente; nunca sale en una respuesta
+    "src/lib/social/metrics-db.factory.ts", // métricas: lee el token cifrado para medir la cuenta con su propio acceso; nunca sale en una respuesta
     "src/lib/social/connect.test.ts",
+    "src/lib/social/meta-regression.test.ts", // fase 0 multi-red: filas simuladas de la consulta de cuentas
+    "src/lib/social/network-filter.test.ts", // fase 0 multi-red: filas simuladas de la consulta de cuentas
     "src/lib/social/access.test.ts", // este mismo archivo nombra el campo para vigilarlo
   ]);
   const hits: string[] = [];
