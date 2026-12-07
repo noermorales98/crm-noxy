@@ -1,6 +1,7 @@
 // Fase 0 multi-red: un destino de una red no encendida nunca llega a Meta (publicar, reintentar, borrar) y nunca se reintenta solo.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 // @ts-expect-error node --test carga el .ts directo
 import { Publisher } from "./publisher.ts";
 // @ts-expect-error node --test carga el .ts directo
@@ -93,4 +94,10 @@ test("control: una cuenta de Instagram sí llega al proveedor (Meta no cambia)",
   await pub.retryTarget("o1", "p1", "t1", {});
   assert.deepEqual(inner, ["publishStep:INSTAGRAM"]);
   assert.equal(t.status, "PUBLISHED");
+});
+
+test("server.ts monta la guarda de red en el único punto donde se construye el proveedor de publicación", () => {
+  const src = readFileSync(new URL("./server.ts", import.meta.url), "utf8");
+  assert.match(src, /provider:\s*withNetworkGuard\(new MetaProvider\(/);
+  assert.equal((src.match(/new MetaProvider\(/g) ?? []).length, 1, "no debe haber otro proveedor de publicación sin guarda");
 });

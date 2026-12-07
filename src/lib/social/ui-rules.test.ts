@@ -285,3 +285,40 @@ test("avisos al volver de Meta: cada resultado dice qué pasó y qué hacer", ()
   assert.equal(connectNotice(new URLSearchParams("error=algo-raro"))!.tone, "err");
   assert.ok(!connectNotice(new URLSearchParams("error=<b>x</b>"))!.text.includes("<b>"), "nunca se pinta lo que venga en la URL");
 });
+
+// Fase 0 multi-red: una red no encendida nunca hereda reglas de Meta.
+// @ts-expect-error node --test carga el .ts directo
+import { accountNote, limitOf as limitOfNet, pickableAccounts } from "./ui-rules.ts";
+
+test("limitOf y captionLimit: una red no encendida tiene límite 0 (nunca 2200); Meta igual que antes", () => {
+  assert.equal(limitOfNet("INSTAGRAM"), 2200);
+  assert.equal(limitOfNet("FACEBOOK"), 63206);
+  for (const n of ["TIKTOK", "YOUTUBE", "", "facebook", "XYZ"]) assert.equal(limitOfNet(n), 0, n);
+  assert.equal(captionLimit(["FACEBOOK", "TIKTOK"]), 0);
+});
+
+test("composerBlock: una cuenta de red no encendida bloquea, en modo igual y en modo distinto", () => {
+  const msg = "Red no disponible: quita esa cuenta.";
+  assert.equal(composerBlock({ ...base, accountIds: ["a", "t"], networks: ["INSTAGRAM", "TIKTOK"] }), msg);
+  assert.equal(composerBlock({ ...base, networks: ["YOUTUBE"] }), msg);
+  assert.equal(composerBlock({ ...base, mode: "diff", accountIds: ["a"], networks: ["TIKTOK"], texts: { a: "hola" } }), msg);
+});
+
+test("accountNote: Meta conectada igual que hoy; Meta por reconectar; red ajena visible pero inerte", () => {
+  assert.deepEqual(accountNote({ network: "INSTAGRAM", status: "CONNECTED" }), { label: null, canReconnect: false, canOpenProfile: true, canPick: true });
+  assert.deepEqual(accountNote({ network: "FACEBOOK", status: "RECONNECT_NEEDED" }), { label: null, canReconnect: true, canOpenProfile: true, canPick: false });
+  for (const status of ["CONNECTED", "RECONNECT_NEEDED"]) {
+    assert.deepEqual(accountNote({ network: "TIKTOK", status }), { label: "Red no disponible", canReconnect: false, canOpenProfile: false, canPick: false });
+  }
+});
+
+test("pickableAccounts: solo Meta conectada; conserva el orden y no muta", () => {
+  const list = [
+    { id: "1", network: "TIKTOK", status: "CONNECTED" },
+    { id: "2", network: "INSTAGRAM", status: "CONNECTED" },
+    { id: "3", network: "FACEBOOK", status: "RECONNECT_NEEDED" },
+    { id: "4", network: "FACEBOOK", status: "CONNECTED" },
+  ];
+  assert.deepEqual(pickableAccounts(list).map((a) => a.id), ["2", "4"]);
+  assert.equal(list.length, 4);
+});

@@ -1,7 +1,9 @@
 // Reglas puras de la pantalla Social Hub (T019): sin React ni red, para probarlas sin navegador.
 // @ts-expect-error Node runner requires an explicit extension.
 import { summarizeDetail, type MetaErrorDetail } from "./meta-error-detail.ts";
-export type Network = "INSTAGRAM" | "FACEBOOK";
+// @ts-expect-error Node runner requires an explicit extension.
+import { isEnabled, type EnabledNetwork } from "./networks.ts";
+export type Network = EnabledNetwork;
 export const NETWORK_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook" };
 const LIMIT: Record<string, number> = { INSTAGRAM: 2200, FACEBOOK: 63206 };
 /** Cancún no tiene horario de verano: siempre UTC−5. */
@@ -13,9 +15,19 @@ export const canDisconnect = (role: string | null | undefined): boolean => role 
 /** Límite de caracteres que aplica a un texto compartido: el de la red más estricta elegida. */
 export function captionLimit(networks: string[]): number {
   if (networks.length === 0) return 0;
-  return Math.min(...networks.map((n) => LIMIT[n] ?? 2200));
+  return Math.min(...networks.map(limitOf));
 }
-export const limitOf = (network: string): number => LIMIT[network] ?? 2200;
+/** Límite de una red; una red no encendida no hereda el de Meta: 0. */
+export const limitOf = (network: string): number => (isEnabled(network) ? LIMIT[network] : 0);
+
+/** Qué se puede hacer con una cuenta en pantalla. Una red no encendida se ve (y se puede desconectar) pero no se usa. */
+export function accountNote(a: { network: string; status: string }): { label: string | null; canReconnect: boolean; canOpenProfile: boolean; canPick: boolean } {
+  if (!isEnabled(a.network)) return { label: "Red no disponible", canReconnect: false, canOpenProfile: false, canPick: false };
+  const ok = a.status === "CONNECTED";
+  return { label: null, canReconnect: !ok, canOpenProfile: true, canPick: ok };
+}
+/** Cuentas que se pueden elegir al publicar: red encendida y conectada. */
+export const pickableAccounts = <T extends { network: string; status: string }>(accounts: T[]): T[] => accounts.filter((a) => accountNote(a).canPick);
 
 /** «YYYY-MM-DD» + «HH:mm» en hora de Cancún → instante; `null` si falta algo o no es una fecha real. */
 export function scheduleFrom(date: string, time: string): Date | null {
@@ -87,6 +99,7 @@ export function composerBlock(i: ComposerInput): string | null {
   if (i.busy) return "Publicando…";
   if (!i.hasImage) return MEDIA_PROMPT[i.kind ?? "POST"];
   if (i.accountIds.length === 0) return "Elige al menos una cuenta.";
+  if (i.networks.some((n) => !isEnabled(n))) return "Red no disponible: quita esa cuenta.";
   if (i.mode === "same") {
     if (!i.text.trim()) return "Escribe el texto.";
     const lim = captionLimit(i.networks);
