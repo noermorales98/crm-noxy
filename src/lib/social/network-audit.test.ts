@@ -72,3 +72,11 @@ test("un fallo al auditar una cuenta no frena a las demás ni lanza", async () =
   assert.equal(r.audited, 1);
   assert.equal(errors.length, 1);
 });
+
+test("si todo lo leído ya estaba auditado y se agota el tope de lectura, no pide otra pasada (no gira para siempre)", async () => {
+  const accounts = Array.from({ length: 60 }, (_, i) => a(`a${String(i).padStart(3, "0")}`));
+  const { job } = setup(accounts, 1);
+  // Con tope 1 y 50 páginas, la primera pasada audita 1 y pide otra; se repite hasta cubrir las 50 primeras.
+  for (let i = 0; i < 60; i++) { const r = await job.run(); if (!r.remaining) { assert.equal(r.audited, 0); return; } }
+  assert.fail("debía dejar de pedir pasadas");
+});

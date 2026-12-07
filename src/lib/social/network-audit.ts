@@ -17,7 +17,8 @@ export type NetworkAuditDeps = {
   onError?: (where: string, e: unknown) => void;
 };
 const DEFAULT_LIMIT = 200;
-const MAX_PAGES = 10;
+/** Tope de páginas por pasada (10 000 cuentas con el tope por defecto): acota la lectura sin atascar el reloj. */
+const MAX_PAGES = 50;
 
 export class NetworkAudit {
   private readonly d: NetworkAuditDeps;
@@ -53,7 +54,8 @@ export class NetworkAudit {
       }
       if (rows.length < limit) return out;
     }
-    out.remaining = true;
+    // Tope de lectura alcanzado: solo se pide otra pasada si esta avanzó (si no, repetir no cambiaría nada y el reloj se quedaría girando).
+    out.remaining = out.audited > 0;
     return out;
   }
 }
