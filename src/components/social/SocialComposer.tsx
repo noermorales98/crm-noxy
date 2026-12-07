@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, Image01Icon } from "@hugeicons/core-free-icons";
 import { DateField, Segmented, TimeField, useDialog } from "@/src/components/ui";
 import { formatKindOf, validateFormat, type FormatFile, type FormatNetwork } from "@/src/lib/social/rules/format";
-import { KIND_LABEL, MAX_FILES, NETWORK_LABEL, acceptFor, allowsMany, captionLimit, composerBlock, filesBlock, limitOf, moveItem, scheduleFrom, textFor, type UiKind } from "@/src/lib/social/ui-rules";
+import { KIND_LABEL, MAX_FILES, NETWORK_LABEL, acceptFor, allowsMany, captionLimit, composerBlock, filesBlock, limitOf, moveItem, pickableAccounts, scheduleFrom, textFor, type UiKind } from "@/src/lib/social/ui-rules";
 import { NetworkIcon } from "./NetworkIcon";
 import { SocialErrorNotice } from "./SocialErrorNotice";
 import { api, formatBytes, readVideoMeta, toUiError, uploadWithProgress, type SocialAccount, type UiError } from "./social-api";
@@ -42,7 +42,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone, initial }:
   const fileRef = useRef<HTMLInputElement>(null);
   useDialog(ref, true, onClose);
 
-  const usable = accounts.filter((a) => a.status === "CONNECTED");
+  const usable = pickableAccounts(accounts);
   const [kind, setKind] = useState<UiKind>(initial?.kind ?? "POST");
   const [picked, setPicked] = useState<Picked[]>([]);
   const [selected, setSelected] = useState<string[]>(usable.map((a) => a.id));

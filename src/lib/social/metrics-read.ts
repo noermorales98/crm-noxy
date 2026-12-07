@@ -5,6 +5,8 @@ import { rank, type RankRow, type SortKey } from "./metrics-ranking.ts";
 import { buildReport, periodOf, type DailyPoint, type Report } from "./metrics-report.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { engagement, STATUS_TEXT, type MetricsStatus } from "./metrics-rules.ts";
+// @ts-expect-error Node runner requires an explicit extension.
+import { isEnabled } from "./networks.ts";
 
 export type MetricRow = Omit<RankRow, "contentItemId" | "accountName"> & { accountId: string };
 export interface MetricsReadDb {
@@ -46,6 +48,7 @@ export class MetricsRead {
       body: {
         rows: rank(rows, sort, limit).map((r) => ({ ...r, publishedAt: r.publishedAt.toISOString(), engagementPct: engagement(r), fromCrm: fromCrm(r) })),
         accounts: accounts.map((a) => {
+          if (!isEnabled(a.network)) return { id: a.id, network: a.network, name: a.name, status: "PENDING" as const, text: "Red no disponible", checkedAt: null };
           const s = (a.insightsStatus ?? "PENDING") as MetricsStatus | "PENDING";
           return { id: a.id, network: a.network, name: a.name, status: s, text: s === "PENDING" ? "Aún sin medir: se mide en la próxima pasada diaria" : (STATUS_TEXT[s as MetricsStatus] ?? STATUS_TEXT.ERROR), checkedAt: a.insightsCheckedAt?.toISOString() ?? null };
         }),

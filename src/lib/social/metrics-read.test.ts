@@ -57,3 +57,14 @@ test("el reporte consulta con organización y marca y devuelve el periodo pedido
   assert.equal(r.body.period.days, 30);
   assert.equal(r.body.totals.views, 4);
 });
+
+test("una cuenta de red no atendida muestra «Red no disponible» en vez de «aún sin medir»; Meta no cambia", async () => {
+  const { s } = svc({ accounts: [
+    { id: "t1", network: "TIKTOK", name: "ajena", insightsStatus: null, insightsCheckedAt: null },
+    { id: "a2", network: "FACEBOOK", name: "Pagina", insightsStatus: null, insightsCheckedAt: null },
+  ] });
+  const r = await s.ranking("o1", "c1", "views");
+  assert.equal(r.body.accounts[0].text, "Red no disponible");
+  assert.equal(r.body.accounts[0].checkedAt, null);
+  assert.match(r.body.accounts[1].text, /Aún sin medir/);
+});
