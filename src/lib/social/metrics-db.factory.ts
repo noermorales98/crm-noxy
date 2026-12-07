@@ -1,4 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
+// @ts-expect-error Node runner requires an explicit extension.
+import { ENABLED_NETWORKS } from "./networks.ts";
 import type { MetricsDb } from "./metrics-collector";
 // @ts-expect-error Node runner requires an explicit extension.
 import { isVideoType, syncVideo, type VideoPort } from "./video-sync.ts";
@@ -6,7 +8,7 @@ import { isVideoType, syncVideo, type VideoPort } from "./video-sync.ts";
 export const createPrismaMetricsDb = (prisma: PrismaClient): MetricsDb => ({
   async accountsToMeasure(limit, notCheckedSince, scope) {
     const rows = await prisma.socialAccount.findMany({
-      where: { status: "CONNECTED", ...(scope ? { organizationId: scope.orgId, contentClientId: scope.clientId } : {}), OR: [{ insightsCheckedAt: null }, { insightsCheckedAt: { lt: notCheckedSince } }] },
+      where: { status: "CONNECTED", network: { in: [...ENABLED_NETWORKS] }, ...(scope ? { organizationId: scope.orgId, contentClientId: scope.clientId } : {}), OR: [{ insightsCheckedAt: null }, { insightsCheckedAt: { lt: notCheckedSince } }] },
       select: { id: true, organizationId: true, contentClientId: true, network: true, externalId: true, accessTokenEnc: true, scopes: true },
       orderBy: [{ insightsCheckedAt: { sort: "asc", nulls: "first" } }, { createdAt: "asc" }],
       take: limit,

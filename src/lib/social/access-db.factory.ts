@@ -1,11 +1,13 @@
 import type { PrismaClient } from "@prisma/client";
+// @ts-expect-error Node runner requires an explicit extension.
+import { ENABLED_NETWORKS } from "./networks.ts";
 import type { AccessDb } from "./access-check";
 
 /** Fábrica con el cliente inyectado (sin alias `@/`) para poder probar la consulta real. Datos de la revisión diaria del acceso. Todo se acota por organización y por estado: solo se toca lo que sigue conectado. */
 export const createPrismaAccessDb = (prisma: PrismaClient): AccessDb => ({
   async accountsToCheck(cutoff, limit) {
     const rows = await prisma.socialAccount.findMany({
-      where: { status: "CONNECTED", OR: [{ tokenCheckedAt: null }, { tokenCheckedAt: { lt: cutoff } }] },
+      where: { status: "CONNECTED", network: { in: [...ENABLED_NETWORKS] }, OR: [{ tokenCheckedAt: null }, { tokenCheckedAt: { lt: cutoff } }] },
       select: { id: true, organizationId: true, name: true, network: true, accessTokenEnc: true },
       orderBy: { tokenCheckedAt: "asc" },
       take: limit,
