@@ -257,7 +257,7 @@ const contentItems: NavItem[] = [
   { href: "/contenido/clientes", label: "Clientes", permission: "content" },
   { href: CONTENT_HOME, label: "Calendario", permission: "content" },
   { href: "/contenido/social", label: "Social Hub", permission: "content" },
-  { href: "/contenido/videos", label: "Videos y viralidad", permission: "content" },
+  { href: "/contenido/videos", label: "Publicaciones y viralidad", permission: "content" },
   { href: "/contenido/recordatorios", label: "Recordatorios", permission: "content" },
   assistantItem,
 ];

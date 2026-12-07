@@ -1,4 +1,4 @@
-// Lectura de estadísticas para la pantalla «Videos y viralidad». Atada a organización y marca; con tope.
+// Lectura de estadísticas para la pantalla «Publicaciones y viralidad». Atada a organización y marca; con tope.
 // @ts-expect-error Node runner requires an explicit extension.
 import { rank, type RankRow, type SortKey } from "./metrics-ranking.ts";
 // @ts-expect-error Node runner requires an explicit extension.

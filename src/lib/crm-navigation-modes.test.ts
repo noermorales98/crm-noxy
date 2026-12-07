@@ -47,7 +47,7 @@ test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA) with thei
   assert.deepEqual(shape(mode("spaces").groups), [["Correo", [["Correo", "/emails"]]]]);
   assert.deepEqual(shape(mode("knowledge").groups), [["Biblioteca", [["Docs", "/kb"], ["Bóveda", "/boveda"]]]]);
   assert.deepEqual(shape(mode("content").groups), [
-    ["Contenido e IA", [["Resumen", "/contenido"], ["Clientes", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Social Hub", "/contenido/social"], ["Videos y viralidad", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"], ["Asistente", "/assistant"]]],
+    ["Contenido e IA", [["Resumen", "/contenido"], ["Clientes", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Social Hub", "/contenido/social"], ["Publicaciones y viralidad", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"], ["Asistente", "/assistant"]]],
   ]);
 });
 

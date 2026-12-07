@@ -28,11 +28,11 @@ import {
   // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 } from "./crm-navigation.ts";
 
-test("Videos y viralidad aparece en Contenido y abre su ruta", () => {
+test("Publicaciones y viralidad aparece en Contenido y abre su ruta", () => {
   const links = modeGroups("content", "OWNER", ALL_PERMISSIONS).flatMap(group => group.items.map(item => item.href));
   assert.ok(links.includes("/contenido/videos"));
   assert.equal(modeForPath("/contenido/videos"), "content");
-  assert.equal(sectionTitleFor("/contenido/videos"), "Videos y viralidad");
+  assert.equal(sectionTitleFor("/contenido/videos"), "Publicaciones y viralidad");
 });
 
 // Modelo de navegación del shell (spec: Behaviour «Navegación»; ronda 2: áreas con submenú).

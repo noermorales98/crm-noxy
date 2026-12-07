@@ -80,7 +80,7 @@ const MODES: { id: ModeId; label: string; icon: IconSvgElement; items: Item[] }[
   ] },
   { id: "content", label: "Contenido", icon: Video01Icon, items: [
     { id: "calendario", label: "Calendario", icon: Calendar01Icon },
-    { id: "videos", label: "Videos y viralidad", icon: BarChartIcon },
+    { id: "videos", label: "Publicaciones y viralidad", icon: BarChartIcon },
     { id: "empresas", label: "Clientes de contenido", icon: Building04Icon },
   ] },
 ];
@@ -351,7 +351,7 @@ const LISTS: Record<string, { title: string; sub: string; rows: Row[] }> = {
     { icon: LockPasswordIcon, tone: "emerald", t: "Instagram de Casa Alba", s: "Acceso compartido con 2 personas", chip: ["Cifrada", "emerald"] },
     { icon: LockPasswordIcon, tone: "emerald", t: "Hosting de Taller Norte", s: "Solo administradores", chip: ["Cifrada", "emerald"] },
   ] },
-  videos: { title: "Videos y viralidad", sub: "Métricas importadas y ordenadas por IA", rows: [
+  videos: { title: "Publicaciones y viralidad", sub: "Métricas importadas y ordenadas por IA", rows: [
     { icon: Video01Icon, tone: "rose", t: "Reel: bastidores del estudio", s: "El más visto de la semana", chip: ["Sube", "emerald"] },
     { icon: Video01Icon, tone: "sky", t: "Video: caso Taller Norte", s: "Retención estable", chip: ["Estable", "gray"] },
   ] },
