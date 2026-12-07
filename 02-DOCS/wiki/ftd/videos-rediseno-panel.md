@@ -15,7 +15,14 @@ Que /contenido/videos se lea de un vistazo: minimalista, fácil de usar para per
 - Página reorganizada en pestañas: Resumen · Hoja de videos · Redes conectadas.
 - Hoja: filas de 32 px, cuadrícula completa, números de fila, cabecera fija, orden por columna, búsqueda, filtro por plataforma, barras de datos y escala de color en «Interacción», fila de totales.
 - Se mantienen: importar CSV/PDF, agregar/editar, desde calendario, selección y borrado por lotes, Estadísticas de redes.
-- Fuera de alcance: cambios en la API o la base de datos; edición en línea de celdas.
+- Ronda 2 (pedida tras la primera revisión):
+  - Selector de periodo único para las tres pestañas, con «Personalizado» (desde–hasta). El reporte y el ranking de redes lo obedecen (`desde`/`hasta` en `/api/social/metrics/report` y `/ranking`).
+  - Periodo inicial automático: el más corto que tenga videos.
+  - Gráficos nuevos: mapa de calor día × franja (hora de Cancún), plataformas cara a cara, dispersión alcance × interacción.
+  - «Me gusta» en la hoja y en «¿Cómo reacciona la gente?»; formato tomado del tipo medido por la red cuando falta.
+  - Tipos de Meta en palabras claras (`mediaTypeLabel`: Carrusel, Álbum de fotos, Foto, Reel…) en el ranking, el PDF y un nuevo bloque «¿Qué tipo de publicación funciona mejor?» con unidades (publicaciones, vistas, vistas por publicación).
+  - Datos de ejemplo con un interruptor: solo en pantalla, nunca se guardan (la base de datos es la de producción).
+- Fuera de alcance: escritura en la base de datos; edición en línea de celdas.
 
 ## Checklist
 - [x] Pruebas de `video-dashboard` en verde (`npm test`)
@@ -29,6 +36,8 @@ Que /contenido/videos se lea de un vistazo: minimalista, fácil de usar para per
 - 2026-12-07 · `npx tsc --noEmit`: 0 errores en `app/contenido/videos`, `src/components/videos`, `src/lib/video-dashboard`.
 - 2026-12-07 · `npx eslint` sobre los archivos tocados: sin avisos.
 - 2026-12-07 · `npx next build`: compila; la ruta /contenido/videos se genera.
+- 2026-12-07 · Diagnóstico de solo lectura en la base: 22 videos (todos medidos por el CRM), el último del 7 nov 2026, sin gancho, formato ni duración. Por eso el periodo de 30 días salía vacío.
+- 2026-12-07 · Ronda 2: `npm test` 1358 de 1358 en verde (nuevas: periodo personalizado, mapa de calor, comparativa, consulta de redes, datos de ejemplo, ranking con periodo, `periodFromDates`, `mediaTypeLabel`). `tsc`: 0 errores en los archivos tocados. `next build`: compila. Lint: solo avisos que ya existían (`as any` en `app/api/videos/route.ts` y `<img>` en `SocialRanking`).
 
 ## Next
-Revisión visual por la persona en http://localhost:3100/contenido/videos; ajustar lo que pida; luego commit local en `feat/videos-rediseno`.
+Revisión visual por la persona en http://localhost:3100/contenido/videos (resumen con datos reales en 90 días, datos de ejemplo, periodo personalizado, pestaña de redes); luego commit local en `feat/videos-rediseno`.
