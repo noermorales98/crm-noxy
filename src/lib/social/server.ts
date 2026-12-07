@@ -28,6 +28,8 @@ import { openToken } from "./token-vault";
 import { Reconcile } from "./reconcile";
 import { DailyJobs } from "./daily-jobs";
 import { withNetworkGuard } from "./provider-guard";
+import { NetworkAudit } from "./network-audit";
+import { prismaNetworkAuditDb } from "./network-audit-db.prisma";
 import { prismaJobGate, prismaReconcileDb } from "./reconcile-db.prisma";
 import { sendEmail } from "@/src/lib/email";
 
@@ -159,6 +161,11 @@ export function metricsCollector(): MetricsCollector {
   });
 }
 
+/** Registra una vez por cuenta las de redes no atendidas, para que el equipo las vea. Solo lee la base; no llama a ninguna red. */
+export function networkAudit(): NetworkAudit {
+  return new NetworkAudit({ db: prismaNetworkAuditDb, audit: (orgId, event, data) => audit(prismaDisconnectDb, orgId, event, data) });
+}
+
 /** Lectura de estadísticas guardadas para las pantallas. */
 export function metricsRead(): MetricsRead {
   return new MetricsRead(prismaMetricsReadDb);
@@ -172,6 +179,7 @@ export function dailyJobs(): DailyJobs {
       { name: "access-check", run: async () => ({ ...(await accessCheck().run()) }) },
       { name: "reconcile", run: async () => ({ ...(await reconcile().run()) }) },
       { name: "social-metrics", run: async () => ({ ...(await metricsCollector().run()) }) },
+      { name: "network-audit", run: async () => ({ ...(await networkAudit().run()) }) },
     ],
   });
 }
