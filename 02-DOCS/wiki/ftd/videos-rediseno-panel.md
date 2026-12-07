@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: feat/videos-rediseno
-status: in-progress
+status: done
+merged: 2026-12-07
+merged_by: Noeli
 ---
 
 # Rediseño de /contenido/videos: panel de estadísticas y hoja de cálculo
@@ -64,4 +66,4 @@ Que /contenido/videos se lea de un vistazo: minimalista, fácil de usar para per
 - 2026-12-07 · Ronda 6: `npm test` 1378 de 1378; `tsc` y lint limpios en `src/components/videos/`; el servidor de desarrollo compila la página.
 
 ## Next
-Revisión visual por la persona en http://localhost:3100/contenido/videos (resumen con datos reales en 90 días, datos de ejemplo, periodo personalizado, pestaña de redes); luego commit local en `feat/videos-rediseno`.
+Fusionado en main el 2026-12-07 (cb68ea9).
