@@ -16,7 +16,7 @@ Veredicto: **PASS con una condición pendiente de la dueña** (revisión visual,
 
 | Medida | Línea base (T001) | Ahora |
 | --- | --- | --- |
-| `npm test` | 1337 pasan, 0 fallos | 1385 pasan, 0 fallos |
+| `npm test` | 1337 pasan, 0 fallos | 1379 pasan, 0 fallos |
 | `npx tsc --noEmit` | 52 errores (preexistentes) | 52 (ninguno en `social`) |
 | `npx eslint app src auth.ts auth.config.ts middleware.ts` | 744 (621 errores, 123 avisos) | 744 (igual) |
 | `npm run build` | — | termina sin errores |

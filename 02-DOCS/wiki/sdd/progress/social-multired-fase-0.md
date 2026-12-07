@@ -22,8 +22,15 @@ Modo: **autopiloto** (la dueña lo pidió el 2026-12-07). Rama `feat/social-mult
 
 ## Tareas
 
-- T001 ✅ línea base anotada arriba.
+- T001–T017 ✅ hechas con revisión por tanda (A, B, C; ver verificación). T005 y T009 se hicieron junto a su prueba en rojo (rojo observado por «módulo no encontrado»); T015 se escribió prueba e implementación juntas (rojo no observado).
+- T019 ✅ producción: solo FACEBOOK (1) e INSTAGRAM (1).
+- T020 ✅ 1379 pruebas, tsc 52, eslint 744, build OK. T021 ✅ sin diff en `prisma/`.
+- T018 ⏳ revisión visual pendiente de la dueña. T022 ✅ cierre en `verifications/social-multired-fase-0-2026-12-07.md`.
+
+Cambio frente al plan: las fábricas viven en `access-db.factory.ts` / `metrics-db.factory.ts` (los `*.prisma.ts` importan el alias `@/` y el runner no lo resuelve); `NetworkAudit.unsupportedAccounts` recibe un cursor `afterId`.
 
 ## Decision queue
 
-(vacía)
+- [review-after] Q1 — pantalla de Facebook/Instagram sin capturas antes/después; la dueña confirma que se ve igual, verificación social-multired-fase-0, T018
+- [review-after] Q2 — cuentas ajenas heredadas con cuenta desconectada se quedan PENDING con aviso de reconectar (no pueden crearse ya; hoy no hay ninguna), publisher.ts runTarget, T009
+- [review-after] Q3 — sin push a main: la dueña pide el despliegue; tras él, reconectar Facebook y pulsar «actualizar ahora», T022
