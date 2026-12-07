@@ -10,6 +10,7 @@ const BY_PAGE: Record<string, string[]> = {
   project: ["¿Qué sigue en este proyecto?", "Redacta una actualización de este proyecto para el cliente", "¿Qué tareas están atrasadas?"],
   task: ["¿Cómo puedo avanzar esta tarea?", "Redacta el correo que esta tarea necesita"],
   content_client: ["Propón 5 ideas de contenido para esta marca", "¿Qué tipo de gancho le ha funcionado mejor?", "¿Qué piezas están atrasadas o por subir?"],
+  videos: ["¿Qué videos funcionaron mejor y por qué?", "Dame 5 ideas de videos para el próximo mes", "¿Cuándo y cuánto deben durar mis videos?", "Redacta el resumen del mes para el cliente"],
   content_item: ["Mejora el gancho de esta pieza", "Escribe un guion para esta pieza", "Revisa el tono y la ortografía de esta pieza"],
 };
 

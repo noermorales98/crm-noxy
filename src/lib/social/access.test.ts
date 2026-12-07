@@ -40,6 +40,7 @@ test("inventario: si aparece una ruta nueva en /api/social, esta prueba obliga a
     "app/api/social/metrics/ranking/route.ts",
     "app/api/social/metrics/refresh/route.ts",
     "app/api/social/metrics/report/route.ts",
+    "app/api/social/metrics/thumbnail/[id]/route.ts",
     "app/api/social/posts/[id]/publish/route.ts",
     "app/api/social/posts/[id]/route.ts",
     "app/api/social/posts/[id]/targets/[targetId]/retry/route.ts",

@@ -2,7 +2,7 @@
 // @ts-expect-error Node runner requires an explicit extension.
 import { rank, type RankRow, type SortKey } from "./metrics-ranking.ts";
 // @ts-expect-error Node runner requires an explicit extension.
-import { buildReport, periodOf, type DailyPoint, type Report } from "./metrics-report.ts";
+import { buildReport, inPeriod, periodOf, type DailyPoint, type Period, type Report } from "./metrics-report.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { engagement, STATUS_TEXT, type MetricsStatus } from "./metrics-rules.ts";
 
@@ -27,15 +27,17 @@ export class MetricsRead {
     this.db = db;
   }
 
-  /** Reporte de los últimos `days` días de una marca. Solo lee lo guardado. */
-  async report(orgId: string, clientId: string, days: number, now: Date = new Date()): Promise<{ status: number; body: Report }> {
-    const period = periodOf(days, now);
+  /** Reporte de los últimos `days` días (o de un periodo a medida) de una marca. Solo lee lo guardado. */
+  async report(orgId: string, clientId: string, days: number | Period, now: Date = new Date()): Promise<{ status: number; body: Report }> {
+    const period = typeof days === "number" ? periodOf(days, now) : days;
     const [dailies, posts] = await Promise.all([this.db.dailies(orgId, clientId, period.from, period.to), this.db.posts(orgId, clientId, POOL)]);
     return { status: 200, body: buildReport({ period, dailies, posts }) };
   }
 
-  async ranking(orgId: string, clientId: string, sort: SortKey, limit = 50): Promise<{ status: number; body: { rows: (Omit<RankRow, "publishedAt"> & { publishedAt: string; engagementPct: number | null; fromCrm: boolean })[]; accounts: AccountState[] } }> {
-    const [accounts, posts] = await Promise.all([this.db.accounts(orgId, clientId), this.db.posts(orgId, clientId, POOL)]);
+  /** Ranking de publicaciones; con `period`, solo las publicadas dentro de él. */
+  async ranking(orgId: string, clientId: string, sort: SortKey, limit = 50, period?: Period | null): Promise<{ status: number; body: { rows: (Omit<RankRow, "publishedAt"> & { publishedAt: string; engagementPct: number | null; fromCrm: boolean })[]; accounts: AccountState[] } }> {
+    const [accounts, all] = await Promise.all([this.db.accounts(orgId, clientId), this.db.posts(orgId, clientId, POOL)]);
+    const posts = period ? all.filter((p) => inPeriod(period, p.publishedAt)) : all;
     const names = new Map(accounts.map((a) => [a.id, a.name]));
     const links = await this.db.pieceLinks(orgId, clientId, posts.map((p) => p.externalId));
     const byTail = new Map(links.map((l) => [tail(l.externalPostId), l.contentItemId]));

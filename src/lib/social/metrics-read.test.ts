@@ -57,3 +57,9 @@ test("el reporte consulta con organización y marca y devuelve el periodo pedido
   assert.equal(r.body.period.days, 30);
   assert.equal(r.body.totals.views, 4);
 });
+
+test("el ranking con periodo solo trae lo publicado dentro (días UTC, ambos incluidos)", async () => {
+  const { s } = svc({ posts: [post("a", { publishedAt: new Date("2026-11-01T10:00:00Z") }), post("b", { publishedAt: new Date("2026-11-30T23:59:00Z") }), post("c", { publishedAt: new Date("2026-12-01T00:00:00Z") })] });
+  const r = await s.ranking("o1", "c1", "views", 50, { from: new Date("2026-11-01T00:00:00Z"), to: new Date("2026-11-30T00:00:00Z") });
+  assert.deepEqual(r.body.rows.map((x: { externalId: string }) => x.externalId).sort(), ["a", "b"]);
+});

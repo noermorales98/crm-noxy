@@ -7,8 +7,8 @@ import { mergeLive } from '@/src/lib/social/video-sync';
 export async function GET(){
  const session=await auth(); const organizationId=(session as any)?.currentOrganizationId;
  if(!session?.user||!organizationId)return NextResponse.json({error:'Unauthorized'},{status:401});
- const videos=await prisma.video.findMany({where:{organizationId},orderBy:{publishedAt:'desc'},take:500,include:{socialPostMetric:{select:{views:true,reach:true,shares:true,saves:true,comments:true,permalink:true,network:true,measuredAt:true}}}});
- return NextResponse.json(videos.map(({socialPostMetric,...v})=>{const live=mergeLive(v,socialPostMetric);return {...live,engagementPct:engagement(live),social:socialPostMetric?{permalink:socialPostMetric.permalink,network:socialPostMetric.network,measuredAt:socialPostMetric.measuredAt,auto:v.source==='SOCIAL'}:null};}));
+ const videos=await prisma.video.findMany({where:{organizationId},orderBy:{publishedAt:'desc'},take:500,include:{socialPostMetric:{select:{views:true,reach:true,shares:true,saves:true,comments:true,likes:true,mediaType:true,permalink:true,network:true,measuredAt:true,id:true,thumbnailUrl:true,caption:true}}}});
+ return NextResponse.json(videos.map(({socialPostMetric,...v})=>{const live=mergeLive(v,socialPostMetric);return {...live,likes:socialPostMetric?.likes??null,engagementPct:engagement(live),social:socialPostMetric?{metricId:socialPostMetric.id,hasThumbnail:!!socialPostMetric.thumbnailUrl,caption:socialPostMetric.caption,permalink:socialPostMetric.permalink,network:socialPostMetric.network,mediaType:socialPostMetric.mediaType,measuredAt:socialPostMetric.measuredAt,auto:v.source==='SOCIAL'}:null};}));
 }
 export async function POST(req:Request){
  const session=await auth(); const organizationId=(session as any)?.currentOrganizationId;

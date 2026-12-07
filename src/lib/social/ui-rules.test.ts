@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
-import { KIND_LABEL, connectNotice, initialPick, pickSelections, pickCount, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
+import { mediaTypeLabel, KIND_LABEL, connectNotice, initialPick, pickSelections, pickCount, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
 
 const NOW = new Date("2026-12-03T17:00:00Z"); // 12:00 en Cancún (UTC−5)
 
@@ -284,4 +284,11 @@ test("avisos al volver de Meta: cada resultado dice qué pasó y qué hacer", ()
   assert.match(connectNotice(new URLSearchParams("error=graph"))!.text, /Meta/);
   assert.equal(connectNotice(new URLSearchParams("error=algo-raro"))!.tone, "err");
   assert.ok(!connectNotice(new URLSearchParams("error=<b>x</b>"))!.text.includes("<b>"), "nunca se pinta lo que venga en la URL");
+});
+
+test("tipos de publicación en palabras claras", () => {
+  assert.equal(mediaTypeLabel("CAROUSEL_ALBUM"), "Carrusel");
+  assert.equal(mediaTypeLabel("ALBUM"), "Álbum de fotos");
+  assert.equal(mediaTypeLabel("photo"), "Foto");
+  assert.equal(mediaTypeLabel("NEW_THING"), "New thing");
 });

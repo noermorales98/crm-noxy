@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
-import { buildReport, isReportDays, pdfFileName, pdfText, periodOf, sumOrNull } from "./metrics-report.ts";
+import { buildReport, isReportDays, pdfFileName, pdfText, periodOf, sumOrNull, periodFromDates } from "./metrics-report.ts";
 
 const NOW = new Date("2026-11-30T15:00:00Z");
 const period = periodOf(30, NOW);
@@ -87,4 +87,13 @@ test("mejores: una publicación con 0 vistas va antes que una sin dato; sin tope
   const many = Array.from({ length: 8 }, (_, i) => post(`p${i}`, "2026-11-05", { views: 10 }));
   const b = buildReport({ period, dailies: [], posts: many });
   assert.deepEqual(b.top.map((t: { id: string }) => t.id), ["p0", "p1", "p2", "p3", "p4"]);
+});
+
+test("rango a medida: válido, al revés, mal escrito o demasiado largo", () => {
+  const p = periodFromDates("2026-11-01", "2026-11-30")!;
+  assert.equal(p.from.toISOString(), "2026-11-01T00:00:00.000Z");
+  assert.equal(periodFromDates("2026-12-01", "2026-11-01"), null);
+  assert.equal(periodFromDates("2026-11-1", "2026-11-30"), null);
+  assert.equal(periodFromDates(undefined, "2026-11-30"), null);
+  assert.equal(periodFromDates("2000-01-01", "2026-11-30"), null);
 });
