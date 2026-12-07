@@ -5,6 +5,26 @@ import { summarizeDetail, type MetaErrorDetail } from "./meta-error-detail.ts";
 import { isEnabled, type EnabledNetwork } from "./networks.ts";
 export type Network = EnabledNetwork;
 export const NETWORK_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook" };
+
+/** Tipos de publicación de Meta en palabras de todos los días, con una frase que explica qué son. */
+export const MEDIA_TYPE: Record<string, { label: string; hint: string }> = {
+  REEL: { label: "Reel", hint: "Video vertical corto" },
+  VIDEO: { label: "Video", hint: "Video publicado en el muro" },
+  CAROUSEL_ALBUM: { label: "Carrusel", hint: "Varias fotos o videos que se deslizan en una sola publicación" },
+  ALBUM: { label: "Álbum de fotos", hint: "Varias fotos juntas en una sola publicación" },
+  PHOTO: { label: "Foto", hint: "Una sola imagen" },
+  IMAGE: { label: "Foto", hint: "Una sola imagen" },
+  STORY: { label: "Historia", hint: "Publicación que desaparece a las 24 horas" },
+  LINK: { label: "Enlace", hint: "Publicación que comparte un enlace" },
+  STATUS: { label: "Solo texto", hint: "Publicación sin foto ni video" },
+};
+/** Nombre legible de un tipo de Meta; si es desconocido, lo pasa a minúsculas sin guiones bajos. */
+export function mediaTypeLabel(type: string): string {
+  const t = (type ?? "").toUpperCase();
+  if (MEDIA_TYPE[t]) return MEDIA_TYPE[t].label;
+  const plain = t.replace(/_/g, " ").toLowerCase();
+  return plain ? plain[0].toUpperCase() + plain.slice(1) : "Otro";
+}
 const LIMIT: Record<string, number> = { INSTAGRAM: 2200, FACEBOOK: 63206 };
 /** Cancún no tiene horario de verano: siempre UTC−5. */
 const CANCUN_OFFSET_H = 5;

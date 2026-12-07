@@ -20,6 +20,23 @@ const DAY_MS = 86_400_000;
 export const REPORT_DAYS = [7, 30, 90] as const;
 export const isReportDays = (v: unknown): v is (typeof REPORT_DAYS)[number] => typeof v === "number" && (REPORT_DAYS as readonly number[]).includes(v);
 
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Tope de un rango a medida (unos 10 años): acota la lectura de fotos diarias. */
+export const MAX_RANGE_DAYS = 3660;
+
+/** Rango a medida «desde»–«hasta» (días UTC, ambos incluidos). Null si falta, está mal escrito, al revés o es demasiado largo. */
+export function periodFromDates(desde: unknown, hasta: unknown): Period | null {
+  if (typeof desde !== "string" || typeof hasta !== "string" || !DAY_RE.test(desde) || !DAY_RE.test(hasta)) return null;
+  const from = new Date(`${desde}T00:00:00Z`);
+  const to = new Date(`${hasta}T00:00:00Z`);
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return null;
+  if ((to.getTime() - from.getTime()) / DAY_MS + 1 > MAX_RANGE_DAYS) return null;
+  return { from, to };
+}
+
+/** ¿Se publicó dentro del periodo? (días UTC, ambos incluidos). */
+export const inPeriod = (period: Period, d: Date) => d.getTime() >= period.from.getTime() && d.getTime() < period.to.getTime() + DAY_MS;
+
 /** Periodo de `days` días que termina hoy (UTC, hoy incluido). */
 export function periodOf(days: number, now: Date): Period {
   const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));

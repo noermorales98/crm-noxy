@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
-import { KIND_LABEL, connectNotice, initialPick, pickSelections, pickCount, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
+import { mediaTypeLabel, KIND_LABEL, connectNotice, initialPick, pickSelections, pickCount, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
 
 const NOW = new Date("2026-12-03T17:00:00Z"); // 12:00 en Cancún (UTC−5)
 
@@ -321,4 +321,11 @@ test("pickableAccounts: solo Meta conectada; conserva el orden y no muta", () =>
   ];
   assert.deepEqual(pickableAccounts(list).map((a) => a.id), ["2", "4"]);
   assert.equal(list.length, 4);
+});
+
+test("tipos de publicación en palabras claras", () => {
+  assert.equal(mediaTypeLabel("CAROUSEL_ALBUM"), "Carrusel");
+  assert.equal(mediaTypeLabel("ALBUM"), "Álbum de fotos");
+  assert.equal(mediaTypeLabel("photo"), "Foto");
+  assert.equal(mediaTypeLabel("NEW_THING"), "New thing");
 });

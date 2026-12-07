@@ -1,6 +1,7 @@
 import { pdfFileName, pdfText, type Report } from "./metrics-report";
 export { pdfFileName };
 import { lineGeometry, type Box } from "./chart-geometry";
+import { mediaTypeLabel } from "./ui-rules";
 
 // PDF del reporte de redes. Se arma en el navegador con jsPDF; los gráficos se dibujan con los mismos cálculos que la pantalla.
 const LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook", REACH: "Alcance" };
@@ -67,7 +68,7 @@ export async function buildMetricsPdf(report: Report, brand: string, generatedAt
     autoTable(doc, {
       startY: y, margin: { left: M, right: M }, theme: "striped", styles: { fontSize: 9, textColor: TEXT }, headStyles: { fillColor: INK, textColor: 255 },
       head: [["Red", "Tipo", "Publicaciones", "Vistas", "Interacción media"]],
-      body: report.byType.map((r) => [LABEL[r.network] ?? r.network, r.mediaType, String(r.posts), n(r.views), pct(r.engagementPct)]),
+      body: report.byType.map((r) => [LABEL[r.network] ?? r.network, mediaTypeLabel(r.mediaType), String(r.posts), n(r.views), pct(r.engagementPct)]),
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 8;
   }
