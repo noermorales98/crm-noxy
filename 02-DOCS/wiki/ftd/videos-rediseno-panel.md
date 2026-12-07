@@ -39,6 +39,7 @@ Que /contenido/videos se lea de un vistazo: minimalista, fácil de usar para per
   - Logo de tu empresa: «Mi logo de Noxy» (el de Cotizaciones; el isotipo con color automático o elegido), «Otro logo» (subir) o «Sin logo» (sale el nombre).
   - Marca del cliente: iniciales, uno de 25 iconos, o logo (subido o desde un enlace; si el sitio no deja usar la imagen, se avisa).
   - Una sola descripción de la portada (`report-cover.ts`) dibuja el PDF y la vista previa en SVG: lo que se ve es lo que se descarga.
+- Ronda 6 (diálogo del reporte; el PDF quedó aprobado): portada grande en vivo a la izquierda y tres pestañas a la derecha (Diseño · Logos · Contenido). Paletas como círculos, colores propios tras «Personalizar», fondos como muestras visuales con color e intensidad, selectores segmentados para los logos, interruptores para las páginas.
 - Fuera de alcance: escritura en la base de datos; edición en línea de celdas.
 
 ## Checklist
@@ -60,6 +61,7 @@ Que /contenido/videos se lea de un vistazo: minimalista, fácil de usar para per
 
 - 2026-12-07 · Ronda 4: `npm test` 1372 de 1372 en verde (nuevas: `post-story`, `video-ai`, `report-branding`, `video-report-pdf` que genera el PDF de verdad, `thumbnail-host`, y la ruta nueva clasificada en `access.test.ts`). PDF de muestra generado y revisado página por página (portada, resumen con gráficos, destacadas, ideas y glosario). `tsc`: 0 errores en los archivos tocados. Lint limpio en los archivos tocados. `next build`: compila.
 - 2026-12-07 · Ronda 5: `npm test` 1378 de 1378 (nuevas: `report-cover` y marca/plantilla en `report-branding`). Las 4 plantillas con 6 fondos distintos se generaron en PDF y se revisaron como imagen; se corrigió la fecha que chocaba con los puntos en «Dividida». `tsc` y lint limpios en los archivos tocados. `next build` compila.
+- 2026-12-07 · Ronda 6: `npm test` 1378 de 1378; `tsc` y lint limpios en `src/components/videos/`; el servidor de desarrollo compila la página.
 
 ## Next
 Revisión visual por la persona en http://localhost:3100/contenido/videos (resumen con datos reales en 90 días, datos de ejemplo, periodo personalizado, pestaña de redes); luego commit local en `feat/videos-rediseno`.
