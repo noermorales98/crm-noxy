@@ -1,4 +1,5 @@
-// Estadísticas del panel /contenido/videos. Funciones puras: reciben la lista de videos y devuelven cifras listas para pintar.
+// Estadísticas del panel /contenido/videos. Funciones puras: reciben la lista de publicaciones (videos, fotos, carruseles,
+// historias…) y devuelven cifras listas para pintar. El nombre «video» se queda en el código por historia.
 // Interacción = (compartidos + guardados) ÷ alcance, la misma definición que `engagement` en video-analytics.
 
 export type DashVideo = {
@@ -17,7 +18,14 @@ export type DashVideo = {
   hookType: string | null;
   format: string | null;
   durationSeconds: number | null;
+  /** Tipo de publicación en palabras: «Reel», «Foto», «Carrusel», «Historia»… Ver `postKind`. */
+  kind?: string | null;
 };
+
+/** Tipo de publicación de una fila: el que dio la red al medirla; sin medición, lo registrado a mano es un video. */
+export function postKind(label: string | null | undefined): string {
+  return label?.trim() || "Video";
+}
 
 export type PeriodDays = 7 | 30 | 90 | null; // null = todo el historial
 const DAY = 86_400_000;
@@ -51,6 +59,13 @@ export function splitPeriod<T extends Pick<DashVideo, "publishedAt">>(videos: T[
 }
 
 export const presetRange = (days: PeriodDays, now: number): Range => ({ from: days == null ? null : now - days * DAY, to: now });
+
+/** Periodo de arranque: 30 días si hay videos en ellos; si no, 90 días; si tampoco, todo el historial. */
+export function startPeriod(videos: Pick<DashVideo, "publishedAt">[], now: number): "30" | "90" | "all" {
+  if (splitPeriod(videos, 30, now).current.length > 0) return "30";
+  if (splitPeriod(videos, 90, now).current.length > 0) return "90";
+  return "all";
+}
 
 /** Rango personalizado con días de calendario de Cancún, ambos incluidos («2026-11-01» a «2026-11-30»). Null si no es válido. */
 export function customRange(from: string, to: string): Range | null {
@@ -212,7 +227,7 @@ export function bestAndWorst(videos: DashVideo[]): { best: DashVideo[]; worst: D
 
 const pct1 = (n: number) => `${n.toLocaleString("es-MX", { maximumFractionDigits: 1 })} %`;
 
-/** Conclusiones en lenguaje llano. Solo afirma algo con al menos 2 videos por grupo y 2 grupos que comparar. */
+/** Conclusiones en lenguaje llano. Solo afirma algo con al menos 2 publicaciones por grupo y 2 grupos que comparar. */
 export function findings(videos: DashVideo[]): string[] {
   const out: string[] = [];
   const t = totals(videos);
@@ -225,19 +240,20 @@ export function findings(videos: DashVideo[]): string[] {
     out.push(`${what} «${top.key}» logra ${pct1(top.engagementPct!)} de interacción: ${times.toLocaleString("es-MX", { maximumFractionDigits: 1 })} veces tu promedio.`);
   };
   compare(groupBy(videos, v => v.platform), "En");
+  compare(groupBy(videos, v => v.kind), "El tipo");
   compare(groupBy(videos, v => v.hookType), "El gancho");
   compare(groupBy(videos, v => v.format), "El formato");
   const dur = byDuration(videos).filter(g => g.count >= 2 && g.engagementPct != null).sort((a, b) => b.engagementPct! - a.engagementPct!);
   if (dur.length >= 2) out.push(`Los videos de ${dur[0].key.toLowerCase()} son los que más se comparten y guardan.`);
   const days = byWeekday(videos).filter(d => d.count >= 2).sort((a, b) => b.avgViews - a.avgViews);
   if (days.length >= 2 && days[0].avgViews > 0) out.push(`Lo publicado en ${FULL_DAY[days[0].day]} suma más vistas de media (${days[0].avgViews.toLocaleString("es-MX")}).`);
-  if (t.count > 0 && t.withReach < t.count) out.push(`${t.count - t.withReach} de ${t.count} videos no tienen alcance registrado: complétalo para medir su interacción.`);
+  if (t.count > 0 && t.withReach < t.count) out.push(`${t.count - t.withReach} de ${t.count} publicaciones no tienen alcance registrado: complétalo para medir su interacción.`);
   return out;
 }
 
 const FULL_DAY: Record<string, string> = { Lun: "lunes", Mar: "martes", "Mié": "miércoles", Jue: "jueves", Vie: "viernes", "Sáb": "sábado", Dom: "domingo" };
 
-export type SortKey = "title" | "publishedAt" | "platform" | "reach" | "views" | "likes" | "shares" | "saves" | "comments" | "engagementPct";
+export type SortKey = "title" | "publishedAt" | "kind" | "platform" | "reach" | "views" | "likes" | "shares" | "saves" | "comments" | "engagementPct";
 export type SortDir = "asc" | "desc";
 
 /** Orden de la hoja: los vacíos siempre al final, en cualquier dirección. */

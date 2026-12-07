@@ -10,7 +10,7 @@ export function statsForAi(current: DashVideo[], previous: DashVideo[]): string 
   const t = totals(current);
   const p = totals(previous);
   const lines = [
-    `Videos: ${t.count}${previous.length ? ` (periodo anterior: ${p.count})` : ""}`,
+    `Publicaciones (videos, fotos, carruseles, historias): ${t.count}${previous.length ? ` (periodo anterior: ${p.count})` : ""}`,
     `Vistas: ${nf(t.views)}${previous.length ? ` (antes: ${nf(p.views)})` : ""}`,
     `Personas alcanzadas: ${nf(t.reach)}${previous.length ? ` (antes: ${nf(p.reach)})` : ""}`,
     `Tasa de interacción (compartidos + guardados ÷ alcance): ${pct(t.engagementPct)}${previous.length ? ` (antes: ${pct(p.engagementPct)})` : ""}`,
@@ -18,17 +18,18 @@ export function statsForAi(current: DashVideo[], previous: DashVideo[]): string 
   ];
   const group = (label: string, list: ReturnType<typeof groupBy>) => {
     const ok = list.filter((g) => g.key !== "Sin dato");
-    if (ok.length) lines.push(`${label}: ${ok.slice(0, 5).map((g) => `${g.key} (${g.count} videos, ${nf(g.avgViews)} vistas de media, interacción ${pct(g.engagementPct)})`).join("; ")}`);
+    if (ok.length) lines.push(`${label}: ${ok.slice(0, 5).map((g) => `${g.key} (${g.count} publicaciones, ${nf(g.avgViews)} vistas de media, interacción ${pct(g.engagementPct)})`).join("; ")}`);
   };
   group("Por plataforma", groupBy(current, (v) => v.platform));
+  group("Por tipo de publicación", groupBy(current, (v) => v.kind));
   group("Por gancho", groupBy(current, (v) => v.hookType));
   group("Por formato", groupBy(current, (v) => v.format));
   const dur = byDuration(current).filter((g) => g.count > 0);
-  if (dur.length) lines.push(`Por duración: ${dur.map((g) => `${g.key} (${g.count} videos, interacción ${pct(g.engagementPct)})`).join("; ")}`);
+  if (dur.length) lines.push(`Por duración (solo videos): ${dur.map((g) => `${g.key} (${g.count} videos, interacción ${pct(g.engagementPct)})`).join("; ")}`);
   const cells = heatmap(current).filter((c) => c.count > 0).sort((a, b) => b.avgViews - a.avgViews);
   if (cells.length) lines.push(`Mejores momentos para publicar (hora de Cancún): ${cells.slice(0, 3).map((c) => `${WEEKDAYS[c.day]} ${DAY_BANDS[c.band].label.toLowerCase()} (${nf(c.avgViews)} vistas de media)`).join("; ")}`);
   const r = bestAndWorst(current);
-  const row = (v: DashVideo) => `«${v.title.slice(0, 80)}» (${v.platform}, ${v.views == null ? "?" : nf(v.views)} vistas, interacción ${pct(v.engagementPct)})`;
+  const row = (v: DashVideo) => `«${v.title.slice(0, 80)}» (${v.kind ? `${v.kind} de ` : ""}${v.platform}, ${v.views == null ? "?" : nf(v.views)} vistas, interacción ${pct(v.engagementPct)})`;
   if (r.best.length) lines.push(`Los que mejor funcionaron: ${r.best.slice(0, 4).map(row).join("; ")}`);
   if (r.worst.length) lines.push(`Los que menos funcionaron: ${r.worst.slice(0, 3).map(row).join("; ")}`);
   const f = findings(current);
@@ -39,11 +40,12 @@ export function statsForAi(current: DashVideo[], previous: DashVideo[]): string 
 export const AI_REPORT_SYSTEM = `Eres analista de contenido de una agencia de marketing en México. Escribes para el CLIENTE de la agencia: una persona no técnica.
 Reglas:
 - Español de México, frases cortas, tono cercano y profesional. Sin tecnicismos; si usas uno, explícalo en la misma frase.
-- Usa SOLO las cifras que te dan. No inventes números, fechas ni nombres de videos.
-- Si hay pocos datos (menos de 3 videos), dilo con naturalidad y da ideas generales para la marca.
+- Hablas de TODAS las publicaciones: videos, reels, fotos, carruseles e historias. Compara los tipos si hay datos.
+- Usa SOLO las cifras que te dan. No inventes números, fechas ni nombres de publicaciones.
+- Si hay pocos datos (menos de 3 publicaciones), dilo con naturalidad y da ideas generales para la marca.
 - Responde SOLO con JSON válido, sin texto antes ni después: {"resumen": "...", "ideas": ["...", "..."]}
 - "resumen": 3 a 5 frases que cuenten cómo fue el periodo, qué funcionó y qué no.
-- "ideas": 3 a 5 sugerencias concretas y accionables para el próximo periodo (qué publicar, cómo empezar el video, cuándo publicar, duración). Cada una en una frase.`;
+- "ideas": 3 a 5 sugerencias concretas y accionables para el próximo periodo (qué tipo de publicación hacer, cómo empezarla, cuándo publicar, duración de los videos). Cada una en una frase.`;
 
 export function buildAiReportPrompt(input: { clientName: string; periodLabel: string; stats: string }): string {
   return `Marca: ${input.clientName.slice(0, 120)}\nPeriodo: ${input.periodLabel.slice(0, 120)}\n\nDatos del periodo:\n${input.stats.slice(0, 6000)}`;
@@ -70,7 +72,7 @@ export function parseAiReport(raw: string): AiReport | null {
 export function fallbackReport(current: DashVideo[]): AiReport {
   const t = totals(current);
   const summary = t.count === 0
-    ? "En este periodo no hubo videos publicados."
-    : `En este periodo se publicaron ${t.count} videos, que se vieron ${nf(t.views)} veces y llegaron a ${nf(t.reach)} personas.${t.engagementPct != null ? ` De cada 100 personas que los vieron, ${(Math.round(t.engagementPct * 10) / 10).toLocaleString("es-MX")} los compartieron o guardaron.` : ""}`;
+    ? "En este periodo no hubo publicaciones."
+    : `En este periodo se hicieron ${t.count} publicaciones, que se vieron ${nf(t.views)} veces y llegaron a ${nf(t.reach)} personas.${t.engagementPct != null ? ` De cada 100 personas que los vieron, ${(Math.round(t.engagementPct * 10) / 10).toLocaleString("es-MX")} los compartieron o guardaron.` : ""}`;
   return { summary, ideas: findings(current).slice(0, 4) };
 }

@@ -42,7 +42,7 @@ function Ranking({ title, hint, rows, tone, onOpen }: { title: string; hint: str
   const max = Math.max(0.0001, ...rows.map(r => r.engagementPct ?? 0));
   return (
     <ChartCard title={title} hint={hint}>
-      {rows.length === 0 ? <NoData>Necesitas al menos 2 videos con alcance para comparar.</NoData> : (
+      {rows.length === 0 ? <NoData>Necesitas al menos 2 publicaciones con alcance para comparar.</NoData> : (
         <ol className="-mx-1 divide-y divide-line">
           {rows.slice(0, 6).map((r, i) => (
             <li key={r.id}>
@@ -52,7 +52,7 @@ function Ranking({ title, hint, rows, tone, onOpen }: { title: string; hint: str
                   <span className="block truncate text-sm font-medium text-text-primary group-hover:underline">{r.title}</span>
                   <span className="mt-1 flex items-center gap-2">
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-app"><span className="block h-full rounded-full" style={{ width: `${(100 * (r.engagementPct ?? 0)) / max}%`, background: tone === "good" ? "#3545D6" : "#9CA3B7" }} /></span>
-                    <span className="shrink-0 text-xs text-text-secondary">{r.platform}{r.views != null ? ` · ${compact(r.views)} vistas` : ""}</span>
+                    <span className="shrink-0 text-xs text-text-secondary">{r.kind ? `${r.kind} · ` : ""}{r.platform}{r.views != null ? ` · ${compact(r.views)} vistas` : ""}</span>
                   </span>
                 </span>
                 <span className={`shrink-0 text-sm font-semibold tabular-nums ${tone === "good" ? "text-text-primary" : "text-text-secondary-strong"}`}>{pct(r.engagementPct ?? 0)}</span>
@@ -80,6 +80,7 @@ export function VideoOverview({ current, previous, range, onOpen, aiSlot }: { cu
         reach: compare ? change(t.reach, p.reach) : null,
         eng: compare && t.engagementPct != null && p.engagementPct != null ? t.engagementPct - p.engagementPct : null,
       },
+      kinds: groupBy(current, v => v.kind).filter(g => g.key !== "Sin dato"),
       platforms: groupBy(current, v => v.platform).filter(g => g.views > 0).sort((a, b) => b.views - a.views),
       hooks: groupBy(current, v => v.hookType).filter(g => g.key !== "Sin dato" && g.engagementPct != null).slice(0, 6),
       formats: groupBy(current, v => v.format).filter(g => g.key !== "Sin dato" && g.engagementPct != null).slice(0, 6),
@@ -100,10 +101,10 @@ export function VideoOverview({ current, previous, range, onOpen, aiSlot }: { cu
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-surface border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi label="Videos publicados" help="Cuántos videos se publicaron en el periodo elegido." value={nf.format(d.t.count)} delta={d.deltas.count} spark={spark(p => p.count)} prevLabel={prevLabel} />
-        <Kpi label="Vistas" help="Total de veces que se reprodujeron tus videos (una persona puede verlo varias veces)." value={compact(d.t.views)} delta={d.deltas.views} spark={spark(p => p.views)} prevLabel={prevLabel} />
-        <Kpi label="Personas alcanzadas" help="Cuentas distintas que vieron al menos uno de tus videos (alcance)." value={compact(d.t.reach)} delta={d.deltas.reach} spark={[]} prevLabel={prevLabel} />
-        <Kpi label="Tasa de interacción" help="De cada 100 personas alcanzadas, cuántas compartieron o guardaron el video. Más alto = el contenido engancha más." value={d.t.engagementPct == null ? "—" : pct(d.t.engagementPct)} delta={d.deltas.eng} deltaIsPoints spark={[]} prevLabel={prevLabel} />
+        <Kpi label="Publicaciones" help="Cuántas publicaciones hubo en el periodo: videos, reels, fotos, carruseles e historias." value={nf.format(d.t.count)} delta={d.deltas.count} spark={spark(p => p.count)} prevLabel={prevLabel} />
+        <Kpi label="Vistas" help="Total de veces que se vieron tus publicaciones (una persona puede sumar varias)." value={compact(d.t.views)} delta={d.deltas.views} spark={spark(p => p.views)} prevLabel={prevLabel} />
+        <Kpi label="Personas alcanzadas" help="Cuentas distintas que vieron al menos una de tus publicaciones (alcance)." value={compact(d.t.reach)} delta={d.deltas.reach} spark={[]} prevLabel={prevLabel} />
+        <Kpi label="Tasa de interacción" help="De cada 100 personas alcanzadas, cuántas compartieron o guardaron la publicación. Más alto = el contenido engancha más." value={d.t.engagementPct == null ? "—" : pct(d.t.engagementPct)} delta={d.deltas.eng} deltaIsPoints spark={[]} prevLabel={prevLabel} />
       </dl>
 
       {d.notes.length > 0 && (
@@ -118,7 +119,7 @@ export function VideoOverview({ current, previous, range, onOpen, aiSlot }: { cu
       {aiSlot}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <ChartCard className="lg:col-span-2" title="Vistas a lo largo del tiempo" hint={daily ? "Por día de publicación. Las columnas son los videos publicados ese día." : "Por semana de publicación. Las columnas son los videos publicados esa semana."}>
+        <ChartCard className="lg:col-span-2" title="Vistas a lo largo del tiempo" hint={daily ? "Por día de publicación. Las columnas son las publicaciones de ese día." : "Por semana de publicación. Las columnas son las publicaciones de esa semana."}>
           <AreaChart points={d.line} summary={`Vistas por ${daily ? "día" : "semana"}: ${nf.format(d.t.views)} en total.`} />
         </ChartCard>
         <ChartCard title="¿Dónde se ven más?" hint="Reparto de las vistas por plataforma.">
@@ -126,25 +127,30 @@ export function VideoOverview({ current, previous, range, onOpen, aiSlot }: { cu
         </ChartCard>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <ChartCard title="Plataformas cara a cara" hint="Medias por video, para comparar redes con distinto número de publicaciones.">
-          <PlatformCompare rows={d.byPlatform} summary={d.byPlatform.map(r => `${r.platform}: ${nf.format(r.avgViews)} vistas por video`).join("; ") || "Sin datos"} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <ChartCard title="¿Qué tipo de publicación funciona mejor?" hint="Tasa de interacción por tipo: reel, video, foto, carrusel, historia…">
+          <HBars items={d.kinds.map(g => ({ label: g.key, value: g.engagementPct, note: `${g.count} · ${compact(g.avgViews)} vistas de media` }))} format={pct} summary={d.kinds.map(g => `${g.key}: ${g.count} publicaciones, ${nf.format(g.avgViews)} vistas de media, ${pct(g.engagementPct ?? 0)} de interacción`).join("; ") || "Sin datos"} />
+          {d.kinds.length === 1 && <p className="mt-2 text-xs text-text-secondary">Solo hay un tipo en este periodo. Con más tipos verás cuál rinde mejor.</p>}
         </ChartCard>
-        <ChartCard className="lg:col-span-2" title="¿Qué videos enganchan de verdad?" hint="Cada círculo es un video. Más a la derecha llegó a más gente; más arriba, más la compartieron o guardaron. Tamaño = vistas.">
-          <Scatter points={d.scatter} onOpen={onOpen} summary={`${d.scatter.length} videos comparados por alcance e interacción.`} />
+        <ChartCard title="Plataformas cara a cara" hint="Medias por publicación, para comparar redes con distinto número de publicaciones.">
+          <PlatformCompare rows={d.byPlatform} summary={d.byPlatform.map(r => `${r.platform}: ${nf.format(r.avgViews)} vistas por publicación`).join("; ") || "Sin datos"} />
         </ChartCard>
       </div>
 
+      <ChartCard title="¿Qué publicaciones enganchan de verdad?" hint="Cada círculo es una publicación. Más a la derecha llegó a más gente; más arriba, más la compartieron o guardaron. Tamaño = vistas.">
+        <Scatter points={d.scatter} onOpen={onOpen} summary={`${d.scatter.length} publicaciones comparadas por alcance e interacción.`} />
+      </ChartCard>
+
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <ChartCard title="¿Qué gancho funciona mejor?" hint="Tasa de interacción según cómo empieza el video.">
-          <HBars items={d.hooks.map(g => ({ label: g.key, value: g.engagementPct, note: `${g.count} video${g.count === 1 ? "" : "s"}` }))} format={pct} summary={d.hooks.map(g => `${g.key}: ${pct(g.engagementPct ?? 0)}`).join("; ") || "Sin datos"} />
-          {d.hooks.length === 0 && <p className="mt-2 text-xs text-text-secondary">Rellena «Tipo de gancho» al editar un video para ver esta comparación.</p>}
+        <ChartCard title="¿Qué gancho funciona mejor?" hint="Tasa de interacción según cómo empieza la publicación.">
+          <HBars items={d.hooks.map(g => ({ label: g.key, value: g.engagementPct, note: `${g.count} publicaci${g.count === 1 ? "ón" : "ones"}` }))} format={pct} summary={d.hooks.map(g => `${g.key}: ${pct(g.engagementPct ?? 0)}`).join("; ") || "Sin datos"} />
+          {d.hooks.length === 0 && <p className="mt-2 text-xs text-text-secondary">Rellena «Tipo de gancho» al editar una publicación para ver esta comparación.</p>}
         </ChartCard>
-        <ChartCard title="¿Qué formato funciona mejor?" hint="Tasa de interacción según el estilo del video.">
-          <HBars items={d.formats.map(g => ({ label: g.key, value: g.engagementPct, note: `${g.count} video${g.count === 1 ? "" : "s"}` }))} format={pct} summary={d.formats.map(g => `${g.key}: ${pct(g.engagementPct ?? 0)}`).join("; ") || "Sin datos"} />
-          {d.formats.length === 0 && <p className="mt-2 text-xs text-text-secondary">Rellena «Formato» al editar un video para ver esta comparación.</p>}
+        <ChartCard title="¿Qué estilo funciona mejor?" hint="Tasa de interacción según el estilo: tutorial, testimonio, detrás de cámaras…">
+          <HBars items={d.formats.map(g => ({ label: g.key, value: g.engagementPct, note: `${g.count} publicaci${g.count === 1 ? "ón" : "ones"}` }))} format={pct} summary={d.formats.map(g => `${g.key}: ${pct(g.engagementPct ?? 0)}`).join("; ") || "Sin datos"} />
+          {d.formats.length === 0 && <p className="mt-2 text-xs text-text-secondary">Rellena «Formato» al editar una publicación para ver esta comparación.</p>}
         </ChartCard>
-        <ChartCard title="¿Cómo reacciona la gente?" hint="Qué hacen las personas después de ver tus videos." className="md:col-span-2 lg:col-span-1">
+        <ChartCard title="¿Cómo reacciona la gente?" hint="Qué hacen las personas después de ver tus publicaciones." className="md:col-span-2 lg:col-span-1">
           <StackBar summary={`Me gusta ${d.t.likes}, compartidos ${d.t.shares}, guardados ${d.t.saves}, comentarios ${d.t.comments}`} parts={[
             ...(d.t.likes > 0 ? [{ label: "Me gusta", value: d.t.likes, hint: "Les gustó" }] : []),
             { label: "Compartidos", value: d.t.shares, hint: "Lo enviaron a alguien" },
@@ -155,16 +161,16 @@ export function VideoOverview({ current, previous, range, onOpen, aiSlot }: { cu
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <ChartCard className="lg:col-span-2" title="¿Cuándo conviene publicar?" hint="Vistas medias por video según el día y la hora de publicación (hora de Cancún). El recuadro verde marca el mejor hueco.">
+        <ChartCard className="lg:col-span-2" title="¿Cuándo conviene publicar?" hint="Vistas medias por publicación según el día y la hora de publicación (hora de Cancún). El recuadro verde marca el mejor hueco.">
           <Heatmap cells={d.heat} days={WEEKDAYS} bands={DAY_BANDS} summary="Vistas medias por día de la semana y franja horaria." />
         </ChartCard>
-        <ChartCard title="¿Cuánto debe durar?" hint="Tasa de interacción según la duración del video.">
+        <ChartCard title="¿Cuánto debe durar un video?" hint="Solo videos y reels: tasa de interacción según la duración.">
           <Columns items={d.durations.map(g => ({ label: g.key, value: Number((g.engagementPct ?? 0).toFixed(2)), note: `${g.count} videos` }))} format={pct} summary={d.durations.map(g => `${g.key}: ${pct(g.engagementPct ?? 0)}`).join("; ")} />
         </ChartCard>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Ranking title="Los que mejor funcionaron" hint="El 20 % de videos con más interacción. Repite lo que hicieron." rows={d.ranks.best} tone="good" onOpen={onOpen} />
+        <Ranking title="Los que mejor funcionaron" hint="El 20 % de publicaciones con más interacción. Repite lo que hicieron." rows={d.ranks.best} tone="good" onOpen={onOpen} />
         <Ranking title="Los que menos funcionaron" hint="El 20 % con menos interacción. Revisa gancho, formato y duración." rows={d.ranks.worst} tone="bad" onOpen={onOpen} />
       </div>
     </div>

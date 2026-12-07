@@ -59,9 +59,9 @@ export const createPrismaMetricsDb = (prisma: PrismaClient): MetricsDb => ({
       take: 200,
     });
     const videoPort = createVideoPort(prisma);
-    const videos = rows.filter((r) => isVideoType(r.mediaType));
-    const peers = videos.map((r) => r.publishedAt);
-    for (const r of videos.filter((v) => v.accountId === a.id)) {
+    // Toda publicación medida entra a «Publicaciones». Los pares del día (para no adivinar el manual) son solo los videos.
+    const peers = rows.filter((r) => isVideoType(r.mediaType)).map((r) => r.publishedAt);
+    for (const r of rows.filter((v) => v.accountId === a.id)) {
       await syncVideo(videoPort, orgId, { clientId: a.clientId, network: a.network }, r, r.id, peers);
     }
   },

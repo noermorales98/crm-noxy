@@ -3,7 +3,7 @@ import test from "node:test";
 // @ts-expect-error node --test carga el .ts directo
 import { isVideoType, mergeLive, pickManualMatch, stripLive, syncVideo, videoTitle } from "./video-sync.ts";
 
-test("solo Reels y videos entran a Videos registrados", () => {
+test("Reels y videos son los tipos de video", () => {
   for (const t of ["REEL", "VIDEO", "reel", "video"]) assert.equal(isVideoType(t), true, t);
   for (const t of ["IMAGE", "CAROUSEL_ALBUM", "POST", "PHOTO", "STORY"]) assert.equal(isVideoType(t), false, t);
 });
@@ -13,6 +13,9 @@ test("título: primera línea con texto, con tope; sin texto, la fecha de Cancú
   assert.ok(videoTitle("a".repeat(200), new Date(), "REEL").endsWith("…"));
   assert.equal(videoTitle(null, new Date("2026-11-02T03:00:00Z"), "REEL"), "Reel del 01/11/2026"); // 22:00 del día 1 en Cancún
   assert.equal(videoTitle("   ", new Date("2026-11-02T12:00:00Z"), "VIDEO"), "Video del 02/11/2026");
+  assert.equal(videoTitle(null, new Date("2026-11-02T12:00:00Z"), "IMAGE"), "Foto del 02/11/2026");
+  assert.equal(videoTitle(null, new Date("2026-11-02T12:00:00Z"), "CAROUSEL_ALBUM"), "Carrusel del 02/11/2026");
+  assert.equal(videoTitle(null, new Date("2026-11-02T12:00:00Z"), "STORY"), "Historia del 02/11/2026");
 });
 const c = (id: string, platform: string, at: string | null) => ({ id, platform, publishedAt: at ? new Date(at) : null });
 test("enlaza con el video registrado a mano de la misma red y el mismo día de Cancún", () => {
@@ -112,4 +115,13 @@ test("syncVideo: sin manual crea el video con la pieza del calendario y busca el
 });
 test("syncVideo: si dos pasadas crean a la vez, la segunda lo reporta como duplicado sin fallar", async () => {
   assert.equal(await syncVideo(fake({ dup: true }).db, "o1", acc, it, "m1", [at]), "duplicate");
+});
+
+test("syncVideo: una foto, un carrusel o una historia crean su fila y nunca se enlazan con un video manual", async () => {
+  for (const mediaType of ["IMAGE", "CAROUSEL_ALBUM", "STORY"]) {
+    const f = fake({ near: [c("v1", "Instagram", "2026-11-02T10:00:00Z")] });
+    assert.equal(await syncVideo(f.db, "o1", acc, { ...it, mediaType }, "m1", [at]), "created", mediaType);
+    assert.deepEqual(f.calls, ["create:Instagram:null:Hola"], mediaType);
+    assert.deepEqual(f.asked, [["123_456", "456"]], mediaType); // no buscó candidatos manuales, solo la pieza del calendario
+  }
 });

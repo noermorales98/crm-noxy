@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import { ErrorState, Skeleton } from "@/src/components/ui";
 import { api } from "./social-api";
 import { LineChart } from "./charts";
-import { SocialRanking, type RankingRow } from "./SocialRanking";
+import { SocialAccountStatus } from "./SocialAccountStatus";
 import { pdfFileName, type Report } from "@/src/lib/social/metrics-report";
 import { cell, pct } from "@/src/lib/social/metrics-ranking";
 import { MEDIA_TYPE, mediaTypeLabel, NETWORK_LABEL } from "@/src/lib/social/ui-rules";
 
-/** Periodo que manda la página: parámetros para el reporte y para el ranking, y su nombre en palabras. */
+/** Periodo que manda la página: parámetros para el reporte y su nombre en palabras (`ranking` lo usan otras APIs de redes). */
 export type SocialPeriod = { report: string; ranking: string; label: string };
 
 function Kpi({ label, value, hint, help }: { label: string; value: string; hint?: string; help: string }) {
@@ -22,7 +22,7 @@ function Kpi({ label, value, hint, help }: { label: string; value: string; hint?
   );
 }
 
-/** Estadísticas de redes de una marca: reporte con gráficos, PDF, «actualizar ahora» y el ranking de publicaciones. */
+/** Estadísticas de redes de una marca: reporte con gráficos, PDF, «actualizar ahora» y el estado de las cuentas. Cada publicación está en la pestaña «Publicaciones». */
 /** Qué tipo de publicación rinde más: cuántas hubo, cuántas vistas sumaron y cuántas consigue cada una de media. */
 function TypeBreakdown({ rows }: { rows: Report["byType"] }) {
   const list = rows.filter((r) => r.posts > 0).map((r) => ({ ...r, avg: r.views == null ? null : Math.round(r.views / r.posts) })).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
@@ -51,8 +51,8 @@ function TypeBreakdown({ rows }: { rows: Report["byType"] }) {
 }
 
 /** `clientId`: la marca que elige la página (selector único y recordado); vacío = la primera. */
-/** `onReport`: abre el reporte PDF personalizable de la página. `onOpenPost`: abre la ficha de una publicación (con la interacción media del periodo). */
-export function SocialInsights({ clients, period, clientId: chosen = "", onReport, onOpenPost }: { clients: { id: string; name: string }[]; period: SocialPeriod; clientId?: string; onReport?: () => void; onOpenPost?: (row: RankingRow, averagePct: number | null) => void }) {
+/** `onReport`: abre el reporte PDF personalizable de la página. */
+export function SocialInsights({ clients, period, clientId: chosen = "", onReport }: { clients: { id: string; name: string }[]; period: SocialPeriod; clientId?: string; onReport?: () => void }) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [retry, setRetry] = useState(0);
   const [res, setRes] = useState<{ key: string; report: Report | null; denied: boolean } | null>(null);
@@ -87,7 +87,7 @@ export function SocialInsights({ clients, period, clientId: chosen = "", onRepor
     if (r.ok) {
       const failed = r.data.failed ?? 0;
       setNotice(failed > 0
-        ? { tone: "error", text: `${failed} ${failed === 1 ? "cuenta no se pudo leer" : "cuentas no se pudieron leer"} (permiso faltante, acceso vencido o límite de Meta); revisa el estado más abajo. Publicaciones leídas: ${r.data.measured ?? 0}.` }
+        ? { tone: "error", text: `${failed} ${failed === 1 ? "cuenta no se pudo leer" : "cuentas no se pudieron leer"} (permiso faltante, acceso vencido o límite de Meta); revisa «Cuentas que necesitan atención». Publicaciones leídas: ${r.data.measured ?? 0}.` }
         : { tone: "ok", text: `Estadísticas actualizadas (${r.data.measured ?? 0} publicaciones leídas).` });
       setRefreshKey((k) => k + 1);
     } else if (r.status === 429) setNotice({ tone: "error", text: r.data.error ?? "Ya se actualizó hace poco. Intenta en unos minutos." });
@@ -132,6 +132,7 @@ export function SocialInsights({ clients, period, clientId: chosen = "", onRepor
       </div>
       <p role="status" aria-live="polite" className={notice ? (notice.tone === "ok" ? "mb-3 text-sm text-success" : "mb-3 text-sm text-danger") : "sr-only"}>{notice?.text ?? ""}</p>
 
+      <SocialAccountStatus clientId={clientId} refreshKey={refreshKey} />
       {reportFailed && !report ? <ErrorState title="No se pudo cargar el reporte" onRetry={() => setRetry((n) => n + 1)} /> : null}
       {!denied && !reportFailed && (loading && !report ? <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated"><Skeleton shape="rows" count={3} label="Cargando el reporte" /></div> : report && (
         <>
@@ -153,7 +154,6 @@ export function SocialInsights({ clients, period, clientId: chosen = "", onRepor
           </div>
         </>
       ))}
-      <SocialRanking clientId={clientId} hasClients={clients.length > 0} refreshKey={refreshKey} period={period} onOpen={onOpenPost ? (row) => onOpenPost(row, report?.totals.engagementPct ?? null) : undefined} />
     </section>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AiChat02Icon, AnalyticsUpIcon, Calendar01Icon, Cancel01Icon, CheckmarkBadge01Icon, Download04Icon, PencilEdit02Icon, Pdf01Icon, Share08Icon, Table01Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { AiChat02Icon, AnalyticsUpIcon, Cancel01Icon, CheckmarkBadge01Icon, Download04Icon, PencilEdit02Icon, Pdf01Icon, RefreshIcon, Share08Icon, Table01Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { useHeader } from "@/src/context/HeaderContext";
 import { EmptyState, ErrorState, PageHeader, Segmented, Skeleton, Switch, useDialog } from "@/src/components/ui";
 import { input as inputCls } from "@/src/lib/crm-ui";
@@ -15,9 +15,13 @@ import { useAi } from "@/src/hooks/useAi";
 import { fallbackReport, statsForAi, type AiReport } from "@/src/lib/video-ai";
 import { VideoOverview } from "@/src/components/videos/VideoOverview";
 import { downloadCsv, VideoSheet } from "@/src/components/videos/VideoSheet";
-import { totals, CLIENT_STORAGE_KEY, customRange, filterByClient, localDay, periodLabel, presetRange, restoreClient, socialQuery, splitRange, type ClientKey, type DashVideo, type PeriodDays, type PeriodKey } from "@/src/lib/video-dashboard";
+import { totals, CLIENT_STORAGE_KEY, customRange, filterByClient, localDay, periodLabel, presetRange, restoreClient, postKind, socialQuery, splitRange, startPeriod, type ClientKey, type DashVideo, type PeriodDays, type PeriodKey } from "@/src/lib/video-dashboard";
 import { demoVideos } from "@/src/lib/video-demo";
 import { mediaTypeLabel } from "@/src/lib/social/ui-rules";
+import { reconnectHref } from "@/src/lib/social/networks";
+
+/** Los datos de ejemplo solo existen fuera de producción: sirven para probar la pantalla, no para el día a día. */
+const DEMO_ENABLED = process.env.NODE_ENV !== "production";
 
 type StoredVideo = {
   id: string; title: string; platform: string; publishedAt: string | null;
@@ -32,14 +36,12 @@ type StoredVideo = {
 };
 type ImportResult = { total?: number; valid?: number; sample?: Record<string, string>[]; created?: number; skipped?: number; error?: string; rows?: Record<string, unknown>[] };
 type FormOptions = { clients: { id: string; name: string }[]; items: { id: string; title: string; date: string; type: string; clientId: string }[] };
-type CalendarCandidate = { id: string; title: string; date: string; type: string; hook: string | null; client: { name: string } };
 
 const DEFAULT_MAPPING = {
   title: "Título", platform: "Plataforma", publishedAt: "Fecha", reach: "Alcance",
   views: "Vistas", shares: "Compartidos", saves: "Guardados",
 };
 const PLATFORMS = ["TikTok", "Instagram", "Facebook", "YouTube", "Otra"];
-const dateOf = (iso: string | null) => iso ? new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso)) : "-";
 const shortDate = (iso: string | null) => iso ? new Intl.DateTimeFormat("es-MX", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(iso)) : "-";
 
 /** Checkbox de fila pequeño y limpio (14 px): input real para accesibilidad, glifo de Hugeicons marcado. */
@@ -105,6 +107,8 @@ const EMPTY_FORM = {
 export default function VideosPage() {
   const { setConfig } = useHeader();
   const [period, setPeriod] = useState<PeriodKey>("30");
+  // Hasta que la persona elige un periodo, se arranca en 30 días o, si no hay publicaciones ahí, en 90 días o todo el historial.
+  const [periodTouched, setPeriodTouched] = useState(false);
   const [custom, setCustom] = useState(() => { const today = localDay(Date.now()); return { from: `${today.slice(0, 8)}01`, to: today }; });
   const [demo, setDemo] = useState(false);
   // Cliente elegido: se recuerda en este navegador (localStorage) y se restaura al volver, si el cliente sigue existiendo.
@@ -147,13 +151,6 @@ export default function VideosPage() {
   const formRef = useRef<HTMLDivElement>(null);
   useDialog(formRef, showForm, () => setShowForm(false));
 
-  // Diálogo "desde calendario"
-  const [showCalendar, setShowCalendar] = useState(false);
-  const [candidates, setCandidates] = useState<CalendarCandidate[]>([]);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [calendarBusy, setCalendarBusy] = useState(false);
-  const calendarRef = useRef<HTMLDivElement>(null);
-  useDialog(calendarRef, showCalendar, () => setShowCalendar(false));
 
   // Selección y borrado de videos
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -174,9 +171,9 @@ export default function VideosPage() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setConfig({ title: "Videos y viralidad", titleBadge: videos.length || undefined, pageHeader: true }); return () => setConfig({}); }, [setConfig, videos.length]);
+  useEffect(() => { setConfig({ title: "Publicaciones y viralidad", titleBadge: videos.length || undefined, pageHeader: true }); return () => setConfig({}); }, [setConfig, videos.length]);
 
-  const choosePeriod = (key: PeriodKey) => setPeriod(key);
+  const choosePeriod = (key: PeriodKey) => { setPeriodTouched(true); setPeriod(key); };
   const [optionsLoaded, setOptionsLoaded] = useState(false);
   useEffect(() => {
     if (clientRestored || !optionsLoaded) return;
@@ -194,14 +191,19 @@ export default function VideosPage() {
   const range = useMemo(() => period === "custom"
     ? (customRange(custom.from, custom.to) ?? presetRange(30, now))
     : presetRange(period === "all" ? null : (Number(period) as PeriodDays), now), [period, custom.from, custom.to, now]);
-  // Lo que se mide: los videos reales (si falta el formato y lo midió el CRM, se usa el tipo de la red: «Reel», «Video»)
+  // Lo que se mide: todas las publicaciones (videos, fotos, carruseles, historias); el tipo lo da la red, y lo registrado a mano es un video.
   // o, con el interruptor, datos de ejemplo que nunca se guardan.
-  const dataset: DashVideo[] = useMemo(() => demo ? demoVideos(now) : filterByClient(videos, clientKey).map(v => ({ ...v, format: v.format || (v.social?.mediaType ? mediaTypeLabel(v.social.mediaType) : null) })), [demo, videos, now, clientKey]);
+  const dataset: DashVideo[] = useMemo(() => demo ? demoVideos(now) : filterByClient(videos, clientKey).map(v => ({ ...v, kind: postKind(v.social?.mediaType ? mediaTypeLabel(v.social.mediaType) : null) })), [demo, videos, now, clientKey]);
   const clientCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const v of videos) m.set(v.contentClientId ?? "none", (m.get(v.contentClientId ?? "none") ?? 0) + 1);
     return m;
   }, [videos]);
+  const autoPeriod = useMemo(() => startPeriod(filterByClient(videos, clientKey), now), [videos, clientKey, now]);
+  useEffect(() => {
+    if (periodTouched || loading || !clientRestored) return;
+    setPeriod(autoPeriod);
+  }, [periodTouched, loading, clientRestored, autoPeriod]);
   const socialClientId = clientKey !== "all" && clientKey !== "none" ? clientKey : options.clients[0]?.id ?? "";
   const { current, previous } = useMemo(() => splitRange(dataset, range), [dataset, range]);
   const clientName = demo ? "Marca de ejemplo" : clientKey === "all" ? "Todas las marcas" : clientKey === "none" ? "Videos sin cliente" : options.clients.find(c => c.id === clientKey)?.name ?? "Cliente";
@@ -222,10 +224,10 @@ export default function VideosPage() {
   }
   // El asistente de IA del CRM ve lo mismo que la pantalla: cliente, periodo y cifras.
   useEffect(() => {
-    setPageContext({ page: "videos", label: `Videos y viralidad · ${clientName} · ${periodLabel(period, custom)}`, data: { cifras: statsText, datos_de_ejemplo: demo } });
+    setPageContext({ page: "videos", label: `Publicaciones y viralidad · ${clientName} · ${periodLabel(period, custom)}`, data: { cifras: statsText, datos_de_ejemplo: demo } });
     return () => setPageContext(null);
   }, [setPageContext, clientName, period, custom, statsText, demo]);
-  const askAssistant = () => ask(`Analiza el rendimiento de los videos de ${clientName} en ${periodLabel(period, custom)} con las cifras de esta pantalla. Dime qué funcionó, qué no y 5 ideas concretas para el próximo periodo.`);
+  const askAssistant = () => ask(`Analiza el rendimiento de las publicaciones (videos, fotos, carruseles, historias) de ${clientName} en ${periodLabel(period, custom)} con las cifras de esta pantalla. Dime qué funcionó, qué no y 5 ideas concretas para el próximo periodo.`);
   const social = useMemo(() => socialQuery(period, customRange(custom.from, custom.to) ? custom : { from: localDay(range.from ?? now), to: localDay(range.to) }, now), [period, custom, range, now]);
 
   const isPdf = fileName.toLowerCase().endsWith(".pdf");
@@ -362,29 +364,7 @@ export default function VideosPage() {
     void deleteVideos([...selectedIds]);
   }
 
-  async function openCalendar() {
-    setShowCalendar(true);
-    setCalendarBusy(true);
-    try {
-      const response = await fetch("/api/videos/from-calendar");
-      if (response.ok) {
-        const data = await response.json() as CalendarCandidate[];
-        setCandidates(data);
-        setSelected(new Set(data.map(c => c.id)));
-      }
-    } finally { setCalendarBusy(false); }
-  }
 
-  async function createFromCalendar() {
-    setCalendarBusy(true);
-    try {
-      const response = await fetch("/api/videos/from-calendar", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ itemIds: [...selected] }),
-      });
-      if (response.ok) { setShowCalendar(false); await load(); }
-    } finally { setCalendarBusy(false); }
-  }
 
   const setField = (key: keyof typeof EMPTY_FORM) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm(prev => ({ ...prev, [key]: event.target.value }));
@@ -401,7 +381,7 @@ export default function VideosPage() {
   const linkedClient = options.clients.find(client => client.id === form.contentClientId);
 
   const openById = (id: string) => { if (demo) return; const video = videos.find(v => v.id === id); if (video) openForm(video); };
-  // Ficha de una publicación (videos de la hoja, del resumen o del ranking de redes).
+  // Ficha de una publicación (de la hoja o del resumen).
   const averagePct = totals(current).engagementPct;
   const openPreview = (id: string) => {
     const v = (dataset as (DashVideo & { social?: StoredVideo["social"] })[]).find(x => x.id === id);
@@ -411,18 +391,17 @@ export default function VideosPage() {
   const openImport = () => { setResult(null); setShowImport(true); };
   const TABS = [
     { id: "resumen", label: "Resumen", icon: AnalyticsUpIcon },
-    { id: "hoja", label: "Hoja de videos", icon: Table01Icon },
+    { id: "hoja", label: "Publicaciones", icon: Table01Icon },
     { id: "redes", label: "Redes conectadas", icon: Share08Icon },
   ] as const;
   const periodName = periodLabel(period, custom);
   const dateCls = "h-9 rounded-control border border-line bg-surface-elevated px-2.5 text-sm tabular-nums text-text-primary outline-none focus:border-action-primary";
 
   return <main className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
-    <PageHeader title="Videos y viralidad" subtitle="Qué videos funcionan, dónde y por qué. Todo en un vistazo."
+    <PageHeader title="Publicaciones y viralidad" subtitle="Qué publicaciones funcionan (videos, fotos, carruseles, historias), dónde y por qué."
       actions={<ActionsMenu sections={[
-        { title: "Agregar videos", items: [
+        { title: "Agregar publicaciones", items: [
           { key: "manual", label: "Agregar un video", hint: "Rellenar sus datos a mano", icon: PencilEdit02Icon, onSelect: () => openForm(null) },
-          { key: "calendar", label: "Traer del calendario", hint: "Videos y reels ya programados", icon: Calendar01Icon, onSelect: openCalendar },
           { key: "import", label: "Importar de Metricool", hint: "Archivo CSV o PDF", icon: Upload01Icon, onSelect: openImport },
         ] },
         { title: "Reportes", items: [
@@ -435,7 +414,7 @@ export default function VideosPage() {
       ]} />} />
 
     <div className="mb-4 flex flex-col gap-3 border-b border-line sm:flex-row sm:items-end sm:justify-between">
-      <div role="tablist" aria-label="Vistas de videos" className="-mb-px flex gap-1 overflow-x-auto">
+      <div role="tablist" aria-label="Vistas de publicaciones" className="-mb-px flex gap-1 overflow-x-auto">
         {TABS.map(t => {
           const active = tab === t.id;
           return <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={active} aria-controls={`panel-${t.id}`} onClick={() => setTab(t.id)}
@@ -463,26 +442,35 @@ export default function VideosPage() {
           {tab !== "redes" && (clientCounts.get("none") ?? 0) > 0 && <option value="none">Sin cliente asignado ({clientCounts.get("none")})</option>}
         </select>
       </label>
-      {tab !== "redes" && <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm font-medium text-text-secondary-strong">
-        Datos de ejemplo<Switch checked={demo} onChange={next => { setDemo(next); clearSelection(); }} label="Ver con datos de ejemplo" />
-      </label>}
+      <div className="ml-auto flex flex-wrap items-center gap-3">
+        {socialClientId && <a href={reconnectHref("INSTAGRAM", socialClientId) ?? undefined}
+          title={`Vuelve a autorizar Instagram y Facebook de ${options.clients.find(c => c.id === socialClientId)?.name ?? "la marca"} si el acceso venció o falta un permiso`}
+          className="crm-press inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">
+          <HugeiconsIcon icon={RefreshIcon} size={16} aria-hidden="true" />Reconectar redes
+        </a>}
+        {DEMO_ENABLED && tab !== "redes" && <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-text-secondary-strong">
+          Datos de ejemplo<Switch checked={demo} onChange={next => { setDemo(next); clearSelection(); }} label="Ver con datos de ejemplo" />
+        </label>}
+      </div>
     </div>
+    {!periodTouched && !demo && autoPeriod !== "30" && period === autoPeriod && videos.length > 0 && tab !== "redes" && <p role="status" className="mb-4 text-sm text-text-secondary">
+      No hay publicaciones en los últimos 30 días: te mostramos {autoPeriod === "90" ? "los últimos 90 días" : "todo el historial"}.
+    </p>}
 
     {demo && tab !== "redes" && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-control border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning">
-      <span><strong className="font-semibold">Estás viendo datos de ejemplo.</strong> Sirven para conocer la pantalla: no se guardan ni se mezclan con tus videos.</span>
+      <span><strong className="font-semibold">Estás viendo datos de ejemplo.</strong> Sirven para conocer la pantalla: no se guardan ni se mezclan con tus publicaciones.</span>
       <button type="button" onClick={() => setDemo(false)} className="font-semibold underline-offset-2 hover:underline">Volver a mis datos</button>
     </div>}
 
     {deleteError && <p role="alert" className="mb-3 text-sm text-danger">{deleteError}</p>}
     <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-      {tab === "redes" ? <SocialInsights clients={options.clients} period={social} clientId={socialClientId} onReport={() => setShowReport(true)}
-          onOpenPost={(row, avg) => setPreview({ averagePct: avg, videoId: null, post: { title: row.caption?.split("\n")[0]?.slice(0, 120) || mediaTypeLabel(row.mediaType), platform: row.network === "INSTAGRAM" ? "Instagram" : row.network === "FACEBOOK" ? "Facebook" : row.network, publishedAt: row.publishedAt, mediaType: row.mediaType, metricId: row.id, permalink: row.permalink, caption: row.caption, views: row.views, reach: row.reach, likes: row.likes, comments: row.comments, shares: row.shares, saves: row.saves, engagementPct: row.engagementPct } })} />
-        : loading ? <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated"><Skeleton shape="rows" count={6} label="Cargando videos" /></div>
+      {tab === "redes" ? <SocialInsights clients={options.clients} period={social} clientId={socialClientId} onReport={() => setShowReport(true)} />
+        : loading ? <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated"><Skeleton shape="rows" count={6} label="Cargando publicaciones" /></div>
         : loadError ? <div className="rounded-surface border border-line bg-surface-elevated"><ErrorState title="No se pudo cargar el reporte" onRetry={() => void load()} /></div>
         : tab === "hoja" ? <VideoSheet key={`${period}-${demo}-${clientKey}`} rows={current as typeof videos} selectedIds={demo ? new Set() : selectedIds} onToggle={demo ? () => undefined : toggleSelect} onToggleAll={demo ? () => undefined : toggleMany} onEdit={openById} onOpen={openPreview} selectable={!demo} onImport={openImport} />
         : dataset.length === 0 && !demo && clientKey !== "all" ? <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title={clientKey === "none" ? "No hay videos sin cliente" : `${options.clients.find(c => c.id === clientKey)?.name ?? "Este cliente"} aún no tiene videos`} body="Asigna el cliente al agregar o editar un video, o conecta sus redes para que el CRM los mida solo." action={<button type="button" onClick={() => chooseClient("all")} className="crm-press min-h-11 rounded-control border border-line px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">Ver todos los clientes</button>} /></div>
-        : dataset.length === 0 ? <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title="Aún no hay videos registrados" body="Importa un CSV o PDF de Metricool, añade uno a mano o trae las piezas ya programadas del calendario. Con unos pocos videos verás aquí qué funciona mejor." action={<div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={openImport} className="crm-press min-h-11 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground">Importar</button><button type="button" onClick={() => setDemo(true)} className="crm-press min-h-11 rounded-control border border-line px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">Ver con datos de ejemplo</button></div>} /></div>
-        : current.length === 0 ? <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title={`Sin videos en ${periodName}`} body="Prueba un periodo más largo para ver tus estadísticas." action={<button type="button" onClick={() => choosePeriod("all")} className="crm-press min-h-11 rounded-control border border-line px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">Ver todo el historial</button>} /></div>
+        : dataset.length === 0 ? <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title="Aún no hay publicaciones" body="Conecta las redes de la marca para que el CRM mida cada publicación sola, o importa un CSV o PDF de Metricool. Con unas pocas publicaciones verás aquí qué funciona mejor." action={<div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={openImport} className="crm-press min-h-11 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground">Importar</button>{DEMO_ENABLED && <button type="button" onClick={() => setDemo(true)} className="crm-press min-h-11 rounded-control border border-line px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">Ver con datos de ejemplo</button>}</div>} /></div>
+        : current.length === 0 ? <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title={`Sin publicaciones en ${periodName}`} body="Prueba un periodo más largo para ver tus estadísticas." action={<button type="button" onClick={() => choosePeriod("all")} className="crm-press min-h-11 rounded-control border border-line px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">Ver todo el historial</button>} /></div>
         : <VideoOverview current={current} previous={previous} range={range} onOpen={openPreview}
             aiSlot={<AiCard ai={aiReport} fallback={fallback} busy={ai.for === aiKey && ai.busy} error={ai.for === aiKey ? ai.error : null} onGenerate={() => void generateAi()} onAskAssistant={askAssistant} />} />}
     </div>
@@ -599,22 +587,5 @@ export default function VideosPage() {
       </div>
     </div></div>}
 
-    {showCalendar && <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4"><div ref={calendarRef} role="dialog" aria-modal="true" aria-labelledby="video-calendar-title" className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4"><div><h2 id="video-calendar-title" className="text-base font-semibold text-text-primary">Desde el calendario</h2><p className="mt-0.5 text-sm text-text-secondary">Piezas video/reel programadas en /contenido/general que aún no tienen video registrado.</p></div><button type="button" onClick={() => setShowCalendar(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar lg:size-9"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button></div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        {calendarBusy && candidates.length === 0 ? <Skeleton shape="rows" count={4} label="Cargando piezas" /> : candidates.length === 0 ? <EmptyState title="Todo el calendario ya está registrado" body="No hay piezas video/reel pendientes de dar de alta." /> : (
-          <ul className="divide-y divide-line">
-            {candidates.map(item => <li key={item.id}><label className="flex cursor-pointer items-start gap-3 py-2.5">
-              <input type="checkbox" checked={selected.has(item.id)} onChange={event => setSelected(prev => { const next = new Set(prev); if (event.target.checked) next.add(item.id); else next.delete(item.id); return next; })} className="mt-1 size-4 accent-[#3545D6]" />
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-text-primary">{item.title}</span><span className="mt-0.5 block text-xs text-text-secondary">{item.client.name} · {item.type} · {dateOf(item.date)}</span></span>
-            </label></li>)}
-          </ul>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-4">
-        <span className="text-sm text-text-secondary">{selected.size} seleccionada{selected.size === 1 ? "" : "s"}</span>
-        <div className="flex gap-2"><button type="button" onClick={() => setShowCalendar(false)} className="min-h-11 rounded-control px-4 text-sm font-semibold text-text-secondary hover:bg-surface-sidebar">Cerrar</button><button type="button" disabled={calendarBusy || selected.size === 0} onClick={() => void createFromCalendar()} className="min-h-11 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground disabled:opacity-50">{calendarBusy ? "Registrando…" : "Registrar videos"}</button></div>
-      </div>
-    </div></div>}
   </main>;
 }

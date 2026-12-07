@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
-import { filterByClient, restoreClient, bestAndWorst, customRange, presetRange, splitRange, byDuration, byWeekday, change, findings, groupBy, heatmap, platformCompare, sortVideos, splitPeriod, timeline, totals } from "./video-dashboard.ts";
+import { postKind, startPeriod, filterByClient, restoreClient, bestAndWorst, customRange, presetRange, splitRange, byDuration, byWeekday, change, findings, groupBy, heatmap, platformCompare, sortVideos, splitPeriod, timeline, totals } from "./video-dashboard.ts";
 
 const NOW = Date.UTC(2026, 11, 7, 12); // lunes 7 dic 2026
 const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -135,4 +135,26 @@ test("el cliente guardado solo se restaura si sigue existiendo", () => {
   assert.equal(restoreClient("borrado", ["c1"]), "all");
   assert.equal(restoreClient("none", []), "none");
   assert.equal(restoreClient(null, ["c1"]), "all");
+});
+
+test("startPeriod: 30 días si hay videos, si no 90, si no todo el historial", () => {
+  assert.equal(startPeriod([v("a", { publishedAt: day(5) })], NOW), "30");
+  assert.equal(startPeriod([v("a", { publishedAt: day(45) })], NOW), "90");
+  assert.equal(startPeriod([v("a", { publishedAt: day(200) })], NOW), "all");
+  assert.equal(startPeriod([], NOW), "all");
+  assert.equal(startPeriod([v("a", { publishedAt: null })], NOW), "all");
+});
+
+test("postKind: el tipo que dio la red; sin medición, lo registrado a mano es un video", () => {
+  assert.equal(postKind("Carrusel"), "Carrusel");
+  assert.equal(postKind(null), "Video");
+  assert.equal(postKind("  "), "Video");
+});
+
+test("findings compara tipos de publicación cuando uno destaca", () => {
+  const rows = [
+    v("c1", { kind: "Carrusel", reach: 100, shares: 10, saves: 10 }), v("c2", { kind: "Carrusel", reach: 100, shares: 10, saves: 10 }),
+    v("f1", { kind: "Foto", reach: 100, shares: 1, saves: 0 }), v("f2", { kind: "Foto", reach: 100, shares: 1, saves: 0 }),
+  ].map(r => ({ ...r, engagementPct: (Number(r.shares) + Number(r.saves)) / Number(r.reach) * 100 }));
+  assert.ok(findings(rows).some(f => f.startsWith("El tipo «Carrusel»")), findings(rows).join(" | "));
 });

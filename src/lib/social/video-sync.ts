@@ -1,9 +1,11 @@
-// «Videos registrados» ↔ Estadísticas de redes. Reglas puras: sin red ni base de datos.
+// «Publicaciones» ↔ Estadísticas de redes. Reglas puras: sin red ni base de datos.
+// @ts-expect-error Node runner requires an explicit extension.
+import { mediaTypeLabel } from "./ui-rules.ts";
 
 const DAY_MS = 86_400_000;
 const CANCUN_OFFSET_MS = 5 * 3_600_000; // sin horario de verano: siempre UTC−5
 
-/** Solo los videos entran a «Videos registrados» (los Reels son videos). Fotos y carruseles se quedan en el ranking de redes. */
+/** Reels y videos. Toda publicación medida entra a «Publicaciones»; solo las de video se emparejan con filas registradas a mano (que son videos). */
 export function isVideoType(mediaType: string): boolean {
   const t = mediaType.toUpperCase();
   return t === "REEL" || t === "VIDEO";
@@ -11,12 +13,12 @@ export function isVideoType(mediaType: string): boolean {
 
 export const PLATFORM_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook" };
 
-/** Título del video: primera línea del texto, con tope; sin texto, «Reel del dd/mm/aaaa». */
+/** Título de la publicación: primera línea del texto, con tope; sin texto, «Reel del dd/mm/aaaa», «Foto del…», «Carrusel del…». */
 export function videoTitle(caption: string | null, publishedAt: Date, mediaType: string): string {
   const first = (caption ?? "").split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0);
   if (first) return first.length > 120 ? `${first.slice(0, 117)}…` : first;
   const d = new Date(publishedAt.getTime() - CANCUN_OFFSET_MS).toISOString().slice(0, 10).split("-").reverse().join("/");
-  return `${mediaType.toUpperCase() === "REEL" ? "Reel" : "Video"} del ${d}`;
+  return `${mediaTypeLabel(mediaType)} del ${d}`;
 }
 
 const cancunDay = (d: Date) => Math.floor((d.getTime() - CANCUN_OFFSET_MS) / DAY_MS);
@@ -57,7 +59,7 @@ export type VideoPort = {
   create(row: { orgId: string; clientId: string; contentItemId: string | null; metricId: string; title: string; platform: string; publishedAt: Date }): Promise<"created" | "duplicate">;
 };
 
-/** Una publicación de video medida = una fila en «Videos registrados». Idempotente. */
+/** Una publicación medida (de cualquier tipo) = una fila en «Publicaciones». Idempotente. */
 export async function syncVideo(
   db: VideoPort,
   orgId: string,
@@ -65,12 +67,14 @@ export async function syncVideo(
   item: { externalId: string; mediaType: string; caption: string | null; publishedAt: Date },
   metricId: string,
   /** Fechas de TODOS los videos medidos de esta marca y red: si hay más de uno ese día, no se adivina cuál es el manual. */
+  // Fotos, carruseles e historias nunca se emparejan con una fila manual: las filas manuales son videos.
   peers: Date[],
 ): Promise<"already" | "linked" | "created" | "duplicate"> {
   if (await db.isLinked(orgId, metricId)) return "already";
-  const near = await db.candidates(orgId, a.clientId, new Date(item.publishedAt.getTime() - 2 * DAY_MS), new Date(item.publishedAt.getTime() + 2 * DAY_MS));
+  const video = isVideoType(item.mediaType);
+  const near = !video ? [] : await db.candidates(orgId, a.clientId, new Date(item.publishedAt.getTime() - 2 * DAY_MS), new Date(item.publishedAt.getTime() + 2 * DAY_MS));
   const sameDay = peers.filter((p) => cancunDay(p) === cancunDay(item.publishedAt)).length;
-  const matched = sameDay <= 1 ? pickManualMatch(near, a.network, item.publishedAt) : null;
+  const matched = video && sameDay <= 1 ? pickManualMatch(near, a.network, item.publishedAt) : null;
   // Si otra pasada ya se llevó ese manual, esta publicación igual tiene que quedar con su video.
   if (matched && (await db.link(orgId, matched, metricId))) return "linked";
   const contentItemId = await db.contentItemFor(orgId, a.clientId, [item.externalId, item.externalId.split("_").pop() ?? item.externalId]);

@@ -62,9 +62,10 @@ test("rutas de estadísticas: validan la entrada, usan la sesión y refresh resp
   for (const f of [refresh, report, read("app/api/social/metrics/ranking/route.ts")]) assert.match(f, /await requireOrg\(\)/);
 });
 
-test("Videos registrados: la medición crea o enlaza el video, y desconectar borra solo los automáticos de esa cuenta", () => {
+test("Publicaciones: la medición crea o enlaza la fila, y desconectar borra solo los automáticos de esa cuenta", () => {
   const db = read("src/lib/social/metrics-db.factory.ts");
   assert.match(db, /isVideoType\(r\.mediaType\)/);
+  assert.match(db, /for \(const r of rows\.filter\(\(v\) => v\.accountId === a\.id\)\)/); // toda publicación medida entra, no solo los videos
   assert.match(db, /source: "SOCIAL"/);
   assert.match(db, /source: null, socialPostMetricId: null/); // solo se enlaza con videos de una persona aún sin enlazar
   assert.match(db, /where: \{ id: videoId, organizationId: orgId, socialPostMetricId: null \}/);

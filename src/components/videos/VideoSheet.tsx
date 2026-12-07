@@ -17,6 +17,7 @@ const date = (iso: string | null) => iso ? new Intl.DateTimeFormat("es-MX", { da
 type Col = { key: SortKey | "hookType" | "format" | "durationSeconds"; label: string; hint: string; numeric?: boolean; width: string };
 const COLS: Col[] = [
   { key: "publishedAt", label: "Fecha", hint: "Día de publicación", width: "w-[84px]" },
+  { key: "kind", label: "Tipo", hint: "Reel, video, foto, carrusel, historia…", width: "w-[104px]" },
   { key: "platform", label: "Plataforma", hint: "Red social donde se publicó", width: "w-[120px]" },
   { key: "reach", label: "Alcance", hint: "Personas distintas que lo vieron", numeric: true, width: "w-[92px]" },
   { key: "views", label: "Vistas", hint: "Veces que se reprodujo", numeric: true, width: "w-[128px]" },
@@ -25,11 +26,11 @@ const COLS: Col[] = [
   { key: "saves", label: "Guardados", hint: "Veces que alguien lo guardó para verlo después", numeric: true, width: "w-[92px]" },
   { key: "comments", label: "Comentarios", hint: "Comentarios recibidos", numeric: true, width: "w-[100px]" },
   { key: "engagementPct", label: "Interacción", hint: "De cada 100 personas alcanzadas, cuántas compartieron o guardaron", numeric: true, width: "w-[100px]" },
-  { key: "hookType", label: "Gancho", hint: "Cómo empieza el video", width: "w-[120px]" },
-  { key: "format", label: "Formato", hint: "Estilo del video", width: "w-[120px]" },
-  { key: "durationSeconds", label: "Duración", hint: "Segundos", numeric: true, width: "w-[80px]" },
+  { key: "hookType", label: "Gancho", hint: "Cómo empieza la publicación", width: "w-[120px]" },
+  { key: "format", label: "Formato", hint: "Estilo: tutorial, testimonio, detrás de cámaras…", width: "w-[120px]" },
+  { key: "durationSeconds", label: "Duración", hint: "Segundos (solo videos)", numeric: true, width: "w-[80px]" },
 ];
-const SORTABLE = new Set<string>(["title", "publishedAt", "platform", "reach", "views", "likes", "shares", "saves", "comments", "engagementPct"]);
+const SORTABLE = new Set<string>(["title", "publishedAt", "kind", "platform", "reach", "views", "likes", "shares", "saves", "comments", "engagementPct"]);
 
 const TH = "sticky top-0 z-10 h-8 border-b border-r border-line bg-surface-app px-2 text-xs font-medium text-text-secondary-strong whitespace-nowrap";
 
@@ -52,7 +53,7 @@ function SortHead({ k, label, hint, numeric, className = "", sort, onSort }: { k
 export function toCsv(rows: SheetVideo[]): string {
   const head = ["Título", ...COLS.map(c => c.label)];
   const esc = (v: unknown) => { const s = v == null ? "" : String(v); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const body = rows.map(r => [r.title, r.publishedAt?.slice(0, 10) ?? "", r.platform, r.reach, r.views, r.likes, r.shares, r.saves, r.comments, r.engagementPct?.toFixed(2), r.hookType, r.format, r.durationSeconds].map(esc).join(","));
+  const body = rows.map(r => [r.title, r.publishedAt?.slice(0, 10) ?? "", r.kind ?? "", r.platform, r.reach, r.views, r.likes, r.shares, r.saves, r.comments, r.engagementPct?.toFixed(2), r.hookType, r.format, r.durationSeconds].map(esc).join(","));
   return "﻿" + [head.map(esc).join(","), ...body].join("\n");
 }
 
@@ -61,12 +62,12 @@ export function downloadCsv(rows: SheetVideo[]) {
   const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `videos-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `publicaciones-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
-/** Hoja de videos con aspecto de hoja de cálculo: cuadrícula, números de fila, cabecera y título fijos, orden por columna. */
+/** Hoja de publicaciones (videos, fotos, carruseles, historias…) con aspecto de hoja de cálculo: cuadrícula, números de fila, cabecera y título fijos, orden por columna. */
 export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, onOpen, onImport, selectable = true }: {
   rows: SheetVideo[];
   selectedIds: Set<string>;
@@ -81,26 +82,28 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
 }) {
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("");
+  const [kind, setKind] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "publishedAt", dir: "desc" });
 
   const platforms = useMemo(() => [...new Set(rows.map(r => r.platform))].sort(), [rows]);
+  const kinds = useMemo(() => [...new Set(rows.map(r => r.kind).filter((k): k is string => !!k))].sort(), [rows]);
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = rows.filter(r => (!platform || r.platform === platform) && (!q || [r.title, r.hookType, r.format].some(f => f?.toLowerCase().includes(q))));
+    const filtered = rows.filter(r => (!platform || r.platform === platform) && (!kind || r.kind === kind) && (!q || [r.title, r.hookType, r.format].some(f => f?.toLowerCase().includes(q))));
     return sortVideos(filtered, sort.key, sort.dir);
-  }, [rows, query, platform, sort]);
+  }, [rows, query, platform, kind, sort]);
   const sum = totals(visible);
   const maxViews = Math.max(1, ...visible.map(r => r.views ?? 0));
   const maxEng = Math.max(0.0001, ...visible.map(r => r.engagementPct ?? 0));
   const allChecked = visible.length > 0 && visible.every(r => selectedIds.has(r.id));
 
   function toggleSort(key: SortKey) {
-    setSort(s => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "title" || key === "platform" ? "asc" : "desc" }));
+    setSort(s => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "title" || key === "platform" || key === "kind" ? "asc" : "desc" }));
   }
   const download = () => downloadCsv(visible);
 
   if (!rows.length) {
-    return <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title="Aún no hay videos en este periodo" body="Importa un CSV o PDF de Metricool, añade uno a mano o trae las piezas ya programadas del calendario." action={<button type="button" onClick={onImport} className="crm-press min-h-11 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground">Importar</button>} /></div>;
+    return <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title="Aún no hay publicaciones en este periodo" body="Conecta las redes de la marca para que el CRM las mida solo, o importa un CSV o PDF de Metricool." action={<button type="button" onClick={onImport} className="crm-press min-h-11 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground">Importar</button>} /></div>;
   }
 
   const th = TH;
@@ -109,10 +112,17 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
     <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
         <label className="relative min-w-0 flex-1 sm:max-w-72">
-          <span className="sr-only">Buscar videos</span>
+          <span className="sr-only">Buscar publicaciones</span>
           <HugeiconsIcon icon={Search01Icon} size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary" />
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por título, gancho o formato" className="h-9 w-full rounded-control border border-line bg-surface-elevated pl-8 pr-3 text-sm outline-none placeholder:text-text-secondary focus:border-action-primary" />
         </label>
+        {kinds.length > 1 && <>
+          <label className="sr-only" htmlFor="sheet-kind">Tipo de publicación</label>
+          <select id="sheet-kind" value={kind} onChange={e => setKind(e.target.value)} className="h-9 rounded-control border border-line bg-surface-elevated px-2.5 text-sm text-text-primary">
+            <option value="">Todos los tipos</option>
+            {kinds.map(k => <option key={k} value={k}>{k}</option>)}
+          </select>
+        </>}
         <label className="sr-only" htmlFor="sheet-platform">Plataforma</label>
         <select id="sheet-platform" value={platform} onChange={e => setPlatform(e.target.value)} className="h-9 rounded-control border border-line bg-surface-elevated px-2.5 text-sm text-text-primary">
           <option value="">Todas las plataformas</option>
@@ -126,7 +136,7 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
 
       <div className="max-h-[68vh] overflow-auto overscroll-x-contain">
         <table className="w-max min-w-full border-separate border-spacing-0 tabular-nums">
-          <caption className="sr-only">Hoja de videos. Pulsa un título para ver la publicación; pulsa el número de fila para seleccionarla; pulsa una cabecera para ordenar.</caption>
+          <caption className="sr-only">Hoja de publicaciones. Pulsa un título para ver la publicación; pulsa el número de fila para seleccionarla; pulsa una cabecera para ordenar.</caption>
           <thead className="group/head">
             <tr>
               <th scope="col" className={`${th} sticky left-0 z-20 w-11 p-0 text-center`}>
@@ -135,7 +145,7 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
                     className={`h-8 w-full text-xs font-semibold hover:bg-nav-hover hover:text-text-primary ${allChecked ? "bg-[#DDE3FE] text-text-primary" : ""}`}>#</button>
                 ) : "#"}
               </th>
-              <SortHead sort={sort} onSort={toggleSort} k="title" label="Título" hint="Nombre del video" className="sticky left-11 z-20 min-w-[240px] max-w-[320px] shadow-[1px_0_0_var(--color-border-subtle)]" />
+              <SortHead sort={sort} onSort={toggleSort} k="title" label="Título" hint="Nombre de la publicación" className="sticky left-11 z-20 min-w-[240px] max-w-[320px] shadow-[1px_0_0_var(--color-border-subtle)]" />
               {COLS.map(c => <SortHead sort={sort} onSort={toggleSort} key={c.key} k={c.key} label={c.label} hint={c.hint} numeric={c.numeric} className={c.width} />)}
               <th scope="col" className={`${th} w-10 border-r-0`}><span className="sr-only">Acciones</span></th>
             </tr>
@@ -157,6 +167,7 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
                     <button type="button" onClick={() => onOpen(r.id)} title={`${r.title} · pulsa para ver la publicación`} className="block w-full truncate text-left font-medium text-text-primary hover:text-action-ink hover:underline">{r.title}</button>
                   </td>
                   <td className={`${td} ${bg} text-text-secondary`}>{date(r.publishedAt)}</td>
+                  <td className={`${td} ${bg} max-w-[120px] truncate`} title={r.kind ?? ""}>{r.kind ?? ""}</td>
                   <td className={`${td} ${bg}`}>
                     <span className="flex items-center gap-1.5">
                       <span className="size-2 shrink-0 rounded-full" style={{ background: platformColor(r.platform) }} />
@@ -188,7 +199,8 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
           <tfoot>
             <tr className="font-semibold text-text-primary">
               <td className={`${td} sticky bottom-0 left-0 z-20 border-t bg-surface-app text-center text-xs text-text-secondary`}>Σ</td>
-              <td className={`${td} sticky bottom-0 left-11 z-20 border-t bg-surface-app shadow-[1px_0_0_var(--color-border-subtle)]`}>Total · {visible.length} videos</td>
+              <td className={`${td} sticky bottom-0 left-11 z-20 border-t bg-surface-app shadow-[1px_0_0_var(--color-border-subtle)]`}>Total · {visible.length} publicaciones</td>
+              <td className={`${td} sticky bottom-0 z-10 border-t bg-surface-app`} />
               <td className={`${td} sticky bottom-0 z-10 border-t bg-surface-app`} />
               <td className={`${td} sticky bottom-0 z-10 border-t bg-surface-app`} />
               <td className={`${td} sticky bottom-0 z-10 border-t bg-surface-app text-right`}>{nf.format(sum.reach)}</td>
@@ -203,7 +215,7 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
           </tfoot>
         </table>
       </div>
-      {!visible.length && <p className="border-t border-line px-4 py-6 text-center text-sm text-text-secondary">Ningún video coincide con la búsqueda.</p>}
+      {!visible.length && <p className="border-t border-line px-4 py-6 text-center text-sm text-text-secondary">Ninguna publicación coincide con la búsqueda.</p>}
     </section>
   );
 }

@@ -10,7 +10,7 @@ const NOW = Date.UTC(2026, 11, 7, 18);
 test("los datos para la IA traen cifras reales, comparación y quedan acotados", () => {
   const list = demoVideos(NOW);
   const text = statsForAi(list.slice(0, 20), list.slice(20));
-  assert.match(text, /^Videos: 20 \(periodo anterior: \d+\)/);
+  assert.match(text, /^Publicaciones \(videos, fotos, carruseles, historias\): 20 \(periodo anterior: \d+\)/);
   assert.match(text, /Por gancho: /);
   assert.match(text, /Los que mejor funcionaron: «/);
   assert.ok(text.length <= 6000);
@@ -25,6 +25,6 @@ test("lee la respuesta de la IA aunque venga envuelta y descarta lo inválido", 
 });
 
 test("sin IA, el resumen sale de las reglas", () => {
-  assert.equal(fallbackReport([]).summary, "En este periodo no hubo videos publicados.");
-  assert.match(fallbackReport(demoVideos(NOW)).summary, /se publicaron \d+ videos/);
+  assert.equal(fallbackReport([]).summary, "En este periodo no hubo publicaciones.");
+  assert.match(fallbackReport(demoVideos(NOW)).summary, /se hicieron \d+ publicaciones/);
 });
