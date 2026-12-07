@@ -22,6 +22,10 @@ Que /contenido/videos se lea de un vistazo: minimalista, fácil de usar para per
   - «Me gusta» en la hoja y en «¿Cómo reacciona la gente?»; formato tomado del tipo medido por la red cuando falta.
   - Tipos de Meta en palabras claras (`mediaTypeLabel`: Carrusel, Álbum de fotos, Foto, Reel…) en el ranking, el PDF y un nuevo bloque «¿Qué tipo de publicación funciona mejor?» con unidades (publicaciones, vistas, vistas por publicación).
   - Datos de ejemplo con un interruptor: solo en pantalla, nunca se guardan (la base de datos es la de producción).
+- Ronda 3:
+  - Selector de cliente único arriba (Todos, cada cliente con su número de videos, Sin cliente). Filtra resumen y hoja; la pestaña de redes usa el mismo cliente.
+  - El cliente elegido se guarda en el navegador (`localStorage`, clave `noxy.videos.cliente`) y se restaura al volver si sigue existiendo.
+  - El periodo al entrar es siempre 30 días (se quita el periodo automático).
 - Fuera de alcance: escritura en la base de datos; edición en línea de celdas.
 
 ## Checklist
@@ -38,6 +42,8 @@ Que /contenido/videos se lea de un vistazo: minimalista, fácil de usar para per
 - 2026-12-07 · `npx next build`: compila; la ruta /contenido/videos se genera.
 - 2026-12-07 · Diagnóstico de solo lectura en la base: 22 videos (todos medidos por el CRM), el último del 7 nov 2026, sin gancho, formato ni duración. Por eso el periodo de 30 días salía vacío.
 - 2026-12-07 · Ronda 2: `npm test` 1358 de 1358 en verde (nuevas: periodo personalizado, mapa de calor, comparativa, consulta de redes, datos de ejemplo, ranking con periodo, `periodFromDates`, `mediaTypeLabel`). `tsc`: 0 errores en los archivos tocados. `next build`: compila. Lint: solo avisos que ya existían (`as any` en `app/api/videos/route.ts` y `<img>` en `SocialRanking`).
+
+- 2026-12-07 · Ronda 3: lectura de la base: los 22 videos están ligados a «Noxy Digital»; hay 5 clientes de contenido. `npm test` 1359 de 1359 en verde (nuevas: `filterByClient`, `restoreClient`). `tsc`: 0 errores en los archivos tocados. Lint limpio en los archivos tocados. `next build`: compila.
 
 ## Next
 Revisión visual por la persona en http://localhost:3100/contenido/videos (resumen con datos reales en 90 días, datos de ejemplo, periodo personalizado, pestaña de redes); luego commit local en `feat/videos-rediseno`.
