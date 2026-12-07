@@ -2,6 +2,8 @@ import type { StorageProvider } from "./storage/types";
 // @ts-expect-error Node runner requires an explicit extension.
 import { readImageSize, type SocialNetwork } from "./rules/image.ts";
 // @ts-expect-error Node runner requires an explicit extension.
+import { isEnabled } from "./networks.ts";
+// @ts-expect-error Node runner requires an explicit extension.
 import { checkFormat, formatKindOf, validateFormat, type FormatFile, type PostKind } from "./rules/format.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { isAbandonedUpload, ABANDONED_UPLOAD_MS } from "./rules/retention.ts";
@@ -92,6 +94,11 @@ export class MediaService {
     return [...new Set(found.map((a) => a.network))];
   }
 
+  /** Una red no encendida se rechaza antes de validar formato (no se castea una red ajena a las reglas de Meta). */
+  private unavailable(networks: string[]): Result<Record<string, unknown>> | null {
+    return networks.every((n) => isEnabled(n)) ? null : fail422("network", "Red no disponible: quita esa cuenta para continuar.");
+  }
+
   /**
    * Revisa los archivos elegidos ANTES de subir nada: devuelve el primero que no sirve y en qué posición está.
    * Las medidas del video las manda el navegador; el peso y el tipo reales se verifican al confirmar.
@@ -101,6 +108,8 @@ export class MediaService {
     if (i.accountIds.length === 0) return fail422("accounts", "Elige al menos una cuenta destino.");
     const networks = await this.networksOf(i.orgId, i.clientId, i.accountIds);
     if (!networks) return notFound();
+    const off = this.unavailable(networks);
+    if (off) return off;
     const kind = formatKind(i.postKind, i.files.length);
     const files: FormatFile[] = i.files.map((f) => ({ ...f, contentType: f.contentType.toLowerCase() }));
     const v = validateFormat(kind, files, networks);
@@ -116,6 +125,8 @@ export class MediaService {
     if (i.accountIds.length === 0) return fail422("accounts", "Elige al menos una cuenta destino.");
     const networks = await this.networksOf(i.orgId, i.clientId, i.accountIds);
     if (!networks) return notFound();
+    const off = this.unavailable(networks);
+    if (off) return off;
     const type = i.contentType.toLowerCase();
     const video = isVideoType(type);
     // Una imagen aún no se puede medir: dimensiones neutras (1080×1080) para que solo falle por formato o peso.
@@ -170,6 +181,8 @@ export class MediaService {
     if (!i.accountIds || i.accountIds.length === 0) return fail422("accounts", "Elige al menos una cuenta destino.");
     const networks = await this.networksOf(i.orgId, m.contentClientId, i.accountIds);
     if (!networks) return notFound();
+    const off = this.unavailable(networks);
+    if (off) return off;
     const type = m.contentType.toLowerCase();
     const video = isVideoType(type);
     const kind = formatKind(i.postKind, 1);

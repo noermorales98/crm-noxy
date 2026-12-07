@@ -12,6 +12,8 @@ import { redact, serializeDetail, type MetaErrorDetail } from "./meta-error-deta
 import { pieceStatusAfter } from "./calendar-link.ts";
 // @ts-expect-error Node runner requires an explicit extension.
 import { CAROUSEL_MAX, formatKindOf, validateFormat } from "./rules/format.ts";
+// @ts-expect-error Node runner requires an explicit extension.
+import { isEnabled } from "./networks.ts";
 import type { AuditData, AuditEvent } from "./disconnect";
 import type { StorageProvider } from "./storage/types";
 import type { FailKind } from "./rules/retention";
@@ -122,6 +124,7 @@ export class Publisher {
     const ids = i.accounts.map((a) => a.accountId);
     const [infos, networks] = await Promise.all([Promise.all(mediaIds.map((m) => this.d.db.mediaInfo(i.orgId, i.clientId, m))), this.d.db.accountNetworks(i.orgId, i.clientId, ids)]);
     if (!networks || infos.some((m) => m === null)) return notFound();
+    if (!networks.every((n) => isEnabled(n))) return { status: 422, body: { code: "network", message: "Red no disponible: quita esa cuenta para continuar." } };
     // Las reglas de cada red se revalidan aquí: la confirmación de los archivos pudo hacerse con otras cuentas.
     const files: FormatFile[] = (infos as NonNullable<(typeof infos)[number]>[]).map((m) => {
       const video = m.contentType.toLowerCase().startsWith("video/");

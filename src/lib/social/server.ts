@@ -27,6 +27,7 @@ import { prismaAccessDb } from "./access-db.prisma";
 import { openToken } from "./token-vault";
 import { Reconcile } from "./reconcile";
 import { DailyJobs } from "./daily-jobs";
+import { withNetworkGuard } from "./provider-guard";
 import { prismaJobGate, prismaReconcileDb } from "./reconcile-db.prisma";
 import { sendEmail } from "@/src/lib/email";
 
@@ -93,7 +94,7 @@ export function disconnectService(): DisconnectService {
 export function publisher(): Publisher {
   return new Publisher({
     db: prismaPublisherDb,
-    provider: new MetaProvider({ http: fetchGraphHttp }),
+    provider: withNetworkGuard(new MetaProvider({ http: fetchGraphHttp })),
     // Perezoso: el cron corre cada 5 minutos aunque no haya nada que publicar, y entonces no debe exigir R2.
     storage: lazyStorage(r2FromEnv),
     quota: quotaService(),
