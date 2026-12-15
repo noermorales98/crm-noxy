@@ -40,5 +40,11 @@ status: done
 
 - Encontrado al revisar, previo a este cambio: el pie de «Nuevo correo» desborda 72px a 475px de ancho (547px de contenido) y deja «Enviar» fuera de la pantalla en móvil.
 
+## Ajuste: pie de «Nuevo correo» en móvil y escritorio
+- Causa: cinco botones con texto en una fila sin salto; desbordaba 72px a 475px y también en escritorio (el diálogo mide 576px y el contenido ~635px). Además el pie vive dentro de la zona con scroll del formulario.
+- Ahora: la fila salta de línea (`flex-wrap`), el grupo de envío va a la derecha (`ml-auto`), y en móvil «Adjuntar», «Programar» y «Guardar borrador» muestran solo el icono (el nombre sigue para lectores de pantalla y en el tooltip). Todos los controles miden 44px en móvil. El pie queda fijo abajo (`sticky bottom-0`) con el mismo tinte, opaco.
+- Prueba en navegador: 375px → una fila, sin desbordar, «Enviar» a 12px del borde; con el campo de fecha abierto, tres filas sin desbordar. 1280×800 → dos filas, todo visible, «Enviar» dentro del diálogo. Consola sin errores. `npm test`: 1428 pasan.
+- Visto de paso (sin cambiar, es texto): al enviar, el botón dice «Guardando...» en vez de «Enviando…».
+
 ## Next
-Arreglar el pie de «Nuevo correo» en móvil (`/impeccable adapt`).
+Nada pendiente de esta funcionalidad.
