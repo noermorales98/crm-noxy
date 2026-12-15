@@ -33,6 +33,7 @@ Por tandas. Fuera: las plantillas de correo HTML del API y los mocks de la landi
 ### Tanda 3: páginas públicas y texto pequeño (`clarify` + `typeset`)
 - [x] F8 `/book` ya no enseña el título interno del lead. F9 logo real (isotipo). F10 descripción hasta 3 líneas. F11 instrucción una sola vez.
 - [x] `/book` en PC: tarjeta centrada también en vertical y más grande (hasta 1152px en 1440), relleno, títulos y días del calendario mayores; flechas del mes a 44px con `aria-label`. Comprobado: 1440×900 queda a 145/185px arriba/abajo con días de 65px y texto de 16px; 375px sin desbordamiento.
+- [x] `/book` horarios: la lista ya no se corta a 288px; en PC ocupa la altura del calendario (de 254 a 630px, igual que el calendario), con hueco fijo para la barra y bordes sin recortar; botones de 44px con anillo de foco. En móvil, tope de 320px y sin desbordamiento.
 - [x] F12 Cotización pública y formulario: etiquetas de 12px sin mayúsculas espaciadas y gris con contraste (gray-600).
 - [x] 74 textos de 8–11px fuera de la landing pasan a 12px (`text-xs`); se quitan sus mayúsculas espaciadas.
 ### Tanda 4: contraste de temas (`colorize`)
