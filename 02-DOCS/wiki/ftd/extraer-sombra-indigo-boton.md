@@ -30,11 +30,15 @@ status: done
 - Navegador (landing pública, «Pide una demo»): Índigo `rgb(53,69,214)`, texto blanco, radio 10px, 40px en escritorio y 44px en móvil, hover Discord `rgb(83,99,238)`, `type="submit"` conservado, consola sin errores. `shadow-overlay` calcula `0 8px 8px rgba(11,11,24,0.1)`.
 - Iconos en blanco fijo dentro de botones del tema pasan a `currentColor` (calendario de contenido, publicar en redes) o a `text-action-primary-foreground` (bóveda).
 
+- Navegador con sesión (tema Plata, ancho 475px): «Nueva tarea» y «Crear tarea» (/tasks), «Agregar contacto» (/contacts), «Agregar» y «Guardar cambios» (deal), «Enviar» (/emails) usan el color del tema `rgb(85,91,110)`, radio 10px y 44px; `flex-1` y la posición se conservan. «Redactar con IA» usa `action-ink` del tema.
+
 ## Límites
-- Las pantallas privadas no se vieron en el navegador: piden sesión. Cambios visuales esperados: hovers negros/Obsidiana/opacidad pasan al hover del tema, `rounded-lg` pasa a 10px y los botones compactos (h-8, h-9) suben a 40/44px.
+- No se vieron: la bóveda con credenciales (no hay ninguna guardada) ni el botón «Personalizar» del panel (solo en modo edición). Cambios visuales esperados: hovers negros/Obsidiana/opacidad pasan al hover del tema, `rounded-lg` pasa a 10px y los botones compactos (h-8, h-9) suben a 40/44px.
 - Fuera del Button a propósito: selectores, toggles y calendarios; las burbujas redondas del asistente; el botón de la barra de página (`PageControls`); el formulario público `/form` (sin movimiento); el diálogo de confirmación (`ConfirmContext`, variantes roja y ámbar); «Copiar» del enlace de cita y «+ Agregar» de ideas (cambian a verde al confirmar); el botón flotante de comentarios de la KB pública.
 - El botón flotante «Personalizar» del panel perdió su forma de píldora y su sombra.
 - `cn` solo concatena: para ocultar por tamaño usa `max-lg:hidden`, no `hidden lg:inline-flex`.
 
+- Encontrado al revisar, previo a este cambio: el pie de «Nuevo correo» desborda 72px a 475px de ancho (547px de contenido) y deja «Enviar» fuera de la pantalla en móvil.
+
 ## Next
-Revisar con sesión iniciada: /tasks, /contacts, /emails (redactar con IA), un deal y la bóveda.
+Arreglar el pie de «Nuevo correo» en móvil (`/impeccable adapt`).
