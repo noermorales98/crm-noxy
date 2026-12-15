@@ -45,6 +45,14 @@ Por tandas. Fuera: las plantillas de correo HTML del API y los mocks de la landi
 - [x] F19 Valor y moneda del deal a 44px en táctil. F24 sin «Ctrl+Enter» en el placeholder (queda en el tooltip y `aria-keyshortcuts`). Borrar actividad/propuesta visible en táctil y con teclado.
 - [x] F26 «Ocultar/Mostrar contactos» con nombre completo; F27 «SMTP» → «correo de envío» en el subtítulo.
 - [x] F33 Sin bloque vacío de pestañas fuera de «Personalizar». F34 «Google Calendar: próximos eventos». F37 «Por cerrar» → «Falta registrar resultado» en tono neutro.
+### Tanda 7: lo que no pedía decisión
+- [x] F23 Tarjeta del kanban: precarga al pasar el puntero o enfocar, «Abriendo…» al instante, ⌘/Ctrl-clic y clic central abren otra pestaña.
+- [x] F21 KPIs del pipeline: las cifras no se recortan (la tarjeta crece a su contenido; la franja se desplaza si no cabe).
+- [x] F25 Empresas: la columna «SMTP» pasa a una acción de fila «Correo de envío» (punto verde si está configurado); la tabla cabe a 1280px.
+- [x] F31 Tareas de Recordatorios: la frase de sincronización se muestra como etiqueta «Recordatorios».
+- [x] F35 Docs: «Total» → «Páginas» y la lista se llama «Páginas y carpetas».
+- [x] F42 Correo: el elemento «Correo» ya no se marca activo cuando una carpeta lo está.
+- [x] F43 /contenido en móvil: «Hoy» y «Atrasadas» antes de las cifras.
 
 ## Evidence
 - Tanda 1: `npm test` 1429 pasan (nueva: el contenido atrasado gana a «al día»). `tsc` sin errores en código de app. Inicio a las 2026-12-15 muestra «Tienes 1 tarea vencida que atender primero.» (antes «Estás al día»). Detalle del deal carga sin errores de consola. No se probó el fallo real del servidor (requiere cortar la red); el botón de cancelar cita no se vio porque el deal de prueba no tiene citas próximas.
@@ -57,10 +65,11 @@ Por tandas. Fuera: las plantillas de correo HTML del API y los mocks de la landi
   - /pipeline con Plata: «Nuevo deal» en rgb(43,47,58); «7 deals en proceso · 1 necesita atención».
   - /book: sin título interno del lead, isotipo cargado, instrucción una sola vez.
 - Arreglo extra al comprobar: la descripción de las tareas creadas al agendar decía «Fecha: 12/14/2026, 7:00:00 PM» (formato de EE. UU., zona del servidor). Ahora usa `es-MX` y la zona de la cita, igual que el aviso de WhatsApp. Solo afecta a tareas nuevas.
+- Tanda 7 (2026-12-15, navegador): /companies a 1280px sin desplazamiento horizontal (tabla 990 = contenedor 990), 5 botones de correo de envío y 1 configurado; /pipeline «$81,000» entero y sin desplazamiento; «Abriendo…» a 150 ms y el detalle carga ~2,9 s en desarrollo; /emails solo «Bandeja de entrada» con `aria-current`; /tasks sin la frase completa, 3 etiquetas; /kb «Páginas y carpetas 27»; /contenido a 375px «Hoy» a 169px y las cifras a 591px. `npm test` 1430 pasan (se ajustó la forma de escribir una condición para que la prueba de contrato del sidebar siga encontrando su ancla).
 
 ## Límites
 - No se cambia (lo fija una prueba de contrato o es decisión de producto): sombra profunda de «Nuevo correo» y barra inferior de cristal (F45), secciones por defecto de la barra inferior (F29), texto del asistente (F4).
-- Sin hacer, por tamaño o porque piden decisión: F14 glosario (deal/lead/trato), F21 KPIs del pipeline en escritorio, F22 pipeline móvil como lista, F23 tarjetas del kanban como enlace, F25 tabla de Empresas a 1280px, F31 tareas de Recordatorios, F35 conteos de Docs, F36 papelera por fila, F38 asistente (modelo y chips), F39 pestañas del menú lateral, F40 selector de temas, F42 doble activo en Correo, F43 orden de /contenido en móvil.
+- Sin hacer, por tamaño o porque piden decisión: F14 glosario (deal/lead/trato), F22 pipeline móvil como lista, F36 papelera por fila, F38 asistente (modelo y chips), F39 pestañas del menú lateral, F40 selector de temas.
 - `ToastContext.addToast` acepta ahora una acción opcional (`{ label, onClick }`).
 
 ## Next
