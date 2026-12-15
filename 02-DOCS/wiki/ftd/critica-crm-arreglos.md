@@ -1,0 +1,58 @@
+---
+author: Noeli
+branch: main
+status: in-progress
+---
+
+# Arreglos de la crítica Impeccable del CRM (20/40)
+
+## Intent
+Resolver los 46 hallazgos de la crítica del 2026-12-15 (`.impeccable/critique/2026-12-15T22-30-45Z__app.md`), empezando por los fallos silenciosos, y garantizar que ningún tema deje el botón principal con aspecto de deshabilitado. Decidido en la sesión: orden «fallos silenciosos primero», alcance «todo», tema «garantizar contraste».
+
+## Scope
+Por tandas. Fuera: las plantillas de correo HTML del API y los mocks de la landing (falsos positivos del detector).
+
+## Checklist
+### Tanda 1: fallos silenciosos (`/impeccable harden`)
+- [x] F3 Detalle del deal: `patchDeal` devuelve si el servidor aceptó; si no, aviso de error y la pantalla no cambia. Aplica a título, valor, etapa, contacto, archivar, notas, agendamiento, actividades, propuestas, eliminar e icono.
+- [x] F3 Archivar: ya no invierte dos veces el estado (antes quedaba al revés en pantalla).
+- [x] F2 Cancelar cita: diálogo con nombre y fecha, `aria-label`, visible en táctil y con teclado; desvincular usa el diálogo de la app en vez de `confirm()` del navegador.
+- [x] F1 Saludo de Inicio: datos propios siempre cargados (todas las tareas abiertas y contenido atrasado), sin depender de los widgets ni del límite de 5.
+- [x] F17 Tareas: completar ofrece «Deshacer» y revierte si el servidor falla.
+- [x] F27 Empresas: cargar o guardar el correo de envío y guardar la empresa avisan si fallan.
+- [x] F28 (título cortado en móvil): corregido en `pipeline-movil.md`.
+- [x] Pipeline: mover un deal que el servidor rechaza avisa además de volver a su sitio.
+
+### Tanda 2: correo (`/impeccable adapt` + `harden`)
+- [x] F5 «Nuevo correo» es un diálogo (`role="dialog"`, `aria-modal`, foco atrapado, Escape) con `<label htmlFor>` en Cuenta, Para, CC, Asunto y Mensaje.
+- [x] F6 Cerrar o Cancelar con algo escrito pregunta «¿Descartar este correo?» (Escape = seguir escribiendo).
+- [x] F7 Móvil y tableta: «Redactar» y «Carpeta» en la cabecera (`compactOnly`, nueva opción de `HeaderAction`).
+- [x] F41 Buscador en la bandeja (remitente, destinatario, asunto; sin acentos).
+- [x] F44 Con una sola cuenta de envío queda elegida; sin «(HTML soportado)».
+- [x] F46 Colores fijos del redactor (azules, lila, #9ca3af) pasan a tokens.
+### Tanda 3: páginas públicas y texto pequeño (`clarify` + `typeset`)
+- [x] F8 `/book` ya no enseña el título interno del lead. F9 logo real (isotipo). F10 descripción hasta 3 líneas. F11 instrucción una sola vez.
+- [x] F12 Cotización pública y formulario: etiquetas de 12px sin mayúsculas espaciadas y gris con contraste (gray-600).
+- [x] 74 textos de 8–11px fuera de la landing pasan a 12px (`text-xs`); se quitan sus mayúsculas espaciadas.
+### Tanda 4: contraste de temas (`colorize`)
+- [x] F13 Plata: botón principal grafito `#2B2F3A`; prueba nueva para todos los temas; DESIGN.md actualizado.
+### Tanda 5 y 6: búsqueda, orden, formatos y pulido
+- [x] F15 Buscador en Contactos. F16 Tareas por fecha límite por defecto (nueva opción «Fecha límite»).
+- [x] F30 Fechas: tareas en `es-MX` con mes corto (antes «20/11/2026» y formato de EE. UU.); «Martes, 15 De Diciembre» → solo primera letra en mayúscula.
+- [x] F32 Plurales del pipeline («1 vencido», «1 necesita atención», «1 deal activo»).
+- [x] F19 Valor y moneda del deal a 44px en táctil. F24 sin «Ctrl+Enter» en el placeholder (queda en el tooltip y `aria-keyshortcuts`). Borrar actividad/propuesta visible en táctil y con teclado.
+- [x] F26 «Ocultar/Mostrar contactos» con nombre completo; F27 «SMTP» → «correo de envío» en el subtítulo.
+- [x] F33 Sin bloque vacío de pestañas fuera de «Personalizar». F34 «Google Calendar: próximos eventos». F37 «Por cerrar» → «Falta registrar resultado» en tono neutro.
+
+## Evidence
+- Tanda 1: `npm test` 1429 pasan (nueva: el contenido atrasado gana a «al día»). `tsc` sin errores en código de app. Inicio a las 2026-12-15 muestra «Tienes 1 tarea vencida que atender primero.» (antes «Estás al día»). Detalle del deal carga sin errores de consola. No se probó el fallo real del servidor (requiere cortar la red); el botón de cancelar cita no se vio porque el deal de prueba no tiene citas próximas.
+
+- Tandas 2–6: `npm test` 1430 pasan; `tsc` sin errores en código de app; ESLint sin errores nuevos (los que salen ya existían en esos archivos). Pendiente de comprobar en el navegador: la sesión caducó a mitad del trabajo.
+
+## Límites
+- No se cambia (lo fija una prueba de contrato o es decisión de producto): sombra profunda de «Nuevo correo» y barra inferior de cristal (F45), secciones por defecto de la barra inferior (F29), texto del asistente (F4).
+- Sin hacer, por tamaño o porque piden decisión: F14 glosario (deal/lead/trato), F21 KPIs del pipeline en escritorio, F22 pipeline móvil como lista, F23 tarjetas del kanban como enlace, F25 tabla de Empresas a 1280px, F31 tareas de Recordatorios, F35 conteos de Docs, F36 papelera por fila, F38 asistente (modelo y chips), F39 pestañas del menú lateral, F40 selector de temas, F42 doble activo en Correo, F43 orden de /contenido en móvil.
+- `ToastContext.addToast` acepta ahora una acción opcional (`{ label, onClick }`).
+
+## Next
+Comprobar en el navegador las tandas 2–6 (sesión caducada) y decidir los puntos de «Límites» que piden decisión.

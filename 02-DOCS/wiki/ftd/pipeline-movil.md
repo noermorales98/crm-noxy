@@ -29,6 +29,8 @@ Que el tablero del pipeline se pueda usar en el móvil igual que en el ordenador
 - 1280×800: la fila no se ve; el resto igual que antes.
 - Consola sin errores. `npm test`: 1428 pasan. `tsc` sin errores en los archivos tocados; ESLint solo marca `any` y un `selectInline` sin usar que ya existían.
 
+- Regresión corregida: con dos líneas, un título de una sola palabra que no cabía («Contactos», «Empresas») se recortaba sin puntos suspensivos. Ahora el bloque del título nunca baja del ancho de su palabra más larga (`max-sm:min-w-min`); si no cabe, los botones bajan de fila. Comprobado a 375px en /contacts, /companies, /pipeline y /tasks.
+
 ## Límites
 - En escritorio la tarjeta «Pipeline en MXN» del resumen sigue cortando la cifra («$81,0..») a 1280px: ya pasaba antes, no se tocó.
 - Probado con viewport emulado en Chromium, no en un teléfono real ni con gestos táctiles reales.
