@@ -47,7 +47,14 @@ Por tandas. Fuera: las plantillas de correo HTML del API y los mocks de la landi
 ## Evidence
 - Tanda 1: `npm test` 1429 pasan (nueva: el contenido atrasado gana a «al día»). `tsc` sin errores en código de app. Inicio a las 2026-12-15 muestra «Tienes 1 tarea vencida que atender primero.» (antes «Estás al día»). Detalle del deal carga sin errores de consola. No se probó el fallo real del servidor (requiere cortar la red); el botón de cancelar cita no se vio porque el deal de prueba no tiene citas próximas.
 
-- Tandas 2–6: `npm test` 1430 pasan; `tsc` sin errores en código de app; ESLint sin errores nuevos (los que salen ya existían en esos archivos). Pendiente de comprobar en el navegador: la sesión caducó a mitad del trabajo.
+- Tandas 2–6: `npm test` 1430 pasan; `tsc` sin errores en código de app; ESLint sin errores nuevos (los que salen ya existían en esos archivos).
+- Navegador a 375px (2026-12-15):
+  - /emails: «Redactar» 44×44 y «Carpeta: Entrada» en la cabecera; el diálogo abre con el foco en «Cuenta», cuenta única ya elegida, 5 etiquetas enlazadas; Escape vacío cierra; con asunto escrito pregunta «¿Descartar este correo?», «Seguir escribiendo» conserva el texto y «Descartar» cierra; el buscador muestra «Ningún correo coincide»; sin desbordamiento.
+  - /contacts: «tellez» encuentra «Antonia Téllez» (18 → 2 enlaces); sin desbordamiento.
+  - /tasks: orden por fecha límite (vencida 14-dic, luego 16-dic, 22-dic, sin fecha al final).
+  - /pipeline con Plata: «Nuevo deal» en rgb(43,47,58); «7 deals en proceso · 1 necesita atención».
+  - /book: sin título interno del lead, isotipo cargado, instrucción una sola vez.
+- Arreglo extra al comprobar: la descripción de las tareas creadas al agendar decía «Fecha: 12/14/2026, 7:00:00 PM» (formato de EE. UU., zona del servidor). Ahora usa `es-MX` y la zona de la cita, igual que el aviso de WhatsApp. Solo afecta a tareas nuevas.
 
 ## Límites
 - No se cambia (lo fija una prueba de contrato o es decisión de producto): sombra profunda de «Nuevo correo» y barra inferior de cristal (F45), secciones por defecto de la barra inferior (F29), texto del asistente (F4).
@@ -55,4 +62,4 @@ Por tandas. Fuera: las plantillas de correo HTML del API y los mocks de la landi
 - `ToastContext.addToast` acepta ahora una acción opcional (`{ label, onClick }`).
 
 ## Next
-Comprobar en el navegador las tandas 2–6 (sesión caducada) y decidir los puntos de «Límites» que piden decisión.
+Decidir los puntos de «Límites» que piden decisión.
