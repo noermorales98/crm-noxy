@@ -5,6 +5,7 @@ import { busyAppointmentsWhere } from "@/src/lib/appointment-busy";
 import { randomUUID } from "crypto";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import nodemailer from "nodemailer";
+import { formatNotifyDateTime } from "@/src/lib/notify-time";
 
 function toIcsDate(iso: string) {
   return new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -249,6 +250,9 @@ export async function POST(
     }
 
     // Create task for owner and send notifications
+    // La dueña ve la hora en la zona de su organización (Cancún por defecto), no en la del invitado.
+    const ownerTz = (await prisma.organization.findUnique({ where: { id: deal.organizationId }, select: { timezone: true } }))?.timezone ?? null;
+    const ownerWhen = formatNotifyDateTime(start, ownerTz);
     const owner = await prisma.organizationMember.findFirst({
       where: { organizationId: deal.organizationId, role: "OWNER" },
       include: { user: { select: { callMeBot: true } } },
@@ -257,7 +261,7 @@ export async function POST(
       await prisma.task.create({
         data: {
           title: `Cita: ${apptType.name} — ${guestName}`,
-          description: `Deal: ${deal.title}\nFecha: ${start.toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short", timeZone: appointment.timezone })}\n${notes || ""}`,
+          description: `Deal: ${deal.title}\nFecha: ${ownerWhen}\n${notes || ""}`,
           dueDate: start,
           isCompleted: false,
           organizationId: deal.organizationId,
@@ -273,7 +277,7 @@ export async function POST(
           `👤 ${guestName}`,
           guestEmail ? `📧 ${guestEmail}` : null,
           guestPhone ? `📞 ${guestPhone}` : null,
-          `🗓️ ${start.toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short", timeZone: appointment.timezone })}`,
+          `🗓️ ${ownerWhen}`,
           deal.title ? `📁 Deal: ${deal.title}` : null,
           notes ? `📝 ${notes}` : null,
         ].filter(Boolean).join("\n");

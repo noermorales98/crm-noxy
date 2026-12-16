@@ -6,6 +6,7 @@ import { randomUUID } from "crypto";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import { syncAppointmentToCalendar } from "@/src/lib/google-calendar";
 import nodemailer from "nodemailer";
+import { formatNotifyDateTime } from "@/src/lib/notify-time";
 
 function corsHeaders() {
   return {
@@ -252,6 +253,9 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   }).catch((err) => console.error("[book] Google Calendar sync error:", err));
 
   // ── Owner notifications ───────────────────────────────────────────────────
+  // La dueña ve la hora en la zona de su organización (Cancún por defecto), no en la del invitado.
+  const ownerTz = (await prisma.organization.findUnique({ where: { id: appointmentType.organizationId }, select: { timezone: true } }))?.timezone ?? null;
+  const ownerWhen = formatNotifyDateTime(start, ownerTz);
   const owner = await prisma.organizationMember.findFirst({
     where: { organizationId: appointmentType.organizationId, role: "OWNER" },
     include: { user: { select: { callMeBot: true } } },
@@ -261,7 +265,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     await prisma.task.create({
       data: {
         title: `Cita: ${appointmentType.name} — ${guestName}`,
-        description: `Fecha: ${start.toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short", timeZone: apptTz })}\n${notes || ""}`,
+        description: `Fecha: ${ownerWhen}\n${notes || ""}`,
         dueDate: start,
         isCompleted: false,
         organizationId: appointmentType.organizationId,
@@ -276,7 +280,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         `👤 ${guestName}`,
         guestEmail ? `📧 ${guestEmail}` : null,
         guestPhone ? `📞 ${guestPhone}` : null,
-        `🗓️ ${start.toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short", timeZone: apptTz })}`,
+        `🗓️ ${ownerWhen}`,
         notes ? `📝 ${notes}` : null,
       ].filter(Boolean).join("\n");
 

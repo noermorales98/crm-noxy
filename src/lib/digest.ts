@@ -7,6 +7,7 @@ import { formatByCurrency } from "@/src/lib/deal-sales";
 import { loadWonSales } from "@/src/lib/won-sales";
 import { buildContentDigestLines } from "@/src/lib/content-digest";
 import { fallbackDigestMessage, isDigestDue, type DigestFrequency, type DigestScheduleConfig } from "@/src/lib/digest-schedule";
+import { formatNotifyDateTime, formatNotifyShort } from "@/src/lib/notify-time";
 
 export { isDigestDue, nextDigestRun } from "@/src/lib/digest-schedule";
 export type { DigestFrequency, DigestScheduleConfig } from "@/src/lib/digest-schedule";
@@ -126,11 +127,11 @@ export async function buildDigestContext(
     contentItems.map((item) => ({ date: item.date, title: item.title, publishStatus: item.publishStatus, clientName: item.client.name })),
     todayKey,
   );
-  const fmt = (d: Date) =>
-    d.toLocaleDateString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  // Horas del resumen en la zona de la organización (el servidor corre en UTC).
+  const fmt = (d: Date) => formatNotifyShort(d, org?.timezone);
 
   const lines = [
-    `FECHA: ${new Date().toLocaleString("es-MX")}`,
+    `FECHA: ${formatNotifyDateTime(new Date(), org?.timezone, "long")}`,
     ``,
     `PIPELINES ACTIVOS: ${pipelines.length}`,
     ...pipelines.map((p) => {

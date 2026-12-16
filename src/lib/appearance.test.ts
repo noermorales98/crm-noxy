@@ -18,7 +18,7 @@ test("parseAppearance: ida y vuelta, y basura vuelve al valor por defecto", () =
 
 test("los radios van de cuadrado a redondo y escriben las tres variables", () => {
   assert.ok(RADII.sharp.surface < RADII.soft.surface && RADII.soft.surface < RADII.normal.surface && RADII.normal.surface < RADII.round.surface);
-  assert.deepEqual(radiusVars("normal"), { "--radius-control": "10px", "--radius-surface": "12px", "--radius-ui": "12px" });
+  assert.deepEqual(radiusVars("normal"), { "--radius-control": "10px", "--radius-button": "10px", "--radius-surface": "12px", "--radius-ui": "12px" });
   assert.equal(radiusVars("sharp")["--radius-control"], "2px");
 });
 
@@ -116,4 +116,15 @@ test("los colores escritos en línea también se corrigen en oscuro", () => {
   const css = darkPaletteOverrides(".S");
   assert.match(css, /\[style\^="color:#0B0B18" i\].*color:var\(--color-text-primary\) !important/);
   assert.match(css, /background-color:var\(--color-surface-elevated\) !important/);
+});
+
+test("con «Redondo» los botones son píldoras; con los demás radios siguen al control", () => {
+  const base = resolveCrmTheme("noxy-indigo");
+  assert.equal(radiusVars("round")["--radius-button"], "999px");
+  for (const r of ["sharp", "soft", "normal"] as const) assert.equal(RADII[r].button, RADII[r].control);
+  const round = appearanceStyleSheet(base, { mode: "light", radius: "round", borders: "normal" });
+  assert.match(round, /:is\(button,a\.crm-press,\[role="button"\]\.crm-press\):is\(\.rounded-control,\.rounded-md,\.rounded-lg\)/);
+  assert.match(round, /:not\(\.text-left,\[role="menuitem"\],\[role="option"\],\[role="tab"\]/);
+  assert.match(round, /\{border-radius:var\(--radius-button\)\}/);
+  assert.doesNotMatch(appearanceStyleSheet(base, { mode: "light", radius: "sharp", borders: "normal" }), /--radius-button/);
 });

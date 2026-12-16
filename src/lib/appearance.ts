@@ -16,12 +16,15 @@ export const MODES: { value: AppearanceMode; label: string; hint: string }[] = [
   { value: "dark", label: "Oscuro", hint: "Siempre oscuro" },
 ];
 
-/** Radios en px de controles (botones, campos), superficies (tarjetas, paneles) y piezas de interfaz (menús, chips grandes). */
-export const RADII: Record<RadiusScale, { label: string; control: number; surface: number; ui: number }> = {
-  sharp: { label: "Cuadrado", control: 2, surface: 2, ui: 2 },
-  soft: { label: "Suave", control: 6, surface: 8, ui: 8 },
-  normal: { label: "Normal", control: 10, surface: 12, ui: 12 },
-  round: { label: "Redondo", control: 16, surface: 24, ui: 24 },
+/**
+ * Radios en px de controles (campos), botones, superficies (tarjetas, paneles) y piezas de interfaz (menús, chips grandes).
+ * Los botones siguen al control salvo en «Redondo», donde son píldoras (y los de solo icono, círculos).
+ */
+export const RADII: Record<RadiusScale, { label: string; control: number; button: number; surface: number; ui: number }> = {
+  sharp: { label: "Cuadrado", control: 2, button: 2, surface: 2, ui: 2 },
+  soft: { label: "Suave", control: 6, button: 6, surface: 8, ui: 8 },
+  normal: { label: "Normal", control: 10, button: 10, surface: 12, ui: 12 },
+  round: { label: "Redondo", control: 16, button: 999, surface: 24, ui: 24 },
 };
 
 export const BORDER_STYLES: { value: BorderStyle; label: string; hint: string }[] = [
@@ -55,5 +58,5 @@ export const serializeAppearance = (a: Appearance): string => encodeURIComponent
 /** Variables de radio del marco. */
 export function radiusVars(radius: RadiusScale): Record<`--${string}`, string> {
   const r = RADII[radius];
-  return { "--radius-control": `${r.control}px`, "--radius-surface": `${r.surface}px`, "--radius-ui": `${r.ui}px` };
+  return { "--radius-control": `${r.control}px`, "--radius-button": `${r.button}px`, "--radius-surface": `${r.surface}px`, "--radius-ui": `${r.ui}px` };
 }

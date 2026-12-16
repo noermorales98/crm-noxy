@@ -9,6 +9,7 @@ import { ensureLeadFollowups } from "@/src/lib/lead-followup-service";
 import { dealTitleForLead, pickLeadStage, resolveLeadSource, sameOrg } from "@/src/lib/form-lead";
 import { pickNotifyOwner } from "@/src/lib/org-owner";
 import { formatLeadPersonNotes } from "@/src/lib/lead-person";
+import { formatNotifyDateTime } from "@/src/lib/notify-time";
 
 // Handle preflight CORS for cross-origin iframes
 export async function OPTIONS() {
@@ -63,6 +64,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     // Multi-cuenta: todo lo que se escribe o se usa pertenece a la organización dueña del formulario.
     // Un enlace del formulario a otra organización (empresa, cita, correo, proyecto) se ignora, nunca se sigue.
     const orgId = form.organizationId;
+    // Las horas de los avisos van en la zona de la organización (Cancún por defecto), no en la del servidor.
+    const orgTz = (await prisma.organization.findUnique({ where: { id: orgId }, select: { timezone: true } }))?.timezone ?? null;
     const company = sameOrg(orgId, form.company);
     const welcomeEmail = sameOrg(orgId, form.welcomeEmail);
     const appointmentType = sameOrg(orgId, form.appointmentType);
@@ -264,7 +267,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
       const appointmentSlotForNotif = submissionData["__appointment_slot"];
       const appointmentLine = appointmentSlotForNotif
-        ? `\n📅 Cita agendada: ${new Date(appointmentSlotForNotif).toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short" })}`
+        ? `\n📅 Cita agendada: ${formatNotifyDateTime(appointmentSlotForNotif, orgTz)}`
         : "";
 
       // 3a. Notificación por email — usa SMTP de la empresa del formulario
@@ -297,7 +300,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
                             ${email ? `<tr><td style="padding:6px 0;color:#6b7280">Email</td><td style="padding:6px 0">${email}</td></tr>` : ""}
                             ${phone ? `<tr><td style="padding:6px 0;color:#6b7280">Teléfono</td><td style="padding:6px 0">${phone}</td></tr>` : ""}
                             ${variant ? `<tr><td style="padding:6px 0;color:#6b7280">Variante</td><td style="padding:6px 0;color:#d97706;font-weight:600">${variant.name}</td></tr>` : ""}
-                            ${appointmentSlotForNotif ? `<tr><td style="padding:6px 0;color:#6b7280">Cita</td><td style="padding:6px 0;color:#059669;font-weight:600">${new Date(appointmentSlotForNotif).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" })}</td></tr>` : ""}
+                            ${appointmentSlotForNotif ? `<tr><td style="padding:6px 0;color:#6b7280">Cita</td><td style="padding:6px 0;color:#059669;font-weight:600">${formatNotifyDateTime(appointmentSlotForNotif, orgTz, "long")}</td></tr>` : ""}
                           </table>
                           ${fieldsHtml ? `<div style="margin-top:16px;padding:14px;background:#f9fafb;border-radius:8px"><p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#6b7280;text-transform:uppercase">Campos adicionales</p><ul style="margin:0;padding-left:16px;font-size:13px;color:#374151">${fieldsHtml}</ul></div>` : ""}
                           <p style="margin-top:20px;font-size:12px;color:#9ca3af">Este lead fue creado automáticamente en tu CRM Noxy.</p>
@@ -334,7 +337,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     if (extraRecipients.length > 0) {
       const extraName = `${firstName}${lastName ? " " + lastName : ""}`;
       const extraAppointment = submissionData["__appointment_slot"]
-        ? `\n📅 Cita agendada: ${new Date(submissionData["__appointment_slot"]).toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short" })}`
+        ? `\n📅 Cita agendada: ${formatNotifyDateTime(submissionData["__appointment_slot"], orgTz)}`
         : "";
       const extraMsg = [
         `🔔 *Nuevo lead - ${form.name}${variant ? ` › ${variant.name}` : ""}*`,

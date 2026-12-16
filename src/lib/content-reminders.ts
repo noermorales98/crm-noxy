@@ -101,7 +101,7 @@ export async function runContentReminders(now = new Date()) {
   }[] = [];
 
   for (const client of clients) {
-    const timezone = client.organization.timezone || "America/Mexico_City";
+    const timezone = client.organization.timezone || "America/Cancun";
     if (
       !isWithinReminderWindow(client.reminderHour, client.reminderMinute, timezone, now)
     ) {

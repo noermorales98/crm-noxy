@@ -2,7 +2,7 @@
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { crmThemeCssVariables, darkTheme, type CrmThemeDefinition } from "./crm-themes.ts";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
-import { radiusVars, type Appearance, type BorderStyle } from "./appearance.ts";
+import { RADII, radiusVars, type Appearance, type BorderStyle } from "./appearance.ts";
 
 type Vars = Record<`--${string}`, string>;
 
@@ -121,6 +121,14 @@ export function appearanceStyleSheet(base: CrmThemeDefinition, appearance: Appea
     parts.push(
       `html[data-crm-radius] :is(.rounded-md,.rounded-lg){border-radius:var(--radius-control)}`,
       `html[data-crm-radius] :is(.rounded-xl,.rounded-2xl,.rounded-3xl){border-radius:var(--radius-surface)}`,
+    );
+  }
+  // Botones: con «Redondo» pasan a píldora (y los de solo icono, a círculo). Cuenta como botón todo <button> con esquina de
+  // control y todo enlace con aspecto de botón (`crm-press`). Quedan fuera las filas de menús, listas y pestañas, y las filas
+  // alineadas a la izquierda (`text-left`), que con forma de píldora parecerían burbujas.
+  if (RADII[appearance.radius].button !== RADII[appearance.radius].control) {
+    parts.push(
+      `html[data-crm-radius] :is(button,a.crm-press,[role="button"].crm-press):is(.rounded-control,.rounded-md,.rounded-lg):not(.text-left,[role="menuitem"],[role="option"],[role="tab"],[role="menu"] *,[role="listbox"] *,.crm-floating-menu *){border-radius:var(--radius-button)}`,
     );
   }
   if (appearance.borders === "none") {
