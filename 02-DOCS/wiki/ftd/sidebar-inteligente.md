@@ -41,3 +41,7 @@ La dueña eligió I1 (pestaña activa con nombre) + «Nuevo deal» de I4 + bloqu
 ## Ajuste 2 (petición de la dueña)
 - Pestañas de modo solo con icono (sin nombres; el nombre sale en la etiqueta al pasar el cursor) y con la forma de las filas de la lista: 5 columnas iguales, 36px de alto, esquina de control (10px), fondo `nav-active` sin borde al estar activa.
 - Evidencia (1280×900): 5 pestañas de 43×36; fondo rgb(225,228,234) y esquina 10px, iguales a la fila activa.
+
+## Ajuste 3 (petición de la dueña)
+- Se quita el botón «Nuevo» (acciones rápidas) del sidebar: lo veía saturado. `SidebarNewButton.tsx` y `useCreateIntent` se quedan (los diálogos siguen abriéndose con `?nuevo=`).
+- Siguiente: elegir un rediseño entre las propuestas A (riel + lista), B (una sola lista plegable) y C (panel flotante con selector), visibles en `/sidebar-lab` (página de prueba, sin commit).

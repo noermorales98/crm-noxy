@@ -35,7 +35,6 @@ import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
 import SettingsSidebar from "@/src/components/SettingsSidebar";
 import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
-import SidebarNewButton from "@/src/components/sidebar/SidebarNewButton";
 import SidebarToday from "@/src/components/sidebar/SidebarToday";
 import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
 import { listHints, type Tone } from "@/src/lib/sidebar-insights";
@@ -418,11 +417,6 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             })}
           </div>
         )}
-
-        {/* «Nuevo»: crea lo que toca en esta pantalla; la flecha abre el resto. */}
-        <div className={collapsed ? "flex shrink-0 justify-center px-2 pb-2" : "shrink-0 px-3 pb-2"}>
-          <SidebarNewButton pathname={pathname} mode={activeMode} collapsed={collapsed} onNavigate={chooseDestination} />
-        </div>
 
         {/* ── Lista plana del modo ──────────────────────────────────────────── */}
         <nav
