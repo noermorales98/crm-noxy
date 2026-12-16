@@ -61,7 +61,7 @@ export default async function ClientesPage() {
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {cards.map((card) => (
-              <li key={card.organizationId} className="flex flex-col gap-3 rounded-surface border border-line bg-surface-elevated p-4">
+              <li key={card.organizationId} className="flex flex-col gap-2.5 rounded-surface border border-line bg-surface-elevated p-4 sm:gap-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="truncate text-base font-semibold text-text-primary">{card.name}</h2>
@@ -69,11 +69,12 @@ export default async function ClientesPage() {
                   </div>
                   <AgencyOpenButton organizationId={card.organizationId} current={card.current} />
                 </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                  <Metric label="Deals abiertos" value={card.openDeals} />
-                  <Metric label="Ganados este mes" value={card.wonThisMonth.count} hint={card.wonThisMonth.count ? formatByCurrency(card.wonThisMonth.byCurrency) : undefined} />
-                  <Metric label="Tareas vencidas" value={card.overdueTasks} warn={card.overdueTasks > 0} />
-                  <Metric label="Cobros pendientes" value={card.pendingPayments} warn={card.pendingPayments > 0} />
+                {/* Móvil: las cuatro cifras en una fila con etiquetas cortas; desde sm, la rejilla 2×2 de siempre. */}
+                <dl className="grid grid-cols-4 gap-x-2 text-sm sm:grid-cols-2 sm:gap-x-4 sm:gap-y-2">
+                  <Metric label="Deals abiertos" short="Deals" value={card.openDeals} />
+                  <Metric label="Ganados este mes" short="Ganados" value={card.wonThisMonth.count} hint={card.wonThisMonth.count ? formatByCurrency(card.wonThisMonth.byCurrency) : undefined} />
+                  <Metric label="Tareas vencidas" short="Vencidas" value={card.overdueTasks} warn={card.overdueTasks > 0} />
+                  <Metric label="Cobros pendientes" short="Cobros" value={card.pendingPayments} warn={card.pendingPayments > 0} />
                 </dl>
                 <p className="border-t border-line pt-2 text-xs text-text-secondary">
                   {card.lastClose
@@ -89,13 +90,16 @@ export default async function ClientesPage() {
   );
 }
 
-function Metric({ label, value, hint, warn }: { label: string; value: number; hint?: string; warn?: boolean }) {
+function Metric({ label, short, value, hint, warn }: { label: string; short: string; value: number; hint?: string; warn?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-text-secondary">{label}</dt>
-      <dd className={`font-semibold ${warn ? "text-danger" : "text-text-primary"}`}>
+      <dt className="truncate text-xs text-text-secondary">
+        <span className="sm:hidden" aria-hidden="true">{short}</span>
+        <span className="max-sm:sr-only">{label}</span>
+      </dt>
+      <dd className={`font-semibold tabular-nums ${warn ? "text-danger" : "text-text-primary"}`}>
         {value}
-        {hint && <span className="ml-1 text-xs font-normal text-text-secondary">{hint}</span>}
+        {hint && <span className="ml-1 text-xs font-normal text-text-secondary max-sm:hidden">{hint}</span>}
       </dd>
     </div>
   );
