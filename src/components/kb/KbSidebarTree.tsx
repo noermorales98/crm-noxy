@@ -6,14 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
 import { ChevronRight, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { FolderAddIcon } from "@hugeicons/core-free-icons";
+import { FileAddIcon, FolderAddIcon } from "@hugeicons/core-free-icons";
 import PageIcon from "@/src/components/kb/PageIcon";
 import { useKbContext, type KbNode } from "@/src/context/KbContext";
 import { fromDroppableId, toDroppableId } from "@/src/lib/kb-tree-dnd";
 import { rowClass } from "@/src/components/sidebar-parts";
 
 const ICON_SIZE = 16;
-const ICON_COLOR = "#0B0B18";
 
 function DeleteModal({
   name,
@@ -342,14 +341,58 @@ export function KbRootActions({ onNavigate }: { onNavigate?: () => void }) {
       }
     }
   };
+  // Un solo «+»: aparece al pasar el cursor sobre «Docs» (siempre en táctil) y abre «Nueva página» / «Nueva carpeta».
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const choose = (isFolder: boolean) => {
+    setOpen(false);
+    void create(isFolder);
+  };
+  const item =
+    "flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-sm text-text-primary outline-none transition-colors duration-150 hover:bg-nav-hover focus-visible:bg-nav-hover lg:min-h-9";
   return (
-    <div className="flex items-center">
-      <button type="button" onClick={() => create(false)} title="Nueva página" aria-label="Nueva página" className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-8">
-        <Plus size={14} />
+    <div
+      ref={rootRef}
+      className={`relative transition-opacity duration-150 motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0 focus-within:opacity-100 group-hover/kb:opacity-100 [@media(pointer:coarse)]:opacity-100"}`}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Crear en Docs"
+        title="Crear en Docs"
+        className={`flex size-11 items-center justify-center rounded-[8px] text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-surface-elevated hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-7 lg:!min-h-7 lg:!min-w-7 ${open ? "bg-surface-elevated text-text-primary" : ""}`}
+      >
+        <Plus size={15} strokeWidth={2} />
       </button>
-      <button type="button" onClick={() => create(true)} title="Nueva carpeta" aria-label="Nueva carpeta" className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-8">
-        <HugeiconsIcon icon={FolderAddIcon} size={14} color={ICON_COLOR} />
-      </button>
+      {open && (
+        <div role="menu" aria-label="Crear en Docs" className="crm-floating-menu crm-menu-enter absolute right-0 top-full z-[80] mt-1 w-48 rounded-surface border border-line bg-surface-elevated p-1">
+          <button type="button" role="menuitem" autoFocus onClick={() => choose(false)} className={item}>
+            <HugeiconsIcon icon={FileAddIcon} size={16} aria-hidden="true" className="text-text-secondary" />
+            Nueva página
+          </button>
+          <button type="button" role="menuitem" onClick={() => choose(true)} className={item}>
+            <HugeiconsIcon icon={FolderAddIcon} size={16} aria-hidden="true" className="text-text-secondary" />
+            Nueva carpeta
+          </button>
+        </div>
+      )}
     </div>
   );
 }

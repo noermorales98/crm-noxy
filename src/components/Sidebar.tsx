@@ -451,9 +451,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                 {group.items.map((item) => (
                   <Fragment key={item.href}>
                     {item.href === "/kb" && !collapsed ? (
-                      <div className="relative">
+                      <div className="group/kb relative">
                         {itemRow(item)}
-                        <div className="absolute right-1 top-1/2 -translate-y-1/2">
+                        <div className="absolute right-1.5 top-1/2 z-20 -translate-y-1/2">
                           <KbRootActions onNavigate={onNavigate} />
                         </div>
                       </div>
