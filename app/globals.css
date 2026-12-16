@@ -122,6 +122,20 @@ body {
   outline-offset: 2px;
 }
 
+/* Campos de texto: foco neutro. Sin contorno ni anillo azul; el borde se oscurece para que se vea dónde escribes.
+   Fuera de capas a propósito: así manda sobre las clases `focus:ring-*` / `focus:border-focus` de cada pantalla. */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]), select, textarea):is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--color-text-secondary-strong);
+}
+/* Envoltorios que marcan el foco de su campo (buscadores con icono, grupos con prefijo). */
+:is(label, div, form):focus-within:has(> :is(input, select, textarea):focus, > * > :is(input, select, textarea):focus)[class*="focus-within:"] {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--color-text-secondary-strong);
+}
+
 /* Casillas e interruptores: un solo diseño para todo `<input type="checkbox">`, también los que se creen después.
    Casilla = la de Equipo (16 px, acento de la marca). Con `role="switch"` el mismo input se ve como el interruptor de
    Integraciones. Van en `base` para que cualquier clase de Tailwind (`size-4`, `sr-only`, `border-line`…) los pueda ajustar. */
