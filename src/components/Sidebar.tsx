@@ -389,7 +389,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
               <button
                 type="button"
                 onClick={() => { onNavigate?.(); openSearch(); }}
-                className="flex h-11 w-full items-center gap-2 rounded-control border border-line bg-transparent px-2.5 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:border-text-secondary hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:h-9 lg:!min-h-9"
+                className="flex h-11 w-full items-center gap-2 rounded-control border border-line bg-transparent [[data-borders=none]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] [[data-borders=soft]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] px-2.5 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:border-text-secondary hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:h-9 lg:!min-h-9"
               >
                 <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" />
                 <span className="flex-1">Buscar</span>
