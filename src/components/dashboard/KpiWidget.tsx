@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { CSSProperties } from "react";
 
 interface KpiWidgetProps {
   icon: Parameters<typeof HugeiconsIcon>[0]["icon"];
@@ -22,7 +23,10 @@ export function KpiWidget({ icon, iconBg, iconColor, value, label, href, highlig
         highlight ? "border-danger/30 hover:border-danger/60" : "border-line hover:border-text-secondary/40"
       }`}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full sm:size-10" style={{ backgroundColor: iconBg }}>
+      <span
+        className="crm-tint-bg flex size-8 shrink-0 items-center justify-center rounded-full sm:size-10"
+        style={{ backgroundColor: iconBg, "--tint": iconColor } as CSSProperties}
+      >
         <HugeiconsIcon icon={icon} size={18} color={iconColor} />
       </span>
       <span className="w-full min-w-0">

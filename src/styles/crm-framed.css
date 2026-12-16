@@ -2,6 +2,9 @@
 .noxy-product-frame {
   --frame-surface: #FFFFFF;
   --frame-edge: #E8EAEC;
+  /* Borde y brillo de las piezas de vidrio (barra inferior móvil): blancos en claro, del tema en oscuro. */
+  --glass-edge: rgba(255, 255, 255, 0.5);
+  --glass-highlight: rgba(255, 255, 255, 0.7);
   --frame-radius: 16px;
   --frame-control-radius: 6px;
   --frame-card-radius: 8px;
@@ -46,3 +49,22 @@
   .noxy-product-frame > div.lg\:hidden { display: block; }
   .noxy-product-frame header button[aria-controls="assistant-sidebar"] { display: flex; }
 }
+
+/* Modo oscuro (fijo o automático según el dispositivo): la hoja y el vidrio toman las superficies del tema,
+   para que no quede un fondo blanco detrás de tarjetas oscuras. */
+.noxy-product-frame[data-appearance="dark"] {
+  --frame-surface: var(--color-surface-app);
+  --frame-edge: var(--color-border-subtle);
+  --glass-edge: var(--color-border-subtle);
+  --glass-highlight: rgba(255, 255, 255, 0.06);
+}
+@media (prefers-color-scheme: dark) {
+  .noxy-product-frame[data-appearance="auto"] {
+    --frame-surface: var(--color-surface-app);
+    --frame-edge: var(--color-border-subtle);
+    --glass-edge: var(--color-border-subtle);
+    --glass-highlight: rgba(255, 255, 255, 0.06);
+  }
+}
+/* Fondos de dato escritos en línea (iconos de KPI): en oscuro, el mismo matiz traslúcido en vez del pastel claro. */
+html[data-crm-scheme="dark"] .crm-tint-bg { background-color: color-mix(in srgb, var(--tint) 18%, transparent) !important; }

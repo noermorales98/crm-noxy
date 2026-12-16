@@ -1,6 +1,7 @@
 "use client";
 
 import { HugeiconsIcon } from "@hugeicons/react";
+import type { CSSProperties } from "react";
 import {
   getHugeIconComponent,
   parseHugeIconName,
@@ -59,8 +60,8 @@ export default function PageIcon({
 
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-lg shrink-0 ${className}`}
-      style={{ width: blockSize, height: blockSize, backgroundColor: bg }}
+      className={`crm-tint-bg inline-flex items-center justify-center rounded-lg shrink-0 ${className}`}
+      style={{ width: blockSize, height: blockSize, backgroundColor: bg, "--tint": fg } as CSSProperties}
     >
       {inner}
     </span>
