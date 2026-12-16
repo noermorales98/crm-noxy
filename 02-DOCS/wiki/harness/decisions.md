@@ -10,3 +10,15 @@
 - Barra de tests: sin fallos nuevos sobre la línea base (75 tests, 4 fallos conocidos en noxy-brand-contract) (opciones: sin fallos nuevos / todo en verde primero). Se añade `npm test`.
 - Tipos y lint: trinquete sobre la línea base (tsc 66 errores, eslint 572), porque exigir cero bloquearía todo cambio.
 - Revisión humana obligatoria: auth/permisos y `app/api/public/**`. No se crea `.rsc/sello-config.json` porque activaría el sello completo; pendiente de decisión.
+
+## 2026-12-15/16 — Decisiones de la crítica de Impeccable
+
+- Glosario: «deal» en toda la interfaz (opciones: deal / trato / lead). «Lead» solo queda para el sentido de marketing y para el nombre de la etapa.
+- Tema Plata: botón principal grafito `#2B2F3A`; ningún tema repite el gris secundario en el botón principal (lo protege `crm-themes.test.ts`).
+- Barra móvil por defecto: Citas, Contenido y Correo (opciones: Citas/Contenido/Correo / Contactos/Pipeline/Tareas). Cada persona puede cambiarla.
+- Papelera: «Eliminar» va en un menú «⋯» por fila (opciones: menú «⋯» / papelera al pasar el ratón). Siempre con confirmación.
+- Asistente: el selector de modelo vive en Ajustes del asistente › Modelo; 3 sugerencias en vez de 6.
+- Menú lateral: nombre corto bajo cada icono (Trabajo · Ventas · Correo · Docs · IA), porque los nombres completos no caben a 12px.
+- Pipeline en móvil: lista por etapa por defecto, con el tablero a un toque (opciones: lista / solo tablero).
+- Temas: se documentan los 18 que existen (opciones: documentar / recortar a 10).
+- Sombra y cristal: se quitan la sombra profunda de «Nuevo correo» y el cristal de la barra inferior (opciones: mantener como excepción / quitar). Revierte la excepción del 2026-11-08.

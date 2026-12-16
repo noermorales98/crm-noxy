@@ -4,20 +4,23 @@ branch: decisiones-critica
 status: done
 ---
 
-# Decisiones de la crítica (F29, F36, F38, F39)
+# Decisiones de la crítica (F22, F29, F36, F38, F39, F40, F45)
 
 ## Intent
 Aplicar las decisiones que Noeli tomó el 2026-12-15 sobre los hallazgos de `/impeccable critique` que pedían su criterio.
 
 ## Scope
-- F29 barra inferior del móvil, F36 papelera por fila, F38 asistente, F39 pestañas del menú lateral.
-- Fuera: F22 (pipeline móvil como lista), F40 (temas), F45 (sombra y cristal).
+- F29 barra inferior del móvil, F36 papelera por fila, F38 asistente, F39 pestañas del menú lateral (2026-12-15).
+- F22 pipeline móvil como lista, F40 temas, F45 sombra y cristal (2026-12-16).
 
 ## Checklist
 - [x] F29 Barra móvil por defecto: Citas, Contenido, Correo (`DEFAULT_MOBILE_TAB_HREFS`). Sin permiso para alguno, se rellena con Pipeline, Tareas y Contactos para que siga habiendo tres. La elección guardada de cada persona se respeta.
 - [x] F36 Papelera: «Eliminar» pasa a un menú «⋯» por fila en Contactos, Empresas, Proyectos, Tareas y Correo (en Correo, junto a «Archivar»). Sigue pidiendo confirmación. El botón «⋯» mide 44 px en táctil (36 px en escritorio) en toda la app.
 - [x] F38 Asistente: el selector de modelo sale de la caja de texto y pasa a «Ajustes del asistente › Modelo»; el chat abierto adopta el cambio al momento. Sugerencias: 3 en vez de 6.
 - [x] F39 Nombre corto bajo cada icono de sección: Trabajo · Ventas · Correo · Docs · IA (12 px). Los nombres completos no cabían («Biblioteca» 59 px, «Contenido e IA» 87 px en columnas de ~44 px); siguen en el rótulo de la sección, el tooltip y `aria-label`. Pestañas de 40–44×48 px; el riel contraído sigue solo con iconos. Prueba de contrato actualizada.
+- [x] F22 Pipeline en móvil y tableta: abre en lista por etapa (fila de 56px con título, empresa · contacto, valor y «Necesita atención»; «+» de 44px por etapa; etapas vacías en una línea al final). Selector «Lista / Tablero» (se recuerda en el navegador). En escritorio, siempre el tablero.
+- [x] F40 Temas: DESIGN.md documenta los 18 temas que existen (la crítica decía 20; el código tiene 18) y su versión oscura calculada.
+- [x] F45 Sombra y cristal: «Nuevo correo» pasa a plano con borde; la barra inferior móvil (y su copia en la vista previa de la portada) pasa a opaca con borde, sin cristal ni sombra. Pruebas de contrato actualizadas; DESIGN.md y su registro de enmiendas al día.
 
 ## Evidence
 - `npm test`: 1430 pasan, 0 fallan (prueba de la barra móvil actualizada y ampliada con el relleno por permisos).
@@ -29,8 +32,10 @@ Aplicar las decisiones que Noeli tomó el 2026-12-15 sobre los hallazgos de `/im
   - Menú lateral a 1280 px: las 5 pestañas de 40–44×48 px, nombres a 12 px que caben; unos 5 px entre «Trabajo», «Ventas» y «Correo» (límite de una barra de 240 px).
   - /assistant/new: 3 sugerencias, sin nombre de modelo en la caja; Ajustes › Modelo muestra «Gemma 4 31B».
 
+- 2026-12-16: `npm test` 1430 pasan, 0 fallan; `tsc` sin errores en `app/pipeline/page.tsx`.
+
 ## Límites
 - `ChatInput` y `AssistantNewExperience` siguen recibiendo `model`/`onModelChange` (el modelo se sigue enviando con cada mensaje); solo dejan de pintar el selector.
 
 ## Next
-Unir la rama `decisiones-critica` a `main`. Quedan F22, F40 y F45.
+Nada pendiente de la crítica.
