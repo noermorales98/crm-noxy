@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, SaveIcon, Add01Icon, HandGripIcon, Delete01Icon, Settings02Icon, Layout01Icon, Copy01Icon, LinkSquare02Icon, CheckmarkCircle01Icon, GitBranchIcon, LinkSquare01Icon, PencilEdit01Icon, ToggleOffIcon, ToggleOnIcon, UserMultipleIcon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, SaveIcon, Add01Icon, HandGripIcon, Delete01Icon, Settings02Icon, Layout01Icon, Copy01Icon, LinkSquare02Icon, CheckmarkCircle01Icon, GitBranchIcon, LinkSquare01Icon, PencilEdit01Icon, ToggleOffIcon, ToggleOnIcon, UserMultipleIcon, ArrowDown01Icon, ArrowUp01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { Button, CheckRow, Switch, useDialog } from "@/src/components/ui";
@@ -13,17 +13,17 @@ import FormWhatsAppRecipients from "@/src/components/FormWhatsAppRecipients";
 import FormApiConfig from "@/src/components/FormApiConfig";
 
 const FIELD_TYPES = [
-  { value: "TEXT", label: "Texto Corto" },
-  { value: "PREDEFINED_NAME", label: "Nombre Completo (Nombre y Apellido)" },
-  { value: "TEXTAREA", label: "Texto Largo (Párrafo)" },
-  { value: "EMAIL", label: "Correo Electrónico" },
+  { value: "TEXT", label: "Texto corto" },
+  { value: "PREDEFINED_NAME", label: "Nombre completo (nombre y apellido)" },
+  { value: "TEXTAREA", label: "Texto largo (párrafo)" },
+  { value: "EMAIL", label: "Correo electrónico" },
   { value: "PHONE", label: "Teléfono" },
-  { value: "PHONE_LADA", label: "Teléfono con Lada" },
+  { value: "PHONE_LADA", label: "Teléfono con lada" },
   { value: "NUMBER", label: "Número" },
   { value: "DATE", label: "Fecha" },
-  { value: "SELECT", label: "Lista Desplegable" },
-  { value: "CHECKBOX", label: "Casillas de Verificación" },
-  { value: "RADIO", label: "Botones de Opción" },
+  { value: "SELECT", label: "Lista desplegable" },
+  { value: "CHECKBOX", label: "Casillas de verificación" },
+  { value: "RADIO", label: "Botones de opción" },
 ];
 
 const DEFAULT_ACCENT_COLOR = "#4f46e5";
@@ -169,6 +169,9 @@ export default function FormBuilderPage() {
   const [showNoxyBrand, setShowNoxyBrand] = useState(true);
   const [fields, setFields] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"BUILDER" | "SETTINGS" | "VARIANTS" | "API">("BUILDER");
+  // Constructor: un campo abierto a la vez (los demás, una línea); en el móvil, campos o vista previa.
+  const [openFieldId, setOpenFieldId] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState<"fields" | "preview">("fields");
 
   // Variants state
   const [variants, setVariants] = useState<any[]>([]);
@@ -330,8 +333,10 @@ export default function FormBuilderPage() {
   };
 
   const addField = () => {
+    const newId = `temp-${Date.now()}`;
+    setOpenFieldId(newId);
     setFields(prev => [...prev, {
-      id: `temp-${Date.now()}`,
+      id: newId,
       type: "TEXT",
       label: "Nuevo campo",
       name: `field_${Date.now()}`,
@@ -340,6 +345,17 @@ export default function FormBuilderPage() {
       options: "",
       order: fields.length
     }]);
+  };
+
+  /** Punto de partida para un formulario vacío: nombre, correo y teléfono (se guardan al pulsar Guardar). */
+  const addStarterFields = () => {
+    const t = Date.now();
+    setFields([
+      { id: `temp-${t}-1`, type: "PREDEFINED_NAME", label: "Nombre completo", name: "nombre", placeholder: "", isRequired: true, options: "", order: 0 },
+      { id: `temp-${t}-2`, type: "EMAIL", label: "Correo electrónico", name: "email", placeholder: "tu@correo.com", isRequired: true, options: "", order: 1 },
+      { id: `temp-${t}-3`, type: "PHONE_LADA", label: "Teléfono", name: "telefono", placeholder: "", isRequired: false, options: "", order: 2 },
+    ]);
+    setOpenFieldId(null);
   };
 
   const removeField = (index: number) => {
@@ -366,11 +382,11 @@ export default function FormBuilderPage() {
     <>
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-background font-sans">
           {/* Top Bar */}
-          <div className="border-b border-line bg-surface-elevated px-4 sm:px-6 py-3 flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
+          <div className="border-b border-line bg-surface-elevated px-4 sm:px-6 py-2.5 lg:py-3 flex items-center gap-3 sm:gap-4 shrink-0">
             {/* En móvil la barra superior ya muestra el nombre: aquí queda solo para lectores de pantalla. */}
             <div className="sr-only min-w-0 flex-1 lg:not-sr-only">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-text-primary truncate">{name || "Sin título"}</h1>
+                <h1 className="truncate text-base! font-semibold text-text-primary" title={name}>{name || "Sin título"}</h1>
                 <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full ${isActive ? "bg-green-50 text-green-700" : "bg-surface-sidebar text-text-secondary"}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-green-500" : "bg-text-secondary"}`} />
                   {isActive ? "Activo" : "Borrador"}
@@ -380,26 +396,32 @@ export default function FormBuilderPage() {
             </div>
 
             {/* Tabs */}
-            <div className="order-3 flex w-full overflow-x-auto bg-surface-sidebar p-1 rounded-control shrink-0 xl:order-none xl:w-auto">
+            <div role="tablist" aria-label="Secciones del formulario" className="flex min-w-0 flex-1 overflow-x-auto bg-surface-sidebar p-1 rounded-control [scrollbar-width:none] lg:flex-none [&::-webkit-scrollbar]:hidden">
               <button
                 onClick={() => setActiveTab("BUILDER")}
-                className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold ${activeTab === "BUILDER" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                role="tab"
+                aria-selected={activeTab === "BUILDER"}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "BUILDER" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
-                <HugeiconsIcon icon={Layout01Icon} size={14} />
+                <HugeiconsIcon icon={Layout01Icon} size={14} className="max-2xl:hidden" />
                 Constructor
               </button>
               <button
                 onClick={() => setActiveTab("SETTINGS")}
-                className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold ${activeTab === "SETTINGS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                role="tab"
+                aria-selected={activeTab === "SETTINGS"}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "SETTINGS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
-                <HugeiconsIcon icon={Settings02Icon} size={14} />
-                Configuración
+                <HugeiconsIcon icon={Settings02Icon} size={14} className="max-2xl:hidden" />
+                <span className="sm:hidden">Ajustes</span><span className="max-sm:hidden">Configuración</span>
               </button>
               <button
                 onClick={() => setActiveTab("VARIANTS")}
-                className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold ${activeTab === "VARIANTS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                role="tab"
+                aria-selected={activeTab === "VARIANTS"}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "VARIANTS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
-                <HugeiconsIcon icon={GitBranchIcon} size={14} />
+                <HugeiconsIcon icon={GitBranchIcon} size={14} className="max-2xl:hidden" />
                 Variantes
                 {variants.length > 0 && (
                   <span className="bg-nav-active text-text-primary rounded-full px-1.5 py-0 text-xs font-bold">{variants.length}</span>
@@ -407,26 +429,28 @@ export default function FormBuilderPage() {
               </button>
               <button
                 onClick={() => setActiveTab("API")}
-                className={`flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-control text-xs font-semibold ${activeTab === "API" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                role="tab"
+                aria-selected={activeTab === "API"}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "API" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
-                <HugeiconsIcon icon={LinkSquare02Icon} size={14} />
+                <HugeiconsIcon icon={LinkSquare02Icon} size={14} className="max-2xl:hidden" />
                 API
               </button>
             </div>
 
             {/* Actions */}
-            <div className="ml-auto flex items-center gap-2 shrink-0">
+            <div className="ml-auto hidden items-center gap-2 shrink-0 lg:flex">
               <button
                 onClick={handleCopyLink}
-                className={`hidden sm:flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-control text-sm font-semibold border lg:min-h-10 ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line bg-surface-elevated text-text-secondary hover:bg-surface-sidebar"}`}
+                className={`flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-control text-sm font-semibold border lg:min-h-10 ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line bg-surface-elevated text-text-secondary hover:bg-surface-sidebar"}`}
               >
                 {copied ? <HugeiconsIcon icon={CheckmarkCircle01Icon} size={14} /> : <HugeiconsIcon icon={Copy01Icon} size={14} />}
-                {copied ? "¡Copiado!" : "Copiar link"}
+                <span className="max-2xl:sr-only">{copied ? "¡Copiado!" : "Copiar link"}</span>
               </button>
               <Link
                 href={`/form/${id}`}
                 target="_blank"
-                className="hidden sm:flex min-h-10 items-center gap-1.5 px-3 py-2 rounded-control text-xs font-semibold border border-line bg-surface-elevated text-text-secondary hover:bg-surface-sidebar"
+                className="flex min-h-10 items-center gap-1.5 px-3 py-2 rounded-control text-sm font-semibold border border-line bg-surface-elevated text-text-secondary hover:bg-surface-sidebar"
               >
                 <HugeiconsIcon icon={LinkSquare02Icon} size={14} />
                 Ver
@@ -442,15 +466,23 @@ export default function FormBuilderPage() {
           </div>
 
           {/* Body */}
-          <div className="crm-mobile-bottom-clearance flex-1 overflow-y-auto xl:overflow-hidden">
+          <div className="flex-1 overflow-y-auto xl:overflow-hidden">
 
             {/* BUILDER TAB — two columns */}
             {activeTab === "BUILDER" && (
               <div className="flex min-h-full flex-col xl:h-full xl:min-h-0 xl:flex-row">
+                {/* Móvil y tableta: campos o vista previa, no los dos en una columna larguísima. */}
+                <div role="group" aria-label="Qué ver" className="mx-4 mt-3 grid grid-cols-2 gap-1 rounded-control bg-surface-sidebar p-1 sm:mx-6 xl:hidden">
+                  {([["fields", "Campos"], ["preview", "Vista previa"]] as const).map(([key, label]) => (
+                    <button key={key} type="button" aria-pressed={mobilePane === key} onClick={() => setMobilePane(key)} className={`min-h-11 rounded-control text-sm font-semibold ${mobilePane === key ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}>
+                      {label}{key === "fields" && <span className="ml-1 tabular-nums text-text-secondary">{fields.length}</span>}
+                    </button>
+                  ))}
+                </div>
                 {/* Left: Field List */}
-                <div className="flex-none overflow-visible p-4 sm:p-6 xl:flex-1 xl:overflow-y-auto xl:border-r border-line">
-                  <div className="max-w-xl mx-auto flex flex-col gap-3">
-                    <div className="flex items-center justify-between mb-1">
+                <div className={`flex-none overflow-visible p-4 sm:p-6 xl:flex-1 xl:overflow-y-auto xl:border-r border-line ${mobilePane === "fields" ? "" : "max-xl:hidden"}`}>
+                  <div className="max-w-xl mx-auto flex flex-col gap-2">
+                    <div className="mb-1 flex items-center justify-between max-xl:hidden">
                       <h2 className="text-sm font-bold text-text-primary">Campos del formulario</h2>
                       <span className="text-xs text-text-secondary">{fields.length} campo{fields.length !== 1 ? "s" : ""}</span>
                     </div>
@@ -465,24 +497,36 @@ export default function FormBuilderPage() {
                                   <div
                                     ref={provided.innerRef}
                                     {...provided.draggableProps}
-                                    className={`bg-surface-elevated rounded-lg ${snapshot.isDragging ? "ring-2 ring-black/5" : ""}`}
+                                    className={`overflow-hidden rounded-surface border border-line bg-surface-elevated ${snapshot.isDragging ? "ring-2 ring-black/5" : ""}`}
                                   >
-                                    {/* Field Header */}
-                                    <div className="flex items-center gap-3 px-4 py-2.5 border-b border-line bg-surface-sidebar rounded-t-xl">
-                                      <div {...provided.dragHandleProps} aria-label={`Reordenar campo ${index + 1}`} title={`Reordenar campo ${index + 1}`} className="-my-2 flex size-11 shrink-0 cursor-grab items-center justify-center rounded-control text-text-secondary hover:bg-surface-elevated hover:text-text-primary lg:size-8">
+                                    {/* Cabecera: una línea con la pregunta y el tipo; al tocarla se abre o se cierra el campo. */}
+                                    <div className={`flex items-center gap-1 py-1 pl-1 pr-1 ${openFieldId === field.id ? "border-b border-line bg-surface-sidebar" : ""}`}>
+                                      <div {...provided.dragHandleProps} aria-label={`Reordenar campo ${index + 1}`} title={`Reordenar campo ${index + 1}`} className="flex size-11 shrink-0 cursor-grab items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
                                         <HugeiconsIcon icon={HandGripIcon} size={16} />
                                       </div>
-                                      <span className="text-xs font-semibold text-text-secondary-strong">Campo {index + 1}</span>
-                                      <span className="text-xs text-text-secondary bg-surface-app px-2 py-0.5 rounded-full font-medium">
-                                        {FIELD_TYPES.find(t => t.value === field.type)?.label || field.type}
-                                      </span>
-                                      <button onClick={() => removeField(index)} aria-label={`Eliminar campo ${index + 1}`} className="-my-2 ml-auto flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-8">
+                                      <button
+                                        type="button"
+                                        onClick={() => setOpenFieldId(openFieldId === field.id ? null : field.id)}
+                                        aria-expanded={openFieldId === field.id}
+                                        aria-controls={`field-${field.id}-body`}
+                                        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control px-1 text-left lg:min-h-9"
+                                      >
+                                        <span className="min-w-0 flex-1">
+                                          <span className="block truncate text-sm font-semibold text-text-primary">
+                                            {field.label || "Sin etiqueta"}{field.isRequired && <span className="text-danger" aria-label=" (obligatorio)"> *</span>}
+                                          </span>
+                                          <span className="block truncate text-xs text-text-secondary">{FIELD_TYPES.find(t => t.value === field.type)?.label || field.type}</span>
+                                        </span>
+                                        <HugeiconsIcon icon={openFieldId === field.id ? ArrowUp01Icon : ArrowDown01Icon} size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
+                                      </button>
+                                      <button type="button" onClick={() => removeField(index)} aria-label={`Eliminar campo ${field.label || index + 1}`} title="Eliminar campo" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9">
                                         <HugeiconsIcon icon={Delete01Icon} size={14} />
                                       </button>
                                     </div>
 
                                     {/* Field Body */}
-                                    <div className="p-4 grid grid-cols-2 gap-3">
+                                    {openFieldId === field.id && (
+                                    <div id={`field-${field.id}-body`} className="p-4 grid grid-cols-2 gap-3">
                                       <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
                                         <label htmlFor={`field-${field.id}-type`} className="noxy-form-label">Tipo</label>
                                         <select
@@ -508,7 +552,7 @@ export default function FormBuilderPage() {
                                       </div>
 
                                       <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
-                                        <label htmlFor={`field-${field.id}-name`} className="noxy-form-label">Nombre interno</label>
+                                        <label htmlFor={`field-${field.id}-name`} className="noxy-form-label">Nombre interno <span className="font-normal text-text-secondary">(para la API)</span></label>
                                         <input
                                           id={`field-${field.id}-name`}
                                           type="text"
@@ -520,7 +564,7 @@ export default function FormBuilderPage() {
                                       </div>
 
                                       <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
-                                        <label htmlFor={`field-${field.id}-placeholder`} className="noxy-form-label">Placeholder</label>
+                                        <label htmlFor={`field-${field.id}-placeholder`} className="noxy-form-label">Texto de ejemplo</label>
                                         <input
                                           id={`field-${field.id}-placeholder`}
                                           type="text"
@@ -547,6 +591,7 @@ export default function FormBuilderPage() {
 
                                       <div className="col-span-2 -mx-3"><CheckRow checked={field.isRequired} onChange={(next) => updateField(index, "isRequired", next)} label="Campo obligatorio" /></div>
                                     </div>
+                                    )}
                                   </div>
                                 )}
                               </Draggable>
@@ -557,25 +602,31 @@ export default function FormBuilderPage() {
                       </Droppable>
                     </DragDropContext>
 
+                    {fields.length === 0 && (
+                      <div className="rounded-surface border border-line bg-surface-elevated p-5 text-center">
+                        <p className="text-sm font-semibold text-text-primary">Aún no tiene campos</p>
+                        <p className="mt-1 text-sm text-text-secondary">Empieza con lo básico de un lead o agrega los tuyos uno por uno.</p>
+                        <Button onClick={addStarterFields} className="mt-4 max-sm:w-full">
+                          <HugeiconsIcon icon={Add01Icon} size={14} />
+                          Nombre, correo y teléfono
+                        </Button>
+                      </div>
+                    )}
+
                     <button
+                      type="button"
                       onClick={addField}
-                      className="w-full py-4 border-2 border-dashed border-line hover:bg-nav-hover hover:bg-surface-sidebar rounded-lg flex items-center justify-center gap-2 text-text-secondary hover:text-text-primary text-sm font-semibold"
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-surface border border-dashed border-line text-sm font-semibold text-text-secondary hover:bg-nav-hover hover:text-text-primary"
                     >
                       <HugeiconsIcon icon={Add01Icon} size={16} />
                       Agregar campo
                     </button>
-
-                    {fields.length === 0 && (
-                      <p className="text-center text-xs text-text-secondary py-4">
-                        El formulario no tiene campos. Agrega uno para comenzar.
-                      </p>
-                    )}
                   </div>
                 </div>
 
                 {/* Right: Live Preview */}
-                <aside className="w-full xl:w-96 shrink-0 overflow-visible bg-surface-sidebar p-4 sm:p-6 xl:overflow-y-auto" aria-label="Vista previa del formulario">
-                  <div className="mb-4">
+                <aside className={`w-full xl:w-96 shrink-0 overflow-visible p-4 sm:p-6 xl:bg-surface-sidebar xl:overflow-y-auto ${mobilePane === "preview" ? "" : "max-xl:hidden"}`} aria-label="Vista previa del formulario">
+                  <div className="mb-4 max-xl:hidden">
                     <span className="text-xs font-semibold text-text-secondary">Vista previa</span>
                   </div>
                   <div className="noxy-form-panel p-6 flex flex-col gap-5">
@@ -606,11 +657,11 @@ export default function FormBuilderPage() {
 
             {/* VARIANTS TAB */}
             {activeTab === "VARIANTS" && (
-              <div className="overflow-y-auto h-full p-6">
-                <div className="max-w-2xl mx-auto flex flex-col gap-6">
+              <div className="overflow-y-auto h-full p-4 sm:p-6">
+                <div className="max-w-2xl mx-auto flex flex-col gap-4 sm:gap-6">
 
                   {/* Header */}
-                  <div className="flex items-start justify-between">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h2 className="text-sm font-bold text-text-primary">Variantes del formulario</h2>
                       <p className="text-xs text-text-secondary mt-0.5">
@@ -666,7 +717,7 @@ export default function FormBuilderPage() {
                                   <p className="text-xs text-text-secondary mt-0.5">{variant.description}</p>
                                 )}
                                 <div className="flex items-center gap-1.5 mt-2">
-                                  <code className="text-xs text-text-secondary font-mono bg-surface-sidebar border border-line px-2 py-1 rounded-lg truncate max-w-xs">
+                                  <code className="min-w-0 flex-1 truncate text-xs text-text-secondary font-mono bg-surface-sidebar border border-line px-2 py-1 rounded-lg sm:max-w-xs sm:flex-none">
                                     {variantUrl}
                                   </code>
                                   <button
@@ -733,15 +784,15 @@ export default function FormBuilderPage() {
 
             {/* SETTINGS TAB */}
             {activeTab === "SETTINGS" && (
-              <div className="overflow-y-auto h-full p-6">
-                <div className="max-w-2xl mx-auto flex flex-col gap-6">
+              <div className="overflow-y-auto h-full p-4 sm:p-6">
+                <div className="max-w-2xl mx-auto flex flex-col gap-4 sm:gap-6">
 
                   {/* General */}
                   <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-6 py-4 border-b border-line">
+                    <div className="px-4 sm:px-6 py-4 border-b border-line">
                       <h2 className="text-sm font-bold text-text-primary">General</h2>
                     </div>
-                    <div className="p-6 flex flex-col gap-4">
+                    <div className="p-4 sm:p-6 flex flex-col gap-4">
                       <div className="flex flex-col gap-1.5">
                         <label className="text-xs font-bold text-text-secondary">Nombre del formulario</label>
                         <input
@@ -772,7 +823,7 @@ export default function FormBuilderPage() {
 
                   {/* Apariencia */}
                   <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-6 py-4 border-b border-line flex items-center justify-between">
+                    <div className="px-4 sm:px-6 py-4 border-b border-line flex items-center justify-between">
                       <div>
                         <h2 className="text-sm font-bold text-text-primary">Apariencia</h2>
                         <p className="text-xs text-text-secondary mt-0.5">Personaliza los colores de la página pública del formulario</p>
@@ -787,7 +838,7 @@ export default function FormBuilderPage() {
                         </button>
                       )}
                     </div>
-                    <div className="p-6 flex flex-col gap-5">
+                    <div className="p-4 sm:p-6 flex flex-col gap-5">
                       <ColorSetting
                         label="Color de acento (botones)"
                         help={`Vacío = color por defecto (${DEFAULT_ACCENT_COLOR}).`}
@@ -814,10 +865,10 @@ export default function FormBuilderPage() {
 
                   {/* On Submit */}
                   <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-6 py-4 border-b border-line">
+                    <div className="px-4 sm:px-6 py-4 border-b border-line">
                       <h2 className="text-sm font-bold text-text-primary">Al enviar el formulario</h2>
                     </div>
-                    <div className="p-6 flex flex-col gap-4">
+                    <div className="p-4 sm:p-6 flex flex-col gap-4">
                       <div className="flex gap-3">
                         {[
                           { value: "MESSAGE", label: "Mostrar mensaje" },
@@ -860,11 +911,11 @@ export default function FormBuilderPage() {
 
                   {/* Email de bienvenida */}
                   <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-6 py-4 border-b border-line">
+                    <div className="px-4 sm:px-6 py-4 border-b border-line">
                       <h2 className="text-sm font-bold text-text-primary">Email de bienvenida</h2>
                       <p className="text-xs text-text-secondary mt-0.5">Envía un email automáticamente a nuevos leads</p>
                     </div>
-                    <div className="p-6">
+                    <div className="p-4 sm:p-6">
                       <select
                         value={welcomeEmailId}
                         onChange={e => setWelcomeEmailId(e.target.value)}
@@ -881,11 +932,11 @@ export default function FormBuilderPage() {
 
                   {/* Calendario */}
                   <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-6 py-4 border-b border-line">
+                    <div className="px-4 sm:px-6 py-4 border-b border-line">
                       <h2 className="text-sm font-bold text-text-primary">Integración con Calendario</h2>
                       <p className="text-xs text-text-secondary mt-0.5">Muestra un selector de citas en el formulario público</p>
                     </div>
-                    <div className="p-6">
+                    <div className="p-4 sm:p-6">
                       <select
                         value={appointmentTypeId}
                         onChange={e => setAppointmentTypeId(e.target.value)}
@@ -903,7 +954,7 @@ export default function FormBuilderPage() {
 
                   {/* Share */}
                   <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-6 py-4 border-b border-line">
+                    <div className="px-4 sm:px-6 py-4 border-b border-line">
                       <h2 className="text-sm font-bold text-text-primary">Compartir formulario</h2>
                     </div>
                     <div className="p-6 flex flex-col gap-3">
@@ -947,6 +998,20 @@ export default function FormBuilderPage() {
             )}
 
           </div>
+
+          {/* Móvil y tableta: pie propio con copiar, ver y guardar (la barra de navegación se oculta en el constructor). */}
+          <div className="flex shrink-0 items-center gap-2 border-t border-line bg-surface-elevated px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:hidden">
+            <button type="button" onClick={handleCopyLink} aria-label="Copiar enlace público" title="Copiar enlace público" className={`flex size-11 shrink-0 items-center justify-center rounded-control border ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-secondary"}`}>
+              <HugeiconsIcon icon={copied ? CheckmarkCircle01Icon : Copy01Icon} size={16} />
+            </button>
+            <Link href={`/form/${id}`} target="_blank" aria-label="Ver formulario público" title="Ver formulario público" className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary">
+              <HugeiconsIcon icon={ViewIcon} size={16} />
+            </Link>
+            <Button onClick={handleSave} disabled={isSaving} className="min-h-12 flex-1">
+              <HugeiconsIcon icon={SaveIcon} size={14} />
+              {isSaving ? "Guardando…" : "Guardar cambios"}
+            </Button>
+          </div>
         </main>
 
       {/* Variant Create/Edit Modal */}
@@ -962,7 +1027,7 @@ export default function FormBuilderPage() {
                 <HugeiconsIcon icon={Cancel01Icon} size={20} />
               </button>
             </div>
-            <div className="p-6 flex flex-col gap-4">
+            <div className="p-4 sm:p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <label className="noxy-form-label">Nombre de la variante <span className="text-red-400">*</span></label>
                 <input

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -13,6 +14,7 @@ import {
   Mail01Icon,
   CallIcon,
   Tag01Icon,
+  ArrowDown01Icon,
 } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
@@ -71,13 +73,21 @@ export default function FormsPage() {
   const [projectId, setProjectId] = useState("");
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showMoreCreate, setShowMoreCreate] = useState(false);
   const [isContactsModalOpen, setIsContactsModalOpen] = useState(false);
   const [selectedFormForContacts, setSelectedFormForContacts] = useState<Form | null>(null);
   const [formContacts, setFormContacts] = useState<FormContact[]>([]);
   const [isLoadingContacts, setIsLoadingContacts] = useState(false);
   const createDialogRef = useRef<HTMLDivElement>(null);
   const contactsDialogRef = useRef<HTMLDivElement>(null);
-  useDialog(createDialogRef, isModalOpen, () => setIsModalOpen(false));
+  const closeCreate = () => { if (!isSubmitting) setIsModalOpen(false); };
+  useDialog(createDialogRef, isModalOpen, closeCreate);
+  const openCreate = () => {
+    // Con una sola empresa no hay nada que elegir: queda puesta.
+    if (!companyId && companies.length === 1) setCompanyId(companies[0].id);
+    setShowMoreCreate(false);
+    setIsModalOpen(true);
+  };
   useDialog(contactsDialogRef, isContactsModalOpen, () => setIsContactsModalOpen(false));
 
   useEffect(() => {
@@ -167,7 +177,12 @@ export default function FormsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, description, companyId, projectId: projectId || null }),
       });
-      if (res.ok) { setName(""); setDescription(""); setCompanyId(""); setProjectId(""); setIsModalOpen(false); fetchForms(); }
+      if (res.ok) {
+        const created = await res.json().catch(() => null);
+        setName(""); setDescription(""); setProjectId(""); setIsModalOpen(false);
+        if (created?.id) router.push(`/forms/${created.id}`);
+        else fetchForms();
+      }
       else { const err = await res.json(); addToast(err.error || "Error al crear el formulario", "error"); }
     } catch { addToast("Error inesperado.", "error"); }
     finally { setIsSubmitting(false); }
@@ -209,28 +224,30 @@ export default function FormsPage() {
     const formUrl = typeof window !== "undefined" ? `${window.location.origin}/form/${form.id}` : "";
     const iframeCode = `<iframe src="${formUrl}" width="100%" height="600" frameborder="0"></iframe>`;
     return (
-      <div className="flex w-full min-w-0 flex-col gap-3 py-2 lg:flex-row lg:items-center">
-        <Link href={`/forms/${form.id}`} className="group min-w-0 flex-1 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-ink">
-          <span className="flex flex-wrap items-center gap-2">
+      <div className="relative flex w-full min-w-0 items-center gap-3 py-1.5 lg:py-2">
+        {/* Toda la fila abre el constructor (en el móvil, el enlace cubre la fila); las acciones quedan por encima. */}
+        <Link href={`/forms/${form.id}`} className="group min-w-0 flex-1 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-ink max-lg:after:absolute max-lg:after:inset-0">
+          <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-semibold text-text-primary group-hover:underline">{form.name}</span>
             <Chip tone={form.isActive ? "done" : "neutral"}>{form.isActive ? "Activo" : "Offline"}</Chip>
           </span>
-          <span className="mt-0.5 block truncate text-sm text-text-secondary">{form.description || "Sin descripción."}</span>
-          <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-secondary">
-            <span>{form.company?.name || "Empresa desconocida"}</span>
-            {form.project && <span className="text-action-ink">Proyecto: {form.project.name}</span>}
+          {form.description && <span className="mt-0.5 block truncate text-sm text-text-secondary max-sm:hidden">{form.description}</span>}
+          <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-secondary">
+            <span className="truncate">{form.project ? form.project.name : form.company?.name || "Empresa desconocida"}</span>
+            <span aria-hidden="true">·</span>
             <span className="tabular-nums">{form._count.fields} campos</span>
-            <span className="tabular-nums">{new Date(form.createdAt).toLocaleDateString("es-MX")}</span>
+            <span aria-hidden="true" className="lg:hidden">·</span>
+            <span className="tabular-nums lg:hidden">{form._count.contacts || 0} registrados</span>
+            <span aria-hidden="true" className="max-sm:hidden">·</span>
+            <span className="tabular-nums max-sm:hidden">{new Date(form.createdAt).toLocaleDateString("es-MX")}</span>
           </span>
         </Link>
-        <div className="shrink-0 lg:hidden">
+        <div className="relative z-10 shrink-0 lg:hidden">
           <ActionMenu
             label={`Acciones de ${form.name}`}
-            triggerLabel="Acciones"
             portal
             items={[
-              { key: "contacts", label: `${form._count.contacts || 0} registrados`, icon: UserMultipleIcon, onSelect: () => handleViewContacts(form) },
-              { key: "builder", label: "Editar en el constructor", icon: PencilEdit01Icon, onSelect: () => router.push(`/forms/${form.id}`) },
+              { key: "contacts", label: `Ver ${form._count.contacts || 0} registrados`, icon: UserMultipleIcon, onSelect: () => handleViewContacts(form) },
               { key: "link", label: "Copiar enlace público", icon: LinkSquare01Icon, onSelect: () => copyToClipboard(formUrl, "Enlace público") },
               { key: "iframe", label: "Copiar código iframe", icon: CodeIcon, onSelect: () => copyToClipboard(iframeCode, "Código iframe") },
               { key: "delete", label: "Eliminar formulario", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(form.id, form.name) },
@@ -275,7 +292,7 @@ export default function FormsPage() {
             title="Formularios"
             subtitle={isLoading ? "Cargando formularios…" : `${active} activos · formularios embebibles para capturar leads desde tu sitio web`}
             actions={
-              <button type="button" onClick={() => setIsModalOpen(true)} className={primaryAction}>
+              <button type="button" onClick={openCreate} className={primaryAction}>
                 <HugeiconsIcon icon={Add01Icon} size={16} />
                 <ShortLabel verb="Crear" noun="formulario" />
               </button>
@@ -303,7 +320,7 @@ export default function FormsPage() {
                       title="No hay formularios"
                       body="Crea tu primer formulario para capturar leads."
                       action={
-                        <button type="button" onClick={() => setIsModalOpen(true)} className={primaryAction}>
+                        <button type="button" onClick={openCreate} className={primaryAction}>
                           <HugeiconsIcon icon={Add01Icon} size={16} />
                           Crear formulario
                         </button>
@@ -317,45 +334,67 @@ export default function FormsPage() {
         </Enter>
       </main>
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={createDialogRef} role="dialog" aria-modal="true" aria-labelledby="create-form-title" className={`${dialogShell} max-w-md overflow-hidden`}>
-            <div className="flex items-center justify-between border-b border-line px-6 py-4">
-              <h2 id="create-form-title" className="text-base font-semibold text-text-primary">Crear formulario</h2>
-              <button type="button" onClick={() => setIsModalOpen(false)} aria-label="Cerrar" className={iconAction}>
-                <HugeiconsIcon icon={Cancel01Icon} size={20} />
+      {/* Crear formulario: lo esencial arriba (nombre y empresa); proyecto y descripción plegados. Al crear abre el constructor.
+          Hoja desde abajo en el móvil y centrado en escritorio; portal y z-[80] para no volverse pantalla completa. */}
+      {isModalOpen && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-brand-obsidian/35 sm:items-center sm:p-4" onClick={closeCreate}>
+          <div
+            ref={createDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-form-title"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[92dvh] w-full flex-col rounded-t-surface border border-line bg-surface-elevated shadow-overlay sm:max-w-md sm:rounded-surface"
+          >
+            <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-5">
+              <div className="min-w-0">
+                <h2 id="create-form-title" className="text-base font-semibold text-text-primary">Nuevo formulario</h2>
+                <p className="mt-1 text-sm text-text-secondary">Ponle nombre; los campos los eliges después en el constructor.</p>
+              </div>
+              <button type="button" onClick={closeCreate} aria-label="Cerrar" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
+                <HugeiconsIcon icon={Cancel01Icon} size={16} aria-hidden="true" />
               </button>
             </div>
-            <form id="createForm" onSubmit={handleCreateForm} className="flex flex-col gap-4 p-6">
+            <form id="createForm" onSubmit={handleCreateForm} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-4 pb-1">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="form-company" className="text-sm font-semibold text-text-primary">Empresa</label>
-                <select id="form-company" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={inputCls}>
-                  <option value="" disabled>Seleccionar empresa</option>
+                <label htmlFor="form-name" className="text-xs font-semibold text-text-secondary">Nombre</label>
+                <input id="form-name" type="text" required autoFocus maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Solicita información" autoComplete="off" className={`${inputCls} max-sm:text-base`} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="form-company" className="text-xs font-semibold text-text-secondary">Empresa que recibe los leads</label>
+                <select id="form-company" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={`${inputCls} max-sm:text-base`}>
+                  <option value="" disabled>Elige una empresa</option>
                   {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="form-project" className="text-sm font-semibold text-text-primary">Proyecto (opcional)</label>
-                <select id="form-project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className={inputCls}>
-                  <option value="">Sin proyecto</option>
-                  {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="form-name" className="text-sm font-semibold text-text-primary">Nombre del formulario</label>
-                <input id="form-name" type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="form-description" className="text-sm font-semibold text-text-primary">Descripción interna (opcional)</label>
-                <textarea id="form-description" rows={3} maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} className={`${inputCls} resize-none`} />
-              </div>
+              {showMoreCreate || projectId || description ? (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="form-project" className="text-xs font-semibold text-text-secondary">Proyecto <span className="font-normal">(opcional)</span></label>
+                    <select id="form-project" value={projectId} onChange={(e) => setProjectId(e.target.value)} className={`${inputCls} max-sm:text-base`}>
+                      <option value="">Sin proyecto</option>
+                      {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="form-description" className="text-xs font-semibold text-text-secondary">Descripción interna <span className="font-normal">(opcional)</span></label>
+                    <textarea id="form-description" rows={2} maxLength={200} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Para qué es y dónde se usa" className={`${inputCls} resize-none max-sm:text-base`} />
+                  </div>
+                </>
+              ) : (
+                <button type="button" onClick={() => setShowMoreCreate(true)} className="-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-control px-2 text-sm font-semibold text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-9">
+                  <HugeiconsIcon icon={ArrowDown01Icon} size={14} aria-hidden="true" />
+                  Proyecto y descripción
+                </button>
+              )}
             </form>
-            <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
-              <button type="button" onClick={() => setIsModalOpen(false)} className={secondaryAction}>Cancelar</button>
-              <button type="submit" form="createForm" disabled={isSubmitting} className={primaryAction}>{isSubmitting ? "Creando..." : "Crear formulario"}</button>
+            <div className="mt-4 flex shrink-0 gap-2 border-t border-line px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-end">
+              <button type="button" onClick={closeCreate} className="min-h-11 flex-1 rounded-control px-4 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover sm:flex-none lg:min-h-10">Cancelar</button>
+              <button type="submit" form="createForm" disabled={isSubmitting || !name.trim() || !companyId} className={`${primaryAction} flex-1 sm:flex-none`}>{isSubmitting ? "Creando…" : "Crear y editar"}</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {isContactsModalOpen && (

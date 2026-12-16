@@ -28,7 +28,8 @@ export default function MobileBottomTabBar() {
 
   if (pathname === "/assistant" || pathname.startsWith("/assistant/")) return null;
   // Editor de cotizaciones: su barra con el total y «Crear cotización» ocupa el pie en lugar de la navegación.
-  if (pathname === "/cotizaciones/nueva") return null;
+  // Editores con pie propio (Guardar / Crear): la barra de navegación les quitaba sitio.
+  if (pathname === "/cotizaciones/nueva" || /^\/forms\/[^/]+$/.test(pathname ?? "")) return null;
 
   return (
     <nav
