@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/src/context/ToastContext";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Delete01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowDown01Icon, Cancel01Icon, Delete01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls, btnPrimary } from "@/src/lib/crm-ui";
 import DatePicker from "@/src/components/DatePicker";
 import { QuoteAiAssist } from "@/src/components/quotes/QuoteAiAssist";
@@ -52,6 +52,9 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
   const [depositPercent, setDepositPercent] = useState("50");
 
   const [loading, setLoading] = useState(mode === "edit");
+  // Datos del cliente: con un contacto elegido se ven en una línea; los opcionales del cliente nuevo van plegados.
+  const [showClientFields, setShowClientFields] = useState(false);
+  const [showMoreClient, setShowMoreClient] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Catálogo de contactos y empresas (remitentes) del CRM
@@ -152,6 +155,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
 
   const pickContact = (id: string) => {
     setContactId(id);
+    setShowClientFields(false);
     const contact = contacts.find((c) => c.id === id);
     if (contact) {
       setClientName(`${contact.firstName}${contact.lastName ? " " + contact.lastName : ""}`);
@@ -279,283 +283,265 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
     );
   }
 
+  const selectedContact = contacts.find((c) => c.id === contactId);
+  const senderWithoutSmtp = senderCompanyId && !companies.find((c) => c.id === senderCompanyId)?.smtpHost;
+  const label = "text-xs font-semibold text-text-secondary";
+  const card = "rounded-surface border border-line bg-surface-elevated";
+
   return (
-    <form onSubmit={handleSubmit} className="mx-auto flex max-w-4xl flex-col gap-4 sm:gap-6">
-      {/* ── Remitente ───────────────────────────────────────────────────── */}
-      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
-        <h2 className="text-sm font-bold text-text-primary mb-1">Remitente</h2>
-        <p className="text-xs text-text-secondary mb-4">
-          La empresa que emite la cotización y desde cuyo correo se envía. Opcional: si no eliges una, se usan los datos manuales de la configuración.
-        </p>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-text-secondary">Empresa remitente (opcional)</label>
-          <select value={senderCompanyId} onChange={(e) => setSenderCompanyId(e.target.value)} className={inputCls}>
-            <option value="">— Sin empresa (datos manuales de configuración) —</option>
-            {companies.map((c) => (
+    // Escritorio: el contenido a la izquierda y el resumen fijo a la derecha, para no bajar hasta el final a crear.
+    // Móvil: una columna corta; lo opcional (datos extra del cliente, notas y términos) va plegado.
+    <form onSubmit={handleSubmit} className="mx-auto grid max-w-6xl items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="flex min-w-0 flex-col gap-4">
+        {/* ── Cliente ───────────────────────────────────────────────────── */}
+        <section aria-labelledby="quote-client" className={`${card} p-4`}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="quote-client" className="text-sm font-semibold text-text-primary">Cliente</h2>
+            {dealId && (
+              <p className="flex min-w-0 items-center gap-1.5 text-xs text-text-secondary">
+                <span className="shrink-0">Deal</span>
+                <a href={`/pipeline/${dealId}`} className="truncate font-semibold text-text-primary underline underline-offset-2">{dealTitle || "ver deal"}</a>
+                {mode === "create" && (
+                  <button type="button" onClick={() => setDealId("")} aria-label="Quitar vínculo con el deal" title="Quitar vínculo" className="flex size-11 shrink-0 items-center justify-center rounded-control hover:bg-nav-hover hover:text-text-primary lg:size-7">
+                    <HugeiconsIcon icon={Cancel01Icon} size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </p>
+            )}
+          </div>
+          <label className="sr-only" htmlFor="quote-contact">Contacto del CRM</label>
+          <select id="quote-contact" value={contactId} onChange={(e) => pickContact(e.target.value)} className={`${inputCls} mt-3`}>
+            <option value="">+ Cliente nuevo (sin contacto en el CRM)</option>
+            {contacts.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}{c.smtpHost ? "" : " (sin SMTP)"}
+                {c.firstName} {c.lastName || ""}{c.company?.name ? ` · ${c.company.name}` : ""}
               </option>
             ))}
           </select>
-          {senderCompanyId && !companies.find((c) => c.id === senderCompanyId)?.smtpHost && (
-            <p className="text-xs text-amber-600 mt-1">
-              Esta empresa no tiene SMTP configurado; el correo se intentará con el SMTP global. Configúralo en la sección Empresas.
-            </p>
+
+          {selectedContact && !showClientFields ? (
+            <div className="mt-2 flex items-center gap-2 text-sm">
+              <p className="min-w-0 flex-1 truncate text-text-secondary">
+                {[clientCompany, clientEmail, clientPhone].filter(Boolean).join(" · ") || "Sin datos de contacto"}
+              </p>
+              <button type="button" onClick={() => setShowClientFields(true)} className="min-h-11 shrink-0 rounded-control px-2 text-sm font-semibold text-action-ink hover:underline lg:min-h-8">
+                Editar datos
+              </button>
+            </div>
+          ) : (
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1">
+                <span className={label}>Nombre *</span>
+                <input required type="text" value={clientName} onChange={(e) => setClientName(e.target.value)} className={inputCls} autoComplete="off" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className={label}>Correo</span>
+                <input type="email" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} className={inputCls} placeholder="cliente@empresa.com" />
+              </label>
+              {showMoreClient || clientCompany || clientPhone || clientAddress ? (
+                <>
+                  <label className="flex flex-col gap-1">
+                    <span className={label}>Empresa</span>
+                    <input type="text" value={clientCompany} onChange={(e) => setClientCompany(e.target.value)} className={inputCls} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className={label}>Teléfono</span>
+                    <input type="tel" value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} className={inputCls} />
+                  </label>
+                  <label className="flex flex-col gap-1 sm:col-span-2">
+                    <span className={label}>Dirección fiscal</span>
+                    <input type="text" value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} className={inputCls} />
+                  </label>
+                </>
+              ) : (
+                <button type="button" onClick={() => setShowMoreClient(true)} className="flex min-h-11 items-center gap-1.5 justify-self-start rounded-control text-sm font-semibold text-action-ink hover:underline sm:col-span-2 lg:min-h-8">
+                  <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
+                  Empresa, teléfono y dirección
+                </button>
+              )}
+            </div>
           )}
-        </div>
-      </section>
+        </section>
 
-      {dealId && (
-        <p className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface-elevated px-4 py-3 text-sm text-text-secondary">
-          Ligada al deal
-          <a href={`/pipeline/${dealId}`} className="font-semibold text-text-primary underline underline-offset-2">{dealTitle || "ver deal"}</a>
-          {mode === "create" && (
-            <button type="button" onClick={() => setDealId("")} className="ml-auto text-xs font-medium text-text-secondary hover:text-text-primary">
-              Quitar vínculo
-            </button>
-          )}
-        </p>
-      )}
-
-      {/* ── Cliente ─────────────────────────────────────────────────────── */}
-      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
-        <h2 className="text-sm font-bold text-text-primary mb-4">Cliente</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1.5 md:col-span-2">
-            <label className="text-xs font-semibold text-text-secondary">Contacto existente del CRM</label>
-            <select value={contactId} onChange={(e) => pickContact(e.target.value)} className={inputCls}>
-              <option value="">— Capturar cliente nuevo —</option>
-              {contacts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.firstName} {c.lastName || ""}{c.company?.name ? ` · ${c.company.name}` : ""}
-                </option>
-              ))}
-            </select>
+        {/* ── Conceptos ─────────────────────────────────────────────────── */}
+        <section aria-labelledby="quote-items" className={`${card} p-4`}>
+          <h2 id="quote-items" className="mb-3 text-sm font-semibold text-text-primary">Conceptos</h2>
+          <div className="mb-1.5 hidden grid-cols-[minmax(0,1fr)_4.5rem_7rem_4.5rem_6.5rem_2.25rem] gap-2 md:grid">
+            {["Descripción", "Cant.", "Precio unit.", "Desc. %", "Importe", ""].map((h, idx) => (
+              <p key={idx} className={`${label} ${idx === 4 ? "text-right" : ""}`}>{h}</p>
+            ))}
           </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-text-secondary">Nombre *</label>
-            <input required type="text" value={clientName} onChange={(e) => setClientName(e.target.value)} className={inputCls} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-text-secondary">Empresa</label>
-            <input type="text" value={clientCompany} onChange={(e) => setClientCompany(e.target.value)} className={inputCls} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-text-secondary">Correo</label>
-            <input type="email" value={clientEmail} onChange={(e) => setClientEmail(e.target.value)} className={inputCls} placeholder="cliente@empresa.com" />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-text-secondary">Teléfono</label>
-            <input type="tel" value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} className={inputCls} />
-          </div>
-          <div className="flex flex-col gap-1.5 md:col-span-2">
-            <label className="text-xs font-semibold text-text-secondary">Dirección fiscal</label>
-            <input type="text" value={clientAddress} onChange={(e) => setClientAddress(e.target.value)} className={inputCls} />
-          </div>
-        </div>
-      </section>
-
-      {/* ── Ítems ───────────────────────────────────────────────────────── */}
-      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
-        <h2 className="text-sm font-bold text-text-primary mb-4">Ítems</h2>
-        <div className="hidden md:grid grid-cols-[1fr_90px_130px_110px_120px_36px] gap-2 mb-2">
-          {["Descripción", "Cantidad", "Precio unit.", "Desc. %", "Total", ""].map((h) => (
-            <p key={h} className="text-xs font-semibold text-text-secondary">{h}</p>
-          ))}
-        </div>
-        <div className="flex flex-col gap-3 md:gap-2">
-          {items.map((it, i) => (
-            // Móvil: cada ítem es una tarjeta con sus campos rotulados; desde md, una fila de la tabla.
-            <div key={i} className="grid grid-cols-3 gap-2 rounded-control border border-line p-3 md:grid-cols-[1fr_90px_130px_110px_120px_36px] md:items-center md:rounded-none md:border-0 md:p-0">
-              <div className="col-span-3 flex flex-col gap-1 md:col-span-1">
-                <input
-                  type="text"
-                  aria-label={`Descripción del ítem ${i + 1}`}
-                  value={it.description}
-                  onChange={(e) => updateItem(i, { description: e.target.value })}
-                  placeholder={`Descripción del ítem ${i + 1}`}
-                  className={inputCls}
-                />
-                <QuoteAiAssist
-                  field="item"
-                  currentText={it.description}
-                  onApply={(text) => updateItem(i, { description: text })}
-                  context={aiContext}
-                />
-              </div>
-              <label className="flex min-w-0 flex-col gap-1">
-                <span className="text-xs font-semibold text-text-secondary md:sr-only">Cantidad</span>
-                <input
-                  type="number" min="0" step="any"
-                  value={it.quantity}
-                  onChange={(e) => updateItem(i, { quantity: e.target.value })}
-                  className={inputCls}
-                />
-              </label>
-              <label className="flex min-w-0 flex-col gap-1">
-                <span className="text-xs font-semibold text-text-secondary md:sr-only">Precio unit.</span>
-                <input
-                  type="number" min="0" step="any"
-                  value={it.unitPrice}
-                  onChange={(e) => updateItem(i, { unitPrice: e.target.value })}
-                  placeholder="0.00"
-                  className={inputCls}
-                />
-              </label>
-              <label className="flex min-w-0 flex-col gap-1">
-                <span className="text-xs font-semibold text-text-secondary md:sr-only">Desc. %</span>
-                <input
-                  type="number" min="0" max="100" step="any"
-                  value={it.discount}
-                  onChange={(e) => updateItem(i, { discount: e.target.value })}
-                  className={inputCls}
-                />
-              </label>
-              <div className="col-span-3 flex items-center justify-between gap-2 md:contents">
-                <p className="px-1 text-sm font-semibold tabular-nums text-text-primary">
-                  <span className="text-xs font-medium text-text-secondary md:hidden">Total del ítem </span>
-                  {fmt(itemTotal(it))}
-                </p>
+          <div className="flex flex-col divide-y divide-line md:divide-y-0">
+            {items.map((it, i) => (
+              // Móvil: descripción arriba y cantidad / precio / descuento en una fila. Desde md: una fila de tabla.
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_4.25rem_2.75rem] items-start gap-2 py-3 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_4.5rem_7rem_4.5rem_6.5rem_2.25rem] md:py-1.5">
+                <div className="col-span-4 flex min-w-0 flex-col md:col-span-1">
+                  <input
+                    type="text"
+                    aria-label={`Descripción del concepto ${i + 1}`}
+                    value={it.description}
+                    onChange={(e) => updateItem(i, { description: e.target.value })}
+                    placeholder="Descripción"
+                    className={inputCls}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <QuoteAiAssist field="item" currentText={it.description} onApply={(text) => updateItem(i, { description: text })} context={aiContext} />
+                    <span className="text-sm font-semibold tabular-nums text-text-primary md:hidden">{fmt(itemTotal(it))}</span>
+                  </div>
+                </div>
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className={`${label} md:sr-only`}>Cant.</span>
+                  <input type="number" min="0" step="any" inputMode="decimal" value={it.quantity} onChange={(e) => updateItem(i, { quantity: e.target.value })} className={inputCls} />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className={`${label} md:sr-only`}>Precio unit.</span>
+                  <input type="number" min="0" step="any" inputMode="decimal" value={it.unitPrice} onChange={(e) => updateItem(i, { unitPrice: e.target.value })} placeholder="0.00" className={inputCls} />
+                </label>
+                <label className="flex min-w-0 flex-col gap-1">
+                  <span className={`${label} md:sr-only`}>Desc. %</span>
+                  <input type="number" min="0" max="100" step="any" inputMode="decimal" value={it.discount} onChange={(e) => updateItem(i, { discount: e.target.value })} className={inputCls} />
+                </label>
+                <p className="hidden min-h-11 items-center justify-end text-sm font-semibold tabular-nums text-text-primary md:flex">{fmt(itemTotal(it))}</p>
                 <button
                   type="button"
                   onClick={() => removeItem(i)}
-                  aria-label={`Quitar ítem ${i + 1}`}
-                  className="flex size-11 items-center justify-center justify-self-end rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger lg:size-9"
-                  title="Quitar ítem"
+                  disabled={items.length === 1}
+                  aria-label={`Quitar concepto ${i + 1}`}
+                  title="Quitar concepto"
+                  className="flex size-11 items-center justify-center self-end rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-30 disabled:hover:bg-transparent md:self-start lg:size-9 lg:mt-1"
                 >
                   <HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" />
                 </button>
               </div>
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => setItems((prev) => [...prev, { ...emptyItem }])}
-          className="mt-4 flex min-h-11 items-center gap-2 text-sm font-medium text-text-secondary hover:text-text-primary px-3 py-2 rounded-control hover:bg-nav-hover transition-colors lg:min-h-9"
-        >
-          <HugeiconsIcon icon={Add01Icon} size={14} />
-          Agregar ítem
-        </button>
-
-        {/* Totales */}
-        <div className="mt-6 flex flex-col gap-1.5 border-t border-line pt-4 sm:items-end">
-          <div className="flex items-center justify-between gap-6 text-sm">
-            <span className="text-text-secondary">Subtotal</span>
-            <span className="text-right font-medium tabular-nums sm:w-32">{fmt(totals.subtotal)}</span>
+            ))}
           </div>
-          <div className="flex items-center justify-between gap-6 text-sm">
-            <label className="flex items-center gap-2 text-text-secondary">
-              Impuestos
-              <input
-                type="number" min="0" max="100" step="any"
-                value={taxRate}
-                onChange={(e) => setTaxRate(e.target.value)}
-                className={`${inputCls} !w-20 !py-1 text-right`}
-                title="Tasa de impuesto (%)"
-              />
-              %
+          <button
+            type="button"
+            onClick={() => setItems((prev) => [...prev, { ...emptyItem }])}
+            className="mt-2 flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold text-action-ink hover:bg-nav-hover lg:min-h-9"
+          >
+            <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
+            Agregar concepto
+          </button>
+        </section>
+
+        {/* ── Notas y términos (plegado) ────────────────────────────────── */}
+        <details className={`${card} group`} open={mode === "edit" && Boolean(notes)}>
+          <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-text-primary [&::-webkit-details-marker]:hidden">
+            Notas y términos
+            <span className="min-w-0 flex-1 truncate text-xs font-normal text-text-secondary">
+              {[notes && "con notas", terms && "términos cargados"].filter(Boolean).join(" · ") || "Opcional"}
+            </span>
+            <HugeiconsIcon icon={ArrowDown01Icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="grid gap-3 border-t border-line p-4 md:grid-cols-2">
+            <label className="flex flex-col gap-1">
+              <span className={label}>Notas para el cliente</span>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} className={inputCls} placeholder="Notas visibles para el cliente…" />
+              <QuoteAiAssist field="notes" currentText={notes} onApply={setNotes} context={aiContext} />
             </label>
-            <span className="text-right font-medium tabular-nums sm:w-32">{fmt(totals.taxAmount)}</span>
+            <label className="flex flex-col gap-1">
+              <span className={label}>Términos y condiciones</span>
+              <textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={4} className={inputCls} placeholder="Condiciones de pago, tiempos de entrega, garantías…" />
+              <QuoteAiAssist field="terms" currentText={terms} onApply={setTerms} context={aiContext} />
+            </label>
           </div>
-          <div className="flex items-center justify-between gap-6 pt-1 text-base">
-            <span className="font-bold text-text-primary">Total</span>
-            <span className="text-right font-bold tabular-nums sm:w-32">{fmt(totals.total)}</span>
-          </div>
-        </div>
-      </section>
+        </details>
+      </div>
 
-      {/* ── Condiciones ─────────────────────────────────────────────────── */}
-      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
-        <h2 className="text-sm font-bold text-text-primary mb-4">Condiciones</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-text-secondary">Moneda</label>
-            <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>
-              <option value="MXN">MXN — Peso mexicano</option>
-              <option value="USD">USD — Dólar estadounidense</option>
-              <option value="EUR">EUR — Euro</option>
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-text-secondary">Vigencia (fecha de expiración)</label>
-            <DatePicker
-              value={validUntil}
-              onChange={setValidUntil}
-              placeholder="Sin fecha de expiración"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5 md:col-span-2">
-            <label className="text-xs font-semibold text-text-secondary">Notas</label>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={inputCls} placeholder="Notas visibles para el cliente…" />
-            <QuoteAiAssist field="notes" currentText={notes} onApply={setNotes} context={aiContext} />
-          </div>
-          <div className="flex flex-col gap-1.5 md:col-span-2">
-            <label className="text-xs font-semibold text-text-secondary">Términos y condiciones</label>
-            <textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={3} className={inputCls} placeholder="Condiciones de pago, tiempos de entrega, garantías…" />
-            <QuoteAiAssist field="terms" currentText={terms} onApply={setTerms} context={aiContext} />
-          </div>
-        </div>
-      </section>
-
-      {/* ── Pagos parciales ─────────────────────────────────────────────── */}
-      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
-        <h2 className="text-sm font-bold text-text-primary mb-1">Pagos parciales</h2>
-        <p className="text-xs text-text-secondary mb-4">
-          Divide el cobro en un pago inicial (anticipo) y un pago final. Se generan dos links de pago cuando el cliente acepta.
-        </p>
-        <label data-check-ignore-tap className="flex min-h-11 items-center gap-2.5 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={splitPayment}
-            onChange={(e) => setSplitPayment(e.target.checked)}
-            className="w-4 h-4 rounded accent-action-ink"
-          />
-          <span className="text-sm font-medium text-text-primary">
-            Dividir el cobro en dos pagos (anticipo + pago final)
-          </span>
+      {/* ── Resumen: condiciones, totales y acción. Fijo a la derecha en escritorio. ── */}
+      <aside aria-labelledby="quote-summary" className={`${card} flex flex-col gap-3 p-4 lg:sticky lg:top-4`}>
+        <h2 id="quote-summary" className="text-sm font-semibold text-text-primary">Resumen</h2>
+        <label className="flex flex-col gap-1">
+          <span className={label}>Emite</span>
+          <select value={senderCompanyId} onChange={(e) => setSenderCompanyId(e.target.value)} className={inputCls}>
+            <option value="">Datos de la configuración</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}{c.smtpHost ? "" : " (sin correo de envío)"}</option>
+            ))}
+          </select>
+          {senderWithoutSmtp && <span className="text-xs text-warning">Sin correo de envío propio: se usará el general.</span>}
         </label>
-        {splitPayment && (
-          <div className="mt-4 flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5 max-w-[220px]">
-              <label className="text-xs font-semibold text-text-secondary">% de anticipo</label>
-              <input
-                type="number"
-                min="1"
-                max="99"
-                step="any"
-                value={depositPercent}
-                onChange={(e) => setDepositPercent(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            {splitPreview ? (
-              <p className="text-sm text-text-secondary">
-                Pago inicial: <span className="font-semibold text-text-primary">{fmt(splitPreview.depositAmount)}</span> ({splitPreview.pct}%)
-                {" · "}
-                Pago final: <span className="font-semibold text-text-primary">{fmt(splitPreview.finalAmount)}</span> ({splitPreview.finalPct}%)
-              </p>
-            ) : (
-              <p className="text-xs text-amber-600">Ingresa un porcentaje entre 1 y 99.</p>
-            )}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex min-w-0 flex-col gap-1">
+            <span className={label}>Moneda</span>
+            <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>
+              <option value="MXN">MXN</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </label>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className={label}>Vigencia</span>
+            <DatePicker value={validUntil} onChange={setValidUntil} placeholder="Sin fecha" />
           </div>
-        )}
-      </section>
+        </div>
 
-      {/* ── Acciones ────────────────────────────────────────────────────── */}
-      {/* Barra fija al pie: el total y la acción siempre a la vista en un formulario largo.
-          En el móvil queda por encima de la barra de navegación flotante. */}
-      <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] z-10 flex items-center gap-2 rounded-surface border border-line bg-surface-elevated px-4 py-2.5 lg:bottom-4">
+        <dl className="flex flex-col gap-1.5 border-t border-line pt-3 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <dt className="text-text-secondary">Subtotal</dt>
+            <dd className="font-medium tabular-nums">{fmt(totals.subtotal)}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <dt>
+              <label className="flex items-center gap-1.5 text-text-secondary">
+                IVA
+                <input
+                  type="number" min="0" max="100" step="any" inputMode="decimal"
+                  value={taxRate}
+                  onChange={(e) => setTaxRate(e.target.value)}
+                  aria-label="Tasa de impuesto (%)"
+                  className={`${inputCls} w-16! px-2! text-right`}
+                />
+                %
+              </label>
+            </dt>
+            <dd className="font-medium tabular-nums">{fmt(totals.taxAmount)}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3 pt-1">
+            <dt className="font-semibold text-text-primary">Total</dt>
+            <dd className="text-xl font-semibold tabular-nums text-text-primary">{fmt(totals.total)}</dd>
+          </div>
+        </dl>
+
+        <div className="border-t border-line pt-2">
+          <label data-check-ignore-tap className="flex min-h-11 cursor-pointer select-none items-center gap-2.5">
+            <input type="checkbox" checked={splitPayment} onChange={(e) => setSplitPayment(e.target.checked)} className="size-4 min-h-0! min-w-0! rounded accent-action-ink" />
+            <span className="text-sm font-medium text-text-primary">Cobrar en dos pagos</span>
+          </label>
+          {splitPayment && (
+            <div className="flex flex-col gap-1.5 pb-1">
+              <label className="flex items-center gap-2 text-sm text-text-secondary">
+                Anticipo
+                <input type="number" min="1" max="99" step="any" inputMode="decimal" value={depositPercent} onChange={(e) => setDepositPercent(e.target.value)} className={`${inputCls} w-16! px-2! text-right`} />
+                %
+              </label>
+              {splitPreview ? (
+                <p className="text-xs text-text-secondary">
+                  {fmt(splitPreview.depositAmount)} al aceptar · {fmt(splitPreview.finalAmount)} al final. Se generan dos links de pago.
+                </p>
+              ) : (
+                <p className="text-xs text-warning">Ingresa un porcentaje entre 1 y 99.</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="hidden flex-col gap-2 border-t border-line pt-3 lg:flex">
+          <button type="submit" disabled={saving} className={`${btnPrimary} w-full`}>
+            {saving ? "Guardando…" : mode === "edit" ? "Guardar cambios" : "Crear cotización"}
+          </button>
+          <button type="button" onClick={() => router.back()} className="min-h-10 rounded-control text-sm font-medium text-text-secondary hover:bg-nav-hover">
+            Cancelar
+          </button>
+        </div>
+      </aside>
+
+      {/* Móvil y tableta: total y acción fijos al pie. El relleno inferior de main ya deja libre la barra de navegación. */}
+      <div className="sticky -bottom-5 z-10 flex items-center gap-2 rounded-surface border border-line bg-surface-elevated px-4 py-2.5 lg:hidden">
         <p className="mr-auto min-w-0 text-sm text-text-secondary">
           Total <span className="font-bold tabular-nums text-text-primary">{fmt(totals.total)}</span>
         </p>
-        <button
-          type="button"
-          onClick={() => router.back()}
-          className="min-h-11 rounded-control px-4 py-2.5 text-sm font-medium text-text-secondary transition-colors hover:bg-nav-hover max-sm:hidden lg:min-h-10"
-        >
-          Cancelar
-        </button>
         <button type="submit" disabled={saving} className={btnPrimary}>
           {saving ? "Guardando…" : mode === "edit" ? "Guardar cambios" : "Crear cotización"}
         </button>
