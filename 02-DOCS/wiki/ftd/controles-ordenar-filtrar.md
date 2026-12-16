@@ -26,5 +26,16 @@ En el encabezado de las listas (empezando por /forms), ordenar y filtrar eran do
 ## Evidence
 Servidor del worktree en el puerto 3001; el filtro de prueba solo cambia la vista y se quitó al recargar.
 
+## Segunda pasada: mismo control en otras zonas
+- **Acciones del encabezado** (`PageControls`): las acciones secundarias que declara cada pantalla (Correo: carpeta, actualizar, campañas; Calendario de contenido: clientes, sincronizar; Proyecto: editar asociaciones) se unen a la misma pieza que ordenar y filtrar. La acción principal (`active`, p. ej. Redactar) sigue sólida y aparte.
+  - Como algunas acciones solo se ven en ciertos tamaños, se arma un grupo por cada combinación distinta (móvil < 640, tableta 640–1023, escritorio ≥ 1024) y cada uno se muestra solo en su tramo: así las esquinas y las divisiones siempre cuadran.
+- **Pipeline**: el selector Lista/Tablero del móvil usa el mismo contorno y radio.
+- **Filas de /forms en escritorio**: toda la fila abre el constructor; «N registrados» es un dato a la derecha (número grande, se abre al tocarlo); las acciones van en una pieza «Enlace | Código | ⋯» (Editar, Eliminar en el menú). Antes eran un botón con borde y cuatro iconos sueltos.
+
+### Evidencia
+- 1280px /forms: filas con dato y pieza de acciones.
+- /emails angosto: un grupo visible (carpeta, actualizar, campañas) de 44px y «Redactar» aparte; el grupo de escritorio queda oculto.
+- `npm test` en verde.
+
 ## Next
 Unir la rama `ui-controles-encabezado` a main cuando la otra sesión termine.

@@ -189,11 +189,17 @@ function FilterMenu() {
   );
 }
 
-function ActionButton({ action }: { action: HeaderAction }) {
+/**
+ * Acción declarada por la pantalla. La principal (`active`) es un botón sólido suelto; las demás van como
+ * segmentos dentro del grupo de controles (`segment`), con su visibilidad resuelta por el grupo.
+ */
+function ActionButton({ action, segment = false }: { action: HeaderAction; segment?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useOutsideClose(open, () => setOpen(false));
-  const hide = [action.hideOnMobile ? "max-sm:hidden" : "", action.compactOnly ? "lg:hidden" : ""].filter(Boolean).join(" ");
-  const cls = `${CONTROL} disabled:opacity-50 ${action.active ? "bg-action-primary text-action-primary-foreground hover:opacity-90" : "border border-line bg-surface-elevated text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"}`;
+  const hide = segment ? "" : [action.hideOnMobile ? "max-sm:hidden" : "", action.compactOnly ? "lg:hidden" : ""].filter(Boolean).join(" ");
+  const cls = segment
+    ? `${SEGMENT} ${SEGMENT_IDLE} disabled:opacity-50`
+    : `${CONTROL} disabled:opacity-50 ${action.active ? "bg-action-primary text-action-primary-foreground hover:opacity-90" : "border border-line bg-surface-elevated text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"}`;
   const icon = <HugeiconsIcon icon={action.icon} size={16} aria-hidden="true" className={action.spinning ? "animate-spin" : ""} />;
 
   if (action.menu?.length) {
@@ -224,16 +230,57 @@ function ActionButton({ action }: { action: HeaderAction }) {
     );
   }
   if (action.href) {
-    return (
+    const link = (
       <Link href={action.href} aria-label={action.label} title={action.label} className={`${cls} ${hide}`}>
         {icon}
       </Link>
     );
+    return segment ? <div className="flex">{link}</div> : link;
   }
-  return (
+  const button = (
     <button type="button" onClick={action.onClick} disabled={action.disabled} aria-label={action.label} title={action.label} className={`${cls} ${hide}`}>
       {icon}
     </button>
+  );
+  return segment ? <div className="flex">{button}</div> : button;
+}
+
+type Range = "mobile" | "tablet" | "desktop";
+const RANGES: Range[] = ["mobile", "tablet", "desktop"];
+/** Clases que ocultan un grupo en los tramos donde no va (móvil < 640, tableta 640–1023, escritorio ≥ 1024). */
+const HIDE_IN: Record<Range, string> = { mobile: "max-sm:hidden", tablet: "sm:max-lg:hidden", desktop: "lg:hidden" };
+
+type Segment = { key: string; node: (key: string) => React.ReactNode; in: Set<Range> };
+
+/**
+ * Ordenar, filtrar y las acciones secundarias, juntos en una pieza con contorno y divisiones.
+ * Algunas acciones solo se ven en ciertos tamaños; para que las esquinas y las divisiones cuadren siempre,
+ * se arma un grupo por cada combinación distinta de segmentos visibles y cada uno se muestra solo en su tramo.
+ */
+function ControlGroups({ segments }: { segments: Segment[] }) {
+  const byKey = new Map<string, Range[]>();
+  for (const range of RANGES) {
+    const sig = segments.filter((s) => s.in.has(range)).map((s) => s.key).join("|");
+    if (!sig) continue;
+    byKey.set(sig, [...(byKey.get(sig) ?? []), range]);
+  }
+  return (
+    <>
+      {[...byKey.entries()].map(([sig, ranges]) => {
+        const hide = RANGES.filter((r) => !ranges.includes(r)).map((r) => HIDE_IN[r]).join(" ");
+        const keys = sig.split("|");
+        return (
+          <div
+            key={sig}
+            role="group"
+            aria-label="Ordenar, filtrar y acciones"
+            className={`flex items-stretch divide-x divide-line rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated ring-1 ring-line [&>*:first-child]:rounded-l-[inherit] [&>*:first-child>*]:rounded-l-[inherit] [&>*:last-child]:rounded-r-[inherit] [&>*:last-child>*]:rounded-r-[inherit] ${hide}`}
+          >
+            {keys.map((key) => segments.find((s) => s.key === key)!.node(`${sig}-${key}`))}
+          </div>
+        );
+      })}
+    </>
   );
 }
 
@@ -246,16 +293,23 @@ export function useHasPageControls(): boolean {
 /** Orden, filtros, acciones y botón principal declarados por la pantalla en HeaderContext. */
 export default function PageControls() {
   const { config } = useHeader();
-  if (!useHasPageControls()) return null;
+  const has = useHasPageControls();
+  if (!has) return null;
+  const everywhere = () => new Set<Range>(RANGES);
+  const segments: Segment[] = [
+    ...(config.sortOptions?.length ? [{ key: "sort", node: (k: string) => <SortMenu key={k} />, in: everywhere() }] : []),
+    ...(config.filterGroups?.length ? [{ key: "filter", node: (k: string) => <FilterMenu key={k} />, in: everywhere() }] : []),
+    ...(config.actions ?? [])
+      .filter((action) => !action.active)
+      .map((action) => {
+        const visible = new Set<Range>(RANGES.filter((r) => !(action.hideOnMobile && r === "mobile") && !(action.compactOnly && r === "desktop")));
+        return { key: `a-${action.key}`, node: (k: string) => <ActionButton key={k} action={action} segment />, in: visible };
+      }),
+  ];
   return (
     <div className="flex flex-wrap items-center gap-2" data-page-controls>
-      {(config.sortOptions?.length || config.filterGroups?.length) ? (
-        <div role="group" aria-label="Ordenar y filtrar" className="flex items-stretch divide-x divide-line rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated ring-1 ring-line [&>*:first-child]:rounded-l-[inherit] [&>*:first-child>button]:rounded-l-[inherit] [&>*:last-child]:rounded-r-[inherit] [&>*:last-child>button]:rounded-r-[inherit]">
-          <SortMenu />
-          <FilterMenu />
-        </div>
-      ) : null}
-      {config.actions?.map((action) => (
+      <ControlGroups segments={segments} />
+      {config.actions?.filter((action) => action.active).map((action) => (
         <ActionButton key={action.key} action={action} />
       ))}
       {config.addButton && (

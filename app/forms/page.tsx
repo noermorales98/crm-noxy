@@ -50,8 +50,6 @@ type FormContact = {
 
 const primaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10";
-const secondaryAction =
-  "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-3 text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-9";
 const iconAction =
   "crm-press flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:size-9";
 const dialogShell = "w-full rounded-surface bg-surface-elevated shadow-overlay";
@@ -225,8 +223,8 @@ export default function FormsPage() {
     const iframeCode = `<iframe src="${formUrl}" width="100%" height="600" frameborder="0"></iframe>`;
     return (
       <div className="relative flex w-full min-w-0 items-center gap-3 py-1.5 lg:py-2">
-        {/* Toda la fila abre el constructor (en el móvil, el enlace cubre la fila); las acciones quedan por encima. */}
-        <Link href={`/forms/${form.id}`} className="group min-w-0 flex-1 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-ink max-lg:after:absolute max-lg:after:inset-0">
+        {/* Toda la fila abre el constructor (el enlace cubre la fila); las acciones quedan por encima. */}
+        <Link href={`/forms/${form.id}`} className="group min-w-0 flex-1 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-ink after:absolute after:inset-0">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-semibold text-text-primary group-hover:underline">{form.name}</span>
             <Chip tone={form.isActive ? "done" : "neutral"}>{form.isActive ? "Activo" : "Offline"}</Chip>
@@ -254,29 +252,35 @@ export default function FormsPage() {
             ]}
           />
         </div>
-        <div className="hidden shrink-0 flex-wrap items-center gap-1 lg:flex">
-          <button type="button" onClick={() => handleViewContacts(form)} className={secondaryAction}>
-            <HugeiconsIcon icon={UserMultipleIcon} size={16} />
-            <span className="tabular-nums">{form._count.contacts || 0}</span> registrados
+        {/* Escritorio: registrados como dato que se abre, y las acciones en una pieza con contorno (como ordenar y filtrar). */}
+        <button
+          type="button"
+          onClick={() => handleViewContacts(form)}
+          className="relative z-10 hidden min-h-11 w-28 shrink-0 flex-col items-end justify-center rounded-control px-3 text-right hover:bg-nav-hover lg:flex"
+          aria-label={`Ver ${form._count.contacts || 0} registrados de ${form.name}`}
+        >
+          <span className="text-base font-semibold tabular-nums leading-tight text-text-primary">{form._count.contacts || 0}</span>
+          <span className="text-xs text-text-secondary">registrados</span>
+        </button>
+        <div role="group" aria-label={`Acciones de ${form.name}`} className="relative z-10 hidden shrink-0 items-stretch divide-x divide-line rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated ring-1 ring-line lg:flex [&>*:first-child]:rounded-l-[inherit] [&>*:last-child]:rounded-r-[inherit]">
+          <button type="button" onClick={() => copyToClipboard(formUrl, "Enlace público")} className="relative flex min-h-9 items-center justify-center gap-1.5 px-3 text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus" title="Copiar enlace público">
+            <HugeiconsIcon icon={LinkSquare01Icon} size={16} aria-hidden="true" />
+            Enlace<span className="sr-only"> público de {form.name}</span>
           </button>
-          <button type="button" onClick={() => copyToClipboard(formUrl, "Enlace público")} className={iconAction} aria-label={`Copiar enlace público de ${form.name}`} title="Copiar enlace público">
-            <HugeiconsIcon icon={LinkSquare01Icon} size={16} />
+          <button type="button" onClick={() => copyToClipboard(iframeCode, "Código iframe")} className="relative flex min-h-9 items-center justify-center gap-1.5 px-3 text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus" title="Copiar código para insertar (iframe)">
+            <HugeiconsIcon icon={CodeIcon} size={16} aria-hidden="true" />
+            Código<span className="sr-only"> iframe de {form.name}</span>
           </button>
-          <button type="button" onClick={() => copyToClipboard(iframeCode, "Código iframe")} className={iconAction} aria-label={`Copiar código iframe de ${form.name}`} title="Copiar código iframe">
-            <HugeiconsIcon icon={CodeIcon} size={16} />
-          </button>
-          <Link href={`/forms/${form.id}`} className={iconAction} aria-label={`Editar ${form.name} en el constructor`} title="Constructor">
-            <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
-          </Link>
-          <button
-            type="button"
-            onClick={() => handleDelete(form.id, form.name)}
-            className={`${iconAction} hover:bg-danger-soft hover:text-danger`}
-            aria-label={`Eliminar ${form.name}`}
-            title="Eliminar formulario"
-          >
-            <HugeiconsIcon icon={Delete01Icon} size={16} />
-          </button>
+          <div className="flex [&_[data-trigger]]:rounded-[inherit]">
+            <ActionMenu
+              label={`Más acciones de ${form.name}`}
+              portal
+              items={[
+                { key: "builder", label: "Editar en el constructor", icon: PencilEdit01Icon, onSelect: () => router.push(`/forms/${form.id}`) },
+                { key: "delete", label: "Eliminar formulario", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(form.id, form.name) },
+              ]}
+            />
+          </div>
         </div>
       </div>
     );

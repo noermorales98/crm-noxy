@@ -1011,7 +1011,7 @@ export default function PipelinePage() {
                   </button>
                 )}
                 {/* Móvil y tableta: Lista / Tablero como iconos al final de la fila, sin una fila propia. */}
-                <div role="group" aria-label="Vista del pipeline" className="flex shrink-0 overflow-hidden rounded-full border border-line bg-surface-elevated lg:hidden">
+                <div role="group" aria-label="Vista del pipeline" className="flex shrink-0 divide-x divide-line overflow-hidden rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated ring-1 ring-line ring-inset lg:hidden">
                   {([
                     { value: "list", label: "Lista", icon: LeftToRightListBulletIcon },
                     { value: "board", label: "Tablero", icon: KanbanIcon },
