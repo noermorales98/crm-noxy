@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AiChatIcon,
@@ -18,8 +18,10 @@ import {
   Settings01Icon,
   Tick02Icon,
   UserCircleIcon,
+  UnfoldMoreIcon,
   UserGroupIcon,
 } from "@hugeicons/core-free-icons";
+import OrgMark from "@/src/components/org/OrgMark";
 import { canManageTeam, hasPermission, type ModulePermissions, type RoleName } from "@/src/lib/permissions";
 import { userAvatarSrc } from "@/src/lib/user-sexo";
 import { useCrmTheme } from "@/src/context/CrmThemeContext";
@@ -77,6 +79,10 @@ type AccountMenuProps = {
   /** Notifica al padre cuando el menú se abre (para cerrar otros menús de la barra). */
   onOpenChange?: (open: boolean) => void;
   className?: string;
+  /** Con marca, el disparador es una tarjeta: logo de la marca, su nombre y debajo la persona (con su foto en la esquina). */
+  brand?: { name: string; brandColor: string | null; brandIcon: string | null };
+  /** Contenido al principio del menú (p. ej. la lista de marcas). Recibe cómo cerrar el menú. */
+  top?: (close: () => void) => ReactNode;
 };
 
 const ITEM =
@@ -88,6 +94,8 @@ export default function AccountMenu({
   onNavigate,
   onOpenChange,
   className = "",
+  brand,
+  top,
 }: AccountMenuProps) {
   const { data: session, status } = useSession();
   const { themeId, themes, selectTheme, lockedByOrg } = useCrmTheme();
@@ -204,6 +212,41 @@ export default function AccountMenu({
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
+      {brand ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          aria-label={`${brand.name} · ${name}${roleText ? `, ${roleText}` : ""}. Cambiar de marca y cuenta`}
+          onClick={() => {
+            focusFirstRef.current = null;
+            setOpen(!open);
+          }}
+          onKeyDown={onTriggerKeyDown}
+          data-account-trigger
+          className={`flex min-h-14 w-full items-center gap-2.5 rounded-surface border bg-surface-elevated px-2 text-left shadow-[0_1px_2px_rgb(0_0_0/0.05)] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+            open ? "border-text-secondary" : "border-line hover:border-text-secondary"
+          }`}
+        >
+          <span className="relative shrink-0">
+            <OrgMark brandColor={brand.brandColor} brandIcon={brand.brandIcon} name={brand.name} size={32} />
+            {!loading && (
+              <span className="absolute -bottom-1 -right-1 rounded-full ring-2 ring-[var(--color-surface-elevated)]">
+                <AccountAvatar size={20} name={name} src={avatarSrc} />
+              </span>
+            )}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col pl-1 leading-tight">
+            <span className="truncate text-sm font-semibold text-text-primary">{brand.name}</span>
+            <span className="truncate text-xs text-text-secondary">
+              {loading ? "…" : `${name}${roleText ? ` · ${roleText}` : ""}`}
+            </span>
+          </span>
+          <HugeiconsIcon icon={UnfoldMoreIcon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary" />
+        </button>
+      ) : (
       <button
         ref={triggerRef}
         type="button"
@@ -248,6 +291,7 @@ export default function AccountMenu({
         />
         )}
       </button>
+      )}
 
       {open && (
         <div
@@ -257,8 +301,14 @@ export default function AccountMenu({
           aria-label="Cuenta"
           onKeyDown={onMenuKeyDown}
           data-account-menu
-          className={`crm-floating-menu crm-menu-enter absolute z-[80] max-h-[calc(100dvh-5rem)] w-[280px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-surface border border-line bg-surface-elevated p-1.5 ${placementClass}`}
+          className={`crm-floating-menu crm-menu-enter absolute z-[80] max-h-[calc(100dvh-5rem)] ${brand ? "w-full min-w-[248px]" : "w-[280px]"} max-w-[calc(100vw-24px)] overflow-y-auto rounded-surface border border-line bg-surface-elevated p-1.5 ${placementClass}`}
         >
+          {top && (
+            <>
+              {top(() => setOpen(false))}
+              <div className="my-1 h-px bg-line" role="separator" />
+            </>
+          )}
           <div className="flex items-center gap-3 px-2.5 pb-2.5 pt-2">
             <AccountAvatar size={40} name={name} src={avatarSrc} />
             <div className="min-w-0 flex-1">

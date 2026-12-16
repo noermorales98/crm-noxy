@@ -1,0 +1,31 @@
+---
+author: Noeli
+status: done
+---
+
+# Sidebar B3: buscador arriba, modos en franja con ficha blanca, marca y cuenta abajo
+
+## Intent
+La dueña veía el sidebar saturado y tiene varias marcas. Comparó propuestas a tamaño real en una página de prueba (A, B, C y luego B1–B5, con la pantalla real al lado) y eligió la **B3** con las pestañas de **ficha blanca**.
+
+## Scope
+- **Cabecera:** contraer a la izquierda; notificaciones y búsqueda a la derecha. La marca ya no está arriba.
+- **Buscador:** campo «Buscar ⌘K» con el fondo del sidebar (solo borde), abre la búsqueda global.
+- **Modos:** solo iconos dentro de una franja gris (5 columnas iguales, esquina de 10px). El activo es una ficha blanca con sombra suave y trazo más marcado. El nombre sale al pasar el cursor.
+- **Lista del modo:** igual que antes (avisos, correos sin leer, listas de Correo/Docs/Contenido).
+- **Pie:** una tarjeta con el logo de la marca, su nombre y la persona (foto en la esquina, nombre y rol). Su menú (`AccountMenu` con `brand` y `top`) trae: **Tus marcas** (cambio real con `useOrgSwitch`, buscador si hay más de 5, «Nueva marca»), Perfil, Equipo, Ajustes, Modelos de IA, Tema y Cerrar sesión.
+- **Fuera:** el bloque «Hoy» ya no se muestra (`SidebarToday` queda sin usar). El selector de marca de arriba solo sigue en el modo contraído.
+- **Contraído (⌘B)** y **móvil** sin cambios.
+
+## Checklist
+- [x] 1440px: cabecera, buscador, franja con 5 iconos y tarjeta abajo, como en la prueba.
+- [x] Menú de la tarjeta: 4 marcas reales, Nueva marca, Perfil, Equipo, Ajustes, Modelos de IA, Tema, Cerrar sesión; cabe en pantalla (577px de alto en 900).
+- [x] Contraer y expandir: 64px ↔ 256px.
+- [x] Móvil (375px): sigue con su menú «Más».
+- [x] `npm test`: el contrato del shell ahora pide la franja con ficha blanca (antes, pestañas circulares).
+
+## Evidence
+Revisado en el navegador con la cuenta real; no se cambió de marca ni se cerró sesión durante la prueba.
+
+## Next
+- Decidir si se borra `SidebarToday` / `SidebarNewButton` (ya no se usan).

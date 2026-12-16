@@ -35,7 +35,8 @@ import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
 import SettingsSidebar from "@/src/components/SettingsSidebar";
 import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
-import SidebarToday from "@/src/components/sidebar/SidebarToday";
+import SidebarBrandList from "@/src/components/sidebar/SidebarBrandList";
+import { useThemeBoot } from "@/src/context/CrmThemeContext";
 import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
 import { listHints, type Tone } from "@/src/lib/sidebar-insights";
 import { play } from "cuelume";
@@ -118,6 +119,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const { data: session } = useSession();
   const { notifications } = useNotifications();
   const { openSearch } = useGlobalSearch();
+  const boot = useThemeBoot();
   const asideRef = useRef<HTMLElement>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
@@ -374,12 +376,27 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="right" onNavigate={onNavigate} />
           </div>
         ) : (
-          <div className="flex h-14 shrink-0 items-center gap-0.5 pl-3 pr-2">
-            <OrgSwitcherMenu onNavigate={chooseDestination} />
-            {searchButton}
-            <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="below" onNavigate={onNavigate} />
-            {headerControl}
-          </div>
+          <>
+            {/* Contraer a la izquierda; avisos y búsqueda a la derecha. La marca vive en la tarjeta del pie. */}
+            <div className="flex h-14 shrink-0 items-center gap-0.5 px-2">
+              {collapseButton}
+              <span className="flex-1" />
+              <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="below" onNavigate={onNavigate} />
+              {searchButton}
+              {headerControl}
+            </div>
+            <div className="shrink-0 px-3 pb-3">
+              <button
+                type="button"
+                onClick={() => { onNavigate?.(); openSearch(); }}
+                className="flex min-h-11 w-full items-center gap-2 rounded-control border border-line bg-transparent px-2.5 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:border-text-secondary hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:min-h-9"
+              >
+                <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" />
+                <span className="flex-1">Buscar</span>
+                <kbd className="rounded border border-line px-1.5 font-sans text-xs text-text-secondary">⌘K</kbd>
+              </button>
+            </div>
+          </>
         )}
 
         {/* ── Selector de modos: iconos circulares; el nombre aparece en una etiqueta flotante al pasar el cursor o enfocar ── */}
@@ -389,9 +406,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             aria-label="Secciones"
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
-            // Expandida: 5 columnas iguales, solo iconos, con la misma forma que las filas de la lista
-            // (36px de alto, esquina de control, fondo gris al estar activa). El nombre sale al pasar el cursor.
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "grid shrink-0 grid-cols-5 gap-1 px-3 pb-2 pt-0.5"}
+            // Expandida: una franja gris con 5 iconos iguales; el modo activo es una ficha blanca con sombra suave.
+            // El nombre sale al pasar el cursor.
+            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "mx-3 mb-3 grid shrink-0 grid-cols-5 gap-0.5 rounded-[10px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-0.5"}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -405,13 +422,13 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   tabIndex={selected ? 0 : -1}
                   onClick={() => { hideTip(); pickMode(mode.key); }}
                   {...modeTipProps(mode.label)}
-                  className={`flex items-center justify-center rounded-control border border-transparent outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
-                    collapsed ? "size-11 shrink-0 lg:size-9" : "h-11 w-full lg:h-9 lg:!min-h-9 lg:!min-w-0"
-                  } ${
-                    selected ? "bg-nav-active font-semibold text-[var(--nav-active-ink)]" : "text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
+                  className={`flex items-center justify-center outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+                    collapsed
+                      ? `size-11 shrink-0 rounded-control border lg:size-9 ${selected ? "border-line bg-nav-active text-[var(--nav-active-ink)]" : "border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"}`
+                      : `h-11 w-full rounded-[8px] lg:h-7 lg:!min-h-7 lg:!min-w-0 ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-text-secondary hover:text-text-primary"}`
                   }`}
                 >
-                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={collapsed ? 18 : 17} aria-hidden="true" className="shrink-0" />
+                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={collapsed ? 18 : 17} strokeWidth={selected ? 1.9 : 1.6} aria-hidden="true" className="shrink-0" />
                 </button>
               );
             })}
@@ -461,22 +478,25 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </Suspense>
         )}
 
-        {/* «Hoy»: próxima cita y una sugerencia a la vez. En Contenido el mini calendario ocupa ese sitio. */}
-        {!collapsed && !pathname.startsWith("/contenido") && <SidebarToday summary={summary} mode={activeMode} onNavigate={chooseDestination} />}
 
-        {/* ── Pie: cuenta (Ajustes vive en su menú) ────────────────────────────────────────── */}
-        <div className={`shrink-0 border-t border-line py-2 ${collapsed ? "flex flex-col items-center gap-0.5 px-2" : "px-3"}`}>
-          <div className={collapsed ? "flex flex-col items-center gap-0.5" : "flex items-center gap-1"}>
-            <AccountMenu
-              placement="up"
-              identity={collapsed ? "never" : "always"}
-              onNavigate={onNavigate}
-              onOpenChange={(open) => open && setNotifOpen(false)}
-              className={collapsed ? "" : "min-w-0 flex-1"}
-            />
+        {/* ── Pie: tarjeta de marca y cuenta. Su menú trae las marcas, Perfil, Ajustes, Tema y Cerrar sesión ── */}
+        {collapsed ? (
+          <div className="flex shrink-0 flex-col items-center gap-0.5 border-t border-line px-2 py-2">
+            <AccountMenu placement="up" identity="never" onNavigate={onNavigate} onOpenChange={(open) => open && setNotifOpen(false)} />
             {collapseButton}
           </div>
-        </div>
+        ) : (
+          <div className="shrink-0 px-3 pb-3 pt-2">
+            <AccountMenu
+              placement="up"
+              onNavigate={onNavigate}
+              onOpenChange={(open) => open && setNotifOpen(false)}
+              className="w-full"
+              brand={{ name: boot.org?.name ?? "Noxy", brandColor: boot.org?.brandColor ?? null, brandIcon: boot.org?.brandIcon ?? null }}
+              top={(close) => <SidebarBrandList onDone={() => { close(); chooseDestination(); }} />}
+            />
+          </div>
+        )}
       </aside>
 
       {tip && (collapsed || tip.below) && (

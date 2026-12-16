@@ -194,9 +194,10 @@ test("Ajustes and Perfil have their own sidebar and the main one does not render
   assert.match(settings, /<AccountMenu\b/, "the account stays at the bottom");
 });
 
-test("the modes are circular icon buttons with no visible text (name in a floating label on hover/focus); Ajustes lives in the account menu", () => {
+test("the modes are icon tabs in a track with a white chip for the active one, no visible text (name in a floating label on hover/focus); Ajustes lives in the account menu", () => {
   const tabs = sidebar.slice(sidebar.indexOf('role="tablist"'));
-  assert.match(tabs, /rounded-full/, "circular");
+  assert.match(tabs, /grid-cols-5[^"]*rounded-\[10px\]/, "one track with five equal icon tabs (ficha blanca, elegida el 2026-12-16)");
+  assert.match(tabs, /selected \? "bg-surface-elevated/, "the active mode is a white chip");
   assert.match(tabs, /aria-label=\{mode\.label\}/, "named for assistive tech");
   assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "no visible mode text");
   assert.doesNotMatch(sidebar, /MODE_SHORT_LABELS/, "no name under the icons (retirado el 2026-12-16 a petición de la dueña)");
