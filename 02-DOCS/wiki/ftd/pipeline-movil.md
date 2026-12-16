@@ -35,5 +35,9 @@ Que el tablero del pipeline se pueda usar en el móvil igual que en el ordenador
 - En escritorio la tarjeta «Pipeline en MXN» del resumen sigue cortando la cifra («$81,0..») a 1280px: ya pasaba antes, no se tocó.
 - Probado con viewport emulado en Chromium, no en un teléfono real ni con gestos táctiles reales.
 
+## 2026-12-16 · Resumen en el móvil
+- [x] Por debajo de 640px el resumen pasa de una tira con scroll lateral (2 de 6 cifras a la vista, cada una con ✕ y «Activo») a una rejilla 2×2 con Pipeline y Ganados en USD y MXN: todo a la vista, sin ✕ ni insignias. Total y «necesitan atención» siguen en el subtítulo. Ocultar y restaurar cifras queda para tableta y escritorio.
+- Evidencia: 375px, rejilla de 171px con «$1,550 · 3 deals activos», «$81,000 · 4 deals activos», «$0 · 0 deals cerrados» ×2; ningún texto cortado; sin desbordamiento. 1280px: tira igual que antes (6 cifras, 6 botones de ocultar). `npm test` 1430 pasan.
+
 ## Next
 Nada pendiente de esta funcionalidad.

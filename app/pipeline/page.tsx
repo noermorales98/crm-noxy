@@ -343,6 +343,8 @@ function StageNav({ columns, counts }: { columns: BoardColumnDef[]; counts: Map<
 // ── Vista de lista (móvil y tableta, por defecto): los deals agrupados por etapa, uno por fila, fáciles de leer y tocar con el pulgar.
 // En escritorio no existe: allí siempre se ve el tablero. Mover de etapa se hace en la ficha del deal o en la vista de tablero.
 const PIPELINE_VIEW_KEY = "pipeline:mobile-view";
+/** Cifras del resumen en el móvil, en este orden (rejilla 2×2). */
+const MOBILE_STATS = ["pipeline_usd", "pipeline_mxn", "won_usd", "won_mxn"] as const;
 type MobileView = "list" | "board";
 
 function DealRow({ deal, category }: { deal: any; category?: string }) {
@@ -926,10 +928,28 @@ export default function PipelinePage() {
           </div>
         ) : (
           <>
-            {/* Resumen: cada cifra se puede ocultar; las ocultas quedan como chips para restaurarlas. */}
+            {/* Móvil: rejilla 2×2 con el dinero (en proceso y ganado, por moneda), todo a la vista y sin personalizar.
+                Los deals en proceso y los que necesitan atención ya están en el subtítulo. */}
+            <Enter index={1}>
+              <section aria-label="Resumen del pipeline" className="mb-3 grid grid-cols-2 overflow-hidden rounded-surface border border-line bg-surface-elevated sm:hidden">
+                {MOBILE_STATS.map((id, index) => {
+                  const s = pipelineStats.find((stat) => stat.id === id);
+                  if (!s) return null;
+                  return (
+                    <div key={s.id} className={`flex min-w-0 flex-col gap-0.5 px-3 py-2.5 ${index % 2 === 1 ? "border-l border-line" : ""} ${index >= 2 ? "border-t border-line" : ""}`}>
+                      <p className="truncate text-xs font-medium text-text-secondary">{s.label}</p>
+                      <p className="truncate text-lg font-semibold tabular-nums text-text-primary">{s.value}</p>
+                      <p className="truncate text-xs text-text-secondary">{s.sub}</p>
+                    </div>
+                  );
+                })}
+              </section>
+            </Enter>
+
+            {/* Escritorio y tableta: cada cifra se puede ocultar; las ocultas quedan como chips para restaurarlas. */}
             {visibleStats.length > 0 && (
               <Enter index={1}>
-                <section aria-label="Resumen del pipeline" className="mb-3 flex overflow-x-auto rounded-surface border border-line bg-surface-elevated max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
+                <section aria-label="Resumen del pipeline" className="mb-3 flex overflow-x-auto max-sm:hidden rounded-surface border border-line bg-surface-elevated max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
                   {visibleStats.map((s) => (
                     <StatCard
                       key={s.id}
@@ -947,7 +967,7 @@ export default function PipelinePage() {
             )}
 
             {minimizedStats.length > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-1.5">
+              <div className="mb-3 flex flex-wrap items-center gap-1.5 max-sm:hidden">
                 {minimizedStats.map((s) => (
                   <StatChip key={s.id} label={s.label} value={s.chipValue} onRestore={() => restoreStat(s.id)} />
                 ))}
