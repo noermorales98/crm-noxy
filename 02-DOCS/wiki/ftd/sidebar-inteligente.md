@@ -37,3 +37,7 @@ La dueña eligió I1 (pestaña activa con nombre) + «Nuevo deal» de I4 + bloqu
 - «Nuevo» más bajo: 32px en escritorio, texto de 13px.
 - Bloque «Hoy» con más aire: relleno de 14px, más separación entre fecha, cita y sugerencia, y hasta 3 líneas de texto.
 - Evidencia (1280×900): pestañas 32×32 y píldora 83×32 sin desbordar; «Nuevo» de 32px; «Hoy» de 165px.
+
+## Ajuste 2 (petición de la dueña)
+- Pestañas de modo solo con icono (sin nombres; el nombre sale en la etiqueta al pasar el cursor) y con la forma de las filas de la lista: 5 columnas iguales, 36px de alto, esquina de control (10px), fondo `nav-active` sin borde al estar activa.
+- Evidencia (1280×900): 5 pestañas de 43×36; fondo rgb(225,228,234) y esquina 10px, iguales a la fila activa.
