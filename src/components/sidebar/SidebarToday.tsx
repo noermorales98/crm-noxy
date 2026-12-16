@@ -52,7 +52,7 @@ export default function SidebarToday({ summary, mode, onNavigate }: { summary: S
   const calm = !next && !suggestion;
 
   return (
-    <section aria-label="Hoy" className="crm-enter mx-3 mb-2 flex flex-col gap-1.5 rounded-surface border border-line bg-surface-elevated p-2.5 [@media(max-height:760px)]:hidden">
+    <section aria-label="Hoy" className="crm-enter mx-3 mb-3 flex flex-col gap-2.5 rounded-surface border border-line bg-surface-elevated p-3.5 [@media(max-height:760px)]:hidden">
       <div className="flex items-center gap-2 text-xs text-text-secondary">
         <span className="font-medium text-text-secondary-strong">Hoy</span>
         <span aria-hidden="true">·</span>
@@ -84,12 +84,12 @@ export default function SidebarToday({ summary, mode, onNavigate }: { summary: S
 
       {suggestion && (
         // La clave reinicia la entrada: al descartar, la siguiente sugerencia sube suave en su lugar.
-        <div key={suggestion.id} className="crm-enter flex flex-col gap-1 border-t border-line pt-1.5">
-          <p className="flex gap-2 text-sm leading-snug text-text-primary">
+        <div key={suggestion.id} className="crm-enter flex flex-col gap-2 border-t border-line pt-2.5">
+          <p className="flex gap-2.5 text-sm leading-relaxed text-text-primary">
             <span aria-hidden="true" className={`crm-pop mt-1.5 size-2 shrink-0 rounded-full ${TONE_DOT[suggestion.tone]}`} />
-            <span className="line-clamp-2">{suggestion.text}</span>
+            <span className="line-clamp-3">{suggestion.text}</span>
           </p>
-          <div className="flex items-center gap-1 pl-4">
+          <div className="flex items-center gap-1 pl-[18px]">
             <Link href={suggestion.href} onClick={onNavigate} className="group inline-flex min-h-8 items-center gap-1 rounded-control text-xs font-semibold text-action-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus">
               {suggestion.action}
               <HugeiconsIcon icon={ArrowRight01Icon} size={13} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" />

@@ -401,8 +401,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             onKeyDown={onTabsKeyDown}
             // Expandida: 5 columnas iguales, así las cinco secciones caben siempre sin depender de un ancho fijo.
             // Expandida: la pestaña activa se abre en una píldora con su nombre; las demás reparten el resto como iconos
-            // (32px en escritorio, con ratón; 44px en táctil por el mínimo de toque).
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "flex shrink-0 items-center gap-0.5 px-2 pb-1 pt-1"}
+            // (todo a 32px de alto en escritorio, con ratón; 44px en táctil por el mínimo de toque).
+            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "flex shrink-0 items-center gap-1 px-3 pb-1.5 pt-0.5"}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -417,12 +417,12 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   onClick={() => { hideTip(); pickMode(mode.key); }}
                   {...(collapsed || !selected ? modeTipProps(mode.label) : {})}
                   className={`flex items-center justify-center rounded-full outline-none transition-[background-color,color,border-color,padding] duration-200 ease-[var(--ease-state)] focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
-                    collapsed ? "size-11 shrink-0 lg:size-9" : selected ? "h-11 shrink-0 gap-1 px-2.5 lg:h-9" : "h-11 max-w-11 flex-1 basis-0 lg:h-9 lg:!min-w-8 lg:max-w-9"
+                    collapsed ? "size-11 shrink-0 lg:size-9" : selected ? "h-11 shrink-0 gap-1 px-2.5 lg:h-8 lg:!min-h-8" : "size-11 shrink-0 lg:size-8 lg:!min-h-8 lg:!min-w-8"
                   } ${
                     selected ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
                   }`}
                 >
-                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" className="shrink-0" />
+                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={collapsed ? 18 : 16} aria-hidden="true" className="shrink-0" />
                   {!collapsed && (
                     <span
                       aria-hidden="true"
@@ -438,7 +438,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         )}
 
         {/* «Nuevo»: crea lo que toca en esta pantalla; la flecha abre el resto. */}
-        <div className={collapsed ? "flex shrink-0 justify-center px-2 pb-2" : "shrink-0 px-3 pb-2 pt-1"}>
+        <div className={collapsed ? "flex shrink-0 justify-center px-2 pb-2" : "shrink-0 px-3 pb-2"}>
           <SidebarNewButton pathname={pathname} mode={activeMode} collapsed={collapsed} onNavigate={chooseDestination} />
         </div>
 

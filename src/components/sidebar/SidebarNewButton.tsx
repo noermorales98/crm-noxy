@@ -65,13 +65,13 @@ export default function SidebarNewButton({ pathname, mode, collapsed, onNavigate
 
   return (
     <div ref={ref} className="relative">
-      <div className="flex min-h-10 items-stretch overflow-hidden rounded-[var(--radius-button,var(--radius-control))] bg-action-primary text-action-primary-foreground">
+      <div className="flex min-h-11 items-stretch overflow-hidden lg:min-h-8 rounded-[var(--radius-button,var(--radius-control))] bg-action-primary text-action-primary-foreground">
         <button
           type="button"
           onClick={() => run(primary)}
-          className="crm-press flex min-w-0 flex-1 items-center justify-center gap-1.5 px-3 text-sm font-semibold outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+          className="crm-press flex min-w-0 flex-1 items-center justify-center gap-1.5 px-3 text-[13px] font-semibold lg:!min-h-8 outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
         >
-          <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
+          <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
           {/* La clave reinicia la animación cuando cambia lo que se crea (al cambiar de pantalla o de modo). */}
           <span key={primary.kind} className="crm-menu-enter truncate">
             {primary.label}
@@ -84,9 +84,9 @@ export default function SidebarNewButton({ pathname, mode, collapsed, onNavigate
           aria-expanded={open}
           aria-label="Más cosas para crear"
           title="Más cosas para crear"
-          className="flex w-10 shrink-0 items-center justify-center border-l border-action-primary-foreground/20 outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+          className="flex w-10 shrink-0 items-center justify-center border-l lg:w-8 lg:!min-h-8 lg:!min-w-8 border-action-primary-foreground/20 outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
         >
-          <HugeiconsIcon icon={ArrowDown01Icon} size={16} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+          <HugeiconsIcon icon={ArrowDown01Icon} size={14} aria-hidden="true" className={`transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
         </button>
       </div>
       {open && (

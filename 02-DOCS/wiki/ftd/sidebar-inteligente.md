@@ -31,3 +31,9 @@ La dueña eligió I1 (pestaña activa con nombre) + «Nuevo deal» de I4 + bloqu
 ## Next
 - Con un aviso, «Pipeline de ventas» se recorta («Pipeline de v…»).
 - Ideas aún no hechas: fijados (I7), meta del mes (I8), estado de conexiones (I10).
+
+## Ajuste (petición de la dueña)
+- Pestañas de modo más compactas en escritorio: 32px de alto (antes 44px por el mínimo global), iconos de 16px y separación fija.
+- «Nuevo» más bajo: 32px en escritorio, texto de 13px.
+- Bloque «Hoy» con más aire: relleno de 14px, más separación entre fecha, cita y sugerencia, y hasta 3 líneas de texto.
+- Evidencia (1280×900): pestañas 32×32 y píldora 83×32 sin desbordar; «Nuevo» de 32px; «Hoy» de 165px.
