@@ -12,7 +12,7 @@ import type { KbIconSelection } from "@/src/lib/kb-icons";
 import { useOptionalKbContext } from "@/src/context/KbContext";
 import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowRight01Icon, Download01Icon, FolderAddIcon, Globe02Icon, LockIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowRight01Icon, Download01Icon, FolderAddIcon } from "@hugeicons/core-free-icons";
 
 export interface KbTreeNodeDto {
   id: string;
@@ -53,111 +53,18 @@ interface Props {
   onRefresh: () => void;
 }
 
-function DonutChart({ pages, folders }: { pages: number; folders: number }) {
-  const total = pages + folders || 1;
-  const pagePct = (pages / total) * 100;
-  const r = 28;
-  const c = 2 * Math.PI * r;
-  const pageLen = (pagePct / 100) * c;
-
-  return (
-    <div className="flex items-center gap-4">
-      <svg width="72" height="72" viewBox="0 0 72 72" className="shrink-0 -rotate-90">
-        <circle cx="36" cy="36" r={r} fill="none" stroke="#F7F7F5" strokeWidth="10" />
-        <circle
-          cx="36"
-          cy="36"
-          r={r}
-          fill="none"
-          stroke="#3545D6"
-          strokeWidth="10"
-          strokeDasharray={`${pageLen} ${c - pageLen}`}
-          strokeLinecap="round"
-        />
-        <circle
-          cx="36"
-          cy="36"
-          r={r}
-          fill="none"
-          stroke="#D9730D"
-          strokeWidth="10"
-          strokeDasharray={`${c - pageLen} ${pageLen}`}
-          strokeDashoffset={-pageLen}
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="text-xs space-y-1">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#3545D6]" />
-          <span className="text-text-secondary">{pages} páginas</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[#D9730D]" />
-          <span className="text-text-secondary">{folders} carpetas</span>
-        </div>
-      </div>
-    </div>
-  );
+function timeAgo(date: string | Date) {
+  const diff = (Date.now() - new Date(date).getTime()) / 1000;
+  if (diff < 60) return "hace un momento";
+  if (diff < 3600) return `hace ${Math.floor(diff / 60)}m`;
+  if (diff < 86400) return `hace ${Math.floor(diff / 3600)}h`;
+  if (diff < 604800) return `hace ${Math.floor(diff / 86400)}d`;
+  return new Date(date).toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
 }
 
-function BarChart({ published, draft }: { published: number; draft: number }) {
-  const total = published + draft || 1;
-  const pubPct = (published / total) * 100;
-  return (
-    <div className="space-y-2">
-      <div className="flex h-3 rounded-full overflow-hidden bg-surface-sidebar">
-        <div className="bg-[#448361] transition-all" style={{ width: `${pubPct}%` }} />
-        <div className="bg-[#D9730D] flex-1" />
-      </div>
-      <div className="flex justify-between text-xs text-text-secondary">
-        <span>{published} publicadas</span>
-        <span>{draft} borradores</span>
-      </div>
-    </div>
-  );
-}
-
-function TreeBranch({ node, depth = 0 }: { node: KbTreeNodeDto; depth?: number }) {
-  const [open, setOpen] = useState(depth < 1);
-  const hasKids = node.children.length > 0;
-
-  return (
-    <div>
-      <div
-        className="flex items-center gap-1 py-1 rounded-lg hover:bg-nav-hover transition-colors"
-        style={{ paddingLeft: depth * 16 }}
-      >
-        <button
-          type="button"
-          onClick={() => hasKids && setOpen((v) => !v)}
-          className={`w-4 h-4 flex items-center justify-center shrink-0 ${!hasKids ? "invisible" : ""}`}
-        >
-          <HugeiconsIcon icon={ArrowRight01Icon} size={12} className={`transition-transform ${open ? "rotate-90" : ""}`} />
-        </button>
-        <Link href={`/kb/${node.id}`} className="flex items-center gap-2 flex-1 min-w-0 py-0.5">
-          <PageIcon
-            emoji={node.emoji}
-            iconColor={node.iconColor}
-            iconBg={node.iconBg}
-            isFolder={node.isFolder}
-            size={14}
-            block
-          />
-          <span className="text-sm truncate text-text-primary">{node.title || "Sin título"}</span>
-          {!node.isFolder && (
-            node.isPublished ? (
-              <HugeiconsIcon icon={Globe02Icon} size={11} className="text-green-600 shrink-0" />
-            ) : (
-              <HugeiconsIcon icon={LockIcon} size={11} className="text-text-secondary shrink-0" />
-            )
-          )}
-        </Link>
-      </div>
-      {open && hasKids && node.children.map((c) => (
-        <TreeBranch key={c.id} node={c} depth={depth + 1} />
-      ))}
-    </div>
-  );
+/** Todas las páginas (no carpetas) de la carpeta, a cualquier nivel. */
+function flattenDocs(nodes: KbTreeNodeDto[]): KbTreeNodeDto[] {
+  return nodes.flatMap((node) => (node.isFolder ? [] : [node]).concat(flattenDocs(node.children)));
 }
 
 export default function KbFolderView({
@@ -203,12 +110,13 @@ export default function KbFolderView({
     }
   };
 
-  const metrics = [
-    { label: "Páginas totales", value: folderStats.totalPages },
-    { label: "Publicadas", value: folderStats.publishedPages },
-    { label: "Borradores", value: folderStats.draftPages },
-    { label: "Subcarpetas", value: folderStats.directFolders },
-  ];
+  // Lo último que se tocó dentro de la carpeta, a cualquier nivel.
+  // Con pocas páginas repetiría la lista de abajo, así que solo sale desde 5.
+  const allDocs = flattenDocs(tree);
+  const recent = (allDocs.length >= 5 ? allDocs : [])
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, 4);
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
   return (
     <div className="py-6 space-y-8" style={{ paddingLeft: "max(40px, calc((100% - 740px) / 2))", paddingRight: "max(40px, calc((100% - 740px) / 2))" }}>
@@ -258,110 +166,105 @@ export default function KbFolderView({
             aria-label="Nombre de la carpeta"
             className="min-h-11 w-full text-3xl font-bold text-text-primary bg-transparent border-none outline-none placeholder:text-text-secondary leading-tight"
           />
-          <p className="mt-1 hidden text-sm text-text-secondary lg:block">
-            {folderStats.directPages} páginas directas · {folderStats.directFolders} subcarpetas
+          {/* Las cifras caben en una línea: sin tarjetas ni gráficas. */}
+          <p className="mt-1 text-sm text-text-secondary">
+            {plural(folderStats.totalPages, "página", "páginas")}
+            {folderStats.directFolders > 0 && ` · ${plural(folderStats.directFolders, "subcarpeta", "subcarpetas")}`}
+            {folderStats.draftPages > 0 && ` · ${plural(folderStats.draftPages, "borrador", "borradores")}`}
           </p>
         </div>
-        <div className="flex w-full shrink-0 gap-2 lg:w-auto">
+        <div className="flex shrink-0 items-center gap-1.5 max-lg:hidden">
           {folderStats.totalPages > 0 && (
             <button
               type="button"
               onClick={() => setPdfModalOpen(true)}
-              className="flex min-h-11 items-center gap-1.5 px-3 rounded-control bg-surface-sidebar text-text-primary text-sm font-medium hover:bg-nav-hover lg:min-h-10"
+              title="Exportar PDF"
+              aria-label="Exportar PDF"
+              className="flex size-10 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <HugeiconsIcon icon={Download01Icon} size={14} /> Exportar PDF
+              <HugeiconsIcon icon={Download01Icon} size={17} />
             </button>
           )}
-          <Button
-            type="button"
-            disabled={creating}
-            onClick={() => createChild(false)}
-            className="max-lg:hidden"
-          >
-            <HugeiconsIcon icon={Add01Icon} size={14} /> Página
-          </Button>
           <button
             type="button"
             disabled={creating}
             onClick={() => createChild(true)}
-            className="hidden items-center gap-1.5 rounded-lg bg-surface-sidebar px-3 py-2 text-sm font-medium text-text-primary hover:bg-nav-hover disabled:opacity-50 lg:flex"
+            title="Nueva carpeta"
+            aria-label="Nueva carpeta"
+            className="flex size-10 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
           >
-            <HugeiconsIcon icon={FolderAddIcon} size={14} /> Carpeta
+            <HugeiconsIcon icon={FolderAddIcon} size={17} />
           </button>
+          <Button type="button" disabled={creating} onClick={() => createChild(false)}>
+            <HugeiconsIcon icon={Add01Icon} size={14} /> Nueva página
+          </Button>
         </div>
-      </div>
-
-      {/* Metrics */}
-      <div className="hidden grid-cols-2 gap-3 sm:grid-cols-4 lg:grid">
-        {metrics.map((m) => (
-          <div key={m.label} className="bg-surface-elevated rounded-lg p-4">
-            <p className="text-2xl font-bold text-text-primary tabular-nums">{m.value}</p>
-            <p className="text-xs text-text-secondary mt-0.5">{m.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Charts */}
-      <div className="hidden gap-4 sm:grid-cols-2 lg:grid">
-        <div className="bg-surface-elevated rounded-lg p-5">
-          <p className="text-xs font-medium text-text-secondary mb-3">Estado de páginas</p>
-          <BarChart published={folderStats.publishedPages} draft={folderStats.draftPages} />
-        </div>
-        <div className="bg-surface-elevated rounded-lg p-5">
-          <p className="text-xs font-medium text-text-secondary mb-3">Contenido directo</p>
-          <DonutChart pages={folderStats.directPages} folders={folderStats.directFolders} />
-        </div>
-      </div>
-
-      {/* Direct children list */}
-      <div>
-        <p className="text-xs font-medium text-text-secondary mb-3">Contenido en esta carpeta</p>
-        {children.length === 0 ? (
-          <p className="text-sm text-text-secondary italic py-4">Esta carpeta está vacía. Crea una página o subcarpeta.</p>
-        ) : (
-          <div className="divide-y divide-line rounded-lg bg-surface-elevated">
-            {children.map((c) => (
-              <div key={c.id} className="flex items-center gap-1 pr-2">
-                <Link
-                  href={`/kb/${c.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-nav-hover"
-                >
-                  <PageIcon emoji={c.emoji} iconColor={c.iconColor} iconBg={c.iconBg} isFolder={c.isFolder} size={16} block />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-text-primary">{c.title || "Sin título"}</p>
-                    <p className="hidden text-xs text-text-secondary lg:block">
-                      {c.isFolder ? "Carpeta" : c.isPublished ? "Publicada" : "Borrador"}
-                      {c._count?.children ? ` · ${c._count.children} hijos` : ""}
-                    </p>
-                  </div>
-                  <HugeiconsIcon icon={ArrowRight01Icon} size={14} className="hidden shrink-0 text-text-secondary lg:block" />
-                </Link>
-                <div className="lg:hidden">
-                  <KbItemMenu
-                    id={c.id}
-                    title={c.title}
-                    parentId={folderId}
-                    isFolder={c.isFolder}
-                    onChanged={onRefresh}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+        {folderStats.totalPages > 0 && (
+          <button
+            type="button"
+            onClick={() => setPdfModalOpen(true)}
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-control bg-surface-sidebar px-3 text-sm font-medium text-text-primary hover:bg-nav-hover lg:hidden"
+          >
+            <HugeiconsIcon icon={Download01Icon} size={14} /> Exportar PDF
+          </button>
         )}
       </div>
 
-      {/* Tree */}
-      {tree.length > 0 && (
-        <div className="hidden lg:block">
-          <p className="text-xs font-medium text-text-secondary mb-3">Vista de árbol</p>
-          <div className="bg-surface-elevated rounded-lg p-3">
-            {tree.map((node) => (
-              <TreeBranch key={node.id} node={node} />
+      {recent.length > 0 && (
+        <section aria-labelledby="kb-folder-recientes">
+          <h2 id="kb-folder-recientes" className="mb-2.5 text-sm font-semibold text-text-secondary-strong">Recientes</h2>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {recent.map((page) => (
+              <Link
+                key={page.id}
+                href={`/kb/${page.id}`}
+                className="crm-lift flex min-h-28 flex-col rounded-surface border border-line bg-surface-elevated p-4 outline-none transition-[box-shadow,transform] duration-200 hover:shadow-[0_6px_20px_-10px_rgb(0_0_0/0.18)] focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none max-lg:[&:nth-child(n+3)]:hidden lg:min-h-32"
+              >
+                <PageIcon emoji={page.emoji} iconColor={page.iconColor} iconBg={page.iconBg} isFolder={false} size={18} block />
+                <span className="mt-auto line-clamp-2 pt-4 text-sm font-semibold leading-snug text-text-primary">{page.title || "Sin título"}</span>
+                <span className="mt-1 text-xs text-text-secondary">{timeAgo(page.updatedAt)}</span>
+              </Link>
             ))}
           </div>
-        </div>
+        </section>
       )}
+
+      <section aria-labelledby="kb-folder-contenido" className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
+        <header className="flex min-h-14 items-center gap-2 border-b border-line px-4 sm:px-5">
+          <h2 id="kb-folder-contenido" className="text-base font-semibold text-text-primary">En esta carpeta</h2>
+          <span className="rounded-full bg-surface-sidebar px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary">{children.length}</span>
+        </header>
+        {children.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-text-secondary">Esta carpeta está vacía. Crea una página o una subcarpeta.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {children.map((c) => (
+              <li key={c.id} className="flex items-center gap-1 pr-2">
+                <Link
+                  href={`/kb/${c.id}`}
+                  className="group flex min-h-14 min-w-0 flex-1 items-center gap-3.5 px-4 py-2 outline-none transition-colors hover:bg-nav-hover focus-visible:bg-nav-hover sm:px-5"
+                >
+                  <PageIcon emoji={c.emoji} iconColor={c.iconColor} iconBg={c.iconBg} isFolder={c.isFolder} size={16} block />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-text-primary">{c.title || "Sin título"}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-text-secondary">
+                      {c.isFolder && <span>Carpeta</span>}
+                      <span>{timeAgo(c.updatedAt)}</span>
+                      {c._count?.children ? <span>{plural(c._count.children, c.isFolder ? "página" : "subpágina", c.isFolder ? "páginas" : "subpáginas")}</span> : null}
+                      {/* Solo se marca la excepción: lo publicado es lo normal. */}
+                      {!c.isFolder && !c.isPublished && <span className="text-text-secondary-strong">Borrador</span>}
+                    </span>
+                  </span>
+                  <HugeiconsIcon icon={ArrowRight01Icon} size={16} className="hidden shrink-0 text-text-secondary opacity-0 transition-opacity duration-150 group-hover:opacity-100 lg:block" />
+                </Link>
+                <div className="lg:hidden">
+                  <KbItemMenu id={c.id} title={c.title} parentId={folderId} isFolder={c.isFolder} onChanged={onRefresh} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <KbFolderPdfExportModal
         open={pdfModalOpen}
