@@ -196,7 +196,7 @@ test("Ajustes and Perfil have their own sidebar and the main one does not render
 
 test("the modes are icon tabs in a track with a white chip for the active one, no visible text (name in a floating label on hover/focus); Ajustes lives in the account menu", () => {
   const tabs = sidebar.slice(sidebar.indexOf('role="tablist"'));
-  assert.match(tabs, /grid-cols-5[^"]*rounded-\[10px\]/, "one track with five equal icon tabs (ficha blanca, elegida el 2026-12-16)");
+  assert.match(tabs, /grid-cols-5[^"]*rounded-\[12px\]/, "one track with five equal icon tabs (ficha blanca, elegida el 2026-12-16)");
   assert.match(tabs, /selected \? "bg-surface-elevated/, "the active mode is a white chip");
   assert.match(tabs, /aria-label=\{mode\.label\}/, "named for assistive tech");
   assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "no visible mode text");
@@ -216,7 +216,7 @@ test("the active destination uses the theme ink from the model, with aria-curren
   assert.match(`${sidebar}${sidebarParts}`, /aria-current=\{[^}]*["']page["']/);
 });
 
-test("the mobile bottom bar is a flat floating capsule: tabs from the model, «Más» opens the bottom sheet", () => {
+test("the mobile bottom bar is a floating capsule with a light shadow: tabs from the model, «Más» opens the bottom sheet", () => {
   const bar = code("src/components/MobileBottomTabBar.tsx");
   assert.match(bar, /from ["']@\/src\/lib\/crm-navigation["']/);
   assert.ok(bar.includes("useMobileTabs("), "tabs come from the customizable hook (Inicio and Más fixed)");
@@ -226,7 +226,8 @@ test("the mobile bottom bar is a flat floating capsule: tabs from the model, «M
     assert.match(nav, new RegExp(`(?:^|[\\s"'\`])${cls.replace(/[:.]/g, "\\$&")}(?=[\\s"'\`])`), `bar has ${cls}`);
   }
   assert.match(bar, /rounded-full/, "capsule");
-  assert.doesNotMatch(bar, /backdrop-blur|backdrop-filter|shadow-\[/, "flat: no glass, no shadow (F45)");
+  assert.doesNotMatch(bar, /backdrop-blur|backdrop-filter/, "no glass (F45)");
+  assert.match(bar, /shadow-\[/, "a light shadow so it does not vanish on white with soft or no borders (dueña, 2026-12-16)");
   assert.match(bar, /border-line bg-surface-elevated/, "opaque surface with a hairline border");
   assert.ok(bar.includes("activeMobileTab("), "active tab comes from the model");
   assert.match(bar, />\s*Más\s*</);
