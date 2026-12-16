@@ -194,12 +194,14 @@ test("Ajustes and Perfil have their own sidebar and the main one does not render
   assert.match(settings, /<AccountMenu\b/, "the account stays at the bottom");
 });
 
-test("the modes are circular icons with a short visible name (full name for assistive tech); Ajustes lives in the account menu", () => {
+test("the modes are circular icon buttons with no visible text (name in a floating label on hover/focus); Ajustes lives in the account menu", () => {
   const tabs = sidebar.slice(sidebar.indexOf('role="tablist"'));
   assert.match(tabs, /rounded-full/, "circular");
   assert.match(tabs, /aria-label=\{mode\.label\}/, "named for assistive tech");
-  assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "the long name is not squeezed into the tab");
-  assert.match(sidebar, /MODE_SHORT_LABELS\[mode\.key\]/, "a short name sits under each icon (decisión del 2026-12-15, F39)");
+  assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "no visible mode text");
+  assert.doesNotMatch(sidebar, /MODE_SHORT_LABELS/, "no name under the icons (retirado el 2026-12-16 a petición de la dueña)");
+  assert.match(sidebar, /modeTipProps\(mode\.label\)/, "the full name shows in a floating label on hover or keyboard focus");
+  assert.match(sidebar, /role="tooltip"/, "the floating label is a tooltip");
   assert.doesNotMatch(sidebar, /aria-label="Ajustes"/, "no Ajustes row in the sidebar");
   assert.match(raw("src/components/AccountMenu.tsx"), /href="\/settings"/, "Ajustes is in the account menu");
 });

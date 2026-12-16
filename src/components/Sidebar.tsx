@@ -66,15 +66,6 @@ const MODE_ICONS: Record<NavMode, typeof Home01Icon> = {
   content: Megaphone01Icon,
 };
 
-// Nombre corto bajo cada icono de sección (12 px en columnas de ~44 px). El nombre completo sigue en el rótulo y el tooltip.
-const MODE_SHORT_LABELS: Record<NavMode, string> = {
-  work: "Trabajo",
-  sales: "Ventas",
-  spaces: "Correo",
-  knowledge: "Docs",
-  content: "IA",
-};
-
 interface SidebarProps {
   variant?: "docked" | "floating" | "pinned";
   onNavigate?: () => void;
@@ -120,7 +111,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const { openSearch } = useGlobalSearch();
   const asideRef = useRef<HTMLElement>(null);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
+  const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
 
   const unreadEmailCount = notifications.filter((n) => n.type === "NEW_EMAIL" && !n.isRead).length;
   const role = session?.role as RoleName | undefined;
@@ -194,13 +185,24 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     return () => window.removeEventListener("keydown", onKey);
   }, [canCollapse, toggleCollapsed]);
 
-  // ── Tooltip del riel ─────────────────────────────────────────────────────────
+  // ── Tooltip del riel (a la derecha) y de las pestañas de sección con la barra abierta (debajo) ─────────
   const showTip = (label: string, el: HTMLElement) => {
     if (!collapsed) return;
     const rect = el.getBoundingClientRect();
     setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 8 });
   };
+  const showTipBelow = (label: string, el: HTMLElement) => {
+    if (collapsed) { showTip(label, el); return; }
+    const rect = el.getBoundingClientRect();
+    setTip({ label, top: rect.bottom + 6, left: rect.left + rect.width / 2, below: true });
+  };
   const hideTip = () => setTip(null);
+  const modeTipProps = (label: string) => ({
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => { if (e.pointerType === "mouse") showTipBelow(label, e.currentTarget); },
+    onPointerLeave: hideTip,
+    onFocus: (e: React.FocusEvent<HTMLElement>) => { if (e.currentTarget.matches(":focus-visible")) showTipBelow(label, e.currentTarget); },
+    onBlur: hideTip,
+  });
   const tipProps = (label: string) => ({
     onPointerEnter: (e: React.PointerEvent<HTMLElement>) => showTip(label, e.currentTarget),
     onPointerLeave: hideTip,
@@ -352,15 +354,15 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </div>
         )}
 
-        {/* ── Selector de modos: icono circular con su nombre corto debajo (en el riel contraído, solo icono) ── */}
+        {/* ── Selector de modos: iconos circulares; el nombre aparece en una etiqueta flotante al pasar el cursor o enfocar ── */}
         {modes.length > 1 && (
           <div
             role="tablist"
             aria-label="Secciones"
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
-            // Expandida: cada pestaña mide lo que su nombre corto (mínimo 40×48 px) y el espacio que sobra queda entre ellas.
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "flex shrink-0 items-start justify-between px-1.5 pb-1 pt-1"}
+            // Expandida: 5 columnas iguales, así las cinco secciones caben siempre sin depender de un ancho fijo.
+            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "grid shrink-0 grid-flow-col auto-cols-fr items-center justify-items-center gap-1 px-3 pb-1 pt-1"}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -371,36 +373,14 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   role="tab"
                   aria-selected={selected}
                   aria-label={mode.label}
-                  title={mode.label}
                   tabIndex={selected ? 0 : -1}
-                  onClick={() => pickMode(mode.key)}
-                  {...tipProps(mode.label)}
-                  className={
-                    collapsed
-                      ? `flex size-11 shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9 ${
-                          selected ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
-                        }`
-                      : `group/mode flex min-h-12 min-w-10! flex-col items-center gap-0.5 rounded-control pb-0.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
-                          selected ? "text-[var(--nav-active-ink)]" : "text-text-secondary-strong hover:text-text-primary"
-                        }`
-                  }
+                  onClick={() => { hideTip(); pickMode(mode.key); }}
+                  {...modeTipProps(mode.label)}
+                  className={`flex size-11 shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9 ${
+                    selected ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
+                  }`}
                 >
-                  {collapsed ? (
-                    <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
-                  ) : (
-                    <>
-                      <span
-                        className={`flex size-8 items-center justify-center rounded-full border transition-colors duration-150 motion-reduce:transition-none ${
-                          selected ? "border-line bg-nav-active" : "border-transparent group-hover/mode:bg-nav-hover"
-                        }`}
-                      >
-                        <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
-                      </span>
-                      <span aria-hidden="true" className={`max-w-full whitespace-nowrap text-xs leading-none ${selected ? "font-semibold" : "font-medium"}`}>
-                        {MODE_SHORT_LABELS[mode.key]}
-                      </span>
-                    </>
-                  )}
+                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
                 </button>
               );
             })}
@@ -472,11 +452,11 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         </div>
       </aside>
 
-      {collapsed && tip && (
+      {tip && (collapsed || tip.below) && (
         <div
           role="tooltip"
           style={{ top: tip.top, left: tip.left }}
-          className="pointer-events-none fixed z-[90] -translate-y-1/2 whitespace-nowrap rounded-control bg-brand-obsidian px-2 py-1 text-xs font-medium text-white"
+          className={`pointer-events-none fixed z-[90] whitespace-nowrap rounded-control bg-brand-obsidian px-2 py-1 text-xs font-medium text-white ${tip.below ? "-translate-x-1/2" : "-translate-y-1/2"}`}
         >
           {tip.label}
         </div>
