@@ -68,7 +68,7 @@ function KbCollapsedDropSlot({
         <div
           ref={provided.innerRef}
           {...provided.droppableProps}
-          style={{ paddingLeft: `${28 + depth * 14}px` }}
+          style={{ paddingLeft: `${28 + depth * 16}px` }}
           className={`mx-1 flex items-center rounded text-xs text-text-secondary transition-all ${
             dropDisabled
               ? "pointer-events-none h-0 overflow-hidden"
@@ -154,7 +154,8 @@ function KbTreeNode({
     }
   };
 
-  const rowPad = 12 + depth * 14;
+  // Sangría estilo Craft: la flecha va al borde y cada nivel entra 16 px.
+  const rowPad = 6 + depth * 16;
 
   return (
     <>
@@ -178,26 +179,29 @@ function KbTreeNode({
               {...provided.dragHandleProps}
               // Misma fila que el resto de la barra (caja de 44 px, pastilla de 36 px, texto y activo iguales); solo cambia la sangría por nivel.
               className={`${rowClass(isActive)} group cursor-pointer ${snapshot.isDragging ? "rounded-control bg-surface-elevated shadow-md ring-1 ring-border-subtle" : ""}`}
-              style={{ paddingLeft: `${rowPad}px`, paddingRight: "12px", gap: "6px" }}
+              style={{ paddingLeft: `${rowPad}px`, paddingRight: "8px", gap: "2px" }}
             >
               <button
                 onClick={handleToggle}
-                className={`w-4 h-4 min-h-0! min-w-0! flex items-center justify-center shrink-0 rounded text-text-primary ${
+                aria-label={expanded ? "Contraer" : "Expandir"}
+                className={`size-5 min-h-0! min-w-0! flex items-center justify-center shrink-0 rounded-[6px] text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary ${
                   !hasChildren ? "opacity-0 pointer-events-none" : ""
                 }`}
               >
-                {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
               </button>
 
-              <Link href={`/kb/${page.id}`} onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2.5">
-                <PageIcon
-                  emoji={page.emoji}
-                  iconColor={page.iconColor}
-                  iconBg={page.iconBg}
-                  isFolder={page.isFolder}
-                  size={ICON_SIZE}
-                  block
-                />
+              <Link href={`/kb/${page.id}`} onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2">
+                {/* Icono suelto en su color, sin círculo: el árbol se lee por los títulos, no por las insignias. */}
+                <span className="flex size-5 shrink-0 items-center justify-center">
+                  <PageIcon
+                    emoji={page.emoji}
+                    iconColor={page.iconColor}
+                    iconBg={page.iconBg}
+                    isFolder={page.isFolder}
+                    size={ICON_SIZE}
+                  />
+                </span>
                 <span className="truncate">{page.title || "Sin título"}</span>
               </Link>
 
@@ -281,7 +285,7 @@ function KbDroppableList({
   onNavigate?: () => void;
 }) {
   const droppableId = toDroppableId(parentId);
-  const emptyPad = 34 + depth * 14;
+  const emptyPad = 34 + depth * 16;
 
   return (
     <Droppable droppableId={droppableId}>
@@ -296,7 +300,7 @@ function KbDroppableList({
           {isLoading ? (
             <div
               className="mx-3 h-9 rounded-control bg-nav-hover animate-pulse"
-              style={{ marginLeft: `${12 + depth * 14}px` }}
+              style={{ marginLeft: `${6 + depth * 16}px` }}
             />
           ) : items.length === 0 && !snapshot.isDraggingOver ? (
             <p className="py-2 text-xs italic text-text-secondary" style={{ paddingLeft: `${emptyPad}px` }}>
