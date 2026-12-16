@@ -70,15 +70,6 @@ const MODE_ICONS: Record<NavMode, typeof Home01Icon> = {
   content: Megaphone01Icon,
 };
 
-/** Nombre corto del modo para la píldora de la pestaña activa. */
-const MODE_SHORT: Record<NavMode, string> = {
-  work: "Trabajo",
-  sales: "Ventas",
-  spaces: "Correo",
-  knowledge: "Biblioteca",
-  content: "Contenido",
-};
-
 const HINT_TONE: Record<Tone, string> = {
   danger: "bg-danger-soft text-danger",
   warning: "bg-warning-soft text-warning",
@@ -399,10 +390,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             aria-label="Secciones"
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
-            // Expandida: 5 columnas iguales, así las cinco secciones caben siempre sin depender de un ancho fijo.
-            // Expandida: la pestaña activa se abre en una píldora con su nombre; las demás reparten el resto como iconos
-            // (todo a 32px de alto en escritorio, con ratón; 44px en táctil por el mínimo de toque).
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "flex shrink-0 items-center gap-1 px-3 pb-1.5 pt-0.5"}
+            // Expandida: 5 columnas iguales, solo iconos, con la misma forma que las filas de la lista
+            // (36px de alto, esquina de control, fondo gris al estar activa). El nombre sale al pasar el cursor.
+            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "grid shrink-0 grid-cols-5 gap-1 px-3 pb-2 pt-0.5"}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -415,22 +405,14 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   aria-label={mode.label}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => { hideTip(); pickMode(mode.key); }}
-                  {...(collapsed || !selected ? modeTipProps(mode.label) : {})}
-                  className={`flex items-center justify-center rounded-full outline-none transition-[background-color,color,border-color,padding] duration-200 ease-[var(--ease-state)] focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
-                    collapsed ? "size-11 shrink-0 lg:size-9" : selected ? "h-11 shrink-0 gap-1 px-2.5 lg:h-8 lg:!min-h-8" : "size-11 shrink-0 lg:size-8 lg:!min-h-8 lg:!min-w-8"
+                  {...modeTipProps(mode.label)}
+                  className={`flex items-center justify-center rounded-control border border-transparent outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+                    collapsed ? "size-11 shrink-0 lg:size-9" : "h-11 w-full lg:h-9 lg:!min-h-9 lg:!min-w-0"
                   } ${
-                    selected ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
+                    selected ? "bg-nav-active font-semibold text-[var(--nav-active-ink)]" : "text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
                   }`}
                 >
-                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={collapsed ? 18 : 16} aria-hidden="true" className="shrink-0" />
-                  {!collapsed && (
-                    <span
-                      aria-hidden="true"
-                      className={`overflow-hidden whitespace-nowrap text-xs font-semibold transition-[max-width,opacity] duration-300 ease-[var(--ease-enter)] motion-reduce:transition-none ${selected ? "max-w-[5.5rem] opacity-100" : "max-w-0 opacity-0"}`}
-                    >
-                      {MODE_SHORT[mode.key]}
-                    </span>
-                  )}
+                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={collapsed ? 18 : 17} aria-hidden="true" className="shrink-0" />
                 </button>
               );
             })}
