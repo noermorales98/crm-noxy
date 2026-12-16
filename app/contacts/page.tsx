@@ -9,7 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete01Icon, PencilEdit01Icon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
-import { Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
+import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 
 type ContactRow = {
   id: string;
@@ -160,14 +160,11 @@ function ContactsContent() {
       >
         <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
       </button>
-      <button
-        type="button"
-        onClick={() => handleDelete(c)}
-        aria-label={`Eliminar a ${c.firstName} ${c.lastName || ""}`.trim()}
-        className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9"
-      >
-        <HugeiconsIcon icon={Delete01Icon} size={16} />
-      </button>
+      <ActionMenu
+        portal
+        label={`Más acciones de ${c.firstName} ${c.lastName || ""}`.trim()}
+        items={[{ key: "delete", label: "Eliminar contacto", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(c) }]}
+      />
     </div>
   );
 

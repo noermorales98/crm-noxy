@@ -378,7 +378,10 @@ export function sectionTitleFor(pathname: string): string {
 // Inicio (primero) y «Más» (último) son fijos; los tres espacios intermedios los elige la persona.
 
 export const MOBILE_TABS_STORAGE_KEY = "noxy.mobile.tabs";
-export const DEFAULT_MOBILE_TAB_HREFS: readonly string[] = ["/contacts", "/pipeline", "/tasks"];
+// Lo que más se consulta en el teléfono (PRODUCT.md): agenda, contenido y correo.
+export const DEFAULT_MOBILE_TAB_HREFS: readonly string[] = ["/appointments", "/contenido", "/emails"];
+/** Relleno de fábrica cuando la persona no tiene permiso para alguno de los destinos por defecto. */
+const FALLBACK_MOBILE_TAB_HREFS: readonly string[] = ["/pipeline", "/tasks", "/contacts"];
 export const MAX_CUSTOM_TABS = 3;
 
 /** Nombres cortos para que quepan en la cápsula. */
@@ -414,12 +417,13 @@ export function parseMobileTabs(raw: string | null | undefined, allowed: readonl
     }
     return out;
   };
-  if (!raw) return keep(DEFAULT_MOBILE_TAB_HREFS);
+  const defaults = keep([...DEFAULT_MOBILE_TAB_HREFS, ...FALLBACK_MOBILE_TAB_HREFS]);
+  if (!raw) return defaults;
   try {
     const value: unknown = JSON.parse(raw);
-    return Array.isArray(value) ? keep(value) : keep(DEFAULT_MOBILE_TAB_HREFS);
+    return Array.isArray(value) ? keep(value) : defaults;
   } catch {
-    return keep(DEFAULT_MOBILE_TAB_HREFS);
+    return defaults;
   }
 }
 

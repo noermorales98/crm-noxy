@@ -10,13 +10,31 @@ import { useDialog } from "@/src/components/ui";
 import { AiSkillsEditor } from "@/src/components/settings/AiSkillsEditor";
 import { AiSchedulesPanel } from "@/src/components/settings/AiSchedulesPanel";
 import { refreshAiSkills } from "@/src/hooks/useAiSkills";
+import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
+import { DEFAULT_MODEL_ID, normalizeModelId } from "@/src/lib/ai-models";
+import { readAssistantModel, writeAssistantModel } from "@/src/lib/assistant-model-pref";
 
-type Tab = "skills" | "schedules";
+type Tab = "skills" | "schedules" | "model";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "skills", label: "Habilidades" },
   { id: "schedules", label: "Programaciones" },
+  { id: "model", label: "Modelo" },
 ];
+
+/** Elegir el modelo de IA del asistente: vive aquí para que la caja de texto quede limpia. */
+function ModelPanel() {
+  const [model, setModel] = useState(() => normalizeModelId(readAssistantModel(DEFAULT_MODEL_ID)));
+  return (
+    <section>
+      <h3 className="text-sm font-semibold text-text-primary">Modelo de IA</h3>
+      <p className="mt-1 text-sm text-text-secondary">El que responde en tus chats. Si no sabes cuál elegir, deja el que viene.</p>
+      <div className="mt-3">
+        <ModelSelector value={model} onChange={(id) => { setModel(id); writeAssistantModel(id); }} placement="bottom-left" />
+      </div>
+    </section>
+  );
+}
 
 /** Engranaje discreto en la esquina del chat. Abre un panel con las habilidades (/comandos), la revisión de contenido y las programaciones del asistente. */
 export default function ChatSettings() {
@@ -98,7 +116,7 @@ export default function ChatSettings() {
               </div>
 
               <div id="chat-settings-panel" role="tabpanel" aria-labelledby={`chat-settings-tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 [&>section]:mt-5">
-                {tab === "skills" ? <AiSkillsEditor /> : <AiSchedulesPanel />}
+                {tab === "skills" ? <AiSkillsEditor /> : tab === "schedules" ? <AiSchedulesPanel /> : <ModelPanel />}
               </div>
 
               <div className="border-t border-line px-5 py-3 text-xs text-text-secondary">

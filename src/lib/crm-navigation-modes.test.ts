@@ -30,7 +30,7 @@ type Group = { label: string; items: Entry[] };
 const shape = (groups: readonly Group[]) => groups.map((g) => [g.label, g.items.map((i) => [i.label, i.href])]);
 const mode = (key: string) => (NAV_MODES as unknown as Array<{ key: string; label: string; groups: Group[] }>).find((m) => m.key === key)!;
 
-const ALL_HREFS = ['/', '/tasks', '/projects', '/contacts', '/companies', '/pipeline', '/forms', '/emails', '/kb', '/boveda', '/contenido'];
+const ALL_HREFS = ['/', '/tasks', '/projects', '/contacts', '/companies', '/pipeline', '/forms', '/emails', '/kb', '/boveda', '/contenido', '/appointments'];
 
 test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA) with their short flat lists, in order", () => {
   assert.deepEqual(
@@ -168,7 +168,9 @@ test("modeHome is the first visible screen of a mode (clicking a mode opens it)"
 
 test("the mobile bar: Inicio and Más are fixed, three slots are yours, stored and validated", () => {
   assert.equal(MOBILE_TABS_STORAGE_KEY, "noxy.mobile.tabs");
-  assert.deepEqual(DEFAULT_MOBILE_TAB_HREFS, ["/contacts", "/pipeline", "/tasks"]);
+  assert.deepEqual(DEFAULT_MOBILE_TAB_HREFS, ["/appointments", "/contenido", "/emails"]);
+  // Sin permiso para contenido ni correo, la barra se rellena con lo comercial y sigue teniendo tres destinos.
+  assert.deepEqual(parseMobileTabs(null, ["/appointments", "/pipeline", "/tasks", "/contacts"]), ["/appointments", "/pipeline", "/tasks"]);
   assert.equal(MAX_CUSTOM_TABS, 3);
   // parseMobileTabs: JSON válido, destinos conocidos y sin Inicio, sin repetidos, máximo 3.
   assert.deepEqual(parseMobileTabs('["/emails","/kb"]', ALL_HREFS), ["/emails", "/kb"]);

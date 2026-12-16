@@ -109,7 +109,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel }: Actio
         title={label}
         className={cn(
           "flex min-h-0! min-w-0! items-center justify-center rounded-full text-text-secondary outline-none transition-colors",
-          triggerLabel ? "h-10 gap-1.5 border border-line bg-surface-elevated px-3.5 text-sm font-semibold text-text-primary" : "size-9",
+          triggerLabel ? "h-10 gap-1.5 border border-line bg-surface-elevated px-3.5 text-sm font-semibold text-text-primary" : "size-11 lg:size-9",
           "hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus",
           open && "bg-nav-hover text-text-primary",
         )}

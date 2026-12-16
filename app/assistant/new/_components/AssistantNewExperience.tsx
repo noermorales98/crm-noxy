@@ -2,7 +2,6 @@
 
 import { type ChangeEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import AnimatedSendButton from "./AnimatedSendButton";
 import SkillMenu from "@/src/components/ai/SkillMenu";
 import CapabilityChips from "@/src/components/ai/CapabilityChips";
@@ -172,14 +171,8 @@ export default function AssistantNewExperience({
             </div>
 
             <div className={styles.promptToolbar}>
-              <div className={styles.modelSelector}>
-                <ModelSelector
-                  value={model}
-                  onChange={onModelChange}
-                  disabled={disabled}
-                  placement="top-right"
-                />
-              </div>
+              {/* El modelo se elige en «Ajustes del asistente», no en la caja de texto. */}
+              <div className={styles.modelSelector} />
 
               <AnimatedSendButton disabled={disabled || !value.trim()} onClick={submit} />
             </div>

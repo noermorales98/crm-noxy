@@ -9,7 +9,7 @@ export default function CapabilityChips({ onPick, disabled }: { onPick: (text: s
   const skills = useAiSkills();
   // Otro grupo de ejemplos en cada chat nuevo.
   const [seed] = useState(() => String(Math.random()));
-  const chips = useMemo(() => buildCapabilityChips(skills, seed, 6), [skills, seed]);
+  const chips = useMemo(() => buildCapabilityChips(skills, seed, 3), [skills, seed]);
 
   return (
     <div role="group" aria-label="Sugerencias" className="crm-hscroll mt-4 flex w-[min(680px,100%)] gap-2 max-sm:justify-start max-sm:pr-6 sm:flex-wrap sm:justify-center">

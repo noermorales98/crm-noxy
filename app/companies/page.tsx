@@ -9,7 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete01Icon, Cancel01Icon, ServerStack01Icon, GlobeIcon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { CompanyAvatar, CompanyIconPicker, useCompanyIcons, type CompanyIconKey } from "@/src/components/ui/EntityIcon";
-import { Button, Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
+import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
 
 type CompanyRow = {
   id: string;
@@ -217,14 +217,11 @@ export default function CompaniesPage() {
       >
         <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
       </button>
-      <button
-        type="button"
-        onClick={() => handleDelete(c)}
-        aria-label={`Eliminar ${c.name}`}
-        className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9"
-      >
-        <HugeiconsIcon icon={Delete01Icon} size={16} />
-      </button>
+      <ActionMenu
+        portal
+        label={`Más acciones de ${c.name}`}
+        items={[{ key: "delete", label: "Eliminar empresa", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(c) }]}
+      />
     </div>
   );
 

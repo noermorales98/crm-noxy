@@ -6,6 +6,7 @@ import MessageBubble from "./MessageBubble";
 import { AI_MODELS, DEFAULT_MODEL_ID, normalizeModelId } from "@/src/lib/ai-models";
 import { providerOfModelId } from "@/src/lib/ai-provider";
 import ChatSettings from "@/src/components/ai/ChatSettings";
+import { ASSISTANT_MODEL_EVENT } from "@/src/lib/assistant-model-pref";
 import ChatIdentityPicker, { CHAT_TITLE_MAX } from "@/src/components/ai/ChatIdentityPicker";
 import ChatBlobatar, { randomBlobSeed, type BlobMood } from "@/src/components/ai/ChatBlobatar";
 import { blobColors, chatBlobSeed } from "@/src/lib/chat-blob";
@@ -187,6 +188,12 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     setModel(newModelId);
     setStored("assistant-model", newModelId);
   };
+  // El modelo se elige en «Ajustes del asistente»: el chat abierto lo adopta al momento.
+  useEffect(() => {
+    const onChange = (event: Event) => setModel(normalizeModelId((event as CustomEvent<string>).detail));
+    window.addEventListener(ASSISTANT_MODEL_EVENT, onChange);
+    return () => window.removeEventListener(ASSISTANT_MODEL_EVENT, onChange);
+  }, []);
 
   const stopStreaming = () => {
     streamManager.abortCurrent();

@@ -12,7 +12,7 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import DatePicker from "@/src/components/DatePicker";
-import { Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
+import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 
 type TaskRow = {
   id: string;
@@ -313,14 +313,11 @@ function TasksContent() {
                       </div>
                       <div className="flex shrink-0 items-center gap-2 self-start">
                         <span className="hidden text-xs tabular-nums text-text-secondary lg:inline">{new Date(task.createdAt).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(task)}
-                          aria-label={`Eliminar «${task.title}»`}
-                          className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9"
-                        >
-                          <HugeiconsIcon icon={Delete01Icon} size={16} />
-                        </button>
+                        <ActionMenu
+                          portal
+                          label={`Más acciones de «${task.title}»`}
+                          items={[{ key: "delete", label: "Eliminar tarea", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(task) }]}
+                        />
                       </div>
                     </>
                   );

@@ -5,6 +5,7 @@ import { useToast } from "@/src/context/ToastContext";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete01Icon } from "@hugeicons/core-free-icons";
 import { useRouter } from "next/navigation";
+import { ActionMenu } from "@/src/components/ui";
 
 export default function DeleteProjectButton({
   projectId,
@@ -20,8 +21,7 @@ export default function DeleteProjectButton({
   const { addToast } = useToast();
   const router = useRouter();
 
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.preventDefault(); // Por si se vuelve a colocar dentro de un enlace: no navegar al borrar.
+  const handleDelete = async () => {
     const ok = await confirm({
       title: "Eliminar Proyecto",
       description: `¿Estás seguro de que quieres eliminar el proyecto '${projectName}'? Esto no se puede deshacer.`,
@@ -47,15 +47,12 @@ export default function DeleteProjectButton({
     }
   };
 
+  // Eliminar vive en el menú «⋯» de la fila (no a la vista), para no tocarlo por error en el móvil.
   return (
-    <button
-      type="button"
-      onClick={handleDelete}
-      className="crm-press flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger lg:size-10"
-      aria-label={`Eliminar proyecto ${projectName}`}
-      title="Eliminar proyecto"
-    >
-      <HugeiconsIcon icon={Delete01Icon} size={16} />
-    </button>
+    <ActionMenu
+      portal
+      label={`Más acciones de ${projectName}`}
+      items={[{ key: "delete", label: "Eliminar proyecto", icon: Delete01Icon, tone: "danger", onSelect: () => void handleDelete() }]}
+    />
   );
 }

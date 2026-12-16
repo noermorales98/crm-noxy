@@ -40,7 +40,7 @@ import { useHeader } from "@/src/context/HeaderContext";
 import { useAi } from "@/src/hooks/useAi";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
-import { Button } from "@/src/components/ui";
+import { ActionMenu, Button } from "@/src/components/ui";
 
 function sanitizeEmail(address: string | null | undefined, fallback = "desconocido"): string {
   if (!address) return fallback;
@@ -939,15 +939,16 @@ function EmailsPageInner() {
                       </div>
                     </div>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(email.id)}
-                    className="mr-1 flex size-11 shrink-0 items-center justify-center self-center rounded-control text-text-secondary transition-opacity hover:bg-danger-soft hover:text-danger lg:mr-2 lg:size-8 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
-                    title="Eliminar correo"
-                    aria-label="Eliminar correo"
-                  >
-                    <HugeiconsIcon icon={Delete01Icon} size={15} />
-                  </button>
+                  <div className="mr-1 shrink-0 self-center lg:mr-2 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 [&:has([aria-expanded=true])]:opacity-100">
+                    <ActionMenu
+                      portal
+                      label={`Más acciones: ${email.subject || "correo sin asunto"}`}
+                      items={[
+                        ...(email.isArchived ? [] : [{ key: "archive", label: "Archivar", icon: Archive01Icon, onSelect: () => void handleArchive(email.id) }]),
+                        { key: "delete", label: "Eliminar correo", icon: Delete01Icon, tone: "danger" as const, onSelect: () => void handleDelete(email.id) },
+                      ]}
+                    />
+                  </div>
                 </div>
               ))
             )}

@@ -1,7 +1,6 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
 import { Square } from "lucide-react";
-import ModelSelector from "./ModelSelector";
 import SkillMenu from "@/src/components/ai/SkillMenu";
 import AnimatedSendButton from "@/app/assistant/new/_components/AnimatedSendButton";
 import styles from "../assistant-chat.module.css";
@@ -57,14 +56,8 @@ export default function ChatInput({ onSend, onStop, disabled, model, onModelChan
         />
 
         <div className={styles.composerToolbar}>
-          <div className={styles.modelControl}>
-            <ModelSelector
-              value={model}
-              onChange={onModelChange}
-              disabled={disabled}
-              placement="top-right"
-            />
-          </div>
+          {/* El modelo se elige en «Ajustes del asistente», no en la caja de texto. */}
+          <div className={styles.modelControl} />
 
           <div className={styles.composerActions}>
             {disabled ? (
