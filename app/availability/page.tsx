@@ -82,7 +82,7 @@ export default function AvailabilityPage() {
   const [editingSchedule, setEditingSchedule] = useState<any>(null);
 
   const [name, setName] = useState("");
-  const [timezone, setTimezone] = useState("America/Mexico_City");
+  const [timezone, setTimezone] = useState("America/Cancun");
   const [slots, setSlots] = useState<SlotState[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -195,7 +195,7 @@ export default function AvailabilityPage() {
 
   const openCreate = () => {
     setEditingSchedule(null);
-    setName(""); setTimezone("America/Mexico_City"); setSlots(defaultSlots());
+    setName(""); setTimezone("America/Cancun"); setSlots(defaultSlots());
     setIsModalOpen(true);
   };
 

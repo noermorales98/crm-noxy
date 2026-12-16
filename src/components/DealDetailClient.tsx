@@ -382,8 +382,10 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
     setLoadingSlots(true);
     setAvailableSlots([]);
     try {
+      // El día se interpreta en la zona de este dispositivo, la misma con la que se pintan las horas (antes iba fijo en CDMX).
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Cancun";
       const res = await fetch(
-        `/api/public/appointment-types/${apptTypeId}/slots?date=${date}&tz=America/Mexico_City`
+        `/api/public/appointment-types/${apptTypeId}/slots?date=${date}&tz=${encodeURIComponent(tz)}`
       );
       if (res.ok) {
         const data = await res.json();

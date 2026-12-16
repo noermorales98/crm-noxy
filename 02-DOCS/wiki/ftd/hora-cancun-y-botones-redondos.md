@@ -34,7 +34,12 @@ La organización tiene `America/Cancun`, pero varios avisos no la usaban:
 ## Límites
 - No se envió ningún WhatsApp real: la hora se probó con el formateador.
 - Los avisos ya enviados no cambian.
-- Pendiente aparte: al agendar desde la ficha del deal, los horarios se piden en zona de Ciudad de México (`DealDetailClient`) y la cita se guarda con esa zona (`app/api/deals/[id]/appointments`).
+
+## Agendar desde la ficha del deal (hecho después)
+- `DealDetailClient`: los horarios se piden con la zona del dispositivo, la misma con que se pintan (antes, fija en Ciudad de México).
+- `app/api/deals/[id]/appointments`: la cita se guarda con la zona de la organización (antes, fija en Ciudad de México).
+- `/availability`: una disponibilidad nueva empieza en Cancún.
+- Datos revisados (solo lectura): la disponibilidad de Noxy Digital ya está en Cancún; las 9 citas guardadas también.
 
 ## Next
-Revisar ese pendiente si las horas que ves al agendar desde un deal tampoco cuadran.
+Nada pendiente.

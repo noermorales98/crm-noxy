@@ -3,6 +3,7 @@ import { prisma } from "@/src/lib/db";
 import { busyAppointmentsWhere } from "@/src/lib/appointment-busy";
 import { auth } from "@/auth";
 import { randomUUID } from "crypto";
+import { notifyTimeZone } from "@/src/lib/notify-time";
 
 // GET — list appointments for this deal
 export async function GET(
@@ -107,6 +108,9 @@ export async function POST(
       contactId = contact.id;
     }
 
+    // La cita se guarda con la zona de la organización (Cancún por defecto), no con una fija.
+    const orgTz = (await prisma.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } }))?.timezone;
+
     const appointment = await prisma.appointment.create({
       data: {
         appointmentTypeId,
@@ -115,7 +119,7 @@ export async function POST(
         dealId: id,
         startTime: start,
         endTime: end,
-        timezone: "America/Mexico_City",
+        timezone: notifyTimeZone(orgTz),
         status: "CONFIRMED",
         guestName,
         guestEmail,
