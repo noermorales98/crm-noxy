@@ -75,9 +75,8 @@ const SHELL = [
 test("shell files carry no glass, lucide, hand-drawn icons, h-screen, sub-12px text or radii above 16px", () => {
   for (const file of SHELL) {
     const src = code(file);
-    // Excepción pedida por el dueño (2026-11-08): la cápsula inferior móvil es de cristal translúcido.
-    const glassAllowed = file === "src/components/MobileBottomTabBar.tsx";
-    if (!glassAllowed) assert.doesNotMatch(src, /\bcrm-glass(?:-[\w-]+)?\b|backdrop-blur|backdrop-filter/, `${file}: glass`);
+    // La excepción de cristal de la barra inferior (2026-11-08) se retiró el 2026-12-16 (F45): ningún archivo del armazón lleva cristal.
+    assert.doesNotMatch(src, /\bcrm-glass(?:-[\w-]+)?\b|backdrop-blur|backdrop-filter/, `${file}: glass`);
     assert.doesNotMatch(src, /from ["']lucide-react["']/, `${file}: one icon family (Hugeicons)`);
     assert.doesNotMatch(src, /<svg\b/, `${file}: hand-drawn SVG icon`);
     assert.doesNotMatch(src, /\bh-screen\b/, `${file}: h-screen jumps on iOS; use h-dvh / h-full`);
@@ -214,7 +213,7 @@ test("the active destination uses the theme ink from the model, with aria-curren
   assert.match(`${sidebar}${sidebarParts}`, /aria-current=\{[^}]*["']page["']/);
 });
 
-test("the mobile bottom bar is a floating glass capsule: tabs from the model, «Más» opens the bottom sheet", () => {
+test("the mobile bottom bar is a flat floating capsule: tabs from the model, «Más» opens the bottom sheet", () => {
   const bar = code("src/components/MobileBottomTabBar.tsx");
   assert.match(bar, /from ["']@\/src\/lib\/crm-navigation["']/);
   assert.ok(bar.includes("useMobileTabs("), "tabs come from the customizable hook (Inicio and Más fixed)");
@@ -224,7 +223,8 @@ test("the mobile bottom bar is a floating glass capsule: tabs from the model, «
     assert.match(nav, new RegExp(`(?:^|[\\s"'\`])${cls.replace(/[:.]/g, "\\$&")}(?=[\\s"'\`])`), `bar has ${cls}`);
   }
   assert.match(bar, /rounded-full/, "capsule");
-  assert.match(bar, /backdrop-blur/, "translucent glass");
+  assert.doesNotMatch(bar, /backdrop-blur|backdrop-filter|shadow-\[/, "flat: no glass, no shadow (F45)");
+  assert.match(bar, /border-line bg-surface-elevated/, "opaque surface with a hairline border");
   assert.ok(bar.includes("activeMobileTab("), "active tab comes from the model");
   assert.match(bar, />\s*Más\s*</);
   assert.match(bar, /openMobileSidebar\b/, "«Más» opens the sheet");

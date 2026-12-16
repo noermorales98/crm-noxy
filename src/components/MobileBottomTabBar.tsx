@@ -13,11 +13,11 @@ const iconFor = (href: string) => NAV_ICONS[href] ?? (href.startsWith("/contenid
 
 const itemClass =
   "relative flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-full px-1 text-xs outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none";
-const ACTIVE = "bg-[color-mix(in_srgb,var(--color-surface-elevated)_88%,transparent)] font-semibold text-[var(--nav-active-ink)] shadow-[0_1px_4px_rgba(11,11,24,0.12)]";
+const ACTIVE = "bg-nav-active font-semibold text-[var(--nav-active-ink)]";
 const IDLE = "font-medium text-text-secondary-strong hover:text-text-primary";
 
 /**
- * Barra inferior móvil en cápsula flotante, de cristal translúcido (estilo «liquid glass»): Inicio, tres secciones a tu elección y «Más»,
+ * Barra inferior móvil en cápsula flotante, plana y opaca con borde (decisión del 2026-12-16, F45): Inicio, tres secciones a tu elección y «Más»,
  * que abre la hoja de secciones. El asistente la oculta para no tapar el campo de mensaje.
  */
 export default function MobileBottomTabBar() {
@@ -33,7 +33,7 @@ export default function MobileBottomTabBar() {
       aria-label="Navegación principal"
       className="fixed inset-x-0 bottom-0 z-[55] flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden pointer-events-none"
     >
-      <ul className="pointer-events-auto flex w-full max-w-sm items-stretch gap-0.5 rounded-full border border-white/50 bg-[color-mix(in_srgb,var(--color-surface-elevated)_58%,transparent)] p-1.5 shadow-[0_10px_32px_rgba(11,11,24,0.16),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-2xl backdrop-saturate-150 [@supports_not_(backdrop-filter:blur(1px))]:bg-surface-elevated">
+      <ul className="pointer-events-auto flex w-full max-w-sm items-stretch gap-0.5 rounded-full border border-line bg-surface-elevated p-1.5">
         {tabs.map((tab) => {
           const isActive = tab.href === activeHref;
           return (

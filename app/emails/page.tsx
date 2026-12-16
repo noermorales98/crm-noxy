@@ -1212,7 +1212,7 @@ function EmailsPageInner() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="compose-title"
-            className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-xl flex flex-col max-h-[85vh] shadow-[0_24px_70px_rgba(11,11,24,0.28)]"
+            className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-xl flex flex-col max-h-[85vh] border border-line"
           >
             {/* Header */}
             <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0">

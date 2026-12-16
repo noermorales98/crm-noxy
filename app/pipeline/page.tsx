@@ -338,6 +338,95 @@ function StageNav({ columns, counts }: { columns: BoardColumnDef[]; counts: Map<
   );
 }
 
+
+// ── Vista de lista (móvil y tableta, por defecto): los deals agrupados por etapa, uno por fila, fáciles de leer y tocar con el pulgar.
+// En escritorio no existe: allí siempre se ve el tablero. Mover de etapa se hace en la ficha del deal o en la vista de tablero.
+const PIPELINE_VIEW_KEY = "pipeline:mobile-view";
+type MobileView = "list" | "board";
+
+function DealRow({ deal, category }: { deal: any; category?: string }) {
+  const isOverdue = deal.followUpAt && new Date(deal.followUpAt) < new Date();
+  const contact = deal.contact ? `${deal.contact.firstName ?? ""} ${deal.contact.lastName ?? ""}`.trim() : "";
+  const meta = [deal.company?.name, contact, category].filter(Boolean).join(" · ");
+  return (
+    <li>
+      <Link
+        href={`/pipeline/${deal.id}`}
+        className="flex min-h-14 items-center gap-3 px-3 py-2.5 outline-none transition-colors hover:bg-nav-hover focus-visible:bg-nav-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-text-primary">{deal.title}</span>
+          {meta && <span className="mt-0.5 block truncate text-xs text-text-secondary">{meta}</span>}
+        </span>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className="text-sm font-semibold tabular-nums text-text-primary">
+            {deal.currency === "MXN" ? fmtMXN(deal.value ?? 0) : fmtUSD(deal.value ?? 0)}
+          </span>
+          {isOverdue && <Chip tone="hot">Necesita atención</Chip>}
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function DealList({
+  columns,
+  columnDeals,
+  categoryOf,
+  onAddDeal,
+}: {
+  columns: BoardColumnDef[];
+  columnDeals: Map<string, any[]>;
+  categoryOf?: (deal: any) => string | undefined;
+  onAddDeal: (column: BoardColumnDef) => void;
+}) {
+  const withDeals = columns.filter((column) => (columnDeals.get(column.key)?.length ?? 0) > 0);
+  const empty = columns.filter((column) => (columnDeals.get(column.key)?.length ?? 0) === 0);
+  if (withDeals.length === 0) {
+    return (
+      <div className="rounded-surface border border-line bg-surface-elevated">
+        <EmptyState title="Aún no hay deals" body="Crea el primero con «Nuevo deal»." />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4" aria-label="Deals por etapa" role="region">
+      {withDeals.map((column) => {
+        const deals = columnDeals.get(column.key) ?? [];
+        return (
+          <section key={column.key} aria-labelledby={`lista-${columnAnchor(column.key)}`}>
+            <div className="mb-1.5 flex items-center gap-2 px-1">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: column.color || "#6B7280" }} aria-hidden="true" />
+              <h2 id={`lista-${columnAnchor(column.key)}`} className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary">
+                {column.name} <span className="font-medium tabular-nums text-text-secondary">· {deals.length}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => onAddDeal(column)}
+                aria-label={`Agregar deal en ${column.name}`}
+                title="Agregar deal"
+                className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
+              >
+                <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <ul className="divide-y divide-line overflow-hidden rounded-surface border border-line bg-surface-elevated">
+              {deals.map((deal) => (
+                <DealRow key={deal.id} deal={deal} category={categoryOf?.(deal)} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+      {empty.length > 0 && (
+        <p className="px-1 text-xs text-text-secondary">
+          Sin deals: {empty.map((column) => column.name).join(", ")}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 const SOURCE_OPTIONS = [
   { value: "WHATSAPP", label: "WhatsApp" },
   { value: "REFERIDO", label: "Referido" },
@@ -533,6 +622,16 @@ export default function PipelinePage() {
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [hiddenStats, setHiddenStats] = useState<Set<string>>(new Set());
+  // Vista en móvil y tableta: lista por defecto (decisión del 2026-12-16, F22); se recuerda la elección.
+  const [mobileView, setMobileView] = useState<MobileView>("list");
+  useEffect(() => {
+    try { if (localStorage.getItem(PIPELINE_VIEW_KEY) === "board") setMobileView("board"); } catch {}
+  }, []);
+  const chooseMobileView = (value: string) => {
+    const next: MobileView = value === "board" ? "board" : "list";
+    setMobileView(next);
+    try { localStorage.setItem(PIPELINE_VIEW_KEY, next); } catch {}
+  };
 
   // ─── Hidden stat cards (persisted) ─────────────────────────────────────────
 
@@ -896,6 +995,21 @@ export default function PipelinePage() {
                   <EmptyState title="Sin pipelines configurados" body="Crea un pipeline desde configuración para comenzar." />
                 </div>
               ) : (
+                <>
+                <div className="mb-3 lg:hidden">
+                  <Segmented
+                    label="Vista del pipeline"
+                    value={mobileView}
+                    onChange={chooseMobileView}
+                    options={[{ value: "list", label: "Lista" }, { value: "board", label: "Tablero" }]}
+                  />
+                </div>
+                {mobileView === "list" && (
+                  <div className="lg:hidden">
+                    <DealList columns={boardColumns} columnDeals={columnDeals} categoryOf={categoryOf} onAddDeal={addDealIn} />
+                  </div>
+                )}
+                <div className={mobileView === "list" ? "max-lg:hidden" : undefined}>
                 <DragDropContext onDragEnd={handleDragEnd}>
                   <StageNav columns={boardColumns} counts={columnCounts} />
                   <Board label={shownPipelines.length > 1 ? "Tablero del pipeline (todas las categorías)" : `Tablero ${shownPipelines[0]?.name ?? "del pipeline"}`}>
@@ -904,6 +1018,8 @@ export default function PipelinePage() {
                     ))}
                   </Board>
                 </DragDropContext>
+                </div>
+                </>
               )}
             </Enter>
           </>

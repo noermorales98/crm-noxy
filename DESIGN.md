@@ -115,7 +115,8 @@ El shell autenticado es un **marco en «L»**: la navegación lateral y la barra
 - **Destino activo:** pastilla `nav-active` del tema (dibujada en `::before`, dentro de una caja de 44px), texto e icono en `--nav-active-ink` y peso 600. Sin barra izquierda: el fondo y el peso son las dos señales. La tinta es `action-primary` cuando alcanza 4.5:1 sobre la pastilla; si no, `text-primary`. Un padre que contiene la ruta lleva la etiqueta a 600 sin fondo.
 - **Cuenta:** vive solo al pie de la sidebar (avatar, nombre, rol y chevron), en todas las rutas; la barra superior deja solo las notificaciones. El menú (280px) contiene Perfil, Equipo (admins), Ajustes, Modelos de IA, Tema y «Cerrar sesión» en tinta negativa.
 - **Asistente:** la barra está fijada por defecto y la preferencia se guarda en `localStorage`; navegar no la desfija. Fijar y soltar están en la cabecera de la barra.
-- **Móvil:** barra superior y barra inferior sólidas en `surface-sidebar`, sin vidrio. La barra inferior ofrece Inicio, Contactos, Pipeline, Tareas y «Más»; «Más» abre la navegación completa en un panel.
+- **Móvil:** barra superior sólida en `surface-sidebar`. La barra inferior es una cápsula flotante **plana y opaca** (`surface-elevated` con `border-line`, sin vidrio ni sombra); el destino activo usa la pastilla `nav-active`. Ofrece Inicio, tres secciones (por defecto Citas, Contenido y Correo; cada persona puede cambiarlas) y «Más», que abre la navegación completa en un panel.
+- **Pipeline en móvil y tableta:** por defecto, una lista de deals agrupada por etapa (una fila por deal, de 56px); el tablero queda a un toque con el selector «Lista / Tablero», que se recuerda. En escritorio siempre se ve el tablero.
 - **Cabecera de página:** título (Headline), una línea de contexto con las cifras clave y como máximo una acción primaria Índigo.
 - **Cifras clave:** una franja dividida, no tarjetas sueltas; cifras con `tabular-nums`.
 - **Lista y tablero:** filas de al menos 56px con un divisor entre filas; en menos de 1024px las tablas pasan a filas apiladas. Las columnas del tablero son Lavanda con tarjetas blancas planas.
@@ -151,7 +152,12 @@ La paleta Noxy combina un núcleo frío y luminoso con Obsidiana para estructura
 
 ### Personal Themes
 
-La interfaz privada ofrece diez combinaciones claras con identificadores estables: `noxy-indigo`, `noxy-obsidian`, `noxy-discord`, `noxy-memory`, `noxy-lime`, `noxy-lavender`, `noxy-jasmine`, `noxy-silver`, `noxy-soft-indigo` y `noxy-monochrome`. La preferencia pertenece al usuario y se sincroniza entre dispositivos.
+La interfaz privada ofrece dieciocho combinaciones claras con identificadores estables (la fuente es `src/lib/crm-themes.ts`):
+
+- **Identidad Noxy:** `noxy-indigo` (Noxy Índigo, por defecto), `noxy-obsidian`, `noxy-discord`, `noxy-memory`, `noxy-lime`, `noxy-lavender`, `noxy-jasmine`, `noxy-silver`, `noxy-soft-indigo` y `noxy-monochrome`.
+- **Gama ampliada:** `noxy-ocean`, `noxy-forest`, `noxy-sky`, `noxy-sand`, `noxy-sunset`, `noxy-coral`, `noxy-rose` y `noxy-slate`.
+
+Cada tema claro tiene una versión oscura que se calcula a partir de su color y no se escribe a mano. La preferencia pertenece al usuario y se sincroniza entre dispositivos. Un tema nuevo cumple las mismas reglas que todos: solo redefine roles semánticos, pasa los contrastes AA y no repite el gris secundario en el botón principal.
 
 Cada tema redefine únicamente roles semánticos de superficie, navegación, texto, acción y foco. `action-primary-foreground` cambia entre blanco y Obsidiana para mantener WCAG AA. `action-primary` nunca repite el color del texto secundario ni del placeholder, para que el botón principal no parezca deshabilitado (Plata usa grafito `#2B2F3A`; lo protege `crm-themes.test.ts`). Éxito, advertencia, error, integraciones, gráficas, categorías, colores guardados, documentos y rutas públicas quedan fuera de la personalización.
 
@@ -193,6 +199,7 @@ La profundidad se expresa mediante capas tonales, separación y bordes. Las supe
 ### Shadow Vocabulary
 
 - **Overlay estructural** (`0 8px 8px rgba(11, 11, 24, 0.10)`, token `--shadow-overlay`, clase `shadow-overlay`): dropdowns, menús flotantes, modales y la tarjeta en arrastre únicamente. Nunca se escribe el valor a mano.
+- **Sin excepciones:** «Nuevo correo» es plano con borde sobre su velo, y la barra inferior móvil no lleva cristal ni sombra (retiradas el 2026-12-16).
 
 **The Flat-by-Default Rule.** Una tarjeta en reposo no utiliza sombra. Si un elemento combina borde con una sombra de blur mayor a 8px, el tratamiento es incorrecto.
 
@@ -269,3 +276,4 @@ Todo botón de acción usa `<Button>` de `src/components/ui` (`variant` primary 
 | 2026-12-15 | «Marco claro» describe la hoja con esquinas rectas y línea fina superior e izquierda, como en el código. Se regenera `.impeccable/design.json`. | Refresco con `/impeccable document`: el texto seguía hablando de una esquina de 12px ya retirada. |
 | 2026-12-15 | Extracción: token `--shadow-overlay` (26 usos migrados), Índigo escrito a mano pasa a tokens del tema en 6 pantallas privadas, y componente `<Button>` + `buttonClass()` como única fuente del botón. | `/impeccable extract`: la sombra y el botón estaban copiados a mano con variantes (6 hovers, 3 radios) y el Índigo fijo ignoraba el tema personal. |
 | 2026-12-15 | Plata cambia su `action-primary` de `#555B6E` (igual al texto secundario) a grafito `#2B2F3A`; ningún tema puede repetir ese gris en el botón principal. | `/impeccable critique` (F13): con Plata, «Nuevo deal» y «Guardar cambios» parecían deshabilitados. |
+| 2026-12-16 | Temas: se documentan los 18 que existen (antes decía 10) y su versión oscura calculada. Se retiran la sombra profunda de «Nuevo correo» y el cristal de la barra inferior móvil (excepción del 2026-11-08). El pipeline en móvil abre en lista por etapa. Barra móvil por defecto: Citas, Contenido y Correo. | `/impeccable critique` (F40, F45, F22, F29): el documento no coincidía con el código y las dos superficies se saltaban la regla «plano por defecto». Decisiones del dueño. |

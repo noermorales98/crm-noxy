@@ -78,7 +78,9 @@ test("floating menus use the structural overlay elevation without changing popup
     "var(--shadow-overlay)",
   );
   assert.match(emails, /contactDropdownRef[\s\S]*?crm-floating-menu/);
-  assert.match(emails, /shadow-\[0_24px_70px_rgba\(11,11,24,0\.28\)\]/);
+  // «Nuevo correo» es plano con borde desde el 2026-12-16 (F45): sin la sombra profunda de antes.
+  assert.doesNotMatch(emails, /shadow-\[0_24px_70px/);
+  assert.match(emails, /aria-labelledby="compose-title"[\s\S]*?max-h-\[85vh\] border border-line/);
   assert.match(crmUi, /modalPanel[\s\S]*?\bshadow-overlay\b/);
   assert.doesNotMatch(crmUi, /shadow-\[0_8px_8px/, "the overlay elevation comes from the shadow-overlay token");
 
