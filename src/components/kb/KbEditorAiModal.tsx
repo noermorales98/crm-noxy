@@ -62,7 +62,7 @@ export default function KbEditorAiModal({
               {loading ? "Generando con IA..." : action ? ACTION_LABELS[action] : "Resultado IA"}
             </h2>
             {selectionPreview && !loading && (
-              <p className="text-[11px] text-text-secondary mt-1 line-clamp-1">
+              <p className="text-xs text-text-secondary mt-1 line-clamp-1">
                 Selección: &quot;{selectionPreview}&quot;
               </p>
             )}

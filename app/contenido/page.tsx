@@ -60,14 +60,14 @@ export default async function ContenidoResumenPage() {
           }
           subtitle={
             <span className="block min-h-[2.75em]">
-              <span className="block text-xs font-medium capitalize text-text-secondary">{kicker}</span>
+              <span className="block text-xs font-medium first-letter:uppercase text-text-secondary">{kicker}</span>
               <span className="block text-sm text-text-primary">{contentGreeting(summary)}</span>
             </span>
           }
         />
       </Enter>
 
-      <Enter index={1}>
+      <Enter index={1} className="max-md:order-1">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-6">
           <KpiWidget icon={Calendar03Icon} {...tone.indigo} value={String(counts.today)} label="Para hoy" href="/contenido/general" />
           <KpiWidget icon={Alert02Icon} {...tone.red} value={String(counts.overdue)} label="Atrasadas" href="/contenido/general" highlight={counts.overdue > 0} />
@@ -101,7 +101,7 @@ export default async function ContenidoResumenPage() {
         </div>
       </Enter>
 
-      <Enter index={3}>
+      <Enter index={3} className="max-md:order-2">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Block title="Próximos 7 días">
             <DataList

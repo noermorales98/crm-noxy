@@ -86,7 +86,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
     let cancelled = false;
     fetch(`/api/deals/${prefillDealId}`)
       .then(async (r) => {
-        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "No se pudo cargar el lead");
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "No se pudo cargar el deal");
         return r.json();
       })
       .then((deal) => {
@@ -105,7 +105,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
       .catch((err) => {
         if (cancelled) return;
         setDealId("");
-        addToast(err.message || "No se pudo cargar el lead", "error");
+        addToast(err.message || "No se pudo cargar el deal", "error");
       });
     return () => {
       cancelled = true;
@@ -307,8 +307,8 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
 
       {dealId && (
         <p className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface-elevated px-4 py-3 text-sm text-text-secondary">
-          Ligada al lead
-          <a href={`/pipeline/${dealId}`} className="font-semibold text-text-primary underline underline-offset-2">{dealTitle || "ver lead"}</a>
+          Ligada al deal
+          <a href={`/pipeline/${dealId}`} className="font-semibold text-text-primary underline underline-offset-2">{dealTitle || "ver deal"}</a>
           {mode === "create" && (
             <button type="button" onClick={() => setDealId("")} className="ml-auto text-xs font-medium text-text-secondary hover:text-text-primary">
               Quitar vínculo

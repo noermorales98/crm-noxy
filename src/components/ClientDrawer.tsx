@@ -10,7 +10,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import DatePicker from "./DatePicker";
 import { inputCompact as inputCls } from "@/src/lib/crm-ui";
-import { Switch } from "@/src/components/ui";
+import { Button, Switch } from "@/src/components/ui";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -196,7 +196,7 @@ export default function ClientDrawer({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-bold text-text-primary truncate">{client.name}</h2>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${client.isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-gray-100 text-text-secondary"}`}>
+              <span className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${client.isActive ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-gray-100 text-text-secondary"}`}>
                 {client.isActive ? "Activo" : "Pausado"}
               </span>
             </div>
@@ -323,9 +323,9 @@ export default function ClientDrawer({
 
                   <div className="flex gap-3 pt-2 border-t border-border-subtle">
                     <button onClick={() => setEditing(false)} className="flex-1 py-2.5 text-sm font-semibold text-text-secondary bg-gray-100 hover:bg-nav-active rounded-lg transition-colors">Cancelar</button>
-                    <button onClick={saveInfo} disabled={saving} className="flex-1 py-2.5 text-sm font-semibold text-action-primary-foreground bg-action-primary hover:bg-black rounded-lg transition-colors disabled:opacity-50">
+                    <Button onClick={saveInfo} disabled={saving} className="flex-1">
                       {saving ? "Guardando..." : "Guardar cambios"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -334,7 +334,7 @@ export default function ClientDrawer({
                 <>
                   {/* Contact info */}
                   <div className="bg-surface-sidebar rounded-lg p-4 flex flex-col gap-3">
-                    <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wide">Contacto</p>
+                    <p className="text-xs font-bold text-text-secondary ">Contacto</p>
                     {client.contactName ? (
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-lg bg-violet-100 text-violet-700 flex items-center justify-center text-sm font-bold shrink-0">
@@ -373,7 +373,7 @@ export default function ClientDrawer({
 
                   {/* Billing info */}
                   <div className="flex flex-col gap-3">
-                    <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wide">Facturación</p>
+                    <p className="text-xs font-bold text-text-secondary ">Facturación</p>
                     <div className="grid grid-cols-2 gap-3">
                       {[
                         { label: "Cuota mensual", val: fmtCurrency(client.monthlyFee, client.currency) },
@@ -382,7 +382,7 @@ export default function ClientDrawer({
                         { label: "Inicio", val: new Date(client.startDate).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }) },
                       ].map(({ label, val }) => (
                         <div key={label} className="bg-surface-sidebar rounded-lg p-3">
-                          <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wide mb-0.5">{label}</p>
+                          <p className="text-xs font-semibold text-text-secondary  mb-0.5">{label}</p>
                           <p className="text-sm font-bold text-text-primary">{val}</p>
                         </div>
                       ))}
@@ -394,7 +394,7 @@ export default function ClientDrawer({
                         <HugeiconsIcon icon={RefreshIcon} size={16} color={client.autoMarkPaid ? "#059669" : "#9ca3af"} />
                         <p className="text-sm font-semibold text-text-primary">Cobro automático</p>
                       </div>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${client.autoMarkPaid ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-text-secondary"}`}>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${client.autoMarkPaid ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-text-secondary"}`}>
                         {client.autoMarkPaid ? "Activo" : "Inactivo"}
                       </span>
                     </div>
@@ -403,7 +403,7 @@ export default function ClientDrawer({
                   {/* Notes */}
                   {client.notes && (
                     <div>
-                      <p className="text-[10px] font-bold text-text-secondary uppercase tracking-wide mb-2">Notas</p>
+                      <p className="text-xs font-bold text-text-secondary  mb-2">Notas</p>
                       <p className="text-sm text-text-primary bg-surface-sidebar rounded-lg p-4">{client.notes}</p>
                     </div>
                   )}
@@ -432,12 +432,12 @@ export default function ClientDrawer({
                 </div>
                 <p className="text-2xl font-bold text-text-primary mb-3">{fmtCurrency(client.monthlyFee, client.currency)}</p>
                 {!isPaidThisMonth && (
-                  <button
+                  <Button
                     onClick={() => markPaid(currentPayment?.id)}
-                    className="w-full py-2.5 text-sm font-semibold bg-action-primary text-action-primary-foreground rounded-lg hover:bg-black transition-colors"
+                    className="w-full"
                   >
                     Marcar como pagado
-                  </button>
+                  </Button>
                 )}
                 {isPaidThisMonth && currentPayment?.receivedAt && (
                   <p className="text-xs text-emerald-600">
@@ -450,15 +450,15 @@ export default function ClientDrawer({
               <div className="grid grid-cols-3 gap-3">
                 <div className="bg-surface-sidebar rounded-lg p-3 text-center">
                   <p className="text-lg font-bold text-text-primary">{paidCount}</p>
-                  <p className="text-[10px] text-text-secondary font-semibold uppercase">Pagados</p>
+                  <p className="text-xs text-text-secondary font-semibold uppercase">Pagados</p>
                 </div>
                 <div className="bg-surface-sidebar rounded-lg p-3 text-center">
                   <p className="text-lg font-bold text-text-primary">{monthsSince}</p>
-                  <p className="text-[10px] text-text-secondary font-semibold uppercase">Meses</p>
+                  <p className="text-xs text-text-secondary font-semibold uppercase">Meses</p>
                 </div>
                 <div className="bg-surface-sidebar rounded-lg p-3 text-center">
                   <p className="text-lg font-bold text-text-primary">{fmtCurrency(client.monthlyFee * paidCount, client.currency).replace(/\.\d+/, "")}</p>
-                  <p className="text-[10px] text-text-secondary font-semibold uppercase">Total</p>
+                  <p className="text-xs text-text-secondary font-semibold uppercase">Total</p>
                 </div>
               </div>
 
@@ -479,7 +479,7 @@ export default function ClientDrawer({
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="text-sm font-bold text-text-primary">{fmtCurrency(p.amount, p.currency)}</span>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${p.status === "RECIBIDO" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-600"}`}>
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${p.status === "RECIBIDO" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-600"}`}>
                             {p.status === "RECIBIDO" ? "Pagado" : "Pendiente"}
                           </span>
                         </div>

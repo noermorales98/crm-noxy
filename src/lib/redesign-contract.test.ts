@@ -105,7 +105,8 @@ test("shadows are limited to the structural overlay (blur <= 8px)", () => {
   }
   const menus = chromeRules.find((rule) => rule.selector.includes(".crm-floating-menu"));
   assert.ok(menus, "floating menu rule exists");
-  assert.match(menus.body, /box-shadow:\s*0 8px 8px rgba\(11,\s*11,\s*24,\s*0?\.10?\)/);
+  assert.match(menus.body, /box-shadow:\s*var\(--shadow-overlay\)/);
+  assert.match(globals, /--shadow-overlay:\s*0 8px 8px rgba\(11,\s*11,\s*24,\s*0?\.10?\)/, "overlay elevation is one token");
 });
 
 test("entry motion is tokenised, bounded under 500ms and gated by reduced-motion", () => {

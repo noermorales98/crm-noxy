@@ -25,13 +25,16 @@ type BoardColumnProps = {
   footer?: ReactNode;
   /** Columna vacía: se muestra como una tira estrecha (sigue aceptando tarjetas) para no alargar el scroll horizontal. */
   collapsed?: boolean;
+  /** Ancla de la columna (p. ej. para el selector de etapas del móvil). */
+  id?: string;
   children: ReactNode;
 };
 
-export function BoardColumn({ title, accent, footer, collapsed, children }: BoardColumnProps) {
+export function BoardColumn({ title, accent, footer, collapsed, id, children }: BoardColumnProps) {
   if (collapsed) {
     return (
       <section
+        id={id}
         aria-label={`${title} (vacía)`}
         className="flex w-14 shrink-0 snap-start flex-col items-center overflow-hidden rounded-surface bg-surface-sidebar px-1 py-3"
       >
@@ -45,6 +48,7 @@ export function BoardColumn({ title, accent, footer, collapsed, children }: Boar
   }
   return (
     <section
+      id={id}
       aria-label={title}
       className="flex w-[78%] shrink-0 snap-start flex-col rounded-surface bg-surface-sidebar p-2.5 sm:w-72 sm:p-3 lg:w-auto lg:min-w-[240px] lg:flex-1 lg:basis-0"
     >
@@ -71,7 +75,7 @@ export function BoardCard({ children, dragging }: BoardCardProps) {
     <article
       className={cn(
         "crm-lift rounded-surface border border-line bg-surface-elevated p-2.5 sm:p-3 hover:border-text-secondary/40",
-        dragging && "shadow-[0_8px_8px_rgba(11,11,24,0.10)]",
+        dragging && "shadow-overlay",
       )}
     >
       {children}

@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import KbPdfExportStyleOptions from "@/src/components/kb/KbPdfExportStyleOptions";
 import { modalOverlay, modalPanel } from "@/src/lib/crm-ui";
+import { Button } from "@/src/components/ui";
 
 interface Props {
   open: boolean;
@@ -57,14 +58,13 @@ export default function KbPdfExportConfirmModal({
           >
             Cancelar
           </button>
-          <button
+          <Button
             type="button"
             onClick={onConfirm}
             disabled={generating}
-            className="px-4 py-2 text-sm font-medium bg-action-primary text-action-primary-foreground rounded-lg hover:opacity-90 disabled:opacity-50 transition-colors"
           >
             {generating ? "Generando..." : "Exportar PDF"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

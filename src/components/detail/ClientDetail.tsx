@@ -108,10 +108,10 @@ export default function ClientDetail({ client, deals, quotes, appointments, summ
 
           <Block title="Referidos que trajo">
             <DataList
-              label="Leads referidos por este cliente"
+              label="Deals referidos por este cliente"
               rows={referrals}
               getKey={(deal) => deal.id}
-              empty={<EmptyState title="Sin referidos registrados" body="En un lead, elige a este cliente en «Referido por» y aparecerá aquí." />}
+              empty={<EmptyState title="Sin referidos registrados" body="En un deal, elige a este cliente en «Referido por» y aparecerá aquí." />}
               renderRow={(deal) => (
                 <Link href={`/pipeline/${deal.id}`} className={ROW_LINK}>
                   <span className="min-w-0 flex-1">
@@ -131,7 +131,7 @@ export default function ClientDetail({ client, deals, quotes, appointments, summ
               label="Proyectos del cliente"
               rows={projects}
               getKey={(project) => project.id}
-              empty={<EmptyState title="Sin proyectos" body="Se crean solos al ganar un lead, o a mano desde Proyectos." />}
+              empty={<EmptyState title="Sin proyectos" body="Se crean solos al ganar un deal, o a mano desde Proyectos." />}
               renderRow={(project) => (
                 <Link href={`/projects/${project.id}`} className={ROW_LINK}>
                   <span className="min-w-0 flex-1">
@@ -180,12 +180,12 @@ export default function ClientDetail({ client, deals, quotes, appointments, summ
 
           {client.contact && (
             <>
-              <Block title="Leads del contacto" action={{ label: "Ver contacto", href: `/contacts/${client.contact.id}` }}>
+              <Block title="Deals del contacto" action={{ label: "Ver contacto", href: `/contacts/${client.contact.id}` }}>
                 <DataList
-                  label="Leads del contacto"
+                  label="Deals del contacto"
                   rows={deals}
                   getKey={(deal) => deal.id}
-                  empty={<EmptyState title="Sin leads" body="El contacto de este cliente no tiene leads en el pipeline." />}
+                  empty={<EmptyState title="Sin deals" body="El contacto de este cliente no tiene deals en el pipeline." />}
                   renderRow={(deal) => (
                     <Link href={`/pipeline/${deal.id}`} className={ROW_LINK}>
                       <span className="min-w-0 flex-1">

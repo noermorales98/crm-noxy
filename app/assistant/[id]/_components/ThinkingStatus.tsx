@@ -7,7 +7,7 @@ import styles from "../assistant-chat.module.css";
 const PHRASES = [
   "Pensando…",
   "Revisando tu CRM…",
-  "Buscando en tus contactos y tratos…",
+  "Buscando en tus contactos y deals…",
   "Ordenando las ideas…",
   "Cruzando los datos…",
   "Preparando una respuesta…",

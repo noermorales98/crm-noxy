@@ -10,6 +10,7 @@ import {
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 import { inputCompact as inputCls } from "@/src/lib/crm-ui";
+import { Button } from "@/src/components/ui";
 
 export default function VaultPasswordRow({
   entry,
@@ -86,12 +87,13 @@ export default function VaultPasswordRow({
           >
             Cancelar
           </button>
-          <button
+          <Button
+            size="sm"
             onClick={save}
-            className="flex-1 py-2 text-xs font-semibold text-action-primary-foreground bg-action-primary hover:bg-brand-obsidian rounded-lg transition-colors"
+            className="flex-1"
           >
             Guardar
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -100,7 +102,7 @@ export default function VaultPasswordRow({
   return (
     <div className="group/vault flex items-start gap-3 bg-surface-elevated border border-line rounded-lg p-4 hover:border-line transition-colors">
       <div className="w-9 h-9 rounded-lg bg-action-primary flex items-center justify-center shrink-0">
-        <HugeiconsIcon icon={LockPasswordIcon} size={16} color="white" />
+        <HugeiconsIcon icon={LockPasswordIcon} size={16} className="text-action-primary-foreground" />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold text-text-primary">{entry.label}</p>

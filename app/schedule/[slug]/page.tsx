@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle01Icon, ArrowLeft01Icon, ArrowRight01Icon, Clock01Icon, Location01Icon, Calendar01Icon, GlobeIcon, ArrowDown01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
+import { Button } from "@/src/components/ui";
 
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -460,7 +461,7 @@ export default function SchedulePage() {
                         <div className="max-h-64 overflow-y-auto">
                           {tzGroups.map(group => (
                             <div key={group}>
-                              <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-text-secondary">{group}</p>
+                              <p className="px-4 pt-3 pb-1 text-xs font-bold  text-text-secondary">{group}</p>
                               {filteredTz.filter(t => t.group === group).map(t => (
                                 <button
                                   key={t.tz}
@@ -523,9 +524,9 @@ export default function SchedulePage() {
                       <label className="text-sm font-semibold text-text-primary">Notas adicionales</label>
                       <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-border-subtle bg-surface-sidebar focus:bg-white focus:outline-none focus:ring-1 focus:ring-border-subtle text-sm resize-none" placeholder="¿Algún tema específico que quieras tratar?"></textarea>
                     </div>
-                    <button type="submit" disabled={isBooking} className="w-full py-3 rounded-lg font-bold text-action-primary-foreground bg-action-primary hover:opacity-90 transition-colors disabled:opacity-50 mt-2">
+                    <Button type="submit" disabled={isBooking} className="w-full mt-2">
                       {isBooking ? "Agendando..." : "Confirmar Cita"}
-                    </button>
+                    </Button>
                   </form>
                 </div>
               )}

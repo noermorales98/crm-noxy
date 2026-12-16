@@ -277,7 +277,7 @@ function CotizarContent() {
         <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mb-4">
           <div className="px-6 py-5 border-b border-gray-100 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest">Cotización</p>
+              <p className="text-xs font-semibold text-gray-600">Cotización</p>
               <h1 className="text-xl font-bold text-gray-900">{quote.folio}</h1>
             </div>
             <div className="text-right text-sm text-gray-500">
@@ -289,7 +289,7 @@ function CotizarContent() {
           </div>
 
           <div className="px-6 py-4 border-b border-gray-100">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Para</p>
+            <p className="text-xs font-semibold text-gray-600 mb-1">Para</p>
             <p className="font-semibold text-gray-900">{quote.clientName}</p>
             {quote.clientCompany && <p className="text-sm text-gray-500">{quote.clientCompany}</p>}
           </div>
@@ -297,11 +297,11 @@ function CotizarContent() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50/60">
-                <th className="px-6 py-3 text-left text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Descripción</th>
-                <th className="px-3 py-3 text-center text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Cant.</th>
-                <th className="px-3 py-3 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-widest">P. unit.</th>
-                <th className="px-3 py-3 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Desc.</th>
-                <th className="px-6 py-3 text-right text-[10px] font-semibold text-gray-400 uppercase tracking-widest">Total</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600">Descripción</th>
+                <th className="px-3 py-3 text-center text-xs font-semibold text-gray-600">Cant.</th>
+                <th className="px-3 py-3 text-right text-xs font-semibold text-gray-600">P. unit.</th>
+                <th className="px-3 py-3 text-right text-xs font-semibold text-gray-600">Desc.</th>
+                <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -327,13 +327,13 @@ function CotizarContent() {
             <div className="px-6 py-4 border-t border-gray-100 flex flex-col gap-3">
               {quote.notes && (
                 <div>
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Notas</p>
+                  <p className="text-xs font-semibold text-gray-600 mb-1">Notas</p>
                   <p className="text-sm text-gray-600 whitespace-pre-wrap">{quote.notes}</p>
                 </div>
               )}
               {quote.terms && (
                 <div>
-                  <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-1">Términos y condiciones</p>
+                  <p className="text-xs font-semibold text-gray-600 mb-1">Términos y condiciones</p>
                   <p className="text-sm text-gray-600 whitespace-pre-wrap">{quote.terms}</p>
                 </div>
               )}
@@ -407,7 +407,7 @@ function CotizarContent() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Pago inicial (anticipo) */}
                     <div className="border border-gray-200 rounded-lg p-4 flex flex-col gap-2">
-                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                      <p className="text-xs font-semibold text-gray-600">
                         Pago inicial{quote.depositPercent != null ? ` (${quote.depositPercent}%)` : ""}
                       </p>
                       <p className="text-lg font-bold text-gray-900">
@@ -425,12 +425,12 @@ function CotizarContent() {
                           Pagar anticipo
                         </a>
                       ) : (
-                        <p className="mt-auto text-xs text-gray-400 italic">Link no disponible aún.</p>
+                        <p className="mt-auto text-xs text-gray-600 italic">Link no disponible aún.</p>
                       )}
                     </div>
                     {/* Pago final */}
                     <div className="border border-gray-200 rounded-lg p-4 flex flex-col gap-2">
-                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+                      <p className="text-xs font-semibold text-gray-600">
                         Pago final{quote.depositPercent != null ? ` (${Math.round((100 - quote.depositPercent) * 100) / 100}%)` : ""}
                       </p>
                       <p className="text-lg font-bold text-gray-900">
@@ -448,7 +448,7 @@ function CotizarContent() {
                           Pagar pago final
                         </a>
                       ) : (
-                        <p className="mt-auto text-xs text-gray-400 italic">Link no disponible aún.</p>
+                        <p className="mt-auto text-xs text-gray-600 italic">Link no disponible aún.</p>
                       )}
                     </div>
                   </div>
@@ -472,12 +472,12 @@ function CotizarContent() {
               <div className="bg-white rounded-xl border border-gray-200 p-6">
                 <p className="font-semibold text-gray-900 mb-3">Pagar por transferencia</p>
                 <dl className="grid grid-cols-[110px_1fr] gap-y-2 text-sm mb-5">
-                  {bank.bankName && (<><dt className="text-gray-400">Banco</dt><dd className="text-gray-900 font-medium">{bank.bankName}</dd></>)}
-                  {bank.bankBeneficiary && (<><dt className="text-gray-400">Beneficiario</dt><dd className="text-gray-900 font-medium">{bank.bankBeneficiary}</dd></>)}
-                  {bank.bankClabe && (<><dt className="text-gray-400">CLABE/IBAN</dt><dd className="text-gray-900 font-medium font-mono">{bank.bankClabe}</dd></>)}
-                  {bank.bankSwift && (<><dt className="text-gray-400">SWIFT/BIC</dt><dd className="text-gray-900 font-medium font-mono">{bank.bankSwift}</dd></>)}
-                  {bank.bankReference && (<><dt className="text-gray-400">Referencia</dt><dd className="text-gray-900 font-medium font-mono">{bank.bankReference}</dd></>)}
-                  <dt className="text-gray-400">Monto</dt><dd className="text-gray-900 font-bold">{money(quote.total)}</dd>
+                  {bank.bankName && (<><dt className="text-gray-600">Banco</dt><dd className="text-gray-900 font-medium">{bank.bankName}</dd></>)}
+                  {bank.bankBeneficiary && (<><dt className="text-gray-600">Beneficiario</dt><dd className="text-gray-900 font-medium">{bank.bankBeneficiary}</dd></>)}
+                  {bank.bankClabe && (<><dt className="text-gray-600">CLABE/IBAN</dt><dd className="text-gray-900 font-medium font-mono">{bank.bankClabe}</dd></>)}
+                  {bank.bankSwift && (<><dt className="text-gray-600">SWIFT/BIC</dt><dd className="text-gray-900 font-medium font-mono">{bank.bankSwift}</dd></>)}
+                  {bank.bankReference && (<><dt className="text-gray-600">Referencia</dt><dd className="text-gray-900 font-medium font-mono">{bank.bankReference}</dd></>)}
+                  <dt className="text-gray-600">Monto</dt><dd className="text-gray-900 font-bold">{money(quote.total)}</dd>
                 </dl>
 
                 {receiptSent ? (
@@ -520,7 +520,7 @@ function CotizarContent() {
         )}
 
         {/* ── Pie ────────────────────────────────────────────────────────── */}
-        <div className="text-center mt-8 text-xs text-gray-400">
+        <div className="text-center mt-8 text-xs text-gray-600">
           {quote.sender.address && <p>{quote.sender.address}</p>}
           {quote.sender.website && (
             <a href={quote.sender.website} target="_blank" rel="noreferrer" className="hover:underline">

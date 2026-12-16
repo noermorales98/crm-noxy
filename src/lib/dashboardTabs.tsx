@@ -73,7 +73,7 @@ function Badge({ text, color }: { text: string; color: "green" | "blue" | "orang
 export const TAB_REGISTRY: TabDefinition[] = [
   {
     id: "latest_leads",
-    label: "Últimos Leads",
+    label: "Últimos contactos",
     icon: UserMultipleIcon,
     href: "/contacts",
     dataKey: "latestContacts",

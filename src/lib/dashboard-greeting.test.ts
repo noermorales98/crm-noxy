@@ -82,3 +82,14 @@ test("summarizeWork counts overdue, due-today and pending tasks and finds the ne
   assert.deepEqual(summary.nextAppointment, { inMinutes: 120, title: "Demo" });
   assert.equal(summarizeWork({ now, tasks: [], appointments: [] }).nextAppointment, null);
 });
+
+test("overdue content beats appointments and «al día» in the status line", () => {
+  const now = at("2026-11-09T15:00:00Z");
+  const status = greetingFor({ ...base, now, overdueContent: 3 }).status;
+  assert.equal(status, "Tienes 3 piezas de contenido atrasadas por resolver.");
+  assert.doesNotMatch(status, /al día/);
+  const one = greetingFor({ ...base, now, overdueContent: 1 }).status;
+  assert.match(one, /1 pieza de contenido atrasada/);
+  // Las tareas vencidas siguen yendo primero.
+  assert.match(greetingFor({ ...base, now, overdueContent: 3, overdueTasks: 1 }).status, /tarea vencida/);
+});

@@ -93,7 +93,7 @@ export function LinkAppointmentDialog({
   const shown = (candidates ?? []).filter(
     (a) => !needle || `${a.title ?? ""} ${a.appointmentType?.name ?? ""} ${a.guestName} ${a.deal?.title ?? ""}`.toLowerCase().includes(needle),
   );
-  const noun = target.kind === "deal" ? "este lead" : "este contacto";
+  const noun = target.kind === "deal" ? "este deal" : "este contacto";
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-brand-obsidian/35 p-4 sm:items-center" onClick={onClose}>
@@ -112,7 +112,7 @@ export function LinkAppointmentDialog({
           </button>
         </div>
         <div className="p-4">
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título, persona o lead" className={inputCls} autoFocus />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título, persona o deal" className={inputCls} autoFocus />
         </div>
         {error && <p role="alert" className="mx-4 mb-2 text-sm text-danger">{error}</p>}
         <ul aria-label="Citas disponibles" className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-t border-line">
@@ -129,7 +129,7 @@ export function LinkAppointmentDialog({
                     <span className="block truncate text-xs text-text-secondary">
                       {when(appointment.startTime)} · {appointment.guestName}
                     </span>
-                    {appointment.deal && <span className="block truncate text-xs text-text-secondary">Hoy en el lead: {appointment.deal.title}</span>}
+                    {appointment.deal && <span className="block truncate text-xs text-text-secondary">Hoy en el deal: {appointment.deal.title}</span>}
                   </span>
                 </button>
               </li>

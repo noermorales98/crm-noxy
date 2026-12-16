@@ -260,7 +260,7 @@ test("Board keeps drag-and-drop in the page; dragging cards use the overlay shad
   assert.doesNotMatch(src, /from ["']@hello-pangea\/dnd["']|<DragDropContext\b/, "Board does not own drag-and-drop");
   assert.match(src, /\bsnap-x\b/, "scroll-snap on small screens");
   assert.match(src, /dragging\?\s*:\s*boolean/);
-  const overlay = /shadow-\[0_8px_8px_rgba\(11,11,24,(?:0)?\.10?\)\]/;
+  const overlay = /\bshadow-overlay\b/;
   const dragExpr = classExpressions(src).find((expr) => overlay.test(expr));
   assert.ok(dragExpr, "a className applies the overlay shadow");
   assert.match(dragExpr, /\bdragging\b/, "the overlay shadow is conditioned on dragging");

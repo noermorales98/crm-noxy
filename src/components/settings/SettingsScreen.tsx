@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { Button } from "@/src/components/ui";
 import { useHeader } from "@/src/context/HeaderContext";
 
 /** Marco común de cada apartado de Ajustes (ancho, margen y encabezado superior); cada página pinta su PageHeader. */
@@ -24,13 +25,12 @@ export function SettingsScreen({ title, children }: { title: string; children: R
 export function SaveBar({ saving, saved, error, label = "Guardar cambios" }: { saving: boolean; saved: boolean; error: string | null; label?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-4 sm:px-5">
-      <button
+      <Button
         type="submit"
         disabled={saving}
-        className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10"
       >
         {saving ? "Guardando…" : label}
-      </button>
+      </Button>
       <p role="status" aria-live="polite" className={`text-sm ${error ? "text-danger" : "text-success"}`}>
         {error ?? (saved ? "Guardado." : "")}
       </p>

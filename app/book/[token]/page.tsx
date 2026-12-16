@@ -8,6 +8,7 @@ import {
   Clock01Icon, Location01Icon, Calendar01Icon, GlobeIcon,
   ArrowDown01Icon, Search01Icon,
 } from "@hugeicons/core-free-icons";
+import { Button } from "@/src/components/ui";
 
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -331,17 +332,17 @@ export default function BookPage() {
   const firstDay = selectedType ? getFirstDayOfMonth(currentMonth) : 0;
 
   return (
-    <div className="min-h-screen bg-surface-app p-4 md:py-10">
-      <div className="max-w-4xl mx-auto">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-surface-app p-4 md:p-8">
+      <div className="mx-auto w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl">
         <div className="bg-white rounded-lg border border-border-subtle overflow-hidden">
           <div className="flex flex-col md:flex-row">
 
             {/* Left panel */}
-            <div className="md:w-72 p-8 border-b md:border-b-0 md:border-r border-border-subtle">
+            <div className="md:w-72 p-8 lg:w-80 lg:p-10 border-b md:border-b-0 md:border-r border-border-subtle">
               {selectedType ? (
                 <>
                   <div className="w-10 h-10 rounded-full mb-4" style={{ backgroundColor: selectedType.color || "#3545D6" }} />
-                  <h1 className="text-xl font-bold text-text-primary mb-2">{selectedType.name}</h1>
+                  <h1 className="text-xl font-bold text-text-primary mb-2 lg:text-2xl">{selectedType.name}</h1>
                   {selectedType.description && (
                     <p className="text-text-secondary text-sm mb-4">{selectedType.description}</p>
                   )}
@@ -366,15 +367,16 @@ export default function BookPage() {
                 </>
               ) : (
                 <>
-                  <div className="w-10 h-10 rounded-full bg-action-primary mb-4" />
-                  <h1 className="text-xl font-bold text-text-primary mb-2">Agendar cita</h1>
-                  <p className="text-text-secondary text-sm">Selecciona el tipo de cita para agendar.</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/Isotipo_Azul.svg" alt="Noxy" width={40} height={40} className="mb-4 size-10" />
+                  <h1 className="text-xl font-bold text-text-primary mb-2 lg:text-2xl">Agendar cita</h1>
+                  <p className="text-text-secondary text-sm">Elige el tipo, el día y la hora que te vengan mejor.</p>
                 </>
               )}
             </div>
 
             {/* Right panel */}
-            <div className="flex-1 p-8">
+            <div className="flex-1 p-8 lg:p-10">
               {/* Step: select type */}
               {step === "type" && (
                 <div className="flex flex-col gap-4">
@@ -384,13 +386,8 @@ export default function BookPage() {
                     ) : (
                       <h2 className="text-2xl font-bold text-text-primary">¡Bienvenido! 👋</h2>
                     )}
-                    <p className="text-text-secondary mt-1 text-sm">
-                      {deal?.title ? (
-                        <>Estás agendando una cita para: <strong className="text-text-primary">{deal.title}</strong>. Por favor selecciona el tipo de cita.</>
-                      ) : (
-                        "Por favor selecciona el tipo de cita que deseas agendar."
-                      )}
-                    </p>
+                    {/* El título del lead es interno: el cliente no lo ve. */}
+                    <p className="text-text-secondary mt-1 text-sm">Elige el tipo de cita que quieres agendar.</p>
                   </div>
                   {appointmentTypes.length === 0 ? (
                     <p className="text-text-secondary text-sm">No hay tipos de cita disponibles.</p>
@@ -405,7 +402,7 @@ export default function BookPage() {
                           <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.color || "#3545D6" }} />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-bold text-text-primary group-hover:text-text-primary">{t.name}</p>
-                            {t.description && <p className="text-xs text-text-secondary mt-0.5 line-clamp-1">{t.description}</p>}
+                            {t.description && <p className="text-xs text-text-secondary mt-0.5 line-clamp-3">{t.description}</p>}
                           </div>
                           <div className="flex items-center gap-1.5 text-xs text-text-secondary shrink-0">
                             <HugeiconsIcon icon={Clock01Icon} size={13} />
@@ -425,14 +422,14 @@ export default function BookPage() {
                     {/* Calendar */}
                     <div className="flex-1">
                       <div className="flex items-center justify-between mb-6">
-                        <h2 className="text-lg font-bold text-text-primary">{MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}</h2>
+                        <h2 className="text-lg font-bold text-text-primary lg:text-xl">{MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}</h2>
                         <div className="flex gap-1">
-                          <button onClick={prevMonth} className="p-2 rounded-lg hover:bg-nav-hover text-text-secondary"><HugeiconsIcon icon={ArrowLeft01Icon} size={18} /></button>
-                          <button onClick={nextMonth} className="p-2 rounded-lg hover:bg-nav-hover text-text-secondary"><HugeiconsIcon icon={ArrowRight01Icon} size={18} /></button>
+                          <button onClick={prevMonth} aria-label="Mes anterior" className="flex size-11 items-center justify-center rounded-lg hover:bg-nav-hover text-text-secondary"><HugeiconsIcon icon={ArrowLeft01Icon} size={18} /></button>
+                          <button onClick={nextMonth} aria-label="Mes siguiente" className="flex size-11 items-center justify-center rounded-lg hover:bg-nav-hover text-text-secondary"><HugeiconsIcon icon={ArrowRight01Icon} size={18} /></button>
                         </div>
                       </div>
                       <div className="grid grid-cols-7 gap-1 mb-2">
-                        {DAYS.map(d => <div key={d} className="text-center text-xs font-semibold text-text-secondary py-1">{d}</div>)}
+                        {DAYS.map(d => <div key={d} className="text-center text-xs font-semibold text-text-secondary py-1 lg:text-sm">{d}</div>)}
                       </div>
                       <div className="grid grid-cols-7 gap-1">
                         {Array(firstDay).fill(null).map((_, i) => <div key={`e-${i}`} />)}
@@ -445,7 +442,7 @@ export default function BookPage() {
                               key={i}
                               onClick={() => available && handleDateSelect(date)}
                               disabled={!available}
-                              className={`aspect-square rounded-full text-sm font-medium transition-colors
+                              className={`aspect-square rounded-full text-sm font-medium transition-colors lg:text-base
                                 ${isSelected ? "bg-action-primary text-action-primary-foreground" : ""}
                                 ${available && !isSelected ? "hover:bg-nav-hover text-text-primary" : ""}
                                 ${!available ? "text-gray-300 cursor-default" : ""}
@@ -460,8 +457,8 @@ export default function BookPage() {
 
                     {/* Slots */}
                     {selectedDate && (
-                      <div className="lg:w-52">
-                        <h3 className="font-semibold text-text-primary mb-4">{formatDate(selectedDate)}</h3>
+                      <div className="lg:flex lg:w-60 lg:flex-col lg:self-stretch">
+                        <h3 className="font-semibold text-text-primary mb-3 lg:flex lg:h-11 lg:items-center lg:mb-6 lg:shrink-0">{formatDate(selectedDate)}</h3>
                         {loadingSlots ? (
                           <div className="flex justify-center py-8">
                             <div className="w-6 h-6 border-4 border-border-subtle border-t-gray-900 rounded-full animate-spin" />
@@ -469,12 +466,12 @@ export default function BookPage() {
                         ) : availableSlots.length === 0 ? (
                           <p className="text-sm text-text-secondary">No hay horarios disponibles.</p>
                         ) : (
-                          <div className="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1">
+                          <div className="-mx-1 flex max-h-80 flex-col gap-2 overflow-y-auto overscroll-contain px-1 py-1 [scrollbar-gutter:stable] lg:max-h-none lg:min-h-0 lg:flex-1 lg:basis-0">
                             {availableSlots.map(slot => (
                               <button
                                 key={slot}
                                 onClick={() => handleSlotSelect(slot)}
-                                className="py-2.5 px-4 rounded-lg border border-border-subtle hover:border-action-ink hover:bg-action-primary hover:text-action-primary-foreground text-sm font-medium text-text-primary transition-colors text-center"
+                                className="min-h-11 shrink-0 px-4 rounded-lg border border-border-subtle outline-none focus-visible:ring-2 focus-visible:ring-focus hover:border-action-ink hover:bg-action-primary hover:text-action-primary-foreground text-sm font-medium text-text-primary transition-colors text-center"
                               >
                                 {formatSlot(slot)}
                               </button>
@@ -511,7 +508,7 @@ export default function BookPage() {
                         <div className="max-h-64 overflow-y-auto">
                           {tzGroups.map(group => (
                             <div key={group}>
-                              <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-text-secondary">{group}</p>
+                              <p className="px-4 pt-3 pb-1 text-xs font-bold  text-text-secondary">{group}</p>
                               {filteredTz.filter(t => t.group === group).map(t => (
                                 <button key={t.tz} type="button"
                                   onClick={() => { setTimezone(t.tz); setShowTzPicker(false); }}
@@ -572,9 +569,9 @@ export default function BookPage() {
                       <label className="text-sm font-semibold text-text-primary">Notas adicionales</label>
                       <textarea rows={3} value={notes} onChange={e => setNotes(e.target.value)} className="w-full px-4 py-3 rounded-lg border border-border-subtle bg-surface-sidebar focus:bg-white focus:outline-none focus:ring-1 focus:ring-border-subtle text-sm resize-none" placeholder="¿Algún tema que quieras tratar?" />
                     </div>
-                    <button type="submit" disabled={isBooking} className="w-full py-3 rounded-lg font-bold text-action-primary-foreground bg-action-primary hover:opacity-90 transition-colors disabled:opacity-50 mt-2">
+                    <Button type="submit" disabled={isBooking} className="w-full mt-2">
                       {isBooking ? "Agendando..." : "Confirmar Cita"}
-                    </button>
+                    </Button>
                   </form>
                 </div>
               )}

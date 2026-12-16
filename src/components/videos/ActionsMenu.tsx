@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Button } from "@/src/components/ui";
 
 type Icon = Parameters<typeof HugeiconsIcon>[0]["icon"];
 export type ActionSection = { title: string; items: { key: string; label: string; hint?: string; icon: Icon; onSelect: () => void; disabled?: boolean }[] };
@@ -32,12 +33,11 @@ export function ActionsMenu({ sections, label = "Acciones" }: { sections: Action
 
   return (
     <div ref={root} className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}
-        className="crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-9">
+      <Button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         {label}<HugeiconsIcon icon={ArrowDown01Icon} size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
+      </Button>
       {open && (
-        <div ref={menu} role="menu" aria-label={label} className="absolute right-0 top-full z-50 mt-1.5 w-72 overflow-hidden rounded-surface border border-line bg-surface-elevated py-1.5 shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+        <div ref={menu} role="menu" aria-label={label} className="absolute right-0 top-full z-50 mt-1.5 w-72 overflow-hidden rounded-surface border border-line bg-surface-elevated py-1.5 shadow-overlay">
           {sections.map((section, si) => (
             <div key={section.title} role="group" aria-label={section.title} className={si ? "mt-1 border-t border-line pt-1" : ""}>
               <p className="px-3.5 pb-1 pt-1.5 text-xs font-semibold text-text-secondary">{section.title}</p>

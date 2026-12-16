@@ -81,19 +81,19 @@ export default function ContactDetail({ contact, summary }: { contact: Contact; 
       badges={summary.wonLeads > 0 ? <Chip tone="done">Cliente: {summary.wonLeads} {summary.wonLeads === 1 ? "venta" : "ventas"}</Chip> : undefined}
       quickActions={quickActions}
       stats={[
-        { label: "Leads abiertos", value: summary.openLeads },
+        { label: "Deals abiertos", value: summary.openLeads },
         { label: "Ventas ganadas", value: summary.wonLeads, delta: summary.wonLeads ? formatByCurrency(summary.wonByCurrency) : undefined },
         { label: "Cotizaciones", value: summary.quotes, delta: Object.keys(summary.paidByCurrency).length ? `Cobrado ${formatByCurrency(summary.paidByCurrency)}` : undefined },
         { label: "Próxima cita", value: summary.nextAppointment ? day(summary.nextAppointment) : "Sin cita" },
       ]}
       main={
         <>
-          <Block title="Leads" action={{ label: "Enlazar lead", onClick: () => setShowLinkDeal(true) }}>
+          <Block title="Deals" action={{ label: "Enlazar deal", onClick: () => setShowLinkDeal(true) }}>
             <DataList
-              label="Leads del contacto"
+              label="Deals del contacto"
               rows={contact.deals}
               getKey={(deal) => deal.id}
-              empty={<EmptyState title="Sin leads" body="Cuando este contacto se vincule a un lead del pipeline aparecerá aquí." />}
+              empty={<EmptyState title="Sin deals" body="Cuando este contacto se vincule a un deal del pipeline aparecerá aquí." />}
               renderRow={(deal) => (
                 <Link href={`/pipeline/${deal.id}`} className={ROW_LINK}>
                   <span className="min-w-0 flex-1">
@@ -113,7 +113,7 @@ export default function ContactDetail({ contact, summary }: { contact: Contact; 
               label="Cotizaciones del contacto"
               rows={contact.quotes}
               getKey={(quote) => quote.id}
-              empty={<EmptyState title="Sin cotizaciones" body="Crea una desde un lead o desde Cotizaciones y vincúlala a este contacto." />}
+              empty={<EmptyState title="Sin cotizaciones" body="Crea una desde un deal o desde Cotizaciones y vincúlala a este contacto." />}
               renderRow={(quote) => (
                 <Link href={`/cotizaciones/${quote.folio}`} className={ROW_LINK}>
                   <span className="min-w-0 flex-1">

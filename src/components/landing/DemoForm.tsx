@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/src/components/ui";
 
 const FIELD =
   "min-h-11 w-full rounded-control border border-line bg-surface-elevated px-3 text-sm text-text-primary placeholder:text-text-placeholder outline-none focus-visible:ring-2 focus-visible:ring-focus";
@@ -76,13 +77,12 @@ export default function DemoForm() {
         </p>
       )}
 
-      <button
+      <Button
         type="submit"
         disabled={sending}
-        className="inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground outline-none hover:bg-action-secondary focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 disabled:opacity-60"
       >
         {sending ? "Enviando…" : "Pide una demo"}
-      </button>
+      </Button>
       <p className="text-xs text-text-secondary">Usamos tus datos solo para contactarte sobre la demo.</p>
     </form>
   );

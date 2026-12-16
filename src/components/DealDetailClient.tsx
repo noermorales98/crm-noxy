@@ -28,12 +28,14 @@ import {
   Calendar02Icon,
 } from "@hugeicons/core-free-icons";
 import DownloadProposalButton from "./DownloadProposalButton";
+import { useToast } from "@/src/context/ToastContext";
+import { useConfirm } from "@/src/context/ConfirmContext";
 import DatePicker from "./DatePicker";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { useAi } from "@/src/hooks/useAi";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAiPageContext } from "@/src/components/ai/AskAiButton";
-import { Chip, DealIconBadge, DealIconPicker, PageHeader, RangeBar } from "@/src/components/ui";
+import { Button, Chip, DealIconBadge, DealIconPicker, PageHeader, RangeBar } from "@/src/components/ui";
 import { sendToNotion } from "@/src/lib/notion-client";
 import { DealQuotesPanel } from "@/src/components/DealQuotesPanel";
 import { ManualAppointmentDialog } from "@/src/components/ManualAppointmentDialog";
@@ -166,6 +168,10 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const router = useRouter();
+  const { addToast } = useToast();
+  const { confirm: confirmDialog } = useConfirm();
+  /** Aviso de fallo: la pantalla no cambia y se explica qué hacer. */
+  const notifyError = (what: string) => addToast(`No se pudo ${what}. Revisa la conexión e inténtalo de nuevo.`, "error");
   useAiPageContext({ page: "deal", id: initialDeal.id, label: initialDeal.title });
   const [deal, setDeal] = useState(initialDeal);
   const [, startTransition] = useTransition();
@@ -291,13 +297,24 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
 
   // ─── API helpers ─────────────────────────────────────────────────────────
 
-  async function patchDeal(body: object) {
-    const res = await fetch(`/api/deals`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: deal.id, ...body }),
-    });
-    if (res.ok) {
+  /** Guarda cambios del lead. Devuelve `true` solo si el servidor los aceptó; si no, avisa y no toca la pantalla. */
+  async function patchDeal(body: object, what = "guardar el cambio"): Promise<boolean> {
+    let res: Response;
+    try {
+      res = await fetch(`/api/deals`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: deal.id, ...body }),
+      });
+    } catch {
+      notifyError(what);
+      return false;
+    }
+    if (!res.ok) {
+      notifyError(what);
+      return false;
+    }
+    {
       const updated = await res.json();
       setDeal((prev: any) => ({
         ...prev,
@@ -308,6 +325,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
           : prev.stage,
       }));
     }
+    return true;
   }
 
   async function saveLinkConfig() {
@@ -315,9 +333,9 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
     setSavingLinkConfig(true);
     try {
       const allowedBookingTypes = selectedLinkTypes.join(",");
-      await patchDeal({ allowedBookingTypes });
+      if (await patchDeal({ allowedBookingTypes }, "guardar la configuración de agendamiento")) addToast("Configuración guardada", "success");
     } catch {
-      alert("Error al guardar la configuración.");
+      notifyError("guardar la configuración de agendamiento");
     } finally {
       setSavingLinkConfig(false);
     }
@@ -336,7 +354,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
   }
 
   async function linkContact(contactId: string) {
-    await patchDeal({ contactId });
+    if (!(await patchDeal({ contactId }, "vincular el contacto"))) return;
     const linked = allContacts.find((c) => c.id === contactId);
     if (linked) setDeal((prev: any) => ({ ...prev, contact: linked }));
     setShowContactSearch(false);
@@ -344,7 +362,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
   }
 
   async function unlinkContact() {
-    await patchDeal({ contactId: null });
+    if (!(await patchDeal({ contactId: null }, "desvincular el contacto"))) return;
     setDeal((prev: any) => ({ ...prev, contact: null, contactId: null }));
   }
 
@@ -436,27 +454,48 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
   }
 
   async function unlinkAppointment(apptId: string) {
-    if (!confirm("¿Desvincular esta cita del lead? La cita no se borra ni se cancela.")) return;
+    const ok = await confirmDialog({
+      title: "¿Desvincular esta cita?",
+      description: "La cita sigue en el calendario; solo deja de aparecer en este deal.",
+      confirmText: "Desvincular",
+      variant: "warning",
+    });
+    if (!ok) return;
     const res = await fetch(`/api/appointments/${apptId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dealId: null }),
-    });
-    if (res.ok) setDealAppointments((prev) => prev.filter((a) => a.id !== apptId));
+    }).catch(() => null);
+    if (res?.ok) setDealAppointments((prev) => prev.filter((a) => a.id !== apptId));
+    else notifyError("desvincular la cita");
   }
 
-  async function cancelAppointment(apptId: string) {
+  async function cancelAppointment(appt: any) {
+    const when = new Date(appt.startTime).toLocaleString("es-MX", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
+    const who = appt.guestName?.trim() || appt.title?.trim() || "esta cita";
+    const ok = await confirmDialog({
+      title: "¿Cancelar la cita?",
+      description: `Se cancela la cita con ${who} del ${when}. No se puede deshacer.`,
+      confirmText: "Cancelar cita",
+      cancelText: "Mantener",
+      variant: "danger",
+    });
+    if (!ok) return;
+    const apptId = appt.id;
     setCancellingApptId(apptId);
     try {
       const res = await fetch(`/api/deals/${deal.id}/appointments`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ appointmentId: apptId }),
-      });
-      if (res.ok) {
+      }).catch(() => null);
+      if (res?.ok) {
         setDealAppointments((prev) =>
           prev.map((a) => (a.id === apptId ? { ...a, status: "CANCELLED" } : a))
         );
+        addToast("Cita cancelada", "success");
+      } else {
+        notifyError("cancelar la cita");
       }
     } finally {
       setCancellingApptId(null);
@@ -473,13 +512,16 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: deal.id, icon }),
-    });
-    if (!res.ok) setDeal((prev: any) => ({ ...prev, icon: previous }));
+    }).catch(() => null);
+    if (!res?.ok) {
+      setDeal((prev: any) => ({ ...prev, icon: previous }));
+      notifyError("cambiar el icono");
+    }
   }
 
   async function saveTitle() {
     if (!titleValue.trim()) return;
-    await patchDeal({ title: titleValue.trim() });
+    if (!(await patchDeal({ title: titleValue.trim() }, "cambiar el título"))) return;
     setEditingTitle(false);
   }
 
@@ -488,7 +530,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
   /** Fija como valor del lead el total de sus cotizaciones (aceptadas, parciales o pagadas). */
   async function pinQuotesValue() {
     if (quotesValue.amount <= 0) return;
-    await patchDeal({ value: quotesValue.amount, currency: quotesValue.currency });
+    if (!(await patchDeal({ value: quotesValue.amount, currency: quotesValue.currency }, "fijar el valor"))) return;
     setDeal((prev: any) => ({ ...prev, value: quotesValue.amount, currency: quotesValue.currency }));
     setCurrency(quotesValue.currency);
     setEditingValue(false);
@@ -496,7 +538,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
 
   async function saveValue() {
     const val = parseFloat(valueInput) || 0;
-    await patchDeal({ value: val, currency });
+    if (!(await patchDeal({ value: val, currency }, "guardar el valor"))) return;
     setDeal((prev: any) => ({ ...prev, value: val, currency }));
     setEditingValue(false);
   }
@@ -513,10 +555,12 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
       return;
     }
     setSavingStage(true);
-    await patchDeal({ stageId, ...(lostReason ? { lostReason } : {}) });
-    if (lostReason) setLostReason(lostReason);
+    const ok = await patchDeal({ stageId, ...(lostReason ? { lostReason } : {}) }, "cambiar la etapa");
     setSavingStage(false);
     setPendingLostStage(null);
+    if (!ok) return;
+    if (lostReason) setLostReason(lostReason);
+    addToast(`Movido a ${target?.name ?? "la nueva etapa"}`, "success");
     startTransition(() => router.refresh());
   }
 
@@ -524,10 +568,13 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
 
   const [archiving, setArchiving] = useState(false);
   async function toggleArchive() {
+    const archive = !deal.isArchived;
     setArchiving(true);
-    await patchDeal({ isArchived: !deal.isArchived });
+    // patchDeal ya deja en pantalla el estado que devuelve el servidor; no se vuelve a invertir.
+    const ok = await patchDeal({ isArchived: archive }, archive ? "archivar el deal" : "restaurar el deal");
     setArchiving(false);
-    setDeal((prev: any) => ({ ...prev, isArchived: !prev.isArchived }));
+    if (!ok) return;
+    addToast(archive ? "Deal archivado" : "Deal restaurado", "success");
     startTransition(() => router.refresh());
   }
 
@@ -535,8 +582,9 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
 
   async function saveInfo() {
     setSavingNotes(true);
-    await patchDeal({ notes, probability, followUpAt: followUpAt || null, lostReason: lostReason || null });
+    const ok = await patchDeal({ notes, probability, followUpAt: followUpAt || null, lostReason: lostReason || null }, "guardar los cambios");
     setSavingNotes(false);
+    if (ok) addToast("Cambios guardados", "success");
   }
 
   // ─── Activity ────────────────────────────────────────────────────────────
@@ -548,11 +596,14 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: activityType, description: activityDesc }),
-    });
-    if (res.ok) {
+    }).catch(() => null);
+    if (res?.ok) {
       const activity = await res.json();
       setDeal((prev: any) => ({ ...prev, activities: [activity, ...prev.activities] }));
       setActivityDesc("");
+    } else {
+      // El texto escrito se conserva para reintentar.
+      notifyError("registrar la actividad");
     }
     setSavingActivity(false);
   }
@@ -563,12 +614,14 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ activityId }),
-    });
-    if (res.ok) {
+    }).catch(() => null);
+    if (res?.ok) {
       setDeal((prev: any) => ({
         ...prev,
         activities: prev.activities.filter((a: any) => a.id !== activityId),
       }));
+    } else {
+      notifyError("eliminar la actividad");
     }
     setDeletingActivity(null);
     setConfirmDeleteActivity(null);
@@ -584,8 +637,9 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: proposalTitle, notes: proposalNotes, total, items: proposalItems }),
-    });
-    if (res.ok) {
+    }).catch(() => null);
+    if (!res?.ok) notifyError("crear la propuesta");
+    if (res?.ok) {
       const proposal = await res.json();
       setDeal((prev: any) => ({ ...prev, proposals: [proposal, ...prev.proposals] }));
       setShowProposalModal(false);
@@ -601,8 +655,9 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ proposalId, status }),
-    });
-    if (res.ok) {
+    }).catch(() => null);
+    if (!res?.ok) notifyError("cambiar el estado de la propuesta");
+    if (res?.ok) {
       setDeal((prev: any) => ({
         ...prev,
         proposals: prev.proposals.map((p: any) => p.id === proposalId ? { ...p, status } : p),
@@ -616,8 +671,9 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ proposalId }),
-    });
-    if (res.ok) {
+    }).catch(() => null);
+    if (!res?.ok) notifyError("eliminar la propuesta");
+    if (res?.ok) {
       setDeal((prev: any) => ({
         ...prev,
         proposals: prev.proposals.filter((p: any) => p.id !== proposalId),
@@ -631,9 +687,12 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
 
   async function deleteDeal() {
     setDeletingDeal(true);
-    const res = await fetch(`/api/deals/${deal.id}`, { method: "DELETE" });
-    if (res.ok) router.push("/pipeline");
-    else setDeletingDeal(false);
+    const res = await fetch(`/api/deals/${deal.id}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) router.push("/pipeline");
+    else {
+      setDeletingDeal(false);
+      notifyError("eliminar el deal");
+    }
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -731,7 +790,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                 value={titleValue}
                 onChange={(e) => setTitleValue(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") saveTitle(); if (e.key === "Escape") { setEditingTitle(false); setTitleValue(deal.title); } }}
-                aria-label="Título del lead"
+                aria-label="Título del deal"
                 className="h-10 min-h-0! min-w-0 flex-1 border-b-2 border-action-ink bg-transparent text-2xl font-semibold tracking-[-0.02em] text-text-primary outline-none"
                 autoFocus
               />
@@ -792,7 +851,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
         )}
 
         {/* Recorrido de etapas: la etapa actual resaltada, las anteriores llenas y las siguientes vacías. Un toque cambia de etapa. */}
-        <nav aria-label="Etapa del lead" className="border-t border-line px-4 py-3 sm:px-6">
+        <nav aria-label="Etapa del deal" className="border-t border-line px-4 py-3 sm:px-6">
           <ol className="flex gap-1 overflow-x-auto pb-0.5">
             {stages.map((stage: any, index: number) => {
               const currentIndex = stages.findIndex((item: any) => item.id === deal.stage?.id);
@@ -827,7 +886,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
         </nav>
 
         {/* Pestañas */}
-        <div role="tablist" aria-label="Secciones del lead" className="flex items-center gap-1 overflow-x-auto border-t border-line px-3 sm:px-5">
+        <div role="tablist" aria-label="Secciones del deal" className="flex items-center gap-1 overflow-x-auto border-t border-line px-3 sm:px-5">
           {TAB_ITEMS.map((tab) => (
             <button
               key={tab.key}
@@ -880,17 +939,19 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                     value={activityDesc}
                     onChange={(e) => setActivityDesc(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) addActivity(); }}
-                    placeholder="Describe la actividad... (Ctrl+Enter para agregar)"
+                    placeholder="Describe la actividad…"
+                    aria-keyshortcuts="Control+Enter Meta+Enter"
+                    title="Ctrl+Enter o ⌘+Enter para agregar"
                     className={`min-h-11 lg:min-h-10 ${inputCls} resize-none flex-1`}
                     rows={2}
                   />
-                  <button
+                  <Button
                     onClick={addActivity}
                     disabled={savingActivity || !activityDesc.trim()}
-                    className="min-h-11 lg:min-h-10 px-4 py-2 bg-action-primary text-action-primary-foreground rounded-lg text-sm font-semibold hover:bg-brand-obsidian disabled:opacity-40 shrink-0 self-end transition-colors"
+                    className="self-end"
                   >
                     {savingActivity ? "..." : "Agregar"}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -930,7 +991,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                           </div>
                           <button
                             onClick={() => setConfirmDeleteActivity(act.id)}
-                            className="shrink-0 flex size-11 items-center justify-center lg:size-auto lg:p-1.5 text-text-secondary opacity-0 group-hover/act:opacity-100 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                            className="shrink-0 flex size-11 items-center justify-center lg:size-auto lg:p-1.5 text-text-secondary [@media(hover:hover)]:opacity-0 group-hover/act:opacity-100 group-focus-within/act:opacity-100 focus-visible:opacity-100 hover:text-danger hover:bg-danger-soft rounded-lg transition-all"
                           >
                             <HugeiconsIcon icon={Delete02Icon} size={14} />
                           </button>
@@ -984,7 +1045,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                             <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${cls}`}>{label}</span>
                             <button
                               onClick={() => setConfirmDeleteProposal(p.id)}
-                              className="text-text-secondary opacity-0 group-hover/prop:opacity-100 hover:text-red-500 hover:bg-red-50 rounded-lg p-0.5 transition-all"
+                              className="text-text-secondary [@media(hover:hover)]:opacity-0 group-hover/prop:opacity-100 group-focus-within/prop:opacity-100 focus-visible:opacity-100 hover:text-danger hover:bg-danger-soft rounded-lg p-0.5 transition-all"
                             >
                               <HugeiconsIcon icon={Delete02Icon} size={13} />
                             </button>
@@ -1033,14 +1094,14 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                   <p className="text-sm font-bold text-text-primary">Citas</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
                     onClick={() => setShowManualAppointment(true)}
-                    className="crm-press inline-flex min-h-11 items-center gap-1 rounded-control bg-action-primary px-3 text-xs font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-9"
                   >
                     <HugeiconsIcon icon={Add01Icon} size={13} />
                     Cita manual
-                  </button>
+                  </Button>
                   <button
                     type="button"
                     onClick={() => setShowLinkAppointment(true)}
@@ -1156,9 +1217,9 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                       <textarea value={bookingGuest.notes} onChange={(e) => setBookingGuest((g) => ({ ...g, notes: e.target.value }))} className={`min-h-11 lg:min-h-10 ${inputCls} text-xs resize-none`} rows={2} placeholder="Notas (opcional)" />
                       <div className="flex gap-2">
                         <button onClick={() => setBookingStep("slots")} className="min-h-11 lg:min-h-10 flex-1 py-2 text-xs font-semibold text-text-secondary bg-surface-sidebar hover:bg-nav-active rounded-lg transition-colors">← Atrás</button>
-                        <button onClick={confirmBooking} disabled={savingBooking || !bookingGuest.name || !bookingGuest.email} className="min-h-11 lg:min-h-10 flex-1 py-2 text-xs font-semibold text-action-primary-foreground bg-action-primary hover:bg-brand-obsidian rounded-lg disabled:opacity-40 transition-colors">
+                        <Button size="sm" onClick={confirmBooking} disabled={savingBooking || !bookingGuest.name || !bookingGuest.email} className="flex-1">
                           {savingBooking ? "Reservando..." : "Confirmar cita"}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -1201,11 +1262,11 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                           <p className="text-xs text-text-secondary mt-0.5 truncate">{[appt.title?.trim() ? appt.appointmentType?.name : null, appt.guestName !== appt.title ? appt.guestName : null, appt.guestEmail].filter(Boolean).join(" · ") || "Horario apartado"}</p>
                           {appt.notes && <p className="mt-0.5 line-clamp-2 text-xs text-text-secondary">{appt.notes}</p>}
                         </div>
-                        <button type="button" onClick={() => unlinkAppointment(appt.id)} aria-label="Desvincular cita" title="Desvincular del lead" className="shrink-0 flex size-11 items-center justify-center lg:size-auto lg:p-1.5 text-text-secondary opacity-0 group-hover/appt:opacity-100 hover:text-text-primary hover:bg-nav-hover rounded-lg transition-all">
+                        <button type="button" onClick={() => unlinkAppointment(appt.id)} aria-label="Desvincular cita" title="Desvincular del deal" className="shrink-0 flex size-11 items-center justify-center lg:size-auto lg:p-1.5 text-text-secondary [@media(hover:hover)]:opacity-0 group-hover/appt:opacity-100 group-focus-within/appt:opacity-100 focus-visible:opacity-100 hover:text-text-primary hover:bg-nav-hover rounded-lg transition-all">
                           <HugeiconsIcon icon={Unlink01Icon} size={13} />
                         </button>
                         {isUpcoming && (
-                          <button onClick={() => cancelAppointment(appt.id)} disabled={cancellingApptId === appt.id} className="shrink-0 flex size-11 items-center justify-center lg:size-auto lg:p-1.5 text-text-secondary opacity-0 group-hover/appt:opacity-100 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all disabled:opacity-50">
+                          <button type="button" onClick={() => cancelAppointment(appt)} disabled={cancellingApptId === appt.id} aria-label="Cancelar cita" title="Cancelar cita" className="shrink-0 flex size-11 items-center justify-center lg:size-auto lg:p-1.5 text-text-secondary [@media(hover:hover)]:opacity-0 group-hover/appt:opacity-100 group-focus-within/appt:opacity-100 focus-visible:opacity-100 hover:text-danger hover:bg-danger-soft rounded-lg transition-all disabled:opacity-50">
                             <HugeiconsIcon icon={Cancel01Icon} size={13} />
                           </button>
                         )}
@@ -1222,7 +1283,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
         <div className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-4">
 
           {/* Propiedades: una fila por dato, etiqueta a la izquierda y valor editable a la derecha */}
-          <section aria-label="Propiedades del lead" className="rounded-surface border border-line bg-surface-elevated">
+          <section aria-label="Propiedades del deal" className="rounded-surface border border-line bg-surface-elevated">
             <h2 className="border-b border-line px-4 py-3 text-sm font-semibold text-text-primary">Propiedades</h2>
             <dl className="divide-y divide-line">
               <div className={PROP_ROW}>
@@ -1230,7 +1291,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                 <dd className={PROP_VALUE}>
                   {editingValue ? (
                     <div className="flex h-8 items-center gap-1 rounded-control border border-line bg-surface-elevated pl-2 pr-1">
-                      <select value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Moneda" className="h-7 min-h-0! min-w-0! bg-transparent text-xs font-semibold text-text-secondary outline-none">
+                      <select value={currency} onChange={(e) => setCurrency(e.target.value)} aria-label="Moneda" className="h-11 bg-transparent text-xs font-semibold text-text-secondary outline-none lg:h-7 lg:min-h-0! lg:min-w-0!">
                         <option value="USD">USD</option>
                         <option value="MXN">MXN</option>
                       </select>
@@ -1240,15 +1301,15 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                         value={valueInput}
                         onChange={(e) => setValueInput(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Enter") saveValue(); if (e.key === "Escape") setEditingValue(false); }}
-                        aria-label="Valor del lead"
-                        className="h-7 min-h-0! min-w-0! w-20 bg-transparent text-sm font-semibold text-text-primary outline-none"
+                        aria-label="Valor del deal"
+                        className="h-11 w-20 bg-transparent text-sm font-semibold text-text-primary outline-none lg:h-7 lg:min-h-0! lg:min-w-0!"
                         autoFocus min={0} step={0.01}
                       />
-                      <button type="button" onClick={saveValue} aria-label="Guardar valor" className="flex size-6 min-h-0! min-w-0! items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary">
+                      <button type="button" onClick={saveValue} aria-label="Guardar valor" className="flex size-11 items-center lg:size-6 lg:min-h-0! lg:min-w-0! justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary">
                         <HugeiconsIcon icon={CheckmarkCircle01Icon} size={14} />
                       </button>
                       {quotesValue.amount > 0 && (
-                        <button type="button" onClick={pinQuotesValue} title="Guardar como valor del lead el total de sus cotizaciones" className="ml-1 h-6 min-h-0! min-w-0! shrink-0 rounded-control px-2 text-xs font-semibold text-action-ink hover:bg-nav-hover">
+                        <button type="button" onClick={pinQuotesValue} title="Guardar como valor del deal el total de sus cotizaciones" className="ml-1 h-11 shrink-0 rounded-control px-2 text-xs lg:h-6 lg:min-h-0! lg:min-w-0! font-semibold text-action-ink hover:bg-nav-hover">
                           Usar cotizaciones ({fmt(quotesValue.amount, quotesValue.currency)})
                         </button>
                       )}
@@ -1270,7 +1331,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                     </button>
                   )}
                   {!editingValue && effectiveValue.source === "quotes" && (
-                    <button type="button" onClick={pinQuotesValue} title="Dejar este valor fijo en el lead (ya no cambiará si cambian las cotizaciones)" className="ml-2 h-6 min-h-0! min-w-0! rounded-control border border-line px-2 text-xs font-semibold text-text-primary hover:bg-nav-hover">
+                    <button type="button" onClick={pinQuotesValue} title="Dejar este valor fijo en el deal (ya no cambiará si cambian las cotizaciones)" className="ml-2 h-6 min-h-0! min-w-0! rounded-control border border-line px-2 text-xs font-semibold text-text-primary hover:bg-nav-hover">
                       Fijar
                     </button>
                   )}
@@ -1405,7 +1466,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                     <select
                       value={deal.referredByClientId ?? ""}
                       onChange={(e) => patchDeal({ referredByClientId: e.target.value || null })}
-                      aria-label="Cliente que refirió este lead"
+                      aria-label="Cliente que refirió este deal"
                       className="min-h-11 min-w-0 max-w-full truncate bg-transparent text-sm text-text-primary outline-none lg:min-h-0"
                     >
                       <option value="">Nadie / sin registrar</option>
@@ -1440,14 +1501,14 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
               )}
             </dl>
             <div className="flex justify-end border-t border-line px-4 py-3">
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={saveInfo}
                 disabled={savingNotes}
-                className="crm-press inline-flex h-8 min-h-0! items-center rounded-control bg-action-primary px-3.5 text-xs font-semibold text-action-primary-foreground transition-colors hover:bg-action-secondary disabled:opacity-50"
               >
                 {savingNotes ? "Guardando…" : "Guardar cambios"}
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -1474,7 +1535,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                 <HugeiconsIcon icon={Link01Icon} size={14} color="#9ca3af" />
                 <p className="text-sm font-bold text-text-primary">Link de agendamiento</p>
               </div>
-              <p className="text-xs text-text-secondary mb-3">Envía este link al lead para que agende su cita automáticamente.</p>
+              <p className="text-xs text-text-secondary mb-3">Envía este link al contacto para que agende su cita automáticamente.</p>
               {appointmentTypes.length > 0 && (
                 <div className="mb-4">
                   <p className="text-xs font-bold text-text-secondary mb-2">Tipos de cita permitidos</p>
@@ -1640,9 +1701,9 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
               <button onClick={() => setShowProposalModal(false)} className="min-h-11 lg:min-h-10 flex-1 py-2.5 font-semibold text-text-secondary bg-surface-sidebar hover:bg-nav-active rounded-lg text-sm transition-colors">
                 Cancelar
               </button>
-              <button onClick={createProposal} disabled={savingProposal || !proposalTitle.trim()} className="min-h-11 lg:min-h-10 flex-1 py-2.5 font-semibold text-action-primary-foreground bg-action-primary hover:bg-brand-obsidian rounded-lg text-sm disabled:opacity-50 transition-colors">
+              <Button onClick={createProposal} disabled={savingProposal || !proposalTitle.trim()} className="flex-1">
                 {savingProposal ? "Creando..." : "Crear propuesta"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

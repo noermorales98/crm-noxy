@@ -275,7 +275,7 @@ export default function AppointmentTypesPage() {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="type-modal-title" className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="type-modal-title" className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
             <div className="flex items-center justify-between border-b border-line px-6 py-4">
               <h2 id="type-modal-title" className="text-base font-semibold text-text-primary">
                 {editingType ? "Editar tipo de cita" : "Nuevo tipo de cita"}

@@ -333,7 +333,7 @@ const FILTER_OPTIONS: { id: PublishListFilter; label: string; dot: string | null
 ];
 
 const filterChipClass = (active: boolean) =>
-  `inline-flex min-h-11 items-center gap-1.5 rounded-full border-0 px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-[#3545D6]/35 sm:min-h-8 ${
+  `inline-flex min-h-11 items-center gap-1.5 rounded-full border-0 px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-focus/35 sm:min-h-8 ${
     active
       ? "bg-surface-elevated font-semibold text-[#0B0B18] shadow-[0_1px_3px_rgba(11,11,24,0.12)]"
       : "bg-transparent font-medium text-[#6B7184] hover:text-[#0B0B18]"

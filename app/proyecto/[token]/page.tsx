@@ -93,7 +93,7 @@ export default async function PublicProjectOverviewPage({ params }: { params: Pr
               {recentTasks.map((t) => (
                 <li key={t.id} className="py-2.5 flex items-center justify-between gap-2">
                   <span className={`text-sm truncate ${t.isCompleted ? "text-text-secondary line-through" : "text-text-primary font-medium"}`}>{t.title}</span>
-                  <span className={`shrink-0 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${t.isCompleted ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>
+                  <span className={`shrink-0 text-xs font-bold uppercase px-2 py-0.5 rounded-full ${t.isCompleted ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>
                     {t.isCompleted ? "Hecha" : "Pendiente"}
                   </span>
                 </li>
@@ -144,10 +144,10 @@ export default async function PublicProjectOverviewPage({ params }: { params: Pr
                     {c.firstName} {c.lastName || ""}
                   </span>
                   {c.sourceForm?.name && (
-                    <span className="text-[11px] text-text-secondary">{c.sourceForm.name}</span>
+                    <span className="text-xs text-text-secondary">{c.sourceForm.name}</span>
                   )}
                 </div>
-                <span className="shrink-0 text-[10px] font-semibold text-text-secondary">
+                <span className="shrink-0 text-xs font-semibold text-text-secondary">
                   {c.createdAt.toLocaleDateString("es-MX")}
                 </span>
               </li>

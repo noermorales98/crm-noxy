@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Block } from "@/src/components/ui";
+import { Button, Block } from "@/src/components/ui";
 import { input as inputCls } from "@/src/lib/crm-ui";
 
 type Key = { id: string; name: string; keyPrefix: string; revokedAt: string | null; lastUsedAt: string | null; createdAt: string };
@@ -59,14 +59,14 @@ export function AgentKeys() {
             <p className="text-sm font-medium text-text-primary">Clave de «{fresh.name}». Cópiala ahora: no se vuelve a mostrar.</p>
             <code className="break-all rounded-control bg-surface-elevated px-3 py-2 text-xs">{fresh.token}</code>
             <div className="flex gap-2">
-              <button type="button" className="rounded-control bg-action-primary px-3 py-1.5 text-sm text-action-primary-foreground" onClick={() => void navigator.clipboard.writeText(fresh.token)}>Copiar</button>
+              <Button type="button" onClick={() => void navigator.clipboard.writeText(fresh.token)}>Copiar</Button>
               <button type="button" className="rounded-control px-3 py-1.5 text-sm text-text-secondary hover:bg-nav-hover" onClick={() => setFresh(null)}>Ya la guardé</button>
             </div>
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
           <input className={inputCls} placeholder="Nombre del agente (ej. OpenClaw Kimi)" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-          <button type="button" disabled={busy || !name.trim()} onClick={() => void create()} className="rounded-control bg-action-primary px-4 py-2 text-sm text-action-primary-foreground disabled:opacity-50">Crear clave</button>
+          <Button type="button" disabled={busy || !name.trim()} onClick={() => void create()}>Crear clave</Button>
         </div>
         {keys && keys.length > 0 && (
           <ul className="flex flex-col divide-y divide-line">

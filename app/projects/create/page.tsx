@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { FolderIcon, Target01Icon, FavouriteIcon, ZapIcon, AnalyticsUpIcon, GitBranchIcon, Megaphone01Icon, ArrowLeft01Icon, Loading01Icon, DashboardSquare02Icon } from "@hugeicons/core-free-icons";
+import { FolderIcon, Target01Icon, FavouriteIcon, ZapIcon, AnalyticsUpIcon, GitBranchIcon, Megaphone01Icon, ArrowLeft01Icon, DashboardSquare02Icon } from "@hugeicons/core-free-icons";
 import Link from "next/link";
+import { Button } from "@/src/components/ui";
 
 const availableIcons = [
   { id: "folder", icon: <HugeiconsIcon icon={FolderIcon} size={20} />, label: "Folder" },
@@ -200,7 +201,7 @@ export default function CreateProjectPage() {
                           }`}
                       >
                         <div className="mb-2">{item.icon}</div>
-                        <span className="text-[10px] font-medium uppercase tracking-wider">{item.label}</span>
+                        <span className="text-xs font-medium ">{item.label}</span>
                       </button>
                     ))}
                   </div>
@@ -213,14 +214,13 @@ export default function CreateProjectPage() {
                   >
                     Cancelar
                   </Link>
-                  <button
+                  <Button
                     type="submit"
-                    disabled={isLoading || !name.trim()}
-                    className="flex items-center gap-2 bg-action-primary text-action-primary-foreground px-6 py-2.5 rounded-lg hover:opacity-90 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={!name.trim()}
+                    loading={isLoading}
                   >
-                    {isLoading && <HugeiconsIcon icon={Loading01Icon} size={18} className="animate-spin" />}
                     {isLoading ? "Creando..." : "Crear proyecto"}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>

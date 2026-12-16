@@ -29,15 +29,18 @@ import {
   FileAttachmentIcon,
   Download01Icon,
   ArrowLeft01Icon,
+  Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
+import { useDialog } from "@/src/components/ui/useDialog";
 import { useEmailContext, formatLastEmailSync } from "@/src/context/EmailContext";
 import { useEmailSync } from "@/src/context/EmailSyncContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAi } from "@/src/hooks/useAi";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
+import { Button } from "@/src/components/ui";
 
 function sanitizeEmail(address: string | null | undefined, fallback = "desconocido"): string {
   if (!address) return fallback;
@@ -143,6 +146,15 @@ function EmailsPageInner() {
       title: FOLDERS.find((f) => f.key === folder)?.label,
       hideBarOnMobile: Boolean(selectedEmail),
       actions: [
+        // Sin barra lateral (móvil y tableta): redactar y cambiar de carpeta desde la cabecera.
+        { key: "compose", icon: PencilEdit01Icon, label: "Redactar", active: true, compactOnly: true, onClick: () => openNewComposeRef.current() },
+        {
+          key: "folder",
+          icon: InboxIcon,
+          label: `Carpeta: ${FOLDERS.find((f) => f.key === folder)?.label ?? "Entrada"}`,
+          compactOnly: true,
+          menu: FOLDERS.map((f) => ({ label: f.label, onClick: () => emailCtx.setFolder(f.key) })),
+        },
         {
           key: "sync",
           icon: Refresh01Icon,
@@ -167,6 +179,15 @@ function EmailsPageInner() {
 
   const [emails, setEmails] = useState<EmailSummary[]>([]);
   const [mailMenu, setMailMenu] = useState(false);
+  // Correo nuevo en blanco. Con una sola cuenta de envío, ya queda elegida.
+  const openNewComposeRef = useRef<() => void>(() => {});
+  // Búsqueda en la carpeta cargada: remitente, destinatario o asunto, sin acentos ni mayúsculas.
+  const [emailSearch, setEmailSearch] = useState("");
+  const normText = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const emailQuery = normText(emailSearch.trim());
+  const visibleEmails = emailQuery
+    ? emails.filter((e) => normText(`${e.fromName ?? ""} ${e.fromAddress} ${e.toAddress} ${e.subject}`).includes(emailQuery))
+    : emails;
   const [isLoadingEmails, setIsLoadingEmails] = useState(false);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
@@ -271,15 +292,7 @@ function EmailsPageInner() {
 
   // Register compose callback into context
   useEffect(() => {
-    emailCtx.setOnCompose(() => {
-      setComposeData({ to: "", cc: "", subject: "", bodyHtml: "", companyId: emailCtx.selectedCompanyId || "", scheduledAt: "" });
-      setDraftId(null);
-      setAttachments([]);
-      setPreviewCompose(false);
-      setShowSchedulePicker(false);
-      setIsComposing(true);
-      loadContacts();
-    });
+    emailCtx.setOnCompose(() => openNewComposeRef.current());
   }, [emailCtx.selectedCompanyId]);
 
   // Dismiss contact dropdown on outside click
@@ -538,6 +551,35 @@ function EmailsPageInner() {
     }
   };
 
+  openNewComposeRef.current = () => {
+    const senders = companies.filter((c) => c.smtpHost);
+    const companyId = emailCtx.selectedCompanyId || (senders.length === 1 ? senders[0].id : "");
+    setComposeData({ to: "", cc: "", subject: "", bodyHtml: "", companyId, scheduledAt: "" });
+    setDraftId(null);
+    setAttachments([]);
+    setPreviewCompose(false);
+    setShowSchedulePicker(false);
+    setIsComposing(true);
+    loadContacts();
+  };
+
+  // Cerrar el redactor: si hay algo escrito, se pregunta antes de perderlo (Escape = seguir escribiendo).
+  const composeDialogRef = useRef<HTMLDivElement>(null);
+  const closeComposeNow = () => { setIsComposing(false); setPreviewCompose(false); setShowSchedulePicker(false); };
+  const requestCloseCompose = async () => {
+    const written = [composeData.to, composeData.cc, composeData.subject, composeData.bodyHtml].some((v) => v.trim()) || attachments.length > 0;
+    if (!written) return closeComposeNow();
+    const discard = await confirm({
+      title: "¿Descartar este correo?",
+      description: "Lo escrito se perderá. Si quieres conservarlo, usa «Guardar borrador».",
+      confirmText: "Descartar",
+      cancelText: "Seguir escribiendo",
+      variant: "warning",
+    });
+    if (discard) closeComposeNow();
+  };
+  useDialog(composeDialogRef, isComposing, () => void requestCloseCompose());
+
   const loadContacts = () => {
     if (contacts.length === 0) {
       fetch("/api/contacts")
@@ -763,8 +805,19 @@ function EmailsPageInner() {
         >
           {/* Header */}
           <div className="px-4 py-4 border-b border-line shrink-0">
+            <div className="relative mb-2">
+              <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Buscar correos"
+                value={emailSearch}
+                onChange={(e) => setEmailSearch(e.target.value)}
+                placeholder="Buscar por remitente o asunto"
+                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary focus:border-focus focus:outline-none lg:min-h-9"
+              />
+            </div>
             <p className="text-xs text-text-secondary mt-0.5">
-              {selectedCompany ? `${selectedCompany.name} · ` : ""}{emails.length} correos
+              {selectedCompany ? `${selectedCompany.name} · ` : ""}{emailQuery ? `${visibleEmails.length} de ${emails.length}` : emails.length} correos
               {isSyncing ? " · Sincronizando…" : lastSyncLabel ? ` · Sync ${lastSyncLabel}` : ""}
             </p>
           </div>
@@ -801,16 +854,16 @@ function EmailsPageInner() {
                           El SMTP solo sirve para <em>enviar</em>.
                         </p>
                       </div>
-                      <button
+                      <Button
+                        size="sm"
                         onClick={() => {
                           const company = targetCompany || companies.find((c) => !c.imapHost);
                           if (company) openConfig(company);
                         }}
-                        className="flex items-center gap-2 px-4 py-2 bg-action-primary text-action-primary-foreground text-xs font-medium rounded-lg hover:opacity-90 transition-colors"
                       >
                         <HugeiconsIcon icon={Settings01Icon} size={13} />
                         Configurar IMAP
-                      </button>
+                      </Button>
                       {!targetCompany && noImapCompanies.length > 1 && (
                         <p className="text-xs text-text-secondary">
                           {noImapCompanies.length} empresas sin IMAP configurado
@@ -838,7 +891,10 @@ function EmailsPageInner() {
                 );
               })()
             ) : (
-              emails.map((email) => (
+              visibleEmails.length === 0 ? (
+                <p className="px-4 py-10 text-center text-sm text-text-secondary">Ningún correo coincide con «{emailSearch.trim()}».</p>
+              ) :
+              visibleEmails.map((email) => (
                 <div
                   key={email.id}
                   className={`group flex items-stretch border-b border-line hover:bg-surface-sidebar transition-colors ${
@@ -1150,11 +1206,17 @@ function EmailsPageInner() {
       {/* Compose Modal */}
       {isComposing && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-end sm:justify-center bg-brand-obsidian/45 p-4">
-          <div className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-xl flex flex-col max-h-[85vh] shadow-[0_24px_70px_rgba(11,11,24,0.28)]">
+          <div
+            ref={composeDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="compose-title"
+            className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-xl flex flex-col max-h-[85vh] shadow-[0_24px_70px_rgba(11,11,24,0.28)]"
+          >
             {/* Header */}
             <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0">
-              <h3 className="text-sm font-bold text-text-primary flex items-center gap-2">
-                <HugeiconsIcon icon={PencilEdit01Icon} size={15} color="#9ca3af" />
+              <h3 id="compose-title" className="text-sm font-bold text-text-primary flex items-center gap-2">
+                <HugeiconsIcon icon={PencilEdit01Icon} size={15} className="text-text-secondary" aria-hidden="true" />
                 Nuevo correo
               </h3>
               {/* Right side: AI button + close */}
@@ -1164,16 +1226,18 @@ function EmailsPageInner() {
                   onClick={() => { setShowAiDraft((v) => !v); setAiResult(null); }}
                   className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg transition-colors ${
                     showAiDraft
-                      ? "bg-[#EBEDFA] text-[#3545D6] font-medium"
+                      ? "bg-surface-sidebar text-action-ink font-medium"
                       : "bg-surface-sidebar text-text-secondary hover:bg-nav-hover hover:text-text-primary"
                   }`}
                 >
-                  <HugeiconsIcon icon={SparklesIcon} size={13} color={showAiDraft ? "#3545D6" : undefined} />
+                  <HugeiconsIcon icon={SparklesIcon} size={13} className={showAiDraft ? "text-action-ink" : undefined} />
                   Redactar con IA
                 </button>
                 <button
-                  onClick={() => { setIsComposing(false); setPreviewCompose(false); setShowSchedulePicker(false); }}
-                  className="bg-surface-sidebar text-text-secondary hover:text-text-primary p-1 rounded-lg hover:bg-nav-hover transition-colors"
+                  onClick={() => void requestCloseCompose()}
+                  type="button"
+                  aria-label="Cerrar"
+                  className="inline-flex items-center justify-center bg-surface-sidebar text-text-secondary hover:text-text-primary p-1 rounded-lg hover:bg-nav-hover transition-colors"
                 >
                   <HugeiconsIcon icon={Cancel01Icon} size={16} />
                 </button>
@@ -1183,11 +1247,11 @@ function EmailsPageInner() {
             <form onSubmit={handleSend} className="flex-1 overflow-y-auto flex flex-col">
               {/* AI Draft Panel */}
               {showAiDraft && (
-                <div className="px-5 py-4 border-b border-line bg-[#F5F3FF]">
+                <div className="px-5 py-4 border-b border-line bg-surface-sidebar">
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <div className="flex items-center gap-2">
-                      <HugeiconsIcon icon={SparklesIcon} size={14} color="#3545D6" />
-                      <span className="text-xs font-semibold text-[#3545D6]">Redactar con IA</span>
+                      <HugeiconsIcon icon={SparklesIcon} size={14} className="text-action-ink" />
+                      <span className="text-xs font-semibold text-action-ink">Redactar con IA</span>
                     </div>
                     <ModelSelector value={aiModelId} onChange={setAiModelId} disabled={aiLoading} />
                   </div>
@@ -1196,7 +1260,7 @@ function EmailsPageInner() {
                     placeholder="Describe lo que quieres comunicar... (ej: seguimiento a propuesta enviada la semana pasada)"
                     value={aiPrompt}
                     onChange={(e) => setAiPrompt(e.target.value)}
-                    className="w-full text-sm border border-[#DCDFE6] rounded-lg px-3 py-2 bg-surface-elevated focus:outline-none focus:border-[#3545D6] resize-none text-text-primary placeholder:text-text-secondary"
+                    className="w-full text-sm border border-line rounded-lg px-3 py-2 bg-surface-elevated focus:outline-none focus:border-focus resize-none text-text-primary placeholder:text-text-secondary"
                   />
                   <div className="flex items-center justify-between mt-2">
                     <div className="flex items-center gap-1">
@@ -1207,7 +1271,7 @@ function EmailsPageInner() {
                           onClick={() => setAiTone(t)}
                           className={`text-xs px-2.5 py-1 rounded-md transition-colors capitalize ${
                             aiTone === t
-                              ? "bg-[#3545D6] text-white"
+                              ? "bg-action-primary text-action-primary-foreground"
                               : "bg-surface-elevated text-text-secondary hover:bg-nav-hover"
                           }`}
                         >
@@ -1215,42 +1279,39 @@ function EmailsPageInner() {
                         </button>
                       ))}
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      size="sm"
                       onClick={handleAiDraft}
-                      disabled={!aiPrompt.trim() || aiLoading}
-                      className="flex items-center gap-1.5 text-xs bg-[#3545D6] text-white px-3 py-1.5 rounded-lg hover:bg-[#5363EE] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      disabled={!aiPrompt.trim()}
+                      loading={aiLoading}
                     >
-                      {aiLoading ? (
-                        <span className="w-3 h-3 border border-white border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <HugeiconsIcon icon={SparklesIcon} size={12} color="white" />
-                      )}
+                      {!aiLoading && <HugeiconsIcon icon={SparklesIcon} size={12} />}
                       {aiLoading ? "Generando..." : "Generar"}
-                    </button>
+                    </Button>
                   </div>
                   {/* Result */}
                   {aiResult && (
-                    <div className="mt-3 border border-[#DCDFE6] rounded-lg bg-surface-elevated overflow-hidden">
-                      <div className="px-3 py-2 border-b border-[#EDE9FE]">
+                    <div className="mt-3 border border-line rounded-lg bg-surface-elevated overflow-hidden">
+                      <div className="px-3 py-2 border-b border-line">
                         <p className="text-xs text-text-secondary">Asunto: <span className="text-text-primary font-medium">{aiResult.subject}</span></p>
                       </div>
                       <div className="px-3 py-2 max-h-28 overflow-y-auto">
                         <p className="text-xs text-text-secondary whitespace-pre-wrap">{aiResult.body.replace(/<[^>]*>/g, "")}</p>
                       </div>
-                      <div className="px-3 py-2 border-t border-[#EDE9FE] flex gap-2">
-                        <button
+                      <div className="px-3 py-2 border-t border-line flex gap-2">
+                        <Button
                           type="button"
+                          size="sm"
                           onClick={() => {
                             setComposeData((p) => ({ ...p, subject: aiResult.subject, bodyHtml: aiResult.body }));
                             setShowAiDraft(false);
                             setAiResult(null);
                             setAiPrompt("");
                           }}
-                          className="text-xs bg-[#3545D6] text-white px-3 py-1.5 rounded-md hover:bg-[#5363EE] transition-colors"
                         >
                           Insertar
-                        </button>
+                        </Button>
                         <button
                           type="button"
                           onClick={handleAiDraft}
@@ -1267,14 +1328,15 @@ function EmailsPageInner() {
               <div className="flex flex-col divide-y divide-line px-5">
                 {/* Company selector */}
                 <div className="py-3 flex items-center gap-3">
-                  <span className="text-xs text-text-secondary w-16 shrink-0">Cuenta</span>
+                  <label htmlFor="compose-account" className="text-xs text-text-secondary w-16 shrink-0">Cuenta</label>
                   <select
+                    id="compose-account"
                     required
                     value={composeData.companyId || selectedCompanyId || ""}
                     onChange={(e) => setComposeData((p) => ({ ...p, companyId: e.target.value }))}
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary"
                   >
-                    <option value="" disabled>Seleccionar empresa</option>
+                    <option value="" disabled>Elige la cuenta de envío</option>
                     {companies
                       .filter((c) => c.smtpHost)
                       .map((c) => (
@@ -1286,9 +1348,10 @@ function EmailsPageInner() {
                 </div>
                 {/* To — with contact autocomplete */}
                 <div className="py-3 flex items-center gap-3 relative">
-                  <span className="text-xs text-text-secondary w-16 shrink-0">Para</span>
+                  <label htmlFor="compose-to" className="text-xs text-text-secondary w-16 shrink-0">Para</label>
                   <div className="flex-1 relative">
                     <input
+                      id="compose-to"
                       ref={contactInputRef}
                       type="email"
                       required
@@ -1341,8 +1404,9 @@ function EmailsPageInner() {
                 </div>
                 {/* CC */}
                 <div className="py-3 flex items-center gap-3">
-                  <span className="text-xs text-text-secondary w-16 shrink-0">CC</span>
+                  <label htmlFor="compose-cc" className="text-xs text-text-secondary w-16 shrink-0">CC</label>
                   <input
+                    id="compose-cc"
                     type="text"
                     placeholder="copia@email.com"
                     value={composeData.cc}
@@ -1352,8 +1416,9 @@ function EmailsPageInner() {
                 </div>
                 {/* Subject */}
                 <div className="py-3 flex items-center gap-3">
-                  <span className="text-xs text-text-secondary w-16 shrink-0">Asunto</span>
+                  <label htmlFor="compose-subject" className="text-xs text-text-secondary w-16 shrink-0">Asunto</label>
                   <input
+                    id="compose-subject"
                     type="text"
                     required
                     placeholder="Asunto del correo"
@@ -1367,7 +1432,7 @@ function EmailsPageInner() {
               {/* Body with write/preview toggle */}
               <div className="flex-1 px-5 pt-3 pb-2 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-text-secondary">Mensaje</span>
+                  <label htmlFor="compose-body" className="text-xs text-text-secondary">Mensaje</label>
                   <div className="flex items-center gap-0.5 bg-surface-sidebar p-1 rounded-lg">
                     <button
                       type="button"
@@ -1394,8 +1459,9 @@ function EmailsPageInner() {
 
                 {!previewCompose ? (
                   <textarea
+                    id="compose-body"
                     required
-                    placeholder="Escribe tu mensaje aquí... (HTML soportado)"
+                    placeholder="Escribe tu mensaje aquí…"
                     rows={8}
                     value={composeData.bodyHtml}
                     onChange={(e) => setComposeData((p) => ({ ...p, bodyHtml: e.target.value }))}
@@ -1429,7 +1495,7 @@ function EmailsPageInner() {
                       key={`${file.name}-${idx}`}
                       className="flex items-center gap-2 px-3 py-1.5 bg-surface-sidebar border border-line rounded-lg text-xs text-text-primary"
                     >
-                      <HugeiconsIcon icon={FileAttachmentIcon} size={13} color="#9ca3af" />
+                      <HugeiconsIcon icon={FileAttachmentIcon} size={13} className="text-text-secondary" aria-hidden="true" />
                       <span className="max-w-[180px] truncate">{file.name}</span>
                       <span className="text-text-secondary">{formatFileSize(file.size)}</span>
                       <button
@@ -1446,12 +1512,12 @@ function EmailsPageInner() {
                 </div>
               )}
 
-              <div className="px-5 py-3 border-t border-line flex justify-between items-center shrink-0 bg-surface-sidebar/50">
+              <div className="sticky bottom-0 z-10 px-3 sm:px-5 py-3 border-t border-line flex flex-wrap justify-between items-center gap-2 shrink-0 bg-[color-mix(in_srgb,var(--color-surface-sidebar)_50%,var(--color-surface-elevated))]">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => { setIsComposing(false); setPreviewCompose(false); setShowSchedulePicker(false); }}
-                    className="rounded-control bg-surface-elevated px-3 py-2 text-sm text-text-secondary hover:bg-nav-hover hover:text-text-primary transition-colors"
+                    onClick={() => void requestCloseCompose()}
+                    className="min-h-11 lg:min-h-10 rounded-control bg-surface-elevated px-3 py-2 text-sm text-text-secondary hover:bg-nav-hover hover:text-text-primary transition-colors"
                   >
                     Cancelar
                   </button>
@@ -1466,17 +1532,17 @@ function EmailsPageInner() {
                     type="button"
                     title="Adjuntar archivos (máx. 10 MB c/u, 20 MB total)"
                     onClick={() => fileInputRef.current?.click()}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm transition-colors border ${
+                    className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm transition-colors border ${
                       attachments.length > 0
-                        ? "border-blue-300 bg-blue-50 text-blue-700"
+                        ? "border-line bg-nav-active text-[var(--nav-active-ink)]"
                         : "border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover hover:text-text-primary"
                     }`}
                   >
                     <HugeiconsIcon icon={FileAttachmentIcon} size={14} />
-                    Adjuntar
+                    <span className="max-sm:sr-only">Adjuntar</span>
                   </button>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                   {/* Schedule */}
                   <div className="flex items-center gap-1">
                     {showSchedulePicker && (
@@ -1485,7 +1551,7 @@ function EmailsPageInner() {
                         value={composeData.scheduledAt}
                         min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
                         onChange={(e) => setComposeData((p) => ({ ...p, scheduledAt: e.target.value }))}
-                        className="text-xs border border-line rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-focus/40"
+                        className="min-h-11 lg:min-h-10 text-xs border border-line rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-focus/40"
                       />
                     )}
                     <button
@@ -1495,33 +1561,35 @@ function EmailsPageInner() {
                         setShowSchedulePicker((v) => !v);
                         if (showSchedulePicker) setComposeData((p) => ({ ...p, scheduledAt: "" }));
                       }}
-                      className={`flex items-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                      className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors border ${
                         composeData.scheduledAt
-                          ? "border-blue-300 bg-blue-50 text-blue-700"
+                          ? "border-line bg-nav-active text-[var(--nav-active-ink)]"
                           : "border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover"
                       }`}
                     >
                       <HugeiconsIcon icon={Clock01Icon} size={14} />
-                      {composeData.scheduledAt ? "Programado" : "Programar"}
+                      <span className="max-sm:sr-only">{composeData.scheduledAt ? "Programado" : "Programar"}</span>
                     </button>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleSaveDraft()}
                     disabled={isSending || isSavingDraft}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors border border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover disabled:opacity-50"
+                    title="Guardar borrador"
+                    className="flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors border border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover disabled:opacity-50"
                   >
                     <HugeiconsIcon icon={PencilEdit01Icon} size={14} />
-                    {isSavingDraft ? "Guardando..." : "Guardar borrador"}
+                    <span className="max-sm:sr-only">{isSavingDraft ? "Guardando..." : "Guardar borrador"}</span>
                   </button>
-                  <button
+                  <Button
                     type="submit"
                     disabled={isSending}
-                    className="flex items-center gap-2 px-4 py-2 bg-action-primary text-action-primary-foreground text-sm font-medium rounded-lg hover:opacity-90 transition-colors disabled:opacity-50"
                   >
                     <HugeiconsIcon icon={SentIcon} size={14} />
-                    {isSending ? "Guardando..." : composeData.scheduledAt ? "Programar" : "Enviar"}
-                  </button>
+                    {isSending
+                      ? composeData.scheduledAt ? "Programando…" : "Enviando…"
+                      : composeData.scheduledAt ? "Programar" : "Enviar"}
+                  </Button>
                 </div>
               </div>
             </form>
@@ -1702,13 +1770,12 @@ function EmailsPageInner() {
                   >
                     Cancelar
                   </button>
-                  <button
+                  <Button
                     type="submit"
                     disabled={isSavingConfig || isRemovingAccount}
-                    className="px-5 py-2 text-sm font-medium text-action-primary-foreground bg-action-primary hover:opacity-90 rounded-lg transition-colors disabled:opacity-50"
                   >
                     {isSavingConfig ? "Guardando..." : "Guardar configuración"}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </form>

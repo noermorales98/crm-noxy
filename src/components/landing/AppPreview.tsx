@@ -68,7 +68,7 @@ const MODES: { id: ModeId; label: string; icon: IconSvgElement; items: Item[] }[
   { id: "sales", label: "Ventas", icon: BarChartIcon, items: [
     { id: "pipeline", label: "Pipeline de ventas", icon: BarChartIcon },
     { id: "clientes", label: "Clientes", icon: UserMultipleIcon },
-    { id: "historial", label: "Historial de tratos", icon: Clock01Icon },
+    { id: "historial", label: "Historial de deals", icon: Clock01Icon },
     { id: "cotizaciones", label: "Cotizaciones", icon: Invoice01Icon },
     { id: "formularios", label: "Formularios", icon: BrowserIcon },
   ] },
@@ -330,7 +330,7 @@ const LISTS: Record<string, { title: string; sub: string; rows: Row[] }> = {
     { icon: Building04Icon, tone: "emerald", t: "Taller Norte", s: "Cliente desde marzo", chip: ["Activo", "emerald"] },
     { icon: Building04Icon, tone: "emerald", t: "Casa Alba", s: "Cliente desde agosto", chip: ["Activo", "emerald"] },
   ] },
-  historial: { title: "Historial de tratos", sub: "Ventas cerradas y archivadas", rows: [
+  historial: { title: "Historial de deals", sub: "Ventas cerradas y archivadas", rows: [
     { icon: Clock01Icon, tone: "emerald", t: "Sitio web Taller Norte", s: "Cerrado el 14 nov", chip: ["Ganado", "emerald"] },
     { icon: Clock01Icon, tone: "rose", t: "Campaña Ruta 7 Café", s: "Cerrado el 2 nov", chip: ["Perdido", "rose"] },
   ] },

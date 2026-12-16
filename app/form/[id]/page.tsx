@@ -480,7 +480,7 @@ export default function PublicFormPage() {
                     {/* Mini calendar */}
                     <div className="mb-6">
                       <div className="flex items-center justify-between mb-4">
-                        <span className="text-sm font-bold text-text-primary uppercase tracking-widest text-[11px]">
+                        <span className="text-sm font-bold text-text-primary">
                           {MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}
                         </span>
                         <div className="flex gap-2">
@@ -494,7 +494,7 @@ export default function PublicFormPage() {
                       </div>
                       <div className="grid grid-cols-7 gap-1 mb-2">
                         {DAYS_SHORT.map(d => (
-                          <div key={d} className="text-center text-[11px] font-bold text-text-secondary py-1 uppercase">{d}</div>
+                          <div key={d} className="text-center text-xs font-bold text-text-secondary py-1">{d}</div>
                         ))}
                       </div>
                       <div className="grid grid-cols-7 gap-0 sm:gap-1">
@@ -527,7 +527,7 @@ export default function PublicFormPage() {
                     {/* Time slots */}
                     {selectedDate && (
                       <div className="mb-6">
-                        <p className="text-[11px] font-bold text-text-secondary uppercase tracking-widest mb-3">
+                        <p className="text-xs font-bold text-text-secondary mb-3">
                           Horarios para {selectedDate.getDate()} de {MONTHS[selectedDate.getMonth()]}
                         </p>
                         {loadingSlots ? (
@@ -600,7 +600,7 @@ export default function PublicFormPage() {
                           <div className="max-h-64 overflow-y-auto">
                             {tzGroups.map(group => (
                               <div key={group}>
-                                <p className="px-4 pt-4 pb-1 text-[10px] font-extrabold uppercase tracking-widest text-text-secondary">{group}</p>
+                                <p className="px-4 pt-4 pb-1 text-xs font-bold text-text-secondary">{group}</p>
                                 {filteredTz.filter(t => t.group === group).map(t => (
                                   <button
                                     key={t.tz}

@@ -36,7 +36,9 @@ test("primary action foreground is a theme-aware semantic token", () => {
 
   assert.match(globals, /--color-action-primary-foreground:\s*#FFFFFF/i);
   assert.match(globals, /\.crm-btn-primary[\s\S]*?text-action-primary-foreground/);
-  assert.match(crmUi, /bg-action-primary text-action-primary-foreground/);
+  const buttonClasses = read("src/components/ui/button-class.ts");
+  assert.match(buttonClasses, /bg-action-primary text-action-primary-foreground/);
+  assert.match(crmUi, /btnPrimary = buttonClass\(/, "btnPrimary comes from the shared button classes");
   assert.doesNotMatch(uiSource, /bg-action-primary[^"'`\n]{0,220}text-white/);
   assert.doesNotMatch(uiSource, /text-white[^"'`\n]{0,220}bg-action-primary/);
 });

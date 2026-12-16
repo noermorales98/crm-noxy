@@ -6,10 +6,10 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAi } from "@/src/hooks/useAi";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Delete01Icon, PencilEdit01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { Delete01Icon, PencilEdit01Icon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
-import { Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
+import { Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 
 type ContactRow = {
   id: string;
@@ -87,8 +87,14 @@ function ContactsContent() {
     } catch { console.error("Error loading companies"); }
   };
 
+  const [search, setSearch] = useState("");
   const displayed = useMemo(() => {
-    const result = [...contacts];
+    // Búsqueda sin acentos ni mayúsculas por nombre, correo, teléfono o empresa.
+    const norm = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const q = norm(search.trim());
+    const result = q
+      ? contacts.filter((c) => norm(`${c.firstName} ${c.lastName ?? ""} ${c.email ?? ""} ${c.phone ?? ""} ${c.company?.name ?? ""}`).includes(q))
+      : [...contacts];
     if (sortField) {
       result.sort((a, b) => {
         let aVal = "", bVal = "";
@@ -101,7 +107,7 @@ function ContactsContent() {
       });
     }
     return result;
-  }, [contacts, sortField, sortOrder]);
+  }, [contacts, sortField, sortOrder, search]);
 
   const openEditModal = (contact: any) => {
     setEditingId(contact.id);
@@ -210,9 +216,9 @@ function ContactsContent() {
       title="No hay contactos"
       body="Agrega tu primer contacto para comenzar."
       action={
-        <button type="button" onClick={openCreateModal} className="crm-press inline-flex min-h-11 items-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10">
+        <Button type="button" onClick={openCreateModal}>
           Agregar contacto
-        </button>
+        </Button>
       }
     />
   );
@@ -222,21 +228,33 @@ function ContactsContent() {
       <Enter index={0}>
         <PageHeader
           title="Contactos"
-          subtitle={loading ? "Cargando contactos…" : `${contacts.length} ${contacts.length === 1 ? "contacto" : "contactos"} · Gestiona tus contactos y leads`}
+          subtitle={loading ? "Cargando contactos…" : `${contacts.length} ${contacts.length === 1 ? "contacto" : "contactos"} · Gestiona tus contactos`}
           actions={
-            <button
+            <Button
               type="button"
               onClick={openCreateModal}
-              className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10"
             >
               Agregar contacto
-            </button>
+            </Button>
           }
         />
       </Enter>
 
       <Enter index={1}>
         <FilterBar
+          search={
+            <div className="relative">
+              <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Buscar contactos"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar por nombre, correo o empresa"
+                className={`${inputCls} pl-9`}
+              />
+            </div>
+          }
           segments={
             <Segmented
               label="Vista"
@@ -293,7 +311,7 @@ function ContactsContent() {
 
           {showModal && (
             <div className="fixed inset-0 bg-brand-obsidian/35 flex items-center justify-center z-50 p-4">
-              <div ref={contactDialogRef} role="dialog" aria-modal="true" aria-labelledby="contact-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+              <div ref={contactDialogRef} role="dialog" aria-modal="true" aria-labelledby="contact-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
                 <div className="flex items-center justify-between border-b border-line px-6 py-4">
                   <h2 id="contact-modal-title" className="text-base font-semibold text-text-primary">{editingId ? "Editar contacto" : "Agregar contacto"}</h2>
                   <button type="button" onClick={() => setShowModal(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9">
@@ -328,7 +346,7 @@ function ContactsContent() {
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
                     <button type="button" onClick={() => setShowModal(false)} className="crm-press inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-surface-sidebar lg:min-h-10">Cancelar</button>
-                    <button type="submit" className="crm-press inline-flex min-h-11 items-center rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10">{editingId ? "Guardar cambios" : "Crear contacto"}</button>
+                    <Button type="submit">{editingId ? "Guardar cambios" : "Crear contacto"}</Button>
                   </div>
                 </form>
               </div>

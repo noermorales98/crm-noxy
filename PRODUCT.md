@@ -1,16 +1,36 @@
 # Product
 
-## Register
+<!-- impeccable:product-schema 1 -->
 
-product
+## Platform
+
+web
 
 ## Users
 
-El equipo operativo de Noxy Digital: personas que gestionan leads, empresas, proyectos, ventas, citas, campañas, contenido, documentos y seguimiento comercial durante jornadas de trabajo frecuentes y de alta densidad informativa.
+El equipo operativo de Noxy Digital: personas que gestionan leads, empresas, proyectos, ventas, citas, campañas, contenido, documentos y seguimiento comercial durante jornadas de trabajo frecuentes y de alta densidad informativa. Es una herramienta interna: la landing pública y el registro son superficies secundarias.
 
 ## Product Purpose
 
 Noxy CRM centraliza la operación comercial y de servicio de la agencia. Debe permitir entender el estado del negocio, localizar información y completar acciones recurrentes con rapidez, confianza y el menor costo cognitivo posible. El éxito se mide por una interfaz coherente que desaparece detrás de la tarea y mantiene la identidad de Noxy en cada superficie interna y pública.
+
+## Positioning
+
+A diferencia de un CRM general (HubSpot, Pipedrive), Noxy CRM está hecho para una agencia de marketing: une ventas, proyectos, contenido y redes sociales en un solo lugar. Además incluye un asistente de IA que trabaja con los datos del CRM, los correos y las reuniones.
+
+## Operating Context
+
+El equipo usa el CRM tanto en ordenador como en el móvil, con el mismo peso: el ordenador para jornadas largas de gestión y el móvil para citas, contenido y avisos sobre la marcha. Ninguna tarea frecuente puede depender solo de una pantalla grande.
+
+## Capabilities and Constraints
+
+Además del CRM interno, hay superficies que ven personas ajenas al equipo y que deben cuidarse especialmente: los formularios públicos (`/form`), la reserva de citas (`/book`, `/schedule`), las cotizaciones que recibe un cliente y los enlaces de aprobación de contenido. Estas superficies llevan la identidad de Noxy, pero no la personalización de tema privada de cada usuario.
+
+## Glosario
+
+- **Deal:** la ficha del pipeline de ventas. Siempre «deal» en la interfaz (antes convivían «lead» y «trato»). «Historial de deals», «Título del deal», «Deals del contacto».
+- **Lead:** solo en su sentido de marketing (la persona que llega por un formulario o un video: «capturar leads», «Leads generados») y como nombre de la primera etapa del pipeline.
+- **Contacto:** la persona guardada en el CRM. Los indicadores que cuentan contactos dicen «contactos», no «leads».
 
 ## Brand Personality
 

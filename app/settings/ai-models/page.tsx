@@ -5,7 +5,7 @@ import { AI_MODELS } from "@/src/lib/ai-models";
 import { classifyModel } from "@/src/lib/ai-model-info";
 import ModelTierBadge from "@/src/components/ai/ModelTierBadge";
 import { useHeader } from "@/src/context/HeaderContext";
-import { PageHeader } from "@/src/components/ui";
+import { Button, PageHeader } from "@/src/components/ui";
 import { AiProviderKeys } from "@/src/components/settings/AiProviderKeys";
 import { AiSkillsEditor } from "@/src/components/settings/AiSkillsEditor";
 import { AiSchedulesPanel } from "@/src/components/settings/AiSchedulesPanel";
@@ -165,14 +165,13 @@ export default function AiModelsPage() {
           title="Modelos de IA"
           subtitle="Agrega modelos personalizados de OpenRouter o edita los existentes."
           actions={
-            <button
+            <Button
               type="button"
               onClick={openAdd}
-              className="crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10"
             >
               <HugeiconsIcon icon={Add01Icon} size={16} />
               Agregar modelo
-            </button>
+            </Button>
           }
         />
 
@@ -207,14 +206,13 @@ export default function AiModelsPage() {
               {error && <p className="text-sm text-red-500">{error}</p>}
 
               <div className="flex gap-2 pt-1">
-                <button
+                <Button
                   type="submit"
                   disabled={saving || !form.modelId.trim() || !form.name.trim()}
-                  className="min-h-11 lg:min-h-10 flex items-center gap-2 px-4 py-2 bg-action-primary text-action-primary-foreground text-sm font-medium rounded-lg hover:bg-brand-obsidian transition-colors disabled:opacity-40"
                 >
                   <HugeiconsIcon icon={Tick02Icon} size={13} />
                   {saving ? "Guardando…" : "Guardar"}
-                </button>
+                </Button>
                 <button type="button" onClick={closeForm} className="min-h-11 lg:min-h-10 px-4 py-2 text-sm text-text-secondary border border-line rounded-lg hover:bg-surface-sidebar transition-colors">
                   Cancelar
                 </button>

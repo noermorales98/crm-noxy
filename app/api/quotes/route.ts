@@ -112,7 +112,7 @@ export async function POST(req: Request) {
     // Lead (deal) dentro de la organización
     if (dealId) {
       const deal = await prisma.deal.findFirst({ where: { id: dealId, organizationId }, select: { id: true } });
-      if (!deal) return NextResponse.json({ error: "Lead inválido" }, { status: 400 });
+      if (!deal) return NextResponse.json({ error: "Deal inválido" }, { status: 400 });
     }
 
     // Empresa remitente: la elegida o la default de la configuración (ambas opcionales)

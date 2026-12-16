@@ -23,7 +23,7 @@ async function orgTimeZone(organizationId: string) {
 export async function linkQuoteToDeal(args: { organizationId: string; quote: QuoteRow; dealId: string | null; saleDate?: string }) {
   const { organizationId, quote, dealId, saleDate } = args;
   const deal = dealId ? await prisma.deal.findFirst({ where: { id: dealId, organizationId }, select: { id: true, wonAt: true, stage: { select: { isWon: true } } } }) : null;
-  if (dealId && !deal) return { ok: false, status: 400, error: "Lead inválido" } satisfies LinkFailure;
+  if (dealId && !deal) return { ok: false, status: 400, error: "Deal inválido" } satisfies LinkFailure;
 
   let newWonAt: Date | null = null;
   if (deal?.stage.isWon) {

@@ -75,11 +75,12 @@ test("floating menus use the structural overlay elevation without changing popup
   assert.ok(menuRule, "floating menus need a dedicated elevation class");
   assert.equal(
     menuRule.nodes.find((node) => node.type === "decl" && node.prop === "box-shadow")?.value,
-    "0 8px 8px rgba(11, 11, 24, 0.10)",
+    "var(--shadow-overlay)",
   );
   assert.match(emails, /contactDropdownRef[\s\S]*?crm-floating-menu/);
   assert.match(emails, /shadow-\[0_24px_70px_rgba\(11,11,24,0\.28\)\]/);
-  assert.match(crmUi, /modalPanel[\s\S]*?shadow-\[0_8px_8px_rgba\(11,11,24,0\.10\)\]/);
+  assert.match(crmUi, /modalPanel[\s\S]*?\bshadow-overlay\b/);
+  assert.doesNotMatch(crmUi, /shadow-\[0_8px_8px/, "the overlay elevation comes from the shadow-overlay token");
 
   for (const path of [
     "src/components/PageControls.tsx",

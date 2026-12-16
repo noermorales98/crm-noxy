@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Note01Icon,
@@ -160,13 +161,12 @@ export default function ProjectActivityView({ projectId }: { projectId: string }
         </div>
 
         <div className="flex justify-end mt-3">
-          <button
+          <Button
             onClick={handleAddNote}
             disabled={saving || !note.trim()}
-            className="px-4 py-2 bg-action-primary text-action-primary-foreground text-sm font-semibold rounded-lg hover:opacity-90 transition-colors disabled:opacity-50"
           >
             {saving ? "Guardando..." : "Agregar nota"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -201,13 +201,13 @@ export default function ProjectActivityView({ projectId }: { projectId: string }
                   {a.tags && a.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {a.tags.map((tag) => (
-                        <span key={tag} className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-sidebar text-text-secondary">
+                        <span key={tag} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-sidebar text-text-secondary">
                           {tag}
                         </span>
                       ))}
                     </div>
                   )}
-                  <p className="text-[11px] text-text-secondary mt-1.5">
+                  <p className="text-xs text-text-secondary mt-1.5">
                     {a.createdBy?.name ? `${a.createdBy.name} · ` : ""}{a.eventDate ? formatDate(a.eventDate) : timeAgo(a.createdAt)}
                   </p>
                 </div>

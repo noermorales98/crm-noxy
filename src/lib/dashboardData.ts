@@ -163,6 +163,8 @@ export interface DashboardData {
   unlinkedPaidQuotes?: { count: number; rows: QuoteRow[] };
   partialQuotes?: QuoteRow[];
   openQuotesList?: QuoteRow[];
+  /** Lo que el saludo del Inicio necesita siempre, con o sin widgets: todas las tareas abiertas y el contenido atrasado. */
+  greetingSummary?: { taskDueDates: (string | null)[]; overdueContent: number };
 }
 
 export type DataKey = keyof DashboardData;
@@ -553,6 +555,21 @@ export const DATA_FETCHERS: {
       where: { organizationId, isActive: true },
     }),
   }),
+  greetingSummary: async (organizationId, now) => {
+    const today = zonedDateKey(now, await organizationTimeZone(organizationId));
+    const [tasks, overdueContent] = await Promise.all([
+      prisma.task.findMany({ where: { organizationId, isCompleted: false }, select: { dueDate: true } }),
+      prisma.contentItem.count({
+        where: { organizationId, publishStatus: { not: "subido" }, date: { lt: utcDayFromKey(today) } },
+      }),
+    ]);
+    return {
+      greetingSummary: {
+        taskDueDates: tasks.map((task) => (task.dueDate ? task.dueDate.toISOString() : null)),
+        overdueContent,
+      },
+    };
+  },
   contentDueTodayCount: async (organizationId, now) => {
     const today = zonedDateKey(now, await organizationTimeZone(organizationId));
     return {

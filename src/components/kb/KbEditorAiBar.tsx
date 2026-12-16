@@ -248,7 +248,7 @@ export default function KbEditorAiBar({
           </div>
         )}
 
-        <p className="text-[10px] text-text-secondary">
+        <p className="text-xs text-text-secondary">
           Tip: selecciona texto en el editor antes de Mejorar o Continuar para actuar solo sobre esa parte.
         </p>
       </div>

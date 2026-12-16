@@ -61,7 +61,7 @@ export default function ThemeSelector() {
                       <span className="block h-2 w-3/5 rounded-sm" style={{ backgroundColor: tokens.textPrimary }} />
                       <span className="mt-2 block h-2 w-4/5 rounded-sm" style={{ backgroundColor: tokens.borderSubtle }} />
                       <span
-                        className="mt-3 inline-flex h-5 items-center rounded px-2 text-[8px] font-bold"
+                        className="mt-3 inline-flex h-5 items-center rounded px-2 text-xs font-bold"
                         style={{ backgroundColor: tokens.actionPrimary, color: tokens.actionPrimaryForeground }}
                       >
                         Acción

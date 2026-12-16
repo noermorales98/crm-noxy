@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Delete01Icon, PlugSocketIcon } from "@hugeicons/core-free-icons";
-import { Block, Chip, Switch, useDialog } from "@/src/components/ui";
+import { Button, Block, Chip, Switch, useDialog } from "@/src/components/ui";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import type { NotionConfigView } from "@/src/lib/notion-config";
 
@@ -186,9 +186,9 @@ export function NotionSettings() {
               <p className="text-xs text-text-secondary">Recuerda conectar la integración a cada base (⋯ › Conexiones). El token se guarda cifrado y no se vuelve a mostrar.</p>
               <div className="flex justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-nav-hover lg:min-h-10">Cancelar</button>
-                <button type="submit" disabled={saving} className="crm-press inline-flex min-h-11 items-center rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10">
+                <Button type="submit" disabled={saving}>
                   {saving ? "Guardando…" : "Guardar"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

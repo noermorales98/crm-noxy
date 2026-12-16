@@ -42,7 +42,7 @@ test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA) with thei
     ["Agenda", [["Citas Agendadas", "/appointments"], ["Tipos de Cita", "/appointment-types"], ["Disponibilidad", "/availability"]]],
   ]);
   assert.deepEqual(shape(mode("sales").groups), [
-    ["Ventas", [["Pipeline de ventas", "/pipeline"], ["Suscripciones", "/pipeline/clientes"], ["Historial de tratos", "/pipeline/historial"], ["Cotizaciones", "/cotizaciones"], ["Formularios", "/forms"]]],
+    ["Ventas", [["Pipeline de ventas", "/pipeline"], ["Suscripciones", "/pipeline/clientes"], ["Historial de deals", "/pipeline/historial"], ["Cotizaciones", "/cotizaciones"], ["Formularios", "/forms"]]],
   ]);
   assert.deepEqual(shape(mode("spaces").groups), [["Correo", [["Correo", "/emails"]]]]);
   assert.deepEqual(shape(mode("knowledge").groups), [["Biblioteca", [["Docs", "/kb"], ["Bóveda", "/boveda"]]]]);

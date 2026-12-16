@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Delete01Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
@@ -126,14 +127,13 @@ export default function FormWhatsAppRecipients({ formId }: { formId: string }) {
             </a>
             .
           </p>
-          <button
+          <Button
             type="submit"
             disabled={saving || !form.phone.trim() || !form.apiKey.trim()}
-            className="crm-press inline-flex min-h-11 items-center justify-center gap-1.5 px-3 py-2.5 rounded-control bg-action-primary hover:bg-action-secondary text-action-primary-foreground text-sm font-semibold disabled:opacity-50"
           >
             <HugeiconsIcon icon={Add01Icon} size={14} />
             {saving ? "Agregando…" : "Agregar número"}
-          </button>
+          </Button>
         </form>
       </div>
     </section>

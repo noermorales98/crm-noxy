@@ -4,6 +4,7 @@ import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
+import { Button } from "@/src/components/ui";
 
 export default function AddClientModal({
   onSuccess,
@@ -95,13 +96,13 @@ export default function AddClientModal({
             >
               Cancelar
             </button>
-            <button
+            <Button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2.5 font-semibold text-action-primary-foreground bg-action-primary hover:bg-brand-obsidian rounded-lg text-sm transition-colors disabled:opacity-50"
+              className="flex-1"
             >
               {saving ? "Guardando…" : "Crear cliente"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

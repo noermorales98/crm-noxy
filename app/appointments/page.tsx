@@ -19,7 +19,7 @@ import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { ManualAppointmentDialog, type EditableAppointment } from "@/src/components/ManualAppointmentDialog";
-import { ActionMenu, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
+import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
 import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, type AppointmentTab } from "@/src/lib/appointment-groups";
 
 type AppointmentRow = EditableAppointment & {
@@ -196,7 +196,7 @@ export default function AppointmentsPage() {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={`/appointments/${appt.id}`} className="truncate text-sm font-semibold text-text-primary hover:underline focus-visible:underline">{title}</Link>
             {!appt.appointmentType && <Chip>Apartado</Chip>}
-            {appt.status === "CONFIRMED" && isOver ? <Chip tone="hot">Por cerrar</Chip> : <Chip tone={STATUS_TONES[appt.status] ?? "neutral"}>{STATUS_LABELS[appt.status] ?? appt.status}</Chip>}
+            {appt.status === "CONFIRMED" && isOver ? <Chip tone="neutral">Falta registrar resultado</Chip> : <Chip tone={STATUS_TONES[appt.status] ?? "neutral"}>{STATUS_LABELS[appt.status] ?? appt.status}</Chip>}
           </div>
           {details && <p className="mt-0.5 truncate text-sm text-text-secondary">{details}</p>}
           {(appt.guestEmail || appt.guestPhone) && (
@@ -235,14 +235,13 @@ export default function AppointmentsPage() {
             title="Citas"
             subtitle={firstLoad ? "Cargando citas…" : todayCount > 0 ? `${todayCount} ${todayCount === 1 ? "cita hoy" : "citas hoy"} · ${counts.upcoming} próximas` : `${counts.upcoming} próximas`}
             actions={
-              <button
+              <Button
                 type="button"
                 onClick={() => setShowNew(true)}
-                className="crm-press inline-flex min-h-11 items-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10"
               >
                 <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
                 Nueva cita
-              </button>
+              </Button>
             }
           />
         </Enter>

@@ -70,7 +70,7 @@ export default function ContentMiniMonth() {
         >
           ‹
         </button>
-        <span className="truncate text-center text-[13px] font-semibold capitalize text-text-primary">{label}</span>
+        <span className="truncate text-center text-[13px] font-semibold first-letter:uppercase text-text-primary">{label}</span>
         <button
           type="button"
           aria-label="Mes siguiente"

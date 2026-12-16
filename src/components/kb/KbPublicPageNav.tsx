@@ -77,13 +77,13 @@ export default function KbPublicPageNav({
             <div className="flex min-w-0 flex-1 flex-col items-center px-1">
               <Link
                 href={homeHref}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-text-secondary transition-colors hover:bg-black/5 hover:text-text-primary"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-black/5 hover:text-text-primary"
                 title={folderTitle ? `Volver a ${folderTitle}` : "Inicio de la carpeta"}
               >
                 <Home size={12} />
                 <span className="truncate max-w-[10rem]">{folderTitle || "Inicio"}</span>
               </Link>
-              <p className="mt-0.5 text-[10px] tabular-nums text-text-secondary">
+              <p className="mt-0.5 text-xs tabular-nums text-text-secondary">
                 {nav.index + 1} / {nav.total}
               </p>
             </div>

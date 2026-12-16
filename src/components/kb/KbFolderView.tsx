@@ -10,6 +10,7 @@ import { KbCreateMenu, KbItemMenu } from "@/src/components/kb/KbMobileMenus";
 import type { KbFolderStats } from "@/src/lib/kb-folder-stats";
 import type { KbIconSelection } from "@/src/lib/kb-icons";
 import { useOptionalKbContext } from "@/src/context/KbContext";
+import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, ArrowRight01Icon, Download01Icon, FolderAddIcon, Globe02Icon, LockIcon } from "@hugeicons/core-free-icons";
 
@@ -271,14 +272,14 @@ export default function KbFolderView({
               <HugeiconsIcon icon={Download01Icon} size={14} /> Exportar PDF
             </button>
           )}
-          <button
+          <Button
             type="button"
             disabled={creating}
             onClick={() => createChild(false)}
-            className="hidden items-center gap-1.5 rounded-lg bg-action-primary px-3 py-2 text-sm font-medium text-action-primary-foreground hover:opacity-90 disabled:opacity-50 lg:flex"
+            className="max-lg:hidden"
           >
             <HugeiconsIcon icon={Add01Icon} size={14} /> Página
-          </button>
+          </Button>
           <button
             type="button"
             disabled={creating}

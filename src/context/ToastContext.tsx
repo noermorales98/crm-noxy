@@ -7,8 +7,11 @@ import "sileo/styles.css";
 
 export type ToastType = "success" | "error" | "warning" | "info";
 
+/** Acción opcional dentro del aviso, p. ej. «Deshacer». */
+export type ToastAction = { label: string; onClick: () => void };
+
 interface ToastContextValue {
-  addToast: (message: string, type?: ToastType) => void;
+  addToast: (message: string, type?: ToastType, action?: ToastAction) => void;
 }
 
 const SILEO_METHODS = {
@@ -21,8 +24,12 @@ const SILEO_METHODS = {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const addToast = useCallback((message: string, type: ToastType = "info") => {
-    SILEO_METHODS[type]({ title: message });
+  const addToast = useCallback((message: string, type: ToastType = "info", action?: ToastAction) => {
+    SILEO_METHODS[type]({
+      title: message,
+      // Con acción, el aviso dura más para que dé tiempo a usarla.
+      ...(action ? { button: { title: action.label, onClick: action.onClick }, duration: 6000 } : {}),
+    });
     if (type === "success") play("success");
     else if (type === "error") play("droplet");
   }, []);

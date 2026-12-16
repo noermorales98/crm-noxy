@@ -396,7 +396,7 @@ export default function CampaignsPage() {
       {/* PREVIEW MODAL */}
       {previewCampaign && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={previewDialogRef} role="dialog" aria-modal="true" aria-labelledby="campaign-preview-title" className="bg-surface-elevated rounded-surface w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh] shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={previewDialogRef} role="dialog" aria-modal="true" aria-labelledby="campaign-preview-title" className="bg-surface-elevated rounded-surface w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh] shadow-overlay">
             <div className="p-5 border-b border-line flex items-start justify-between shrink-0">
               <div className="flex flex-col gap-1">
                 <h3 id="campaign-preview-title" className="text-base font-semibold text-text-primary flex items-center gap-2"><HugeiconsIcon icon={ViewIcon} size={16} className="text-text-secondary" />Previsualización del correo</h3>
@@ -425,7 +425,7 @@ export default function CampaignsPage() {
       {/* CREATE MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={createDialogRef} role="dialog" aria-modal="true" aria-labelledby="campaign-create-title" className="bg-surface-elevated rounded-surface w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={createDialogRef} role="dialog" aria-modal="true" aria-labelledby="campaign-create-title" className="bg-surface-elevated rounded-surface w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] shadow-overlay">
             <div className="p-6 border-b border-line flex items-center justify-between shrink-0">
               <h3 id="campaign-create-title" className="text-lg font-semibold text-text-primary">Crear campaña de correo</h3>
               <button type="button" onClick={() => { setIsModalOpen(false); resetForm(); }} aria-label="Cerrar" className={iconAction}><HugeiconsIcon icon={Cancel01Icon} size={20} /></button>

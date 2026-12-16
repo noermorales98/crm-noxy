@@ -97,7 +97,7 @@ export default function KbIconPicker({
       </div>
 
       <div className="mb-3 shrink-0">
-        <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider mb-2">Colores</p>
+        <p className="text-xs font-semibold text-text-secondary  mb-2">Colores</p>
         <div className="flex flex-wrap gap-1.5 mb-2">
           {KB_COLOR_PRESETS.map((p) => (
             <button
@@ -115,7 +115,7 @@ export default function KbIconPicker({
           ))}
         </div>
         <div className="flex gap-2">
-          <label className="flex-1 text-[10px] text-text-secondary">
+          <label className="flex-1 text-xs text-text-secondary">
             Icono
             <input
               type="color"
@@ -124,7 +124,7 @@ export default function KbIconPicker({
               className="w-full h-7 rounded cursor-pointer mt-0.5"
             />
           </label>
-          <label className="flex-1 text-[10px] text-text-secondary">
+          <label className="flex-1 text-xs text-text-secondary">
             Fondo
             <input
               type="color"
@@ -206,7 +206,7 @@ export default function KbIconPicker({
       )}
 
       {tab === "icon" && parseHugeIconName(currentEmoji) && (
-        <p className="text-[10px] text-text-secondary mt-2 shrink-0 truncate">
+        <p className="text-xs text-text-secondary mt-2 shrink-0 truncate">
           Actual: {parseHugeIconName(currentEmoji)}
         </p>
       )}

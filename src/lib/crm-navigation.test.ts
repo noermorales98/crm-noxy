@@ -48,7 +48,7 @@ const EXPECTED_TOP: Array<[string, Array<[string, string, string]>]> = [
 ];
 const EXPECTED_AREAS: Record<string, Array<[string, string]>> = {
   contacts: [["Contactos", "/contacts"], ["Empresas", "/companies"]],
-  sales: [["Pipeline de ventas", "/pipeline"], ["Suscripciones", "/pipeline/clientes"], ["Historial de tratos", "/pipeline/historial"], ["Cotizaciones", "/cotizaciones"], ["Formularios", "/forms"]],
+  sales: [["Pipeline de ventas", "/pipeline"], ["Suscripciones", "/pipeline/clientes"], ["Historial de deals", "/pipeline/historial"], ["Cotizaciones", "/cotizaciones"], ["Formularios", "/forms"]],
   agenda: [["Citas Agendadas", "/appointments"], ["Tipos de Cita", "/appointment-types"], ["Disponibilidad", "/availability"]],
 };
 const SPACE_SECTION: Record<string, string> = {
@@ -78,7 +78,7 @@ test("each area lists its destinations with the labels and routes of always; the
   }
 });
 
-// Árbol con subsecciones: Historial de tratos pasa a ser un destino propio de Ventas (17 → 18).
+// Árbol con subsecciones: Historial de deals pasa a ser un destino propio de Ventas (17 → 18).
 // Panel de clientes (/clientes, permiso «agency»): 18 → 19.
 test("the 19 destinations stay reachable, once each, with the permission that gated them", () => {
   const all = NAV_DESTINATIONS as Item[];
@@ -263,7 +263,7 @@ test("sectionTitleFor names the screen for the mobile top bar", () => {
     ["/", "Inicio"],
     ["/tasks", "Tareas"],
     ["/contacts/9", "Contactos"],
-    ["/pipeline/historial", "Historial de tratos"],
+    ["/pipeline/historial", "Historial de deals"],
     ["/emails", "Correo"],
     ["/contenido", "Resumen"],
     ["/contenido/general", "Calendario"],

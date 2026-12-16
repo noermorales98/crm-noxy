@@ -131,7 +131,7 @@ export default function KbInlineDocViewer({ initialPageId, onClose }: { initialP
                       <PageIcon emoji={child.emoji} iconColor={child.iconColor} iconBg={child.iconBg} isFolder={child.isFolder} size={16} />
                       <span className="text-sm text-text-primary truncate flex-1">{child.title}</span>
                       {child.isFolder && child._count.children > 0 && (
-                        <span className="text-[10px] font-bold text-text-secondary bg-gray-100 px-1.5 py-0.5 rounded-full shrink-0">{child._count.children}</span>
+                        <span className="text-xs font-bold text-text-secondary bg-gray-100 px-1.5 py-0.5 rounded-full shrink-0">{child._count.children}</span>
                       )}
                     </button>
                   </li>

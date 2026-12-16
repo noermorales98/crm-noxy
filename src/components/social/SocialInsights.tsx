@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ErrorState, Skeleton } from "@/src/components/ui";
+import { Button, ErrorState, Skeleton } from "@/src/components/ui";
 import { api } from "./social-api";
 import { LineChart } from "./charts";
 import { SocialAccountStatus } from "./SocialAccountStatus";
@@ -126,8 +126,8 @@ export function SocialInsights({ clients, period, clientId: chosen = "", onRepor
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => void refresh()} disabled={busy !== null || denied} className="crm-press inline-flex min-h-11 items-center justify-center rounded-control border border-line px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-10">{busy === "refresh" ? "Actualizando…" : "Actualizar ahora"}</button>
           {onReport
-            ? <button type="button" onClick={onReport} disabled={denied} className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10">Reporte PDF</button>
-            : <button type="button" onClick={() => void downloadPdf()} disabled={busy !== null || !fresh || denied} className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10">{busy === "pdf" ? "Generando…" : "Descargar PDF"}</button>}
+            ? <Button type="button" onClick={onReport} disabled={denied}>Reporte PDF</Button>
+            : <Button type="button" onClick={() => void downloadPdf()} disabled={busy !== null || !fresh || denied}>{busy === "pdf" ? "Generando…" : "Descargar PDF"}</Button>}
         </div>
       </div>
       <p role="status" aria-live="polite" className={notice ? (notice.tone === "ok" ? "mb-3 text-sm text-success" : "mb-3 text-sm text-danger") : "sr-only"}>{notice?.text ?? ""}</p>

@@ -229,7 +229,7 @@ export function AiFloatingBubble() {
           {/* Context chip */}
           {pageContext !== null && (
             <div className="px-4 py-1.5 bg-surface-app border-b border-border-subtle">
-              <span className="text-[11px] text-text-secondary">
+              <span className="text-xs text-text-secondary">
                 Contexto:{" "}
                 <span className="font-medium text-text-primary">
                   {pageContext.label}

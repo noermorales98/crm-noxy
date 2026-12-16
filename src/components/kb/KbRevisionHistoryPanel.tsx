@@ -81,7 +81,7 @@ export default function KbRevisionHistoryPanel({
                   <div className="flex items-start justify-between gap-2 mb-1.5">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-text-primary truncate">{rev.title}</p>
-                      <p className="text-[11px] text-text-secondary">
+                      <p className="text-xs text-text-secondary">
                         {new Date(rev.createdAt).toLocaleString("es-MX")}
                       </p>
                     </div>
@@ -89,17 +89,17 @@ export default function KbRevisionHistoryPanel({
                       type="button"
                       disabled={restoringId === rev.id}
                       onClick={() => onRestore(rev.id)}
-                      className="shrink-0 text-[11px] px-2.5 py-1 rounded-md bg-black text-white font-medium hover:bg-neutral-800 disabled:opacity-50"
+                      className="shrink-0 text-xs px-2.5 py-1 rounded-md bg-black text-white font-medium hover:bg-neutral-800 disabled:opacity-50"
                     >
                       {restoringId === rev.id ? "Restaurando..." : "Restaurar"}
                     </button>
                   </div>
                   {rev.preview ? (
-                    <p className="text-[11px] text-text-secondary line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-text-secondary line-clamp-2 leading-relaxed">
                       {rev.preview}
                     </p>
                   ) : (
-                    <p className="text-[11px] text-text-secondary italic">Sin contenido</p>
+                    <p className="text-xs text-text-secondary italic">Sin contenido</p>
                   )}
                 </li>
               ))}

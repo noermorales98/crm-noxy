@@ -14,6 +14,8 @@ export type GreetingInput = {
   /** Total de tareas pendientes (cualquier fecha). */
   totalPending: number;
   nextAppointment: { inMinutes: number; title: string } | null;
+  /** Piezas de contenido sin subir con fecha anterior a hoy. */
+  overdueContent?: number;
 };
 
 export type Greeting = { headline: string; status: string; kicker: string };
@@ -51,6 +53,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 
 export function greetingFor(input: GreetingInput): Greeting {
   const { now, sexo, overdueTasks, pendingToday, totalPending, nextAppointment } = input;
+  const overdueContent = input.overdueContent ?? 0;
   const name = firstName(input.name);
   const part = dayPart(now);
   const awake = sexo === "FEMENINO" ? "despierta" : "despierto";
@@ -67,6 +70,8 @@ export function greetingFor(input: GreetingInput): Greeting {
   let status: string;
   if (overdueTasks > 0) {
     status = `Tienes ${plural(overdueTasks, "tarea vencida", "tareas vencidas")} que atender primero.`;
+  } else if (overdueContent > 0) {
+    status = `Tienes ${plural(overdueContent, "pieza de contenido atrasada", "piezas de contenido atrasadas")} por resolver.`;
   } else if (nextAppointment && nextAppointment.inMinutes >= 0 && nextAppointment.inMinutes <= 120) {
     status = `${nextAppointment.title} empieza en ${nextAppointment.inMinutes} min.`;
   } else if (pendingToday > 0) {

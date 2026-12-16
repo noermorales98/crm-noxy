@@ -9,6 +9,7 @@ import { flattenKbDocuments, slugifyPdfFilename, type KbPdfDoc } from "@/src/lib
 import { fetchPagesForExport, renderPagesToPdf } from "@/src/lib/kb-pdf-export";
 import { useToast } from "@/src/context/ToastContext";
 import { modalOverlay, modalPanel } from "@/src/lib/crm-ui";
+import { Button } from "@/src/components/ui";
 
 type ExportItem = KbPdfDoc & { selected: boolean };
 
@@ -184,14 +185,13 @@ export default function KbFolderPdfExportModal({ open, onClose, folderTitle, tre
           >
             Cancelar
           </button>
-          <button
+          <Button
             type="button"
             onClick={handleGenerate}
             disabled={generating || items.length === 0 || selectedCount === 0}
-            className="px-4 py-2 text-sm font-medium bg-action-primary text-action-primary-foreground rounded-lg hover:opacity-90 disabled:opacity-50 transition-colors"
           >
             {generating ? "Generando..." : "Generar PDF"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

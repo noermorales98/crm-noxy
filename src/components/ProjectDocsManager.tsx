@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Cancel01Icon, Folder01Icon, Search01Icon, FolderAddIcon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
@@ -224,9 +225,9 @@ export default function ProjectDocsManager({ projectId, projectName }: { project
               <button type="button" onClick={() => setCreatingFolder(false)} className="px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-nav-hover rounded-lg transition-colors">
                 Cancelar
               </button>
-              <button type="submit" disabled={saving || !newFolderName.trim()} className="px-4 py-2 text-sm font-semibold text-action-primary-foreground bg-action-primary hover:bg-black rounded-lg transition-colors disabled:opacity-50">
+              <Button type="submit" disabled={saving || !newFolderName.trim()}>
                 {saving ? "Creando..." : "Crear y vincular"}
-              </button>
+              </Button>
             </div>
           </form>
         </div>

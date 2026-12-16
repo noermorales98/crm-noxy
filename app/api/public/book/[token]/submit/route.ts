@@ -257,7 +257,7 @@ export async function POST(
       await prisma.task.create({
         data: {
           title: `Cita: ${apptType.name} — ${guestName}`,
-          description: `Deal: ${deal.title}\nFecha: ${start.toLocaleString()}\n${notes || ""}`,
+          description: `Deal: ${deal.title}\nFecha: ${start.toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short", timeZone: appointment.timezone })}\n${notes || ""}`,
           dueDate: start,
           isCompleted: false,
           organizationId: deal.organizationId,
@@ -273,7 +273,7 @@ export async function POST(
           `👤 ${guestName}`,
           guestEmail ? `📧 ${guestEmail}` : null,
           guestPhone ? `📞 ${guestPhone}` : null,
-          `🗓️ ${start.toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short" })}`,
+          `🗓️ ${start.toLocaleString("es-MX", { dateStyle: "full", timeStyle: "short", timeZone: appointment.timezone })}`,
           deal.title ? `📁 Deal: ${deal.title}` : null,
           notes ? `📝 ${notes}` : null,
         ].filter(Boolean).join("\n");

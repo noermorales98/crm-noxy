@@ -92,12 +92,12 @@ export default function ProjectSubmissionsView({
                         {contact.firstName} {contact.lastName || ""}
                       </p>
                       {contact.sourceForm?.name && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
                           {contact.sourceForm.name}
                         </span>
                       )}
                       {variantName && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-100">
                           {variantName}
                         </span>
                       )}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
+import { Button } from "@/src/components/ui";
 
 type QuoteField = "notes" | "terms" | "item";
 
@@ -88,14 +89,14 @@ export function QuoteAiAssist({
         placeholder="Ej. Redacta una intro para un paquete de redes sociales"
       />
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
           type="button"
+          size="sm"
           disabled={busy}
           onClick={() => void generate("draft")}
-          className="rounded-lg bg-action-primary px-3 py-1.5 text-xs font-semibold text-action-primary-foreground disabled:opacity-60"
         >
           {busy ? "Generando…" : "Generar"}
-        </button>
+        </Button>
         {currentText.trim() && (
           <button
             type="button"
@@ -119,13 +120,13 @@ export function QuoteAiAssist({
         <div className="rounded-lg border border-border-subtle bg-white p-3">
           <p className="whitespace-pre-line text-sm text-text-primary">{draft}</p>
           <div className="mt-2 flex gap-2">
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={() => { onApply(draft); setOpen(false); setDraft(""); setInstruction(""); }}
-              className="rounded-lg bg-action-primary px-3 py-1.5 text-xs font-semibold text-action-primary-foreground"
             >
               Usar este texto
-            </button>
+            </Button>
             <button
               type="button"
               onClick={() => setDraft("")}

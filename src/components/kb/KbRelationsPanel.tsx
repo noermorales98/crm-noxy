@@ -225,7 +225,7 @@ export default function KbRelationsPanel({ pageId, initialRelations }: KbRelatio
           <ChevronRight size={14} className="rotate-180" />
         </button>
         {relations.length > 0 && (
-          <span className="mt-2 text-[10px] font-bold text-text-secondary">{relations.length}</span>
+          <span className="mt-2 text-xs font-bold text-text-secondary">{relations.length}</span>
         )}
       </div>
     );
@@ -240,7 +240,7 @@ export default function KbRelationsPanel({ pageId, initialRelations }: KbRelatio
             <Link2 size={14} className="text-text-secondary" />
             <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Relaciones</span>
             {relations.length > 0 && (
-              <span className="text-[10px] font-bold bg-gray-100 text-text-secondary px-1.5 py-0.5 rounded-full">{relations.length}</span>
+              <span className="text-xs font-bold bg-gray-100 text-text-secondary px-1.5 py-0.5 rounded-full">{relations.length}</span>
             )}
           </div>
           <div className="flex items-center gap-1">
@@ -285,7 +285,7 @@ export default function KbRelationsPanel({ pageId, initialRelations }: KbRelatio
                   <div key={type}>
                     <div className="flex items-center gap-1.5 mb-1.5 px-1">
                       <Icon size={11} className="text-text-secondary" />
-                      <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">{cfg.label}</span>
+                      <span className="text-xs font-semibold text-text-secondary ">{cfg.label}</span>
                     </div>
                     <div className="flex flex-col gap-0.5">
                       {grouped[type].map((rel) => (

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
-import { Segmented, useDialog } from "@/src/components/ui";
+import { Button, Segmented, useDialog } from "@/src/components/ui";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { formatMoney } from "@/src/lib/quote-format";
 
@@ -53,7 +53,7 @@ export function LinkDealDialog({
     setDeals(null);
     let cancelled = false;
     fetch(`/api/contacts/${contactId}/deals`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("No se pudieron cargar los leads"))))
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("No se pudieron cargar los deals"))))
       .then((data) => !cancelled && setDeals(data))
       .catch((err) => !cancelled && (setDeals([]), setError(err.message)));
     return () => {
@@ -112,7 +112,7 @@ export function LinkDealDialog({
             label="Modo"
             value={mode}
             onChange={(v) => setMode(v as "existing" | "new")}
-            options={[{ value: "existing", label: "Lead existente" }, { value: "new", label: "Crear lead nuevo" }]}
+            options={[{ value: "existing", label: "Deal existente" }, { value: "new", label: "Crear deal nuevo" }]}
           />
 
           {mode === "existing" ? (
@@ -121,9 +121,9 @@ export function LinkDealDialog({
                 Buscar lead
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Título o nombre del contacto actual" className={`${inputCls} font-normal`} />
               </label>
-              <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto" aria-label="Leads disponibles">
+              <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto" aria-label="Deals disponibles">
                 {deals === null && <li className="py-3 text-center text-sm text-text-secondary">Cargando…</li>}
-                {deals !== null && shown.length === 0 && <li className="py-3 text-center text-sm text-text-secondary">No hay leads que mostrar.</li>}
+                {deals !== null && shown.length === 0 && <li className="py-3 text-center text-sm text-text-secondary">No hay deals que mostrar.</li>}
                 {shown.map((d) => (
                   <li key={d.id}>
                     <button
@@ -143,7 +143,7 @@ export function LinkDealDialog({
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-text-secondary">Si el lead ya tenía otro contacto, pasará a este.</p>
+              <p className="text-xs text-text-secondary">Si el deal ya tenía otro contacto, pasará a este.</p>
             </>
           ) : (
             <form
@@ -154,7 +154,7 @@ export function LinkDealDialog({
               className="flex flex-col gap-4"
             >
               <label className={LABEL}>
-                Título del lead
+                Título del deal
                 <input value={title} onChange={(e) => setTitle(e.target.value)} required className={`${inputCls} font-normal`} />
               </label>
               <div className="grid grid-cols-[1fr_auto] gap-3">
@@ -171,9 +171,9 @@ export function LinkDealDialog({
                 </label>
               </div>
               <p className="text-xs text-text-secondary">Se crea en la etapa «Lead» del pipeline comercial.</p>
-              <button type="submit" disabled={busy || !title.trim()} className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground disabled:opacity-60">
+              <Button type="submit" disabled={busy || !title.trim()}>
                 {busy ? "Guardando…" : "Crear y enlazar"}
-              </button>
+              </Button>
             </form>
           )}
 

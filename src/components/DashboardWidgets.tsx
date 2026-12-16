@@ -35,6 +35,8 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
     onReorder(next);
   }
 
+  // Fuera del modo «Personalizar», sin pestañas no se pinta nada (un bloque vacío solo estorba).
+  if (tabs.length === 0 && !editMode) return null;
   if (tabs.length === 0) {
     return (
       <div className="rounded-surface border border-line bg-surface-elevated">

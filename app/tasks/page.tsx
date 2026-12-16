@@ -12,7 +12,7 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import DatePicker from "@/src/components/DatePicker";
-import { Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
+import { Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 
 type TaskRow = {
   id: string;
@@ -94,6 +94,7 @@ function TasksContent() {
       title: "Tareas",
       titleBadge: !loading && pendingTasks.length > 0 ? `${pendingTasks.length} pendientes` : undefined,
       sortOptions: [
+        { label: "Fecha límite", value: "dueDate" },
         { label: "Título", value: "title" },
         { label: "Fecha de creación", value: "createdAt" },
         { label: "Proyecto", value: "project" },
@@ -110,7 +111,18 @@ function TasksContent() {
       result = result.filter((t) => t.project?.id === filterProjectId);
     }
 
-    if (sortField) {
+    // Por defecto, por fecha límite: lo vencido y lo más cercano arriba; sin fecha, al final.
+    if (!sortField || sortField === "dueDate") {
+      const asc = !sortField || sortOrder === "asc";
+      const due = (t: any) => (t.dueDate ? new Date(t.dueDate).getTime() : Number.POSITIVE_INFINITY);
+      result = [...result].sort((a, b) => {
+        const da = due(a), db = due(b);
+        if (da === db) return 0;
+        if (da === Number.POSITIVE_INFINITY) return 1;
+        if (db === Number.POSITIVE_INFINITY) return -1;
+        return asc ? da - db : db - da;
+      });
+    } else if (sortField) {
       result = [...result].sort((a, b) => {
         let aVal = "", bVal = "";
         if (sortField === "title") { aVal = a.title?.toLowerCase() || ""; bVal = b.title?.toLowerCase() || ""; }
@@ -125,11 +137,18 @@ function TasksContent() {
     return result;
   }, [tasks, activeTab, sortField, sortOrder, pendingTasks, completedTasks, filterProjectId]);
 
-  const toggleTask = async (id: string, currentStatus: boolean) => {
-    setTasks(tasks.map(t => t.id === id ? { ...t, isCompleted: !currentStatus } : t));
-    try {
-      await fetch("/api/tasks", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, isCompleted: !currentStatus }) });
-    } catch { fetchTasks(); }
+  // Optimista: la tarea cambia al tocar. Si el servidor falla, vuelve a su sitio y se avisa;
+  // al completarla, el aviso ofrece «Deshacer».
+  const toggleTask = async (id: string, currentStatus: boolean, isUndo = false) => {
+    const next = !currentStatus;
+    setTasks(prev => prev.map(t => t.id === id ? { ...t, isCompleted: next } : t));
+    const res = await fetch("/api/tasks", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, isCompleted: next }) }).catch(() => null);
+    if (!res?.ok) {
+      setTasks(prev => prev.map(t => t.id === id ? { ...t, isCompleted: currentStatus } : t));
+      addToast("No se pudo actualizar la tarea. Revisa la conexión e inténtalo de nuevo.", "error");
+      return;
+    }
+    if (next && !isUndo) addToast("Tarea completada", "success", { label: "Deshacer", onClick: () => toggleTask(id, true, true) });
   };
 
   const handleDelete = async (task: any) => {
@@ -178,13 +197,12 @@ function TasksContent() {
                   <HugeiconsIcon icon={FolderKanbanIcon} size={16} />
                   Proyectos
                 </Link>
-                <button
+                <Button
                   type="button"
                   onClick={() => setIsModalOpen(true)}
-                  className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10"
                 >
                   Nueva tarea
-                </button>
+                </Button>
               </>
             }
           />
@@ -264,14 +282,17 @@ function TasksContent() {
                             {task.title}
                           </span>
                           {task.project && <Chip>{task.project.name}</Chip>}
+                          {splitReminderNote(task.description).fromReminders && (
+                            <Chip tone="neutral">{splitReminderNote(task.description).fromReminders}</Chip>
+                          )}
                           {task.dueDate && !task.isCompleted && (
                             <Chip tone={overdue ? "late" : "neutral"}>
                               {`${overdue ? "Vencida · " : ""}${new Date(task.dueDate).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}`}
                             </Chip>
                           )}
                         </div>
-                        {task.description && (
-                          <p className={`mt-1 text-sm ${task.isCompleted ? "text-text-secondary line-through" : "text-text-secondary"}`}>{task.description}</p>
+                        {splitReminderNote(task.description).rest && (
+                          <p className={`mt-1 text-sm ${task.isCompleted ? "text-text-secondary line-through" : "text-text-secondary"}`}>{splitReminderNote(task.description).rest}</p>
                         )}
                         {(task.company || task.form || task.appointment || task.contact) && (
                           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
@@ -282,7 +303,7 @@ function TasksContent() {
                               <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={BrowserIcon} size={14} />{task.form.name}</span>
                             )}
                             {task.appointment && (
-                              <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={Calendar01Icon} size={14} />{new Date(task.appointment.startTime).toLocaleDateString("es-MX")}</span>
+                              <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={Calendar01Icon} size={14} />{new Date(task.appointment.startTime).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}</span>
                             )}
                             {task.contact && (
                               <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={UserIcon} size={14} />{task.contact.firstName} {task.contact.lastName}</span>
@@ -291,7 +312,7 @@ function TasksContent() {
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2 self-start">
-                        <span className="hidden text-xs tabular-nums text-text-secondary lg:inline">{new Date(task.createdAt).toLocaleDateString("es-MX")}</span>
+                        <span className="hidden text-xs tabular-nums text-text-secondary lg:inline">{new Date(task.createdAt).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })}</span>
                         <button
                           type="button"
                           onClick={() => handleDelete(task)}
@@ -313,7 +334,7 @@ function TasksContent() {
       {/* New Task Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={taskDialogRef} role="dialog" aria-modal="true" aria-labelledby="task-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={taskDialogRef} role="dialog" aria-modal="true" aria-labelledby="task-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
             <div className="flex items-center justify-between px-6 py-5 border-b border-line">
               <div className="flex items-center gap-2.5">
                 <h3 id="task-modal-title" className="text-base font-semibold text-text-primary">Nueva tarea</h3>
@@ -361,12 +382,12 @@ function TasksContent() {
                 <label className="text-sm font-semibold text-text-primary">Cita vinculada</label>
                 <select value={appointmentId} onChange={e => setAppointmentId(e.target.value)} className={inputCls}>
                   <option value="">Ninguna</option>
-                  {dropdownData.appointments.map((a: any) => <option key={a.id} value={a.id}>{new Date(a.startTime).toLocaleString()} · {a.guestName}</option>)}
+                  {dropdownData.appointments.map((a: any) => <option key={a.id} value={a.id}>{new Date(a.startTime).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })} · {a.guestName}</option>)}
                 </select>
               </div>
               <div className="flex gap-3 pt-2 border-t border-line mt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="inline-flex min-h-11 items-center justify-center lg:min-h-10 flex-1 py-2.5 font-semibold text-text-secondary bg-surface-sidebar hover:bg-nav-active rounded-lg text-sm transition-colors">Cancelar</button>
-                <button type="submit" disabled={saving} className="inline-flex min-h-11 items-center justify-center lg:min-h-10 flex-1 py-2.5 font-semibold text-action-primary-foreground bg-action-primary hover:bg-action-secondary rounded-lg text-sm disabled:opacity-50 transition-colors">{saving ? "Guardando..." : "Crear tarea"}</button>
+                <Button type="submit" disabled={saving} className="flex-1">{saving ? "Guardando..." : "Crear tarea"}</Button>
               </div>
             </form>
           </div>
@@ -374,6 +395,15 @@ function TasksContent() {
       )}
     </>
   );
+}
+
+// La sincronización con Recordatorios de Apple escribe esta frase como descripción; se muestra como etiqueta corta.
+const REMINDERS_SYNC_NOTE = /^Sincronizado desde Recordatorios de Apple(?: \(lista ([^)]+)\))?\.?\s*/;
+function splitReminderNote(description?: string | null): { fromReminders: string | null; rest: string } {
+  const text = description ?? "";
+  const m = text.match(REMINDERS_SYNC_NOTE);
+  if (!m) return { fromReminders: null, rest: text };
+  return { fromReminders: m[1] && m[1] !== "Recordatorios" ? `Recordatorios · ${m[1]}` : "Recordatorios", rest: text.slice(m[0].length).trim() };
 }
 
 export default function TasksPage() {

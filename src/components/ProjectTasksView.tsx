@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick01Icon, Clock01Icon, Delete01Icon, Add01Icon, Cancel01Icon, Task01Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
@@ -93,17 +94,14 @@ export default function ProjectTasksView({ projectId }: { projectId: string }) {
               className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors ${activeTab === tab.key ? "border-action-ink text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary"}`}
             >
               {tab.label}
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${activeTab === tab.key ? "bg-action-primary text-action-primary-foreground" : "bg-gray-100 text-text-secondary"}`}>{tab.count}</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === tab.key ? "bg-action-primary text-action-primary-foreground" : "bg-gray-100 text-text-secondary"}`}>{tab.count}</span>
             </button>
           ))}
         </div>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-1.5 px-4 py-2 bg-action-primary text-action-primary-foreground text-sm font-semibold rounded-lg hover:opacity-90 transition-colors shrink-0"
-        >
+        <Button onClick={() => setIsModalOpen(true)}>
           <HugeiconsIcon icon={Add01Icon} size={14} />
           Nueva tarea
-        </button>
+        </Button>
       </div>
 
       {loading ? (
@@ -137,7 +135,7 @@ export default function ProjectTasksView({ projectId }: { projectId: string }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={`text-sm font-semibold ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}>{task.title}</span>
                     {task.dueDate && !task.isCompleted && (
-                      <span className={`text-[10px] font-bold uppercase tracking-wide py-0.5 px-2 rounded-full ${new Date(task.dueDate) < new Date() ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}>
+                      <span className={`text-xs font-bold  py-0.5 px-2 rounded-full ${new Date(task.dueDate) < new Date() ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}>
                         📅 {new Date(task.dueDate).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}
                       </span>
                     )}
@@ -147,7 +145,7 @@ export default function ProjectTasksView({ projectId }: { projectId: string }) {
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-medium text-text-secondary hidden group-hover:block">{new Date(task.createdAt).toLocaleDateString()}</span>
+                  <span className="text-xs font-medium text-text-secondary hidden group-hover:block">{new Date(task.createdAt).toLocaleDateString()}</span>
                   <button onClick={() => handleDelete(task)} className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100">
                     <HugeiconsIcon icon={Delete01Icon} size={15} />
                   </button>
@@ -184,7 +182,7 @@ export default function ProjectTasksView({ projectId }: { projectId: string }) {
               <DatePicker label="Fecha de vencimiento" value={dueDate} onChange={setDueDate} placeholder="Sin fecha" />
               <div className="flex gap-3 pt-2 border-t border-border-subtle mt-2">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2.5 font-semibold text-text-secondary bg-gray-100 hover:bg-nav-active rounded-lg text-sm transition-colors">Cancelar</button>
-                <button type="submit" disabled={saving} className="flex-1 py-2.5 font-semibold text-action-primary-foreground bg-action-primary hover:bg-black rounded-lg text-sm disabled:opacity-50 transition-colors">{saving ? "Guardando..." : "Crear tarea"}</button>
+                <Button type="submit" disabled={saving} className="flex-1">{saving ? "Guardando..." : "Crear tarea"}</Button>
               </div>
             </form>
           </div>

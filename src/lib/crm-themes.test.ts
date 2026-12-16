@@ -123,3 +123,11 @@ test("el color de acción original sigue valiendo para botones (fondo con su tex
     assert.ok(contrastRatio(tokens.actionPrimaryForeground, tokens.actionPrimary) >= 4.5, `${id}: texto del botón`);
   }
 });
+
+test("every theme's primary action reads as enabled: it never reuses the secondary text or placeholder colour", () => {
+  for (const theme of CRM_THEMES) {
+    const primary = theme.tokens.actionPrimary.toLowerCase();
+    assert.notEqual(primary, theme.tokens.textSecondary.toLowerCase(), `${theme.id}: primary equals secondary text`);
+    assert.notEqual(primary, theme.tokens.textPlaceholder.toLowerCase(), `${theme.id}: primary equals placeholder`);
+  }
+});

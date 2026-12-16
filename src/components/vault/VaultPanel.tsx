@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, LockPasswordIcon, EyeIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
 import { inputCompact as inputCls } from "@/src/lib/crm-ui";
+import { Button } from "@/src/components/ui";
 import VaultPasswordRow from "./VaultPasswordRow";
 import SocialRow from "./SocialRow";
 import { SOCIAL_PLATFORMS } from "./constants";
@@ -156,13 +157,14 @@ export default function VaultPanel({
                     >
                       Cancelar
                     </button>
-                    <button
+                    <Button
+                      size="sm"
                       onClick={addSocial}
                       disabled={!newSocial.url}
-                      className="flex-1 py-2 text-xs font-semibold text-action-primary-foreground bg-action-primary hover:bg-brand-obsidian rounded-lg transition-colors disabled:opacity-40"
+                      className="flex-1"
                     >
                       Guardar
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -246,13 +248,14 @@ export default function VaultPanel({
                     >
                       Cancelar
                     </button>
-                    <button
+                    <Button
+                      size="sm"
                       onClick={addCredential}
                       disabled={!newCred.label}
-                      className="flex-1 py-2 text-xs font-semibold text-action-primary-foreground bg-action-primary hover:bg-brand-obsidian rounded-lg transition-colors disabled:opacity-40"
+                      className="flex-1"
                     >
                       Guardar
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}

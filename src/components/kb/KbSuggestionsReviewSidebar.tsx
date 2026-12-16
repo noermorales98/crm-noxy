@@ -118,7 +118,7 @@ export default function KbSuggestionsReviewSidebar({
         <div className="px-4 py-4 border-b border-border-subtle shrink-0 flex items-start justify-between gap-2">
           <div>
             <h2 className="text-sm font-semibold text-text-primary">Sugerencias pendientes</h2>
-            <p className="text-[11px] text-text-secondary mt-1">
+            <p className="text-xs text-text-secondary mt-1">
               {suggestions.length === 0
                 ? "No hay sugerencias pendientes"
                 : `${suggestions.length} pendiente${suggestions.length !== 1 ? "s" : ""} · clic para ubicar en el documento`}
@@ -168,7 +168,7 @@ export default function KbSuggestionsReviewSidebar({
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-text-primary">{s.authorName}</p>
                       <span
-                        className="text-[10px] uppercase tracking-wide"
+                        className="text-xs "
                         style={{ color: accentColor }}
                       >
                         {TYPE_LABELS[s.type]}
@@ -203,7 +203,7 @@ export default function KbSuggestionsReviewSidebar({
                   </div>
 
                   {missingAnchor && s.selectedText && (
-                    <p className="text-[10px] text-amber-700 mb-1.5">Texto no encontrado en el documento</p>
+                    <p className="text-xs text-amber-700 mb-1.5">Texto no encontrado en el documento</p>
                   )}
 
                   {s.selectedText && (
@@ -221,7 +221,7 @@ export default function KbSuggestionsReviewSidebar({
                     <p className="text-red-700 mb-1">Propone eliminar el texto seleccionado</p>
                   )}
                   {s.comment && <p className="italic text-text-secondary">{s.comment}</p>}
-                  <p className="text-[10px] text-text-secondary mt-2 opacity-70">
+                  <p className="text-xs text-text-secondary mt-2 opacity-70">
                     {new Date(s.createdAt).toLocaleString("es-MX")}
                   </p>
                 </article>

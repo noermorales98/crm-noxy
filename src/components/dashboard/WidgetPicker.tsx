@@ -6,6 +6,7 @@ import { Add01Icon, Cancel01Icon, ArrowDown01Icon, Search01Icon } from "@hugeico
 import { WIDGET_REGISTRY, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
 import { TAB_REGISTRY } from "@/src/lib/dashboardTabs";
 import type { DashboardData, DataKey } from "@/src/lib/dashboardData";
+import { Button } from "@/src/components/ui";
 
 interface WidgetPickerProps {
   activeWidgetIds: string[];
@@ -94,7 +95,7 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div className="absolute inset-0 bg-brand-obsidian/10" onClick={onClose} />
-      <div className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+      <div className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface-elevated shadow-overlay">
         <div className="sticky top-0 z-10 border-b border-line bg-surface-elevated px-5 py-4">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-text-primary">Agregar al dashboard</p>
@@ -175,13 +176,13 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
                               {w.render(merged)}
                             </div>
                           )}
-                          <button
+                          <Button
                             onClick={() => addWidget(w)}
-                            className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary"
+                            className="mt-3 w-full"
                           >
                             <HugeiconsIcon icon={Add01Icon} size={16} />
                             Agregar al inicio
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>

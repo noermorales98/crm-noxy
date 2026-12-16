@@ -3,6 +3,7 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AiChat02Icon, AiMagicIcon } from "@hugeicons/core-free-icons";
 import type { AiReport } from "@/src/lib/video-ai";
+import { Button } from "@/src/components/ui";
 
 /** Resumen para el cliente e ideas: primero las reglas del CRM; con un clic, la IA lo reescribe; y se puede seguir en el asistente. */
 export function AiCard({ ai, fallback, busy, error, onGenerate, onAskAssistant, disabled }: {
@@ -22,7 +23,7 @@ export function AiCard({ ai, fallback, busy, error, onGenerate, onAskAssistant, 
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onAskAssistant} disabled={disabled} className="crm-press inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50"><HugeiconsIcon icon={AiChat02Icon} size={14} />Seguir en el asistente</button>
-          <button type="button" onClick={onGenerate} disabled={busy || disabled} className="crm-press inline-flex h-9 items-center gap-1.5 rounded-control bg-action-primary px-3 text-xs font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50"><HugeiconsIcon icon={AiMagicIcon} size={14} />{busy ? "Escribiendo…" : ai ? "Volver a escribir" : "Escribir con IA"}</button>
+          <Button type="button" size="sm" onClick={onGenerate} disabled={busy || disabled}><HugeiconsIcon icon={AiMagicIcon} size={14} />{busy ? "Escribiendo…" : ai ? "Volver a escribir" : "Escribir con IA"}</Button>
         </div>
       </header>
       <div className="grid gap-5 px-4 py-4 sm:px-5 md:grid-cols-[1.1fr_1fr]">

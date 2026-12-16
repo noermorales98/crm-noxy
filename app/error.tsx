@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import DbUnavailableNotice from "@/src/components/DbUnavailableNotice";
 import { dbUnavailableUserMessage, isDbUnavailableError } from "@/src/lib/db-errors";
+import { Button } from "@/src/components/ui";
 
 export default function Error({
   error,
@@ -25,13 +26,12 @@ export default function Error({
           <p className="max-w-md text-sm text-text-secondary">
             El shell del CRM sigue activo. Cuando el proveedor libere conexiones, pulsa reintentar.
           </p>
-          <button
+          <Button
             type="button"
             onClick={reset}
-            className="inline-flex min-h-10 items-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary"
           >
             Reintentar
-          </button>
+          </Button>
         </div>
       </main>
     );
@@ -43,13 +43,12 @@ export default function Error({
       <p className="max-w-md text-sm text-text-secondary">
         {error.message || "Error inesperado al cargar esta vista."}
       </p>
-      <button
+      <Button
         type="button"
         onClick={reset}
-        className="inline-flex min-h-10 items-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary"
       >
         Reintentar
-      </button>
+      </Button>
     </main>
   );
 }

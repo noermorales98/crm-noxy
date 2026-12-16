@@ -162,18 +162,18 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["contactsCount"],
     render: (d) => (
-      <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.contactsCount ?? 0)} label="Leads registrados" href="/contacts" />
+      <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.contactsCount ?? 0)} label="Contactos registrados" href="/contacts" />
     ),
   },
   {
     id: "contacts_new",
-    label: "Leads nuevos del mes",
+    label: "Contactos nuevos del mes",
     category: "Contactos",
     icon: UserMultipleIcon,
     size: "sm",
     dataKeys: ["newContactsCount"],
     render: (d) => (
-      <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.newContactsCount ?? 0)} label="Leads nuevos (mes)" href="/contacts" />
+      <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.newContactsCount ?? 0)} label="Contactos nuevos (mes)" href="/contacts" />
     ),
   },
   {
@@ -299,7 +299,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
   },
   {
     id: "latest_leads_widget",
-    label: "Últimos leads (lista)",
+    label: "Últimos contactos (lista)",
     category: "Contactos",
     icon: UserMultipleIcon,
     size: "md",
@@ -307,7 +307,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const contacts = d.latestContacts ?? [];
       return (
-        <WidgetCard title="Últimos leads" href="/contacts">
+        <WidgetCard title="Últimos contactos" href="/contacts">
           <DataList rows={contacts} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor="#4ade80" title={`${c.firstName} ${c.lastName ?? ""}`} subtitle={c.email ?? "Sin email"} right={shortDate(new Date(c.createdAt))} detail={{ title: fullName(c), subtitle: c.email ?? undefined, fields: [{ label: "Correo", value: c.email }, { label: "Teléfono", value: c.phone }, { label: "Origen", value: c.source }, { label: "Registrado", value: longDate(new Date(c.createdAt)) }], href: `/contacts/${c.id}`, hrefLabel: "Abrir contacto" }} />} empty={<EmptyState title="No hay contactos registrados" />} />
         </WidgetCard>
       );
@@ -548,7 +548,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const cal = d.googleCalendar;
       const events = cal?.events ?? [];
       return (
-        <WidgetCard title="Próximos eventos" href="/appointments">
+        <WidgetCard title="Google Calendar: próximos eventos" href="/appointments">
           {!cal?.connected ? (
             <EmptyState title="Conecta tu Google Calendar en Ajustes para ver tus próximos eventos" />
           ) : (

@@ -223,7 +223,7 @@ export const CRM_THEMES: readonly CrmThemeDefinition[] = [
     label: "Plata",
     description: "Una lectura neutral para jornadas de alta concentración.",
     isDark: false,
-    swatches: ["#9CA3B7", SECONDARY_TEXT, "#EFF0F4", WHITE],
+    swatches: ["#9CA3B7", "#2B2F3A", "#EFF0F4", WHITE],
     tokens: {
       surfaceApp: "#F6F7F9",
       surfaceSidebar: "#EFF0F4",
@@ -234,7 +234,8 @@ export const CRM_THEMES: readonly CrmThemeDefinition[] = [
       navActive: "#E1E4EA",
       navHover: "#F2F3F6",
       borderSubtle: "#D7DAE1",
-      actionPrimary: SECONDARY_TEXT,
+      // Grafito: más oscuro que el texto secundario para que el botón principal no parezca deshabilitado.
+      actionPrimary: "#2B2F3A",
       actionPrimaryForeground: WHITE,
       actionSecondary: "#43495A",
       focus: INDIGO,

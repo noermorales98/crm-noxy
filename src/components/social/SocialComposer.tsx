@@ -242,7 +242,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone, initial }:
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={p.url} alt={`Vista previa de ${p.file.name}`} className="h-32 w-24 rounded-control object-cover" />
                       )}
-                      {picked.length > 1 && n === 0 && <span className="absolute left-1 top-1 rounded bg-brand-obsidian/70 px-1.5 py-0.5 text-[10px] font-medium text-white">Portada</span>}
+                      {picked.length > 1 && n === 0 && <span className="absolute left-1 top-1 rounded bg-brand-obsidian/70 px-1.5 py-0.5 text-xs font-medium text-white">Portada</span>}
                       <button type="button" aria-label={`Quitar ${p.file.name}`} onClick={() => remove(p.id)} disabled={busy} className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-brand-obsidian/70 text-white disabled:opacity-40">
                         <HugeiconsIcon icon={Cancel01Icon} size={13} aria-hidden="true" />
                       </button>

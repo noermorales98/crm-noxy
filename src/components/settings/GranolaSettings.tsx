@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Delete01Icon } from "@hugeicons/core-free-icons";
-import { Block, Chip, useDialog } from "@/src/components/ui";
+import { Button, Block, Chip, useDialog } from "@/src/components/ui";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { NOT_CONNECTED, type GranolaConnectionView } from "@/src/lib/granola-view";
 
@@ -158,9 +158,9 @@ export function GranolaSettings() {
               </label>
               <div className="flex justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-nav-hover lg:min-h-10">Cancelar</button>
-                <button type="submit" disabled={busy === "key"} className="crm-press inline-flex min-h-11 items-center rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10">
+                <Button type="submit" disabled={busy === "key"}>
                   {busy === "key" ? "Validando…" : "Guardar"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

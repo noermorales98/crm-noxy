@@ -58,7 +58,7 @@ export function PostPreview({ post, averagePct, onClose, onEdit }: { post: Previ
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-brand-obsidian/35 sm:items-center sm:p-4">
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="post-preview-title" className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)] sm:rounded-surface">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="post-preview-title" className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-surface bg-surface-elevated shadow-overlay sm:rounded-surface">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <p className="flex min-w-0 items-center gap-2 text-sm text-text-secondary">
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: platformColor(post.platform) }} />

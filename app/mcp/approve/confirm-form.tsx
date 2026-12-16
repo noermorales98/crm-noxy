@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { confirmPreviewAction } from "./actions";
+import { Button } from "@/src/components/ui";
 
 export function ConfirmForm({ token }: { token: string }) {
   const [approval, setApproval] = useState<string | null>(null);
@@ -32,14 +33,14 @@ export function ConfirmForm({ token }: { token: string }) {
   return (
     <div className="grid gap-3">
       {error ? <p role="status">{error}</p> : null}
-      <button
+      <Button
         type="button"
         onClick={onConfirm}
         disabled={pending}
-        className="w-fit rounded-md bg-action-primary px-4 py-2 text-action-primary-foreground"
+        className="w-fit"
       >
         {pending ? "Confirmando…" : "Confirmar"}
-      </button>
+      </Button>
     </div>
   );
 }

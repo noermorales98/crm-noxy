@@ -49,7 +49,7 @@ export default function PublicProjectHeader({
                 {tab.label}
                 {tab.count > 0 && (
                   <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                    className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
                       isActive ? "bg-action-primary text-action-primary-foreground" : "bg-gray-100 text-text-secondary"
                     }`}
                   >

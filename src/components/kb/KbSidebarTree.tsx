@@ -70,7 +70,7 @@ function KbCollapsedDropSlot({
           ref={provided.innerRef}
           {...provided.droppableProps}
           style={{ paddingLeft: `${28 + depth * 14}px` }}
-          className={`mx-1 flex items-center rounded text-[10px] text-text-secondary transition-all ${
+          className={`mx-1 flex items-center rounded text-xs text-text-secondary transition-all ${
             dropDisabled
               ? "pointer-events-none h-0 overflow-hidden"
               : snapshot.isDraggingOver

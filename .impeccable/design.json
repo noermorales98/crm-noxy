@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-16T00:00:00Z",
+  "generatedAt": "2026-12-15T20:39:02Z",
   "title": "Design System: Noxy CRM",
   "extensions": {
     "colorMeta": {
@@ -8,86 +8,228 @@
         "role": "primary",
         "displayName": "Confianza Índigo",
         "canonical": "#3545D6",
-        "tonalRamp": ["#0D144C", "#182473", "#2635A4", "#3545D6", "#5363EE", "#7F8DF5", "#B8C0FA", "#EFF1FF"]
+        "tonalRamp": [
+          "#0D144C",
+          "#182473",
+          "#2635A4",
+          "#3545D6",
+          "#5363EE",
+          "#7F8DF5",
+          "#B8C0FA",
+          "#EFF1FF"
+        ]
       },
       "action-secondary": {
         "role": "secondary",
         "displayName": "Púrpura Discord",
         "canonical": "#5363EE",
-        "tonalRamp": ["#101748", "#1E286F", "#34419F", "#5363EE", "#7885F4", "#9EA8F8", "#C9CEFC", "#F0F2FF"]
+        "tonalRamp": [
+          "#101748",
+          "#1E286F",
+          "#34419F",
+          "#5363EE",
+          "#7885F4",
+          "#9EA8F8",
+          "#C9CEFC",
+          "#F0F2FF"
+        ]
       },
       "selection-soft": {
         "role": "tertiary",
         "displayName": "Azul Recuerdo",
         "canonical": "#7F96F9",
-        "tonalRamp": ["#171C43", "#27336C", "#44569F", "#6176D4", "#7F96F9", "#A4B4FB", "#CCD5FD", "#F2F4FF"]
+        "tonalRamp": [
+          "#171C43",
+          "#27336C",
+          "#44569F",
+          "#6176D4",
+          "#7F96F9",
+          "#A4B4FB",
+          "#CCD5FD",
+          "#F2F4FF"
+        ]
       },
       "highlight-lime": {
         "role": "tertiary",
         "displayName": "Grafiti Lima",
         "canonical": "#C8FE37",
-        "tonalRamp": ["#263500", "#415C00", "#648A00", "#8ABA0B", "#B1E923", "#C8FE37", "#DFFE83", "#F5FFD6"]
+        "tonalRamp": [
+          "#263500",
+          "#415C00",
+          "#648A00",
+          "#8ABA0B",
+          "#B1E923",
+          "#C8FE37",
+          "#DFFE83",
+          "#F5FFD6"
+        ]
       },
       "ink-obsidian": {
         "role": "neutral",
         "displayName": "Obsidiana Negra",
         "canonical": "#0B0B18",
-        "tonalRamp": ["#0B0B18", "#232431", "#3C3D4B", "#575866", "#747583", "#9596A3", "#C3C4CC", "#F2F2F5"]
+        "tonalRamp": [
+          "#0B0B18",
+          "#232431",
+          "#3C3D4B",
+          "#575866",
+          "#747583",
+          "#9596A3",
+          "#C3C4CC",
+          "#F2F2F5"
+        ]
       },
       "surface-app": {
         "role": "neutral",
         "displayName": "Blanco Jazmín",
         "canonical": "#F5F6FB",
-        "tonalRamp": ["#1D1E25", "#373941", "#54565F", "#747680", "#9698A2", "#B9BBC4", "#DCDDE4", "#F5F6FB"]
+        "tonalRamp": [
+          "#1D1E25",
+          "#373941",
+          "#54565F",
+          "#747680",
+          "#9698A2",
+          "#B9BBC4",
+          "#DCDDE4",
+          "#F5F6FB"
+        ]
       },
       "surface-panel": {
         "role": "neutral",
         "displayName": "Lavanda Relajación",
         "canonical": "#EBEDFA",
-        "tonalRamp": ["#1B1C27", "#343643", "#50525F", "#70727F", "#9294A1", "#B6B8C5", "#D8DAE8", "#EBEDFA"]
+        "tonalRamp": [
+          "#1B1C27",
+          "#343643",
+          "#50525F",
+          "#70727F",
+          "#9294A1",
+          "#B6B8C5",
+          "#D8DAE8",
+          "#EBEDFA"
+        ]
       },
       "surface-elevated": {
         "role": "neutral",
         "displayName": "Blanco Elevado",
         "canonical": "#FFFFFF",
-        "tonalRamp": ["#1F1F1F", "#3B3B3B", "#595959", "#787878", "#999999", "#BBBBBB", "#DDDDDD", "#FFFFFF"]
+        "tonalRamp": [
+          "#1F1F1F",
+          "#3B3B3B",
+          "#595959",
+          "#787878",
+          "#999999",
+          "#BBBBBB",
+          "#DDDDDD",
+          "#FFFFFF"
+        ]
       },
       "text-secondary": {
         "role": "neutral",
         "displayName": "Ansiedad Gris",
         "canonical": "#6B7184",
-        "tonalRamp": ["#151820", "#292E3B", "#404657", "#586073", "#6B7184", "#9298AA", "#BEC2CF", "#EEF0F5"]
+        "tonalRamp": [
+          "#151820",
+          "#292E3B",
+          "#404657",
+          "#586073",
+          "#6B7184",
+          "#9298AA",
+          "#BEC2CF",
+          "#EEF0F5"
+        ]
       },
       "text-secondary-strong": {
         "role": "neutral",
         "displayName": "Gris Accesible",
         "canonical": "#555B6E",
-        "tonalRamp": ["#12141A", "#252933", "#393E4B", "#555B6E", "#737A8E", "#989EAE", "#C3C7D1", "#F0F1F5"]
+        "tonalRamp": [
+          "#12141A",
+          "#252933",
+          "#393E4B",
+          "#555B6E",
+          "#737A8E",
+          "#989EAE",
+          "#C3C7D1",
+          "#F0F1F5"
+        ]
       },
       "border-subtle": {
         "role": "neutral",
         "displayName": "Borde Plata",
         "canonical": "#DCDFE6",
-        "tonalRamp": ["#1C1D21", "#35373C", "#515359", "#707278", "#92949B", "#B5B7BE", "#DCDFE6", "#F6F7F9"]
+        "tonalRamp": [
+          "#1C1D21",
+          "#35373C",
+          "#515359",
+          "#707278",
+          "#92949B",
+          "#B5B7BE",
+          "#DCDFE6",
+          "#F6F7F9"
+        ]
       }
     },
     "typographyMeta": {
-      "headline": { "displayName": "Headline", "purpose": "Títulos principales con jerarquía contenida." },
-      "title": { "displayName": "Title", "purpose": "Encabezados de panel y sección." },
-      "body": { "displayName": "Body", "purpose": "Texto operativo y contenido de interfaz." },
-      "label": { "displayName": "Label", "purpose": "Etiquetas legibles y metadatos breves." }
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Títulos principales con jerarquía contenida."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Encabezados de panel y sección."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto operativo y contenido de interfaz."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Etiquetas legibles y metadatos breves."
+      }
     },
     "shadows": [
-      { "name": "overlay-structural", "value": "0 8px 8px rgba(11, 11, 24, 0.10)", "purpose": "Dropdowns, menús y modales únicamente." }
+      {
+        "name": "overlay-structural",
+        "value": "0 8px 8px rgba(11, 11, 24, 0.10)",
+        "purpose": "Token --shadow-overlay (clase shadow-overlay): dropdowns, menús, modales y tarjeta en arrastre."
+      }
     ],
     "motion": [
-      { "name": "state-fast", "value": "180ms cubic-bezier(0.22, 1, 0.36, 1)", "purpose": "Cambios funcionales de hover, foco y selección." },
-      { "name": "reduced", "value": "0ms", "purpose": "Alternativa global bajo prefers-reduced-motion y valor permanente en /form/:id." }
+      {
+        "name": "state-fast",
+        "value": "180ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Cambios funcionales de hover, foco y selección."
+      },
+      {
+        "name": "reduced",
+        "value": "0ms",
+        "purpose": "Alternativa global bajo prefers-reduced-motion y valor permanente en /form/:id."
+      },
+      {
+        "name": "enter",
+        "value": "280ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entrada de bloques al montar una pantalla: opacity y desplazamiento de 8px."
+      },
+      {
+        "name": "stagger",
+        "value": "40ms",
+        "purpose": "Retraso entre bloques de la entrada escalonada; secuencia total menor de 500ms."
+      }
     ],
     "breakpoints": [
-      { "name": "mobile", "value": "390px" },
-      { "name": "tablet", "value": "768px" },
-      { "name": "desktop", "value": "1440px" }
+      {
+        "name": "mobile",
+        "value": "390px"
+      },
+      {
+        "name": "tablet",
+        "value": "768px"
+      },
+      {
+        "name": "desktop",
+        "value": "1440px"
+      }
     ]
   },
   "components": [
@@ -142,7 +284,7 @@
   ],
   "narrative": {
     "northStar": "El Centro de Operaciones Noxy",
-    "overview": "La interfaz funciona como un centro de operaciones luminoso y preciso: la información domina, los controles se reconocen sin aprendizaje y la identidad Noxy aparece en los lugares que orientan una decisión. El sistema rechaza clones de Notion, plantillas SaaS genéricas, glassmorphism, tarjetas repetidas y movimiento decorativo.",
+    "overview": "La interfaz funciona como un centro de operaciones luminoso y preciso: la información domina, los controles se reconocen sin aprendizaje y la identidad Noxy aparece en los lugares que orientan una decisión. La composición es restringida, plana por defecto y densa cuando el trabajo lo exige, con ritmo suficiente para escanear sin fatiga.\n\nEl sistema rechaza explícitamente los clones de Notion, las plantillas SaaS genéricas, el glassmorphism, las tarjetas repetidas y el movimiento sin propósito. El movimiento existe para orientar (entradas escalonadas breves) y para responder (hover y pulsación), nunca como adorno. La personalidad surge de Open Sauce Two, la relación entre Jazmín, Lavanda y Obsidiana, y el uso escaso de Índigo, Azul Recuerdo y Lima.",
     "keyCharacteristics": [
       "Jerarquía clara y densidad operativa.",
       "Una sola gramática de componentes.",
@@ -151,19 +293,53 @@
       "Respuesta inmediata, accesible y predecible."
     ],
     "rules": [
-      { "name": "Restricted Accent", "body": "Los colores saturados ocupan como máximo aproximadamente el 10% de una pantalla operativa.", "section": "colors" },
-      { "name": "One-Family", "body": "Open Sauce Two es obligatoria en toda la interfaz y superficies públicas.", "section": "typography" },
-      { "name": "Flat-by-Default", "body": "Una tarjeta en reposo no utiliza sombra.", "section": "elevation" }
+      {
+        "name": "The Restricted Accent Rule",
+        "body": "Los colores saturados ocupan como máximo aproximadamente el 10% de una pantalla operativa. La rareza del acento conserva su significado.",
+        "section": "colors"
+      },
+      {
+        "name": "The Contrast Pair Rule",
+        "body": "Índigo y Discord aceptan texto blanco; Azul Recuerdo y Lima siempre utilizan Obsidiana.",
+        "section": "colors"
+      },
+      {
+        "name": "The Private-Scope Rule",
+        "body": "Los temas personales envuelven solo el shell autenticado. Formularios, agendas, cotizaciones y documentos compartidos conservan Noxy Índigo para ofrecer una experiencia consistente a clientes externos.",
+        "section": "colors"
+      },
+      {
+        "name": "The One-Family Rule",
+        "body": "Open Sauce Two es obligatoria en toda la interfaz y superficies públicas. Solo los temas editoriales elegidos por el usuario y las exportaciones pueden usar otra familia.",
+        "section": "typography"
+      },
+      {
+        "name": "The Twelve-Pixel Floor",
+        "body": "Ningún texto funcional baja de 12px. Si una etiqueta necesita ser más pequeña para caber, debe reescribirse o redistribuirse.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-by-Default Rule",
+        "body": "Una tarjeta en reposo no utiliza sombra. Si un elemento combina borde con una sombra de blur mayor a 8px, el tratamiento es incorrecto.",
+        "section": "elevation"
+      }
     ],
     "dos": [
       "Do usar Obsidiana para jerarquía, Índigo para acciones y Lavanda para agrupación.",
-      "Do mantener texto secundario con contraste WCAG AA.",
-      "Do implementar todos los estados en cada control."
+      "Do mantener texto secundario con contraste WCAG AA y usar el gris accesible sobre Lavanda.",
+      "Do separar contenido con espacio, alineación y divisores antes de crear otra tarjeta.",
+      "Do implementar default, hover, focus, active, disabled, loading y error en cada control.",
+      "Do usar entradas escalonadas breves al montar una pantalla y respuesta de hover y pulsación, siempre dentro de `prefers-reduced-motion: no-preference`.",
+      "Do respetar `prefers-reduced-motion` en todo el CRM y eliminar movimiento completamente en `/form/:id`."
     ],
     "donts": [
-      "Don't crear clones de Notion ni plantillas SaaS genéricas.",
-      "Don't anidar tarjetas ni combinar borde con sombra amplia.",
-      "Don't añadir movimiento decorativo o secuencias de entrada."
+      "Don't crear clones de Notion ni plantillas SaaS genéricas con gradientes decorativos o glassmorphism.",
+      "Don't anidar tarjetas, repetir grids de tarjetas idénticas ni combinar borde con sombra amplia.",
+      "Don't usar redondeos superiores a 16px en tarjetas o campos.",
+      "Don't volver a usar `backdrop-filter`, vidrio ni marcos oscuros en el shell.",
+      "Don't usar etiquetas funcionales menores de 12px ni abusar de mayúsculas con tracking amplio.",
+      "Don't añadir rebotes, bucles infinitos, parallax ni animaciones que no orienten o respondan; nada anima propiedades de layout.",
+      "Don't reemplazar colores semánticos, de integraciones, visualizaciones o configurados por usuarios con la paleta de marca."
     ]
   }
 }

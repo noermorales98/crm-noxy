@@ -63,7 +63,7 @@ function NoteEditor({
       ) : showTitleField ? (
         <input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} placeholder="Título (opcional, o usa # en el markdown)" className={inputCls} />
       ) : null}
-      <div className="flex gap-1 text-[11px] font-semibold text-text-secondary">
+      <div className="flex gap-1 text-xs font-semibold text-text-secondary">
         <button type="button" className={`rounded-control px-2 py-1 ${mode === "write" ? "bg-surface-sidebar text-text-primary" : "hover:bg-nav-hover"}`} onClick={() => setMode("write")}>
           Escribir
         </button>

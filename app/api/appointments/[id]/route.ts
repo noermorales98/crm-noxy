@@ -113,7 +113,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   let contactChange = readLinkChange(body, "contactId");
   if (typeof dealChange === "string") {
     const deal = await prisma.deal.findFirst({ where: { id: dealChange, organizationId }, select: { id: true, contactId: true } });
-    if (!deal) return NextResponse.json({ error: "Lead no encontrado" }, { status: 400 });
+    if (!deal) return NextResponse.json({ error: "Deal no encontrado" }, { status: 400 });
     contactChange = contactAfterDealLink({ requestedContact: contactChange, currentContactId: existing.contactId, dealContactId: deal.contactId });
   }
   if (typeof contactChange === "string") {

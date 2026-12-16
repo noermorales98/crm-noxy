@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
-import { DateField, TimeField, useDialog } from "@/src/components/ui";
+import { Button, DateField, TimeField, useDialog } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { utcToZonedParts } from "@/src/lib/manual-appointment";
@@ -276,13 +276,12 @@ export function ManualAppointmentDialog({
               <button type="button" onClick={onClose} className="inline-flex h-10 min-h-0! items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-nav-hover">
                 Cancelar
               </button>
-              <button
+              <Button
                 type="submit"
                 disabled={saving}
-                className="crm-press inline-flex h-10 min-h-0! items-center rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50"
               >
                 {saving ? (editing ? "Guardando…" : "Creando…") : editing ? "Guardar cambios" : "Crear cita"}
-              </button>
+              </Button>
             </div>
           </form>
       </div>

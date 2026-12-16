@@ -62,7 +62,7 @@ export async function POST(req: Request) {
   let dealId: string | null = null;
   if (body.dealId) {
     const deal = await prisma.deal.findFirst({ where: { id: String(body.dealId), organizationId }, select: { id: true, contactId: true } });
-    if (!deal) return NextResponse.json({ error: "Lead no encontrado" }, { status: 400 });
+    if (!deal) return NextResponse.json({ error: "Deal no encontrado" }, { status: 400 });
     dealId = deal.id;
     contactId = deal.contactId;
   }

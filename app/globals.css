@@ -46,6 +46,8 @@
   --radius-lg: 14px;
   --radius-xl: 16px;
   --radius-2xl: 16px;
+  /* Overlay estructural (DESIGN.md · Elevation): dropdowns, menús flotantes, modales y tarjetas en arrastre. Clase: shadow-overlay. */
+  --shadow-overlay: 0 8px 8px rgba(11, 11, 24, 0.10);
 }
 
 /* Línea del lenguaje «marco claro»: el mismo color que border-subtle (y sigue al tema personal),
@@ -360,7 +362,7 @@ body {
 
 .crm-dropdown,
 .crm-floating-menu {
-  box-shadow: 0 8px 8px rgba(11, 11, 24, 0.10);
+  box-shadow: var(--shadow-overlay);
 }
 
 /* Private CRM surfaces keep their geometry while neutral outlines lose their color. */

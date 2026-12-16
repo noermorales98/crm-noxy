@@ -2,7 +2,7 @@
 
 import { useAiPageContext } from "@/src/components/ai/AskAiButton";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useHeader } from "@/src/context/HeaderContext";
@@ -37,8 +37,10 @@ import { visiblePipelines } from "@/src/lib/pipeline-categories";
 import { addStageFor, buildBoardColumns, dealsForColumn, dropStageFor, type BoardColumn as BoardColumnDef } from "@/src/lib/pipeline-board";
 import { readCache, writeCache } from "@/src/lib/client-cache";
 import { LostReasonDialog } from "@/src/components/pipeline/LostReasonDialog";
+import { useToast } from "@/src/context/ToastContext";
 
 const DEALS_CACHE_KEY = "pipeline:deals";
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const DEALS_CACHE_MS = 5 * 60_000;
 
 // Colores de la fuente del deal: categorías de datos, se conservan (DESIGN.md).
@@ -76,7 +78,15 @@ const primaryAction =
 function DealCard({ deal, index, category }: { deal: any; index: number; category?: string }) {
   const router = useRouter();
   const isOverdue = deal.followUpAt && new Date(deal.followUpAt) < new Date();
-  const open = () => router.push(`/pipeline/${deal.id}`);
+  const href = `/pipeline/${deal.id}`;
+  // La transición da señal inmediata («Abriendo…») mientras el servidor prepara el detalle; precargar al pasar
+  // el puntero o enfocar deja lista la pantalla de carga antes del clic. ⌘/Ctrl-clic y clic central abren otra pestaña.
+  const [opening, startOpening] = useTransition();
+  const prefetch = () => router.prefetch(href);
+  const open = (newTab = false) => {
+    if (newTab) { window.open(href, "_blank", "noopener"); return; }
+    startOpening(() => router.push(href));
+  };
 
   return (
     <Draggable draggableId={deal.id} index={index}>
@@ -85,10 +95,14 @@ function DealCard({ deal, index, category }: { deal: any; index: number; categor
           ref={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
-          onClick={open}
+          onClick={(e) => open(e.metaKey || e.ctrlKey)}
+          onAuxClick={(e) => { if (e.button === 1) open(true); }}
+          onPointerEnter={prefetch}
+          onFocus={prefetch}
+          aria-busy={opening || undefined}
           onKeyDown={(e) => {
             // Durante un arrastre con teclado, Intro no navega (el sensor de dnd no detiene la propagación).
-            if (e.key === "Enter" && !snapshot.isDragging && !e.defaultPrevented) open();
+            if (e.key === "Enter" && !snapshot.isDragging && !e.defaultPrevented) open(e.metaKey || e.ctrlKey);
           }}
           aria-label={[
             deal.title,
@@ -96,8 +110,14 @@ function DealCard({ deal, index, category }: { deal: any; index: number; categor
             deal.currency === "MXN" ? fmtMXN(deal.value ?? 0) : fmtUSD(deal.value ?? 0),
             isOverdue ? "Necesita atención" : "En camino",
           ].filter(Boolean).join(", ")}
-          className="cursor-pointer select-none rounded-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-ink"
+          className="relative cursor-pointer select-none rounded-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-ink"
         >
+          {opening && (
+            <span role="status" className="pointer-events-none absolute right-2 top-2 z-10 inline-flex items-center gap-1.5 rounded-full bg-surface-elevated px-2 py-0.5 text-xs font-medium text-text-secondary shadow-sm">
+              <span className="size-3 animate-spin rounded-full border-2 border-line border-t-action-ink motion-reduce:animate-none" aria-hidden="true" />
+              Abriendo…
+            </span>
+          )}
           <BoardCard dragging={snapshot.isDragging}>
             <p className="mb-1.5 line-clamp-2 text-sm font-semibold leading-snug text-text-primary">{deal.title}</p>
 
@@ -176,6 +196,7 @@ function KanbanColumn({
 }) {
   return (
     <BoardColumn
+      id={columnAnchor(column.key)}
       title={column.name}
       accent={column.color || "#6B7280"}
       collapsed={deals.length === 0}
@@ -219,6 +240,101 @@ function KanbanColumn({
         )}
       </Droppable>
     </BoardColumn>
+  );
+}
+
+const columnAnchor = (key: string) => `etapa-${key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+
+/**
+ * Móvil y tableta: el tablero se desliza de lado y no se ven todas las etapas a la vez.
+ * Esta fila nombra cada etapa con su número de deals; tocar una lleva a su columna,
+ * y la etapa que está a la vista queda marcada mientras se desliza.
+ */
+function StageNav({ columns, counts }: { columns: BoardColumnDef[]; counts: Map<string, number> }) {
+  const [active, setActive] = useState<string | null>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const visible = new Map<string, number>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) visible.set(entry.target.id, entry.intersectionRatio);
+        // La etapa marcada es la columna con más superficie a la vista (las vacías son tiras estrechas).
+        let best: string | null = null;
+        let bestRatio = 0;
+        for (const column of columns) {
+          const ratio = visible.get(columnAnchor(column.key)) ?? 0;
+          if ((counts.get(column.key) ?? 0) > 0 && ratio > bestRatio + 0.01) { best = column.key; bestRatio = ratio; }
+        }
+        if (best) setActive(best);
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] },
+    );
+    for (const column of columns) {
+      const el = document.getElementById(columnAnchor(column.key));
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [columns, counts]);
+
+  // La etapa marcada se mantiene a la vista dentro de la propia fila.
+  useEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
+    row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: "smooth" });
+  }, [active]);
+
+  const goTo = (key: string) => {
+    setActive(key);
+    const column = document.getElementById(columnAnchor(key));
+    const board = column?.parentElement;
+    if (!column || !board) return;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    // Solo se desliza el tablero de lado; la columna queda alineada con el margen de la página.
+    const offset = column.getBoundingClientRect().left - board.getBoundingClientRect().left;
+    board.scrollTo({ left: board.scrollLeft + offset - parseFloat(getComputedStyle(board).paddingLeft), behavior });
+    // Si el tablero quedó por encima (la persona bajó), se sube hasta el inicio de las columnas, bajo esta fila.
+    const nav = rowRef.current?.parentElement;
+    const gap = board.getBoundingClientRect().top - (nav?.getBoundingClientRect().bottom ?? 0);
+    if (gap < 0) nav?.closest("main")?.scrollBy({ top: gap - 8, behavior });
+  };
+
+  return (
+    <nav
+      aria-label="Ir a una etapa"
+      className="sticky -top-5 z-10 -mx-4 mb-2 bg-surface-app px-4 py-2 sm:-top-6 sm:-mx-6 sm:px-6 lg:hidden"
+    >
+      <div
+        ref={rowRef}
+        className="flex gap-1.5 overflow-x-auto pr-8 [-ms-overflow-style:none] [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {columns.map((column) => {
+          const count = counts.get(column.key) ?? 0;
+          const current = active === column.key;
+          return (
+            <button
+              key={column.key}
+              type="button"
+              onClick={() => goTo(column.key)}
+              aria-current={current ? "true" : undefined}
+              aria-label={`${column.name}: ${count} ${count === 1 ? "deal" : "deals"}`}
+              className={`crm-press inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors ${
+                current
+                  ? "border-line bg-nav-active font-semibold text-[var(--nav-active-ink)]"
+                  : count > 0
+                    ? "border-line bg-surface-elevated font-medium text-text-primary"
+                    : "border-transparent font-medium text-text-secondary"
+              }`}
+            >
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: column.color || "#6B7280" }} aria-hidden="true" />
+              {column.name}
+              <span className="tabular-nums text-text-secondary" aria-hidden="true">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
@@ -303,7 +419,7 @@ function NewDealModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-deal-title"
-        className="w-full max-w-md rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]"
+        className="w-full max-w-md rounded-surface bg-surface-elevated shadow-overlay"
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <h2 id="new-deal-title" className="text-base font-semibold text-text-primary">Nuevo deal</h2>
@@ -400,6 +516,7 @@ function NewDealModal({
 export default function PipelinePage() {
   useAiPageContext({ page: "pipeline", label: "Tablero del pipeline de ventas" });
   const { setConfig, resetState } = useHeader();
+  const { addToast } = useToast();
   // Al volver a la pantalla se pinta al instante con lo último visto y se actualiza en segundo plano.
   const [pipelines, setPipelines] = useState<any[]>(() => readCache<any[]>(DEALS_CACHE_KEY, DEALS_CACHE_MS) ?? []);
   const [loading, setLoading] = useState(() => readCache<any[]>(DEALS_CACHE_KEY, DEALS_CACHE_MS) === undefined);
@@ -543,8 +660,12 @@ export default function PipelinePage() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: draggableId, stageId: newStageId, ...(lostReason ? { lostReason } : {}) }),
-    });
-    if (!res.ok) fetchPipelines(); // el servidor lo rechazó: se vuelve a la posición real
+    }).catch(() => null);
+    if (!res?.ok) {
+      // El servidor lo rechazó: se vuelve a la posición real y se avisa.
+      fetchPipelines();
+      addToast(`No se pudo mover «${deal.title}». Revisa la conexión e inténtalo de nuevo.`, "error");
+    }
   };
 
   // ─── Stats ────────────────────────────────────────────────────────────────
@@ -575,8 +696,8 @@ export default function PipelinePage() {
       id: "total_deals",
       label: "Total deals",
       value: String(allDeals.length),
-      sub: `${overdueDeals.length} necesitan atención`,
-      badge: overdueDeals.length > 0 ? `${overdueDeals.length} vencidos` : undefined,
+      sub: plural(overdueDeals.length, "necesita atención", "necesitan atención"),
+      badge: overdueDeals.length > 0 ? plural(overdueDeals.length, "vencido", "vencidos") : undefined,
       badgePositive: false,
       chipValue: String(allDeals.length),
     },
@@ -584,7 +705,7 @@ export default function PipelinePage() {
       id: "pipeline_usd",
       label: "Pipeline en USD",
       value: fmtUSD(pipelineUSD),
-      sub: `${activeDealsUSD.length} deals activos`,
+      sub: plural(activeDealsUSD.length, "deal activo", "deals activos"),
       badge: pipelineUSD > 0 ? "Activo" : undefined,
       badgePositive: true,
       chipValue: fmtUSD(pipelineUSD),
@@ -593,7 +714,7 @@ export default function PipelinePage() {
       id: "pipeline_mxn",
       label: "Pipeline en MXN",
       value: fmtMXN(pipelineMXN),
-      sub: `${activeDealsMXN.length} deals activos`,
+      sub: plural(activeDealsMXN.length, "deal activo", "deals activos"),
       badge: pipelineMXN > 0 ? "Activo" : undefined,
       badgePositive: true,
       chipValue: fmtMXN(pipelineMXN),
@@ -602,7 +723,7 @@ export default function PipelinePage() {
       id: "won_usd",
       label: "Ganados en USD",
       value: fmtUSD(wonUSD),
-      sub: `${wonDealsUSD.length} deals cerrados`,
+      sub: plural(wonDealsUSD.length, "deal cerrado", "deals cerrados"),
       badge: wonDealsUSD.length > 0 ? `+${wonDealsUSD.length}` : undefined,
       badgePositive: true,
       chipValue: fmtUSD(wonUSD),
@@ -611,7 +732,7 @@ export default function PipelinePage() {
       id: "won_mxn",
       label: "Ganados en MXN",
       value: fmtMXN(wonMXN),
-      sub: `${wonDealsMXN.length} deals cerrados`,
+      sub: plural(wonDealsMXN.length, "deal cerrado", "deals cerrados"),
       badge: wonDealsMXN.length > 0 ? `+${wonDealsMXN.length}` : undefined,
       badgePositive: true,
       chipValue: fmtMXN(wonMXN),
@@ -628,7 +749,7 @@ export default function PipelinePage() {
   const visibleStats = pipelineStats.filter((s) => !hiddenStats.has(s.id));
   const minimizedStats = pipelineStats.filter((s) => hiddenStats.has(s.id));
 
-  const shownPipelines = visiblePipelines(pipelines, selectedPipeline);
+  const shownPipelines = useMemo(() => visiblePipelines(pipelines, selectedPipeline), [pipelines, selectedPipeline]);
   const showHeadings = shownPipelines.length > 1;
 
   const createCategory = async (event: React.FormEvent) => {
@@ -656,7 +777,15 @@ export default function PipelinePage() {
   };
 
   // Un solo tablero: las columnas de todos los pipelines (o del elegido) juntas.
-  const boardColumns = buildBoardColumns(shownPipelines);
+  const boardColumns = useMemo(() => buildBoardColumns(shownPipelines), [shownPipelines]);
+  const columnDeals = useMemo(
+    () => new Map(boardColumns.map((column) => [column.key, dealsForColumn(shownPipelines, column)])),
+    [boardColumns, shownPipelines],
+  );
+  const columnCounts = useMemo(
+    () => new Map([...columnDeals].map(([key, deals]) => [key, deals.length])),
+    [columnDeals],
+  );
   const pipelineNames = new Map(pipelines.map((p: any) => [p.id, p.name]));
   const categoryOf = showHeadings ? (deal: any) => pipelineNames.get(deal.pipelineId) : undefined;
   const addDealIn = (column: BoardColumnDef) => openNewDeal(addStageFor(column, shownPipelines.length === 1 ? shownPipelines[0].id : null));
@@ -667,7 +796,7 @@ export default function PipelinePage() {
         <Enter index={0}>
           <PageHeader
             title="Pipeline de ventas"
-            subtitle={loading ? "Cargando pipeline…" : `${activeDeals.length} deals en proceso · ${overdueDeals.length} necesitan atención`}
+            subtitle={loading ? "Cargando pipeline…" : `${plural(activeDeals.length, "deal en proceso", "deals en proceso")} · ${plural(overdueDeals.length, "necesita atención", "necesitan atención")}`}
             actions={
               <>
                 <Link href="/pipeline/historial" aria-label="Historial" className={secondaryAction}>
@@ -699,7 +828,7 @@ export default function PipelinePage() {
             {/* Resumen: cada cifra se puede ocultar; las ocultas quedan como chips para restaurarlas. */}
             {visibleStats.length > 0 && (
               <Enter index={1}>
-                <section aria-label="Resumen del pipeline" className="mb-3 flex overflow-x-auto rounded-surface border border-line bg-surface-elevated">
+                <section aria-label="Resumen del pipeline" className="mb-3 flex overflow-x-auto rounded-surface border border-line bg-surface-elevated max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden">
                   {visibleStats.map((s) => (
                     <StatCard
                       key={s.id}
@@ -725,15 +854,17 @@ export default function PipelinePage() {
             )}
 
             {pipelines.length > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-2">
+              <div className="mb-3 flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:has-[form]:flex-wrap">
+                <div className="min-w-0 max-sm:flex-1">
                 <Segmented
                   label="Categoría del pipeline"
                   value={pipelines.some((p) => p.id === selectedPipeline) ? selectedPipeline : "all"}
                   onChange={chooseCategory}
                   options={[{ value: "all", label: "Todos" }, ...pipelines.map((p) => ({ value: p.id, label: p.name }))]}
                 />
+                </div>
                 {addingCategory ? (
-                  <form onSubmit={createCategory} className="flex items-center gap-1">
+                  <form onSubmit={createCategory} className="flex items-center gap-1 max-sm:w-full">
                     <label htmlFor="new-category" className="sr-only">Nombre de la categoría</label>
                     <input
                       id="new-category"
@@ -743,16 +874,16 @@ export default function PipelinePage() {
                       onKeyDown={(e) => { if (e.key === "Escape") { setAddingCategory(false); setCategoryError(null); } }}
                       placeholder="Nombre de la categoría"
                       maxLength={60}
-                      className={`${inputCls} min-h-11 w-52 lg:min-h-9`}
+                      className={`${inputCls} min-h-11 w-52 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 lg:min-h-9`}
                     />
                     <button type="submit" disabled={creatingCategory || !categoryName.trim()} className={primaryAction}>
                       {creatingCategory ? "Creando…" : "Crear"}
                     </button>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => setAddingCategory(true)} className="crm-press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-9">
+                  <button type="button" onClick={() => setAddingCategory(true)} title="Nueva categoría" className="crm-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary max-sm:min-w-11 max-sm:border max-sm:border-line max-sm:bg-surface-elevated max-sm:px-0 lg:min-h-9">
                     <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
-                    Nueva categoría
+                    <span className="max-sm:sr-only">Nueva categoría</span>
                   </button>
                 )}
                 {categoryError && <p role="alert" className="w-full text-xs text-danger">{categoryError}</p>}
@@ -766,9 +897,10 @@ export default function PipelinePage() {
                 </div>
               ) : (
                 <DragDropContext onDragEnd={handleDragEnd}>
+                  <StageNav columns={boardColumns} counts={columnCounts} />
                   <Board label={shownPipelines.length > 1 ? "Tablero del pipeline (todas las categorías)" : `Tablero ${shownPipelines[0]?.name ?? "del pipeline"}`}>
                     {boardColumns.map((column) => (
-                      <KanbanColumn key={column.key} column={column} deals={dealsForColumn(shownPipelines, column)} categoryOf={categoryOf} onAddDeal={addDealIn} />
+                      <KanbanColumn key={column.key} column={column} deals={columnDeals.get(column.key) ?? []} categoryOf={categoryOf} onAddDeal={addDealIn} />
                     ))}
                   </Board>
                 </DragDropContext>

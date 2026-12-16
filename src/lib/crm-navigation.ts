@@ -31,7 +31,7 @@ export const AREA_ITEMS: Readonly<Record<AreaSection, readonly NavItem[]>> = {
   sales: [
     { href: "/pipeline", label: "Pipeline de ventas", permission: "crm" },
     { href: "/pipeline/clientes", label: "Suscripciones", permission: "crm" },
-    { href: "/pipeline/historial", label: "Historial de tratos", permission: "crm" },
+    { href: "/pipeline/historial", label: "Historial de deals", permission: "crm" },
     { href: "/cotizaciones", label: "Cotizaciones", permission: "crm" },
     { href: "/forms", label: "Formularios", permission: "crm" },
   ],

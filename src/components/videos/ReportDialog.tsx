@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AiMagicIcon, Cancel01Icon, Delete02Icon, Link01Icon, Upload01Icon } from "@hugeicons/core-free-icons";
-import { useDialog } from "@/src/components/ui";
+import { Button, useDialog } from "@/src/components/ui";
 import { bestAndWorst, change, groupBy, timeline, totals, type DashVideo, type Range } from "@/src/lib/video-dashboard";
 import { BRANDING_KEY, CLIENT_ICONS, clientLogoKey, initials, isImageLink, isLogo, PALETTES, parseBranding, parseClientMark, patternHex, textOn, type AgencyLogoMode, type Branding, type ClientMark } from "@/src/lib/report-branding";
 import { agencyLogoOnColor, BG_PATTERNS, COVER_TEMPLATES, coverOps, patternOps, type CoverTemplate, type Op } from "@/src/lib/report-cover";
@@ -273,7 +273,7 @@ export function ReportDialog({ onClose, clientId, clientName, periodLabel, curre
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-0 sm:p-4">
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="report-title" className="flex h-full max-h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)] sm:h-[min(46rem,92dvh)] sm:rounded-surface">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="report-title" className="flex h-full max-h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-surface-elevated shadow-overlay sm:h-[min(46rem,92dvh)] sm:rounded-surface">
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <div className="min-w-0">
             <h2 id="report-title" className="truncate text-base font-semibold text-text-primary">Reporte PDF · {clientName}</h2>
@@ -287,7 +287,7 @@ export function ReportDialog({ onClose, clientId, clientName, periodLabel, curre
           <section aria-label="Vista previa" className="flex items-center justify-center border-b border-line bg-surface-app px-5 py-4 lg:border-b-0 lg:border-r lg:py-6">
             <div className="flex w-full flex-col items-center">
               <CoverPreview ops={opsFor(branding.template)} agency={imgs.agency} client={imgs.client} clientName={clientName} accent={branding.accent} label="Vista previa de la portada del PDF"
-                className="w-28 rounded-[3px] shadow-[0_8px_8px_rgba(11,11,24,0.10)] ring-1 ring-black/5 sm:w-36 lg:w-full lg:max-w-[19rem]" />
+                className="w-28 rounded-[3px] shadow-overlay ring-1 ring-black/5 sm:w-36 lg:w-full lg:max-w-[19rem]" />
               <p className="mt-3 hidden text-center text-xs text-text-secondary lg:block">
                 Portada · cifras y gráficos{pages.length ? ` · ${pages.join(" · ")}` : ""} · glosario
               </p>
@@ -471,7 +471,7 @@ export function ReportDialog({ onClose, clientId, clientName, periodLabel, curre
           <p role="status" className="min-w-0 truncate text-xs text-text-secondary">{error ? <span className="text-danger">{error}</span> : notice ?? "Tu diseño se recuerda en este navegador."}</p>
           <div className="flex shrink-0 gap-2">
             <button type="button" onClick={onClose} className="min-h-10 rounded-control px-4 text-sm font-semibold text-text-secondary hover:bg-surface-sidebar">Cancelar</button>
-            <button type="button" onClick={() => void download()} disabled={busy || current.length === 0} className="crm-press min-h-10 rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50">{busy ? "Preparando…" : "Descargar PDF"}</button>
+            <Button type="button" onClick={() => void download()} disabled={busy || current.length === 0}>{busy ? "Preparando…" : "Descargar PDF"}</Button>
           </div>
         </footer>
       </div>

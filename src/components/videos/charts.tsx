@@ -119,7 +119,7 @@ export function AreaChart({ points, summary }: { points: { label: string; views:
         )}
       </svg>
       {active && hover != null && (
-        <div className="pointer-events-none absolute top-0 z-10 rounded-control border border-line bg-surface-elevated px-3 py-2 text-xs shadow-[0_8px_8px_rgba(11,11,24,0.10)]"
+        <div className="pointer-events-none absolute top-0 z-10 rounded-control border border-line bg-surface-elevated px-3 py-2 text-xs shadow-overlay"
           style={{ left: Math.min(Math.max(0, x(hover) - 70), w - 150), width: 140 }}>
           <p className="font-semibold text-text-primary">{active.label}</p>
           <p className="mt-1 flex justify-between gap-2 text-text-secondary"><span>Vistas</span><span className="font-semibold tabular-nums text-text-primary">{nf.format(active.views)}</span></p>
@@ -342,7 +342,7 @@ export function Scatter({ points, summary, onOpen }: { points: { id: string; tit
       </svg>
       <p className="mt-1 flex justify-between text-xs text-text-secondary"><span>↑ Interacción</span><span>Personas alcanzadas →</span></p>
       {focus && (
-        <div className="pointer-events-none absolute z-10 w-56 rounded-control border border-line bg-surface-elevated px-3 py-2 text-xs shadow-[0_8px_8px_rgba(11,11,24,0.10)]"
+        <div className="pointer-events-none absolute z-10 w-56 rounded-control border border-line bg-surface-elevated px-3 py-2 text-xs shadow-overlay"
           style={{ left: Math.min(Math.max(0, sx(focus.x) - 112), w - 224), top: Math.max(0, sy(focus.y) - 92) }}>
           <p className="truncate font-semibold text-text-primary">{focus.title}</p>
           <p className="mt-1 text-text-secondary">{focus.platform} · {nf.format(focus.x)} alcanzadas · <span className="font-semibold text-text-primary">{focus.y.toFixed(2)} %</span></p>

@@ -47,13 +47,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     if (body.dealId) {
       const deal = await prisma.deal.findFirst({ where: { id: String(body.dealId), organizationId: ctx.organizationId }, select: { id: true } });
-      if (!deal) return NextResponse.json({ error: "Lead no encontrado" }, { status: 404 });
+      if (!deal) return NextResponse.json({ error: "Deal no encontrado" }, { status: 404 });
       const updated = await prisma.deal.update({ where: { id: deal.id }, data: { contactId: ctx.contact.id }, select: { id: true, title: true, contactId: true } });
       return NextResponse.json(updated);
     }
 
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    if (!title) return NextResponse.json({ error: "Indica un título o elige un lead existente" }, { status: 400 });
+    if (!title) return NextResponse.json({ error: "Indica un título o elige un deal existente" }, { status: 400 });
     const value = body.value === undefined || body.value === "" || body.value === null ? 0 : Number(body.value);
     if (!Number.isFinite(value) || value < 0) return NextResponse.json({ error: "Valor no válido" }, { status: 400 });
 

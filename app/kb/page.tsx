@@ -152,7 +152,7 @@ export default function KbHomePage() {
         <div className="mb-4 hidden lg:block">
           <StatStrip
             items={[
-              { label: "Total", value: docs.length },
+              { label: "Páginas", value: docs.length },
               { label: "Publicadas", value: docs.filter((p) => p.isPublished).length },
               { label: "Borradores", value: docs.filter((p) => !p.isPublished).length },
             ]}
@@ -165,7 +165,7 @@ export default function KbHomePage() {
           <header className="flex min-h-14 items-center gap-2 border-b border-line px-4 sm:px-5">
             <h2 className="text-base font-semibold text-text-primary">
               <span className="lg:hidden">Inicio Docs</span>
-              <span className="hidden lg:inline">Todas las páginas</span>
+              <span className="hidden lg:inline">Páginas y carpetas</span>
             </h2>
             <span className="rounded-full bg-surface-sidebar px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary">
               <span className="lg:hidden">{rootPages.length}</span>
@@ -189,7 +189,7 @@ export default function KbHomePage() {
                 />
               </div>
               <div className="hidden lg:block">
-                <DataList label="Todas las páginas" rows={pages} getKey={(p) => p.id} renderRow={(p) => renderPage(p, false)} empty={empty} />
+                <DataList label="Páginas y carpetas" rows={pages} getKey={(p) => p.id} renderRow={(p) => renderPage(p, false)} empty={empty} />
               </div>
             </>
           )}

@@ -7,7 +7,7 @@ import { CheckmarkCircle01Icon, PencilEdit01Icon, Add01Icon } from "@hugeicons/c
 import { useHeader } from "@/src/context/HeaderContext";
 import { userAvatarSrc } from "@/src/lib/user-sexo";
 import { greetingFor, summarizeWork } from "@/src/lib/dashboard-greeting";
-import { Enter, PageHeader } from "@/src/components/ui";
+import { Button, Enter, PageHeader } from "@/src/components/ui";
 import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
 import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
 import { DashboardTabsTable } from "@/src/components/DashboardWidgets";
@@ -46,9 +46,13 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         now,
         name,
         sexo,
+        overdueContent: data.greetingSummary?.overdueContent ?? 0,
         ...summarizeWork({
           now,
-          tasks: (data.pendingTasks ?? []).map((task) => ({ dueDate: task.dueDate, isCompleted: task.isCompleted })),
+          // Todas las tareas abiertas (no solo las 5 del widget) para que el saludo no diga «al día» por error.
+          tasks: data.greetingSummary
+            ? data.greetingSummary.taskDueDates.map((dueDate) => ({ dueDate, isCompleted: false }))
+            : (data.pendingTasks ?? []).map((task) => ({ dueDate: task.dueDate, isCompleted: task.isCompleted })),
           appointments: (data.upcomingAppointments ?? []).map((appointment) => ({
             startTime: appointment.startTime,
             title: appointment.title?.trim() || appointment.appointmentType?.name || "Cita",
@@ -179,14 +183,14 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         />
       )}
       {editMode && !pickerOpen && (
-        <button
+        <Button
           type="button"
           onClick={() => setPickerOpen(true)}
-          className="crm-press fixed bottom-24 right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground shadow-[0_8px_8px_rgba(11,11,24,0.10)] hover:bg-action-secondary lg:bottom-6 lg:right-6"
+          className="fixed bottom-24 right-4 z-30 lg:bottom-6 lg:right-6"
         >
           <HugeiconsIcon icon={Add01Icon} size={16} />
           Agregar widgets o pestañas
-        </button>
+        </Button>
       )}
     </div>
   );

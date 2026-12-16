@@ -6,7 +6,7 @@ import { Add01Icon, Delete01Icon, Cancel01Icon } from "@hugeicons/core-free-icon
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
-import { Block, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog, type DataColumn } from "@/src/components/ui";
+import { Block, Button, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog, type DataColumn } from "@/src/components/ui";
 
 const primaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10";
@@ -583,7 +583,7 @@ export default function AvailabilityPage() {
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={scheduleDialogRef} role="dialog" aria-modal="true" aria-label={editingSchedule ? "Editar horario" : "Nuevo horario"} className="bg-surface-elevated rounded-surface w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={scheduleDialogRef} role="dialog" aria-modal="true" aria-label={editingSchedule ? "Editar horario" : "Nuevo horario"} className="bg-surface-elevated rounded-surface w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] shadow-overlay">
             <div className="p-5 border-b border-line flex items-center justify-between">
               <h3 className="text-lg font-bold text-text-primary">
                 {editingSchedule ? "Editar horario" : "Nuevo horario"}
@@ -677,7 +677,7 @@ export default function AvailabilityPage() {
       {/* BLOCKED TIME MODAL */}
       {isBlockedModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={blockedDialogRef} role="dialog" aria-modal="true" aria-label="Bloquear fecha u hora" className="bg-surface-elevated rounded-surface w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={blockedDialogRef} role="dialog" aria-modal="true" aria-label="Bloquear fecha u hora" className="bg-surface-elevated rounded-surface w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] shadow-overlay">
             <div className="p-5 border-b border-line flex items-center justify-between">
               <h3 className="text-lg font-bold text-text-primary">Bloquear fecha u hora</h3>
               <button type="button" aria-label="Cerrar" onClick={() => setIsBlockedModalOpen(false)} className={iconAction}>
@@ -736,14 +736,14 @@ export default function AvailabilityPage() {
                         onChange={e => setAllDayInput(e.target.value)}
                         className="flex-1 min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm"
                       />
-                      <button
+                      <Button
                         type="button"
                         onClick={addAllDayDate}
                         disabled={!allDayInput}
-                        className="min-h-11 shrink-0 px-4 rounded-control bg-action-primary text-action-primary-foreground text-sm font-semibold hover:bg-action-secondary disabled:opacity-40 transition-colors lg:min-h-10"
+                        className="shrink-0"
                       >
                         Agregar
-                      </button>
+                      </Button>
                     </div>
                     {allDayDates.length > 0 && (
                       <div className="flex flex-wrap gap-2">
@@ -800,7 +800,7 @@ export default function AvailabilityPage() {
       {/* EXTENDED AVAILABILITY MODAL */}
       {isExtendedModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={extendedDialogRef} role="dialog" aria-modal="true" aria-label="Agregar horario extendido" className="bg-surface-elevated rounded-surface w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={extendedDialogRef} role="dialog" aria-modal="true" aria-label="Agregar horario extendido" className="bg-surface-elevated rounded-surface w-full max-w-md overflow-hidden flex flex-col max-h-[90vh] shadow-overlay">
             <div className="p-5 border-b border-line flex items-center justify-between">
               <h3 className="text-lg font-bold text-text-primary">Agregar horario extendido</h3>
               <button type="button" aria-label="Cerrar" onClick={() => setIsExtendedModalOpen(false)} className={iconAction}>

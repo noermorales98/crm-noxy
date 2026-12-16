@@ -14,6 +14,8 @@ export { Enter } from "./Enter";
 export { cn } from "./cn";
 export { useDialog } from "./useDialog";
 export { Switch } from "./Switch";
+export { Button } from "./Button";
+export { buttonClass, type ButtonVariant, type ButtonSize } from "./button-class";
 export { CheckRow } from "./CheckRow";
 export { RangeBar } from "./RangeBar";
 export { ActionMenu, type ActionMenuItem } from "./ActionMenu";

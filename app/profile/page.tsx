@@ -7,7 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { User02Icon, Mail01Icon, LockIcon, ViewIcon, ViewOffIcon, ShieldUserIcon, Logout01Icon, CheckmarkCircle01Icon, Alert01Icon } from "@hugeicons/core-free-icons";
 import { input as inputClsBase } from "@/src/lib/crm-ui";
 import { useHeader } from "@/src/context/HeaderContext";
-import { PageHeader } from "@/src/components/ui";
+import { Button, PageHeader } from "@/src/components/ui";
 
 export default function ProfilePage() {
   const { setConfig, resetState } = useHeader();
@@ -206,13 +206,12 @@ export default function ProfilePage() {
                       )}
                     </div>
                     <div className="flex justify-end">
-                      <button
+                      <Button
                         type="submit"
                         disabled={savingInfo}
-                        className="min-h-11 lg:min-h-10 flex items-center gap-2 px-5 py-2.5 bg-action-primary hover:bg-brand-obsidian text-action-primary-foreground text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
                       >
                         {savingInfo ? "Guardando..." : "Guardar cambios"}
-                      </button>
+                      </Button>
                     </div>
                   </form>
                 </div>

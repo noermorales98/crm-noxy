@@ -51,7 +51,7 @@ const secondaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-3 text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-9";
 const iconAction =
   "crm-press flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:size-9";
-const dialogShell = "w-full rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]";
+const dialogShell = "w-full rounded-surface bg-surface-elevated shadow-overlay";
 
 export default function FormsPage() {
   const { addToast } = useToast();

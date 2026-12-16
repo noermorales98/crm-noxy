@@ -9,7 +9,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete01Icon, Cancel01Icon, ServerStack01Icon, GlobeIcon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { CompanyAvatar, CompanyIconPicker, useCompanyIcons, type CompanyIconKey } from "@/src/components/ui/EntityIcon";
-import { Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
+import { Button, Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
 
 type CompanyRow = {
   id: string;
@@ -17,6 +17,7 @@ type CompanyRow = {
   industry?: string | null;
   website?: string | null;
   hideContacts?: boolean;
+  smtpHost?: string | null;
   _count?: { contacts?: number };
 };
 
@@ -150,7 +151,7 @@ export default function CompaniesPage() {
         setShowModal(false); setEditingId(null); setFormData({ name: "", website: "", industry: "" });
         addToast(isEditing ? "Empresa actualizada." : "Empresa creada.", "success");
       } else { const err = await res.json(); addToast(`Error: ${err.error}`, "error"); }
-    } catch { console.error("Error saving company"); }
+    } catch { addToast("No se pudo guardar la empresa. Revisa la conexión e inténtalo de nuevo.", "error"); }
   };
 
   const openSmtpModal = async (company: any) => {
@@ -161,7 +162,8 @@ export default function CompaniesPage() {
         const data = await res.json();
         setSmtpData({ smtpHost: data.smtpHost || "", smtpPort: data.smtpPort ? data.smtpPort.toString() : "", smtpUser: data.smtpUser || "", smtpPass: "", smtpFromEmail: data.smtpFromEmail || "", smtpSecure: data.smtpSecure ?? true });
       }
-    } catch { console.error("Error loading SMTP"); }
+      else addToast("No se pudo cargar el correo de envío. Cierra y vuelve a abrir para reintentar.", "error");
+    } catch { addToast("No se pudo cargar el correo de envío. Revisa la conexión.", "error"); }
   };
 
   const handleSmtpSubmit = async (e: React.FormEvent) => {
@@ -170,7 +172,7 @@ export default function CompaniesPage() {
       const res = await fetch(`/api/companies/${currentSmtpCompany.id}/smtp`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(smtpData) });
       if (res.ok) { setShowSmtpModal(false); addToast("SMTP guardado correctamente.", "success"); }
       else { const data = await res.json(); addToast(`Error: ${data.error}`, "error"); }
-    } catch { console.error("Error saving SMTP"); } finally { setIsSavingSmtp(false); }
+    } catch { addToast("No se pudo guardar el correo de envío. Revisa la conexión e inténtalo de nuevo.", "error"); } finally { setIsSavingSmtp(false); }
   };
 
   const handleSmtpTest = async () => {
@@ -185,17 +187,28 @@ export default function CompaniesPage() {
   };
 
   const primaryAction = (
-    <button
+    <Button
       type="button"
       onClick={openCreateModal}
-      className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10"
     >
       Agregar empresa
-    </button>
+    </Button>
   );
 
-  const rowActions = (c: CompanyRow) => (
+  const rowActions = (c: CompanyRow, withMail = false) => (
     <div className="flex items-center justify-end gap-1">
+      {withMail && (
+        <button
+          type="button"
+          onClick={() => openSmtpModal(c)}
+          aria-label={`Correo de envío de ${c.name}`}
+          title={c.smtpHost ? "Correo de envío configurado" : "Configurar correo de envío"}
+          className="crm-press relative flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-9"
+        >
+          <HugeiconsIcon icon={ServerStack01Icon} size={16} />
+          {c.smtpHost && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-success" aria-hidden="true" />}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => openEditModal(c)}
@@ -222,9 +235,10 @@ export default function CompaniesPage() {
       <button
         type="button"
         onClick={() => toggleHideContacts(c)}
+        title={c.hideContacts ? "Volver a mostrar los contactos de esta empresa" : "Ocultar los contactos de esta empresa"}
         className="inline-flex min-h-11 items-center rounded-control px-2 text-xs font-semibold text-text-secondary hover:text-text-primary lg:min-h-8"
       >
-        {c.hideContacts ? "Mostrar" : "Ocultar"}
+        {c.hideContacts ? "Mostrar contactos" : "Ocultar contactos"}
       </button>
     </div>
   );
@@ -269,8 +283,7 @@ export default function CompaniesPage() {
     { key: "industry", header: "Industria", render: (c: CompanyRow) => (c.industry ? <Chip>{c.industry}</Chip> : <span className="text-text-secondary">Sin industria</span>) },
     { key: "website", header: "Website", render: website },
     { key: "contacts", header: "Contactos", render: contactsCell },
-    { key: "smtp", header: "SMTP", render: smtpButton },
-    { key: "actions", header: "Acciones", align: "right" as const, render: rowActions },
+    { key: "actions", header: "Acciones", align: "right" as const, render: (c: CompanyRow) => rowActions(c, true) },
   ];
 
   const mobileRow = (c: CompanyRow) => (
@@ -296,7 +309,7 @@ export default function CompaniesPage() {
       <Enter index={0}>
         <PageHeader
           title="Empresas"
-          subtitle={loading ? "Cargando empresas…" : `${companies.length} ${companies.length === 1 ? "empresa" : "empresas"} · Cuentas y su correo (SMTP)`}
+          subtitle={loading ? "Cargando empresas…" : `${companies.length} ${companies.length === 1 ? "empresa" : "empresas"} · Cuentas y su correo de envío`}
           actions={primaryAction}
         />
       </Enter>
@@ -325,7 +338,7 @@ export default function CompaniesPage() {
 
           {showModal && (
             <div className="fixed inset-0 bg-brand-obsidian/35 flex items-center justify-center z-50 p-4">
-              <div ref={companyDialogRef} role="dialog" aria-modal="true" aria-labelledby="company-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+              <div ref={companyDialogRef} role="dialog" aria-modal="true" aria-labelledby="company-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
                 <div className="flex items-center justify-between px-6 py-5 border-b border-line">
                   <h2 id="company-modal-title" className="text-base font-semibold text-text-primary">{editingId ? "Editar empresa" : "Agregar empresa"}</h2>
                   <button type="button" onClick={() => setShowModal(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9">
@@ -351,7 +364,7 @@ export default function CompaniesPage() {
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
                     <button type="button" onClick={() => setShowModal(false)} className="inline-flex min-h-11 items-center justify-center lg:min-h-10 px-4 py-2.5 text-sm font-medium text-text-secondary hover:bg-nav-hover rounded-control transition-colors">Cancelar</button>
-                    <button type="submit" className="inline-flex min-h-11 items-center justify-center lg:min-h-10 px-5 py-2.5 text-sm font-semibold text-action-primary-foreground bg-action-primary hover:bg-action-secondary rounded-lg transition-colors">{editingId ? "Guardar cambios" : "Crear empresa"}</button>
+                    <Button type="submit">{editingId ? "Guardar cambios" : "Crear empresa"}</Button>
                   </div>
                 </form>
               </div>
@@ -361,7 +374,7 @@ export default function CompaniesPage() {
           {/* SMTP Modal */}
           {showSmtpModal && (
             <div className="fixed inset-0 bg-brand-obsidian/35 flex items-center justify-center z-50 p-4">
-              <div ref={smtpDialogRef} role="dialog" aria-modal="true" aria-labelledby="smtp-modal-title" className="w-full max-w-lg overflow-hidden rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+              <div ref={smtpDialogRef} role="dialog" aria-modal="true" aria-labelledby="smtp-modal-title" className="w-full max-w-lg overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
                 <div className="flex items-start justify-between px-6 py-5 border-b border-line">
                   <div>
                     <h2 id="smtp-modal-title" className="text-base font-semibold text-text-primary">Configuración SMTP</h2>
@@ -408,7 +421,7 @@ export default function CompaniesPage() {
 
                   <div className="flex justify-end gap-2 pt-2 border-t border-line mt-2">
                     <button type="button" onClick={() => setShowSmtpModal(false)} className="inline-flex min-h-11 items-center justify-center lg:min-h-10 px-4 py-2.5 text-sm font-medium text-text-secondary hover:bg-nav-hover rounded-control transition-colors">Cancelar</button>
-                    <button disabled={isSavingSmtp} type="submit" className="inline-flex min-h-11 items-center justify-center lg:min-h-10 px-5 py-2.5 text-sm font-semibold text-action-primary-foreground bg-action-primary hover:bg-action-secondary rounded-lg transition-colors disabled:opacity-50">{isSavingSmtp ? "Guardando..." : "Guardar configuración"}</button>
+                    <Button disabled={isSavingSmtp} type="submit">{isSavingSmtp ? "Guardando..." : "Guardar configuración"}</Button>
                   </div>
                 </form>
               </div>

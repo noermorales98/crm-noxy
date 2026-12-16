@@ -82,7 +82,7 @@ function NewClientModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-client-title"
-        className="w-full max-w-md rounded-surface bg-surface-elevated shadow-[0_8px_8px_rgba(11,11,24,0.10)]"
+        className="w-full max-w-md rounded-surface bg-surface-elevated shadow-overlay"
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <h2 id="new-client-title" className="text-base font-semibold text-text-primary">Nuevo cliente</h2>

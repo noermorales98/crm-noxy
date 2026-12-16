@@ -70,7 +70,10 @@ export default async function Home() {
     (id) => TAB_MAP[id],
   );
 
+  // El saludo siempre necesita sus cifras, aunque no haya widgets de tareas o citas.
   const requiredKeys: DataKey[] = [
+    "greetingSummary",
+    "upcomingAppointments",
     ...widgetIds.flatMap((id) => WIDGET_MAP[id].dataKeys),
     ...tabIds.map((id) => TAB_MAP[id].dataKey),
   ];

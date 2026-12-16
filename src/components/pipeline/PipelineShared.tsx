@@ -60,9 +60,9 @@ export function StatCard({
   onHide?: () => void;
 }) {
   return (
-    <div className="relative flex min-w-[136px] flex-1 flex-col gap-0.5 border-line px-3 py-2.5 sm:min-w-[160px] sm:gap-1 sm:px-4 sm:py-3 [&:not(:first-child)]:border-l">
+    <div className="relative flex min-w-[136px] flex-[1_0_auto] flex-col max-sm:flex-none gap-0.5 border-line px-3 py-2.5 sm:min-w-[160px] sm:gap-1 sm:px-4 sm:py-3 [&:not(:first-child)]:border-l">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-semibold text-text-secondary">{label}</p>
+        <p className="text-xs font-semibold text-text-secondary max-sm:whitespace-nowrap">{label}</p>
         {onHide && (
           <button
             type="button"
@@ -79,7 +79,7 @@ export function StatCard({
         <div className="flex flex-col gap-0.5">
           {values.map((v) => (
             <div key={v.label} className="flex items-baseline gap-1.5">
-              <p className="truncate text-lg font-semibold tabular-nums text-text-primary">{v.amount}</p>
+              <p className="whitespace-nowrap text-lg font-semibold tabular-nums text-text-primary">{v.amount}</p>
               <span className="shrink-0 rounded-full bg-surface-sidebar px-1.5 py-0.5 text-xs font-semibold text-text-secondary">{v.label}</span>
             </div>
           ))}
@@ -91,7 +91,7 @@ export function StatCard({
         </div>
       ) : (
         <div className="flex items-baseline gap-1.5">
-          <p className="truncate text-lg font-semibold tabular-nums text-text-primary sm:text-xl">{value}</p>
+          <p className="text-lg font-semibold tabular-nums text-text-primary whitespace-nowrap sm:text-xl">{value}</p>
           {badge && <StatBadge positive={badgePositive}>{badge}</StatBadge>}
         </div>
       )}

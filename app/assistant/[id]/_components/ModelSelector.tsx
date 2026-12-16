@@ -174,10 +174,10 @@ export default function ModelSelector({
           }}
         >
           <div className="px-3 py-2.5 border-b border-border-subtle bg-surface-sidebar">
-            <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">
+            <p className="text-xs font-semibold text-text-secondary ">
               Seleccionar modelo de IA
             </p>
-            <p className="text-[10px] text-text-secondary mt-0.5">
+            <p className="text-xs text-text-secondary mt-0.5">
               {allModels.length} modelos · si uno falla se cambia solo
             </p>
           </div>
@@ -185,7 +185,7 @@ export default function ModelSelector({
           <div className="max-h-80 overflow-y-auto">
             {groups.map(({ group, models }) => (
               <div key={group}>
-                <p className="px-3 pt-3 pb-1 text-[10px] font-semibold text-text-secondary uppercase tracking-wider">
+                <p className="px-3 pt-3 pb-1 text-xs font-semibold text-text-secondary ">
                   {group}
                 </p>
                 {models.map((model) => {
@@ -203,7 +203,7 @@ export default function ModelSelector({
                         <div className="flex items-center gap-1.5">
                           <span
                             className={`text-xs font-medium truncate ${
-                              isSelected ? "text-[#3545D6]" : "text-text-primary"
+                              isSelected ? "text-action-ink" : "text-text-primary"
                             }`}
                           >
                             {model.name}
@@ -220,7 +220,7 @@ export default function ModelSelector({
                         </p>
                       </div>
                       {isSelected && (
-                        <Check size={13} className="shrink-0 text-[#3545D6]" strokeWidth={2.5} />
+                        <Check size={13} className="shrink-0 text-action-ink" strokeWidth={2.5} />
                       )}
                     </button>
                   );
@@ -230,7 +230,7 @@ export default function ModelSelector({
           </div>
 
           <div className="px-3 py-2 border-t border-border-subtle bg-surface-sidebar">
-            <p className="text-[10px] text-text-secondary">
+            <p className="text-xs text-text-secondary">
               Potente: más capaz y más lento · Equilibrado: sirve para casi todo · Ligero: rápido y económico
             </p>
           </div>

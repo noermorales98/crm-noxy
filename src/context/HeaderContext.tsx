@@ -32,6 +32,8 @@ export interface HeaderAction {
   spinning?: boolean;
   active?: boolean;
   hideOnMobile?: boolean;
+  /** Solo por debajo de 1024px, donde no hay barra lateral (p. ej. «Redactar» y la carpeta del correo). */
+  compactOnly?: boolean;
   menu?: HeaderActionMenuItem[];
 }
 

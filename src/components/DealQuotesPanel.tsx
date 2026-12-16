@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Cancel01Icon, Link01Icon } from "@hugeicons/core-free-icons";
-import { Chip, useDialog, type ChipTone } from "@/src/components/ui";
+import { Button, Chip, useDialog, type ChipTone } from "@/src/components/ui";
 import { formatMoney } from "@/src/lib/quote-format";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { SaleDateChoice, type SaleDateOption } from "@/src/components/quotes/SaleDateChoice";
@@ -79,7 +79,7 @@ export function DealQuotesPanel({ dealId, initialQuotes, onQuotesChange }: { dea
   };
 
   const unlink = async (quote: DealQuote) => {
-    if (!confirm(`¿Desvincular la cotización ${quote.folio} de este lead? La cotización no se borra.`)) return;
+    if (!confirm(`¿Desvincular la cotización ${quote.folio} de este deal? La cotización no se borra.`)) return;
     setBusy(quote.id);
     const res = await fetch(`/api/quotes/${quote.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dealId: null }) });
     setBusy(null);
@@ -105,7 +105,7 @@ export function DealQuotesPanel({ dealId, initialQuotes, onQuotesChange }: { dea
       </div>
       {error && <p role="status" className="mx-5 mt-3 rounded-control bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{error}</p>}
       {quotes.length === 0 ? (
-        <p className="px-5 py-8 text-sm text-text-secondary">Este lead aún no tiene cotizaciones. Crea una con el valor y el cliente del lead, o vincula una que ya exista.</p>
+        <p className="px-5 py-8 text-sm text-text-secondary">Este deal aún no tiene cotizaciones. Crea una con el valor y el cliente del deal, o vincula una que ya exista.</p>
       ) : (
         <ul className="divide-y divide-line">
           {quotes.map((quote) => (
@@ -130,7 +130,7 @@ export function DealQuotesPanel({ dealId, initialQuotes, onQuotesChange }: { dea
             <SaleDateChoice choices={dateAsk.choices} value={saleDate} onChange={setSaleDate} />
             <div className="flex gap-3">
               <button type="button" onClick={() => setDateAsk(null)} className="min-h-11 flex-1 rounded-control bg-surface-sidebar text-sm font-semibold text-text-secondary hover:bg-nav-active">Cancelar</button>
-              <button type="button" disabled={!saleDate || busy === dateAsk.quote.id} onClick={() => link(dateAsk.quote, saleDate)} className="crm-press min-h-11 flex-1 rounded-control bg-action-primary text-sm font-semibold text-action-primary-foreground disabled:opacity-60">Usar esta fecha</button>
+              <Button type="button" disabled={!saleDate || busy === dateAsk.quote.id} onClick={() => link(dateAsk.quote, saleDate)} className="flex-1">Usar esta fecha</Button>
             </div>
           </div>
         </div>
@@ -159,7 +159,7 @@ export function DealQuotesPanel({ dealId, initialQuotes, onQuotesChange }: { dea
                     <button type="button" disabled={busy === quote.id} onClick={() => link(quote)} className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-nav-hover disabled:opacity-50">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-text-primary">{quote.folio} · {quote.clientName}</span>
-                        <span className="block truncate text-xs text-text-secondary">{quote.deal ? `Hoy en: ${quote.deal.title}` : "Sin lead"} · {STATUS_LABEL[quote.status] ?? quote.status}</span>
+                        <span className="block truncate text-xs text-text-secondary">{quote.deal ? `Hoy en: ${quote.deal.title}` : "Sin deal"} · {STATUS_LABEL[quote.status] ?? quote.status}</span>
                       </span>
                       <span className="shrink-0 text-sm font-semibold tabular-nums text-text-primary">{formatMoney(quote.total, quote.currency)}</span>
                     </button>

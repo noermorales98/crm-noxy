@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import DatePicker from "./DatePicker";
@@ -197,13 +198,13 @@ export default function NewDealModal({ pipelines, defaultStageId, onSuccess, onC
             >
               Cancelar
             </button>
-            <button
+            <Button
               type="submit"
               disabled={saving}
-              className="flex-1 py-2.5 font-semibold text-action-primary-foreground bg-action-primary hover:bg-black rounded-lg text-sm transition-colors disabled:opacity-50"
+              className="flex-1"
             >
               {saving ? "Creando..." : "Crear deal"}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

@@ -22,6 +22,7 @@ import {
 } from "@/src/lib/content-reminder-options";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
+import { Button } from "@/src/components/ui";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -677,13 +678,13 @@ export default function ContentCalendarView({ client }: { client: ClientData }) 
             <div className="flex flex-col sm:flex-row gap-2">
               <input readOnly value={publicUrl} className={`${inputClass} flex-1 text-xs`} onFocus={(e) => e.target.select()} />
               <div className="flex gap-2">
-                <button
+                <Button
                   onClick={copyLink}
-                  className="flex-1 sm:flex-none flex min-h-10 items-center justify-center gap-1.5 px-4 py-2 text-sm rounded-control bg-action-primary text-action-primary-foreground font-semibold hover:bg-action-secondary transition-colors duration-200 motion-reduce:transition-none"
+                  className="flex-1 sm:flex-none"
                 >
-                  <HugeiconsIcon icon={copied ? CheckmarkCircle01Icon : Copy01Icon} size={14} color="white" />
+                  <HugeiconsIcon icon={copied ? CheckmarkCircle01Icon : Copy01Icon} size={14} />
                   {copied ? "¡Copiado!" : "Copiar"}
-                </button>
+                </Button>
                 <button
                   onClick={regenerateLink}
                   className="flex items-center justify-center gap-1.5 px-3 py-2 text-sm rounded-lg border border-line text-text-secondary hover:bg-surface-sidebar transition-colors"
@@ -740,14 +741,13 @@ export default function ContentCalendarView({ client }: { client: ClientData }) 
                   </select>
                 </div>
               </div>
-              <button
+              <Button
                 type="button"
                 onClick={saveReminderSchedule}
                 disabled={scheduleBusy}
-                className="min-h-10 px-4 py-2 text-sm rounded-control bg-action-primary text-action-primary-foreground font-semibold hover:bg-action-secondary transition-colors duration-200 disabled:opacity-50"
               >
                 {scheduleBusy ? "Guardando…" : "Guardar avisos"}
-              </button>
+              </Button>
               {scheduleResult && (
                 <p className={`text-xs mt-2 ${scheduleResult.startsWith("✓") ? "text-[#6E7F5C]" : "text-red-600"}`}>
                   {scheduleResult}
@@ -788,13 +788,12 @@ export default function ContentCalendarView({ client }: { client: ClientData }) 
               <input className={inputClass} placeholder="Nombre (ej. Ángeles)" value={phoneForm.label} onChange={(e) => setPhoneForm((f) => ({ ...f, label: e.target.value }))} />
               <input className={inputClass} placeholder="+52 999 123 4567" value={phoneForm.phone} onChange={(e) => setPhoneForm((f) => ({ ...f, phone: e.target.value }))} />
               <input className={inputClass} placeholder="Apikey CallMeBot" value={phoneForm.apiKey} onChange={(e) => setPhoneForm((f) => ({ ...f, apiKey: e.target.value }))} />
-              <button
+              <Button
                 onClick={addPhone}
                 disabled={phoneBusy || !phoneForm.phone.trim() || !phoneForm.apiKey.trim()}
-                className="min-h-10 px-4 py-2 text-sm rounded-control bg-action-primary text-action-primary-foreground font-semibold hover:bg-action-secondary transition-colors duration-200 disabled:opacity-50 motion-reduce:transition-none"
               >
                 Agregar
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -868,13 +867,13 @@ export default function ContentCalendarView({ client }: { client: ClientData }) 
                 onChange={(e) => setAiInstruction(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !aiBusy && aiWeeks.length > 0) generateIdeas(); }}
               />
-              <button
+              <Button
                 onClick={generateIdeas}
                 disabled={aiBusy || aiWeeks.length === 0}
-                className="min-h-10 px-4 py-2 text-sm rounded-control bg-action-primary text-action-primary-foreground font-semibold hover:bg-action-secondary transition-colors duration-200 disabled:opacity-60 whitespace-nowrap motion-reduce:transition-none"
+                className="whitespace-nowrap"
               >
                 {aiBusy ? "Generando semana por semana…" : "Generar calendario"}
-              </button>
+              </Button>
             </div>
             {aiBusy && (
               <p className="text-xs text-text-secondary mb-2">
@@ -888,13 +887,13 @@ export default function ContentCalendarView({ client }: { client: ClientData }) 
               <>
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-xs font-medium text-text-primary">{aiIdeas.length} ideas propuestas</p>
-                  <button
+                  <Button
+                    size="sm"
                     onClick={addAllIdeas}
                     disabled={addAllBusy || aiIdeas.every((_, i) => addedIdeas.has(i))}
-                    className="px-3 py-1.5 text-xs rounded-control bg-action-primary text-action-primary-foreground font-semibold hover:bg-action-secondary transition-colors duration-200 disabled:opacity-60 motion-reduce:transition-none"
                   >
                     {addAllBusy ? "Agregando…" : "Agregar todas al calendario"}
-                  </button>
+                  </Button>
                 </div>
                 <div className="flex flex-col gap-2">
                   {aiIdeas.map((idea, idx) => (

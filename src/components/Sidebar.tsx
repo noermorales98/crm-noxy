@@ -275,6 +275,11 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     </button>
   );
 
+  // Debajo de la lista del modo, integrada en la misma sidebar (no hay segunda columna).
+  const section = contextPanelFor(pathname);
+  const onAssistant = pathname === "/assistant" || pathname.startsWith("/assistant/");
+  const ownsSection = (href: string) => (onAssistant ? href === "/assistant" : section !== null && href === CONTEXT_OWNER_HREF[section]);
+
   // Lista de los destinos del modo, o su icono en el riel.
   const itemRow = (item: NavEntry) => {
     const badge = badgeFor(item);
@@ -302,23 +307,21 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         </Link>
       );
     }
+    // En Correo, la carpeta abierta (p. ej. «Bandeja de entrada») ya marca dónde estás: el elemento padre no repite la pastilla.
+    const childMarksPage = section === "mail" && !onAssistant && item.href === CONTEXT_OWNER_HREF.mail;
     return (
       <NavLeaf
         key={item.href}
         href={item.href}
         label={item.label}
         icon={icon}
-        isActive={isActive}
+        isActive={isActive && !childMarksPage}
         onChoose={chooseDestination}
         trailing={badge > 0 ? <CountBadge count={badge} label={`${badge} correos sin leer`} /> : undefined}
       />
     );
   };
 
-  // Debajo de la lista del modo, integrada en la misma sidebar (no hay segunda columna).
-  const section = contextPanelFor(pathname);
-  const onAssistant = pathname === "/assistant" || pathname.startsWith("/assistant/");
-  const ownsSection = (href: string) => (onAssistant ? href === "/assistant" : section !== null && href === CONTEXT_OWNER_HREF[section]);
   const lowerSection = onAssistant ? <AssistantNav /> : section ? <ContextContent section={section} onNavigate={onNavigate} /> : null;
 
   return (

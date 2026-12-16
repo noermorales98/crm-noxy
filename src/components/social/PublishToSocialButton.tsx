@@ -5,6 +5,7 @@ import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { SentIcon } from "@hugeicons/core-free-icons";
 import { kindForPiece } from "@/src/lib/social/ui-rules";
+import { Button } from "@/src/components/ui";
 import { SocialComposer } from "./SocialComposer";
 import { SocialErrorNotice } from "./SocialErrorNotice";
 import { api, toUiError, type SocialAccount, type UiError } from "./social-api";
@@ -41,10 +42,10 @@ export function PublishToSocialButton({ clientId, item, onPublished }: Props) {
 
   return (
     <>
-      <button type="button" onClick={() => void start()} disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#3545D6] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2c3bb8] disabled:opacity-50">
-        <HugeiconsIcon icon={SentIcon} size={14} color="white" aria-hidden="true" />
+      <Button type="button" onClick={() => void start()} disabled={busy}>
+        <HugeiconsIcon icon={SentIcon} size={14} aria-hidden="true" />
         {busy ? "Abriendo…" : "Publicar en redes"}
-      </button>
+      </Button>
       {message && <p role="status" className="w-full text-xs text-success">{message}</p>}
       {none && open && (
         <p role="alert" className="w-full text-xs text-text-secondary-strong">

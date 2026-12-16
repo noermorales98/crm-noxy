@@ -53,7 +53,7 @@ interface CustomModelPayload {
 
 /* Shared prose classes for consistent markdown rendering */
 const PROSE =
-  "prose prose-sm max-w-none prose-p:my-1 prose-pre:bg-gray-100 prose-pre:text-gray-800 prose-code:text-[#3545D6] prose-code:bg-[#EBEDFA] prose-code:px-1 prose-code:rounded prose-code:text-xs [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto [&_table]:max-w-full [&_img]:max-w-full";
+  "prose prose-sm max-w-none prose-p:my-1 prose-pre:bg-gray-100 prose-pre:text-gray-800 prose-code:text-action-ink prose-code:bg-surface-sidebar prose-code:px-1 prose-code:rounded prose-code:text-xs [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto [&_table]:max-w-full [&_img]:max-w-full";
 
 export default function MessageBubble({
   role,
@@ -238,7 +238,7 @@ export default function MessageBubble({
             : "shrink-0 w-7 h-7 rounded-full bg-[#EBEDFA] flex items-center justify-center mr-3 mt-0.5"}
           aria-hidden="true"
         >
-          <span className={usesSoftCards ? undefined : "text-[#3545D6] text-xs font-bold"}>AI</span>
+          <span className={usesSoftCards ? undefined : "text-action-ink text-xs font-bold"}>AI</span>
         </div>
       )}
 
@@ -328,7 +328,7 @@ export default function MessageBubble({
               : "relative flex items-center gap-1.5 mt-1 ml-1 flex-wrap"}
           >
             {modelName && (
-              <span className={usesSoftCards ? styles.metaLabel : "text-[10px] text-text-secondary/60 select-none"}>{modelName}</span>
+              <span className={usesSoftCards ? styles.metaLabel : "text-xs text-text-secondary/60 select-none"}>{modelName}</span>
             )}
             {onRetry && (
               <button
@@ -336,7 +336,7 @@ export default function MessageBubble({
                 onClick={openRetry}
                 className={usesSoftCards
                   ? styles.metaButton
-                  : "flex items-center gap-1 text-[10px] text-text-secondary/40 hover:text-text-secondary transition-colors"}
+                  : "flex items-center gap-1 text-xs text-text-secondary/40 hover:text-text-secondary transition-colors"}
                 title="Reintentar con otro modelo"
                 aria-label="Reintentar con otro modelo"
               >
@@ -345,9 +345,9 @@ export default function MessageBubble({
               </button>
             )}
             {accountLabel ? (
-              <span className={usesSoftCards ? styles.keyLabel : "text-[10px] text-text-secondary/50 select-none"}>· {accountLabel}</span>
+              <span className={usesSoftCards ? styles.keyLabel : "text-xs text-text-secondary/50 select-none"}>· {accountLabel}</span>
             ) : keyUsed && (
-              <span className={usesSoftCards ? styles.keyLabel : "text-[10px] text-text-secondary/50 select-none"}>
+              <span className={usesSoftCards ? styles.keyLabel : "text-xs text-text-secondary/50 select-none"}>
                 ·{" "}
                 {keyUsed === "fallback"
                   ? "key 1 → key 2"
@@ -363,7 +363,7 @@ export default function MessageBubble({
               onClick={handleCopy}
               className={usesSoftCards
                 ? styles.metaButton
-                : "flex items-center gap-1 text-[10px] text-text-secondary/40 hover:text-text-secondary transition-colors"}
+                : "flex items-center gap-1 text-xs text-text-secondary/40 hover:text-text-secondary transition-colors"}
               title="Copiar respuesta"
               aria-label="Copiar respuesta"
             >
@@ -381,13 +381,13 @@ export default function MessageBubble({
                 : "crm-floating-menu absolute bottom-full left-0 mb-2 w-60 bg-white rounded-xl border border-border-subtle overflow-hidden z-50"}
               >
                 <div className="px-3 py-2 border-b border-border-subtle bg-surface-sidebar">
-                  <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">
+                  <p className="text-xs font-semibold text-text-secondary ">
                     Reintentar con…
                   </p>
                 </div>
                 {accounts.length > 0 && (
                   <div className="px-3 py-2 border-b border-border-subtle">
-                    <label className="block text-[10px] font-semibold text-text-secondary uppercase tracking-wider mb-1" htmlFor="retry-account">Cuenta</label>
+                    <label className="block text-xs font-semibold text-text-secondary  mb-1" htmlFor="retry-account">Cuenta</label>
                     <select
                       id="retry-account"
                       value={accountId}
@@ -404,7 +404,7 @@ export default function MessageBubble({
                 <div className="max-h-52 overflow-y-auto">
                   {groups.map(({ group, models }) => (
                     <div key={group}>
-                      <p className="px-3 pt-2.5 pb-0.5 text-[10px] font-semibold text-text-secondary uppercase tracking-wider">
+                      <p className="px-3 pt-2.5 pb-0.5 text-xs font-semibold text-text-secondary ">
                         {group}
                       </p>
                       {models.map((m) => {
@@ -416,13 +416,13 @@ export default function MessageBubble({
                             onClick={() => handleSelect(m)}
                             className={`${usesSoftCards ? styles.retryOption : ""} w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors ${
                               isCurrent
-                                ? "bg-[#EBEDFA] text-[#3545D6]"
+                                ? "bg-surface-sidebar text-action-ink"
                                 : "hover:bg-surface-sidebar text-text-primary"
                             }`}
                           >
                             <span className="flex-1 truncate">{m.name}</span>
                             {isCurrent && (
-                              <Check size={11} strokeWidth={2.5} className="shrink-0 text-[#3545D6]" />
+                              <Check size={11} strokeWidth={2.5} className="shrink-0 text-action-ink" />
                             )}
                           </button>
                         );
@@ -506,7 +506,7 @@ export default function MessageBubble({
                     onClick={() => setFullscreen(false)}
                     className={usesSoftCards
                       ? styles.metaButton
-                      : "flex items-center gap-1.5 text-[11px] text-text-secondary/50 hover:text-text-secondary transition-colors"}
+                      : "flex items-center gap-1.5 text-xs text-text-secondary/50 hover:text-text-secondary transition-colors"}
                   >
                     <X size={11} aria-hidden="true" />
                     Cerrar pantalla completa

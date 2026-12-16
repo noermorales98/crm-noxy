@@ -59,7 +59,7 @@ export default function PublicProjectTasksView({ token }: { token: string }) {
           >
             {tab.label}
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+              className={`px-1.5 py-0.5 rounded-full text-xs font-bold ${
                 activeTab === tab.key ? "bg-action-primary text-action-primary-foreground" : "bg-gray-100 text-text-secondary"
               }`}
             >
@@ -100,7 +100,7 @@ export default function PublicProjectTasksView({ token }: { token: string }) {
                       {task.title}
                     </span>
                     {task.dueDate && !task.isCompleted && (
-                      <span className="text-[10px] font-bold uppercase tracking-wide py-0.5 px-2 rounded-full bg-amber-50 text-amber-600">
+                      <span className="text-xs font-bold  py-0.5 px-2 rounded-full bg-amber-50 text-amber-600">
                         {new Date(task.dueDate).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}
                       </span>
                     )}

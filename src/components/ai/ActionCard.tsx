@@ -7,6 +7,7 @@ import { useRouter, useParams } from "next/navigation";
 import { formatQuoteLines, parseQuoteLines } from "@/src/lib/ai-quote-items";
 import { SaleDateChoice, type SaleDateOption } from "@/src/components/quotes/SaleDateChoice";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { Button } from "@/src/components/ui";
 import {
   UserAddIcon,
   UserEditIcon,
@@ -292,7 +293,7 @@ const CONTENT_STATUSES: [string, string][] = [
 ];
 
 const inputClass =
-  "w-full text-sm border border-border-subtle rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-[#3545D6]";
+  "w-full text-sm border border-border-subtle rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-focus";
 const selectClass = `${inputClass} text-text-primary`;
 
 function FormFields({
@@ -776,7 +777,7 @@ function DraftPreview({ draft, storageKey, onChange }: { draft: SavedDraft; stor
         <dt className="text-text-secondary">De</dt><dd>{draft.companyName || "Tu empresa"}</dd>
         <dt className="text-text-secondary">Para</dt>
         <dd>{draft.sent ? draft.to : (
-          <input className="w-full bg-transparent outline-none border-b border-dashed border-border-subtle focus:border-[#3545D6]" type="email" aria-label="Destinatario" placeholder="Escribe el correo del destinatario" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input className="w-full bg-transparent outline-none border-b border-dashed border-border-subtle focus:border-focus" type="email" aria-label="Destinatario" placeholder="Escribe el correo del destinatario" value={to} onChange={(e) => setTo(e.target.value)} />
         )}</dd>
         <dt className="text-text-secondary">Asunto</dt><dd className="font-medium">{subject}</dd>
       </dl>
@@ -786,9 +787,9 @@ function DraftPreview({ draft, storageKey, onChange }: { draft: SavedDraft; stor
           <span className="text-sm font-medium text-[#10B981]">Correo enviado</span>
         ) : (
           <>
-            <button onClick={send} disabled={state === "sending"} className="bg-[#3545D6] text-white text-sm px-4 py-1.5 rounded-lg hover:bg-[#5363EE] disabled:opacity-60">
+            <Button onClick={send} disabled={state === "sending"}>
               {state === "sending" ? "Enviando…" : "Enviar ahora"}
-            </button>
+            </Button>
             <a href="/emails?box=drafts" className="text-text-secondary text-sm px-3 py-1.5 rounded-lg hover:bg-white">Editar en Borradores</a>
           </>
         )}
@@ -1448,16 +1449,13 @@ export function ActionCard({ action }: { action: ActionCardData }) {
           {/* Buttons */}
           {action.type !== "query_result" && (
             <div className="flex items-center gap-2 mt-3">
-              <button
+              <Button
                 onClick={executeAction}
                 disabled={status === "loading"}
-                className="bg-[#3545D6] text-white text-sm px-4 py-1.5 rounded-lg hover:bg-[#5363EE] disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-2"
+                loading={status === "loading"}
               >
-                {status === "loading" && (
-                  <span className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
-                )}
                 {status === "loading" ? "Procesando..." : confirmLabel}
-              </button>
+              </Button>
               <button
                 onClick={() => {
                   sessionStorage.setItem(cancelKey, "yes");

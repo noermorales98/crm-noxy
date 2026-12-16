@@ -98,7 +98,7 @@ export function DealIconPicker({ value, onChange, disabled = false }: PickerProp
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Icono del lead: ${DEAL_ICON_LABELS[current]}. Cambiar`}
+        aria-label={`Icono del deal: ${DEAL_ICON_LABELS[current]}. Cambiar`}
         title="Cambiar icono"
         className="group/icon relative flex size-12 min-h-0! min-w-0! items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-elevated disabled:opacity-60"
       >
@@ -108,8 +108,8 @@ export function DealIconPicker({ value, onChange, disabled = false }: PickerProp
 
       {open && (
         <div role="dialog" aria-label="Elegir icono" className="crm-floating-menu absolute left-0 top-full z-30 mt-2 w-64 rounded-surface border border-line bg-surface-elevated p-3">
-          <p className="mb-2 text-xs text-text-secondary">Icono del lead</p>
-          <div role="radiogroup" aria-label="Icono del lead" className="grid grid-cols-6 gap-1.5">
+          <p className="mb-2 text-xs text-text-secondary">Icono del deal</p>
+          <div role="radiogroup" aria-label="Icono del deal" className="grid grid-cols-6 gap-1.5">
             {DEAL_ICON_KEYS.map((key) => (
               <button
                 key={key}

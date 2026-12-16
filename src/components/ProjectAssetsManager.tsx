@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Button } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { LinkSquare01Icon, Cancel01Icon, CheckmarkSquare01Icon, Building04Icon, BrowserIcon, FilterIcon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
@@ -104,13 +105,10 @@ export default function ProjectAssetsManager({ projectId }: ProjectAssetsManager
 
   return (
     <>
-      <button
-        onClick={() => setIsOpen(true)}
-        className="flex items-center justify-center gap-2 bg-action-primary text-action-primary-foreground px-5 py-2.5 rounded-lg hover:opacity-90 transition-colors font-medium shrink-0"
-      >
+      <Button onClick={() => setIsOpen(true)}>
         <HugeiconsIcon icon={LinkSquare01Icon} size={16} />
         Vincular tareas
-      </button>
+      </Button>
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
@@ -207,13 +205,12 @@ export default function ProjectAssetsManager({ projectId }: ProjectAssetsManager
                     >
                       Cerrar
                     </button>
-                    <button
+                    <Button
                       disabled={saving}
                       onClick={handleSave}
-                      className="px-5 py-2.5 font-semibold text-action-primary-foreground bg-action-primary hover:bg-action-secondary rounded-control transition-colors text-sm disabled:opacity-50"
                     >
                       {saving ? "Guardando..." : "Guardar vínculos"}
-                    </button>
+                    </Button>
                   </div>
                 </>
               )}

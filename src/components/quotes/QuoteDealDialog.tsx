@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
-import { Segmented, useDialog } from "@/src/components/ui";
+import { Button, Segmented, useDialog } from "@/src/components/ui";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { formatMoney } from "@/src/lib/quote-format";
 import { SaleDateChoice, type SaleDateOption } from "@/src/components/quotes/SaleDateChoice";
@@ -134,9 +134,9 @@ export function QuoteDealDialog({
                 <button type="button" onClick={() => setChoices(null)} disabled={busy} className="min-h-11 flex-1 rounded-control bg-surface-sidebar text-sm font-semibold text-text-secondary hover:bg-nav-active">
                   Volver
                 </button>
-                <button type="button" onClick={confirmDate} disabled={busy || !saleDate} className="crm-press min-h-11 flex-1 rounded-control bg-action-primary text-sm font-semibold text-action-primary-foreground disabled:opacity-60">
+                <Button type="button" onClick={confirmDate} disabled={busy || !saleDate} className="flex-1">
                   {busy ? "Guardando…" : "Usar esta fecha"}
-                </button>
+                </Button>
               </div>
             </>
           ) : (
@@ -167,9 +167,9 @@ export function QuoteDealDialog({
                     Valor y cliente salen de la cotización: <strong className="text-text-primary">{formatMoney(quote.total, quote.currency)}</strong> · {quote.clientName}.
                     {wonStage ? " Si la cotización trae fechas distintas, te preguntaré cuál es la de la venta." : ""}
                   </p>
-                  <button type="submit" disabled={busy || !title.trim() || !stageId} className="crm-press inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground disabled:opacity-60">
+                  <Button type="submit" disabled={busy || !title.trim() || !stageId}>
                     {busy ? "Creando…" : "Crear deal y conectar"}
-                  </button>
+                  </Button>
                 </form>
               ) : (
                 <>

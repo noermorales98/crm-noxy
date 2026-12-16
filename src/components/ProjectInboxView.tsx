@@ -117,7 +117,7 @@ export default function ProjectInboxView({ companyId }: { companyId: string }) {
                     <p className={`text-sm truncate ${e.isRead ? "text-text-primary" : "text-text-primary font-bold"}`}>{e.subject || "(Sin asunto)"}</p>
                     <p className="text-xs text-text-secondary truncate">{e.type === "SENT" ? `Para: ${e.toAddress}` : e.fromName || e.fromAddress}</p>
                   </div>
-                  <span className="text-[11px] text-text-secondary shrink-0">{new Date(e.receivedAt).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}</span>
+                  <span className="text-xs text-text-secondary shrink-0">{new Date(e.receivedAt).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}</span>
                 </button>
               </li>
             ))}

@@ -6,7 +6,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, SaveIcon, Add01Icon, HandGripIcon, Delete01Icon, Settings02Icon, Layout01Icon, Copy01Icon, LinkSquare02Icon, CheckmarkCircle01Icon, GitBranchIcon, LinkSquare01Icon, PencilEdit01Icon, ToggleOffIcon, ToggleOnIcon, UserMultipleIcon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { useHeader } from "@/src/context/HeaderContext";
-import { CheckRow, Switch, useDialog } from "@/src/components/ui";
+import { Button, CheckRow, Switch, useDialog } from "@/src/components/ui";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import Link from "next/link";
 import FormWhatsAppRecipients from "@/src/components/FormWhatsAppRecipients";
@@ -431,14 +431,13 @@ export default function FormBuilderPage() {
                 <HugeiconsIcon icon={LinkSquare02Icon} size={14} />
                 Ver
               </Link>
-              <button
+              <Button
                 onClick={handleSave}
                 disabled={isSaving}
-                className="crm-press flex min-h-11 items-center gap-1.5 bg-action-primary hover:bg-action-secondary text-action-primary-foreground px-4 py-2 rounded-control text-sm font-semibold disabled:opacity-50 lg:min-h-10"
               >
                 <HugeiconsIcon icon={SaveIcon} size={14} />
                 {isSaving ? "Guardando..." : "Guardar"}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -618,13 +617,13 @@ export default function FormBuilderPage() {
                         Cada variante genera un link único. Cuando alguien se registre a través de un link de variante, podrás ver de cuál vino en el perfil del lead.
                       </p>
                     </div>
-                    <button
+                    <Button
                       onClick={openNewVariantModal}
-                      className="crm-press shrink-0 flex min-h-11 items-center gap-1.5 bg-action-primary hover:bg-action-secondary text-action-primary-foreground px-3 py-2 rounded-control text-sm font-semibold lg:min-h-9"
+                      className="shrink-0"
                     >
                       <HugeiconsIcon icon={Add01Icon} size={14} />
                       Nueva variante
-                    </button>
+                    </Button>
                   </div>
 
                   {/* How it works */}
@@ -953,7 +952,7 @@ export default function FormBuilderPage() {
       {/* Variant Create/Edit Modal */}
       {isVariantModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={variantDialogRef} role="dialog" aria-modal="true" aria-labelledby="variant-modal-title" className="bg-surface-elevated rounded-surface border border-line w-full max-w-md overflow-hidden flex flex-col shadow-[0_8px_8px_rgba(11,11,24,0.10)]">
+          <div ref={variantDialogRef} role="dialog" aria-modal="true" aria-labelledby="variant-modal-title" className="bg-surface-elevated rounded-surface border border-line w-full max-w-md overflow-hidden flex flex-col shadow-overlay">
             <div className="p-5 border-b border-line flex items-center justify-between gap-3">
               <div>
                 <h3 id="variant-modal-title" className="text-base font-bold text-text-primary">{editingVariant ? "Editar variante" : "Nueva variante"}</h3>

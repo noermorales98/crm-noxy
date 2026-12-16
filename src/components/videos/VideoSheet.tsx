@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, ArrowUp01Icon, Download04Icon, LinkSquare02Icon, PencilEdit02Icon, Search01Icon } from "@hugeicons/core-free-icons";
-import { EmptyState } from "@/src/components/ui";
+import { Button, EmptyState } from "@/src/components/ui";
 import { sortVideos, totals, type DashVideo, type SortDir, type SortKey } from "@/src/lib/video-dashboard";
 import { platformColor } from "./charts";
 
@@ -103,7 +103,7 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
   const download = () => downloadCsv(visible);
 
   if (!rows.length) {
-    return <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title="Aún no hay publicaciones en este periodo" body="Conecta las redes de la marca para que el CRM las mida solo, o importa un CSV o PDF de Metricool." action={<button type="button" onClick={onImport} className="crm-press min-h-11 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground">Importar</button>} /></div>;
+    return <div className="rounded-surface border border-line bg-surface-elevated"><EmptyState title="Aún no hay publicaciones en este periodo" body="Conecta las redes de la marca para que el CRM las mida solo, o importa un CSV o PDF de Metricool." action={<Button type="button" onClick={onImport}>Importar</Button>} /></div>;
   }
 
   const th = TH;

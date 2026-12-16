@@ -181,7 +181,7 @@ function FilterMenu() {
 function ActionButton({ action }: { action: HeaderAction }) {
   const [open, setOpen] = useState(false);
   const ref = useOutsideClose(open, () => setOpen(false));
-  const hide = action.hideOnMobile ? "max-sm:hidden" : "";
+  const hide = [action.hideOnMobile ? "max-sm:hidden" : "", action.compactOnly ? "lg:hidden" : ""].filter(Boolean).join(" ");
   const cls = `${CONTROL} disabled:opacity-50 ${action.active ? "bg-action-primary text-action-primary-foreground hover:opacity-90" : "border border-line bg-surface-elevated text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"}`;
   const icon = <HugeiconsIcon icon={action.icon} size={16} aria-hidden="true" className={action.spinning ? "animate-spin" : ""} />;
 

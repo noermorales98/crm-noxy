@@ -5,7 +5,7 @@ import Link from "next/link";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { DEFAULT_MODEL_ID, normalizeModelId } from "@/src/lib/ai-models";
 import { useHeader } from "@/src/context/HeaderContext";
-import { PageHeader, Switch } from "@/src/components/ui";
+import { Button, PageHeader, Switch } from "@/src/components/ui";
 
 const WEEKDAYS = [
   { value: 0, label: "Dom" },
@@ -232,14 +232,13 @@ export default function DigestSettingsPage() {
                 </p>
               </div>
               {whatsappConfigured ? (
-                <button
+                <Button
                   type="button"
                   onClick={handleActivate}
                   disabled={activating}
-                  className="inline-flex min-h-11 items-center rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50"
                 >
                   {activating ? "Activando…" : "Activar mi resumen"}
-                </button>
+                </Button>
               ) : (
                 <Link href="/settings/notificaciones" className="inline-flex min-h-11 items-center rounded-control border border-line px-5 text-sm font-semibold text-text-primary hover:bg-nav-hover">
                   Configurar WhatsApp
@@ -439,13 +438,12 @@ export default function DigestSettingsPage() {
             {success && <p className="text-sm text-green-600 font-medium">{success}</p>}
 
             <div className="flex flex-wrap gap-2 pt-2">
-              <button
+              <Button
                 type="submit"
                 disabled={saving}
-                className="min-h-11 lg:min-h-10 px-4 py-2 bg-action-primary text-action-primary-foreground text-sm font-semibold rounded-lg hover:bg-brand-obsidian transition-colors disabled:opacity-50"
               >
                 {saving ? "Guardando…" : "Guardar"}
-              </button>
+              </Button>
               <button
                 type="button"
                 onClick={handlePreview}

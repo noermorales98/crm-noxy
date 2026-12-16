@@ -109,7 +109,7 @@ El sistema rechaza explícitamente los clones de Notion, las plantillas SaaS gen
 
 ## Marco claro
 
-El shell autenticado es un **marco en «L»**: la navegación lateral y la barra superior comparten el fondo `surface-sidebar` del tema activo (Lavanda en Noxy Índigo) y encuadran una **hoja de contenido** `surface-app` con la esquina superior izquierda redondeada a 12px y un borde `border-subtle` en sus lados superior e izquierdo. El marco es claro en todos los temas; la hoja es lo que separa la navegación del trabajo.
+El shell autenticado es un **marco en «L»**: la navegación lateral y la barra superior comparten el fondo `surface-sidebar` del tema activo (Lavanda en Noxy Índigo) y encuadran una **hoja de contenido** `surface-app` de esquinas rectas, pegada a los bordes del marco, con una línea fina continua (`border-line`) en sus lados superior e izquierdo a partir de 1024px. El marco es claro en todos los temas; la hoja es lo que separa la navegación del trabajo.
 
 - **Navegación:** un solo árbol con subsecciones en línea. Las áreas y los espacios son ramas plegables bajo su padre (Ventas › Pipeline de ventas, Clientes, Historial de tratos, Cotizaciones, Formularios; Correo › Redactar, carpetas, Campañas, cuentas; Asistente › Nueva conversación e historial por días; Ajustes al pie), con una guía de sangría de 1px. Las ramas abiertas se recuerdan y la de la ruta actual siempre se abre. Arriba están la marca (isotipo, «Noxy CRM», «Noxy Digital») y «Buscar… ⌘K»; al pie, «Ajustes» (enlace directo a /settings, sin desplegable) y la fila de cuenta. ⌘B contrae a un riel de 64px con tooltips. El panel «Volver» se retira.
 - **Destino activo:** pastilla `nav-active` del tema (dibujada en `::before`, dentro de una caja de 44px), texto e icono en `--nav-active-ink` y peso 600. Sin barra izquierda: el fondo y el peso son las dos señales. La tinta es `action-primary` cuando alcanza 4.5:1 sobre la pastilla; si no, `text-primary`. Un padre que contiene la ruta lleva la etiqueta a 600 sin fondo.
@@ -153,7 +153,7 @@ La paleta Noxy combina un núcleo frío y luminoso con Obsidiana para estructura
 
 La interfaz privada ofrece diez combinaciones claras con identificadores estables: `noxy-indigo`, `noxy-obsidian`, `noxy-discord`, `noxy-memory`, `noxy-lime`, `noxy-lavender`, `noxy-jasmine`, `noxy-silver`, `noxy-soft-indigo` y `noxy-monochrome`. La preferencia pertenece al usuario y se sincroniza entre dispositivos.
 
-Cada tema redefine únicamente roles semánticos de superficie, navegación, texto, acción y foco. `action-primary-foreground` cambia entre blanco y Obsidiana para mantener WCAG AA. Éxito, advertencia, error, integraciones, gráficas, categorías, colores guardados, documentos y rutas públicas quedan fuera de la personalización.
+Cada tema redefine únicamente roles semánticos de superficie, navegación, texto, acción y foco. `action-primary-foreground` cambia entre blanco y Obsidiana para mantener WCAG AA. `action-primary` nunca repite el color del texto secundario ni del placeholder, para que el botón principal no parezca deshabilitado (Plata usa grafito `#2B2F3A`; lo protege `crm-themes.test.ts`). Éxito, advertencia, error, integraciones, gráficas, categorías, colores guardados, documentos y rutas públicas quedan fuera de la personalización.
 
 **The Private-Scope Rule.** Los temas personales envuelven solo el shell autenticado. Formularios, agendas, cotizaciones y documentos compartidos conservan Noxy Índigo para ofrecer una experiencia consistente a clientes externos.
 
@@ -192,7 +192,7 @@ La profundidad se expresa mediante capas tonales, separación y bordes. Las supe
 
 ### Shadow Vocabulary
 
-- **Overlay estructural** (`0 8px 8px rgba(11, 11, 24, 0.10)`): dropdowns, menús flotantes y modales únicamente.
+- **Overlay estructural** (`0 8px 8px rgba(11, 11, 24, 0.10)`, token `--shadow-overlay`, clase `shadow-overlay`): dropdowns, menús flotantes, modales y la tarjeta en arrastre únicamente. Nunca se escribe el valor a mano.
 
 **The Flat-by-Default Rule.** Una tarjeta en reposo no utiliza sombra. Si un elemento combina borde con una sombra de blur mayor a 8px, el tratamiento es incorrecto.
 
@@ -201,6 +201,8 @@ La profundidad se expresa mediante capas tonales, separación y bordes. Las supe
 Los componentes son familiares, sobrios y consistentes; cada estado responde con la misma gramática visual.
 
 ### Buttons
+
+Todo botón de acción usa `<Button>` de `src/components/ui` (`variant` primary o secondary, `size` md o sm, `loading`). Los enlaces con aspecto de botón usan `buttonClass()` del mismo sitio; `btnPrimary` de `src/lib/crm-ui.ts` deriva de ella. No se dibujan botones con clases sueltas.
 
 - **Shape:** esquinas modernas y contenidas (10px); altura mínima de 40px en escritorio y 44px en móvil.
 - **Primary:** usa `action-primary` con su `action-primary-foreground` accesible, peso 600 y padding horizontal de 16px.
@@ -264,3 +266,6 @@ Los componentes son familiares, sobrios y consistentes; cada estado responde con
 | 2026-11-08 | Radios más redondos (control 14px, superficie 20px, ninguno por encima de 24px) y hoja de contenido con esquina recta; el sidebar usa bordes `border-line` como las tarjetas. | Pedido del dueño: el CRM debe verse uniforme y más redondeado, con la hoja recta contra el marco. |
 | 2026-11-08 | Superficie a 28px; la hoja se pega a los bordes con una línea fina continua (sin margen ni radio). | Pedido del dueño. |
 | 2026-11-08 | Se revierte el aumento de radios (control 10px, superficie 12px, dentro del marco 6/8px); se conserva la hoja recta con línea fina. | El dueño probó radios mayores y se veían raros en las tarjetas. |
+| 2026-12-15 | «Marco claro» describe la hoja con esquinas rectas y línea fina superior e izquierda, como en el código. Se regenera `.impeccable/design.json`. | Refresco con `/impeccable document`: el texto seguía hablando de una esquina de 12px ya retirada. |
+| 2026-12-15 | Extracción: token `--shadow-overlay` (26 usos migrados), Índigo escrito a mano pasa a tokens del tema en 6 pantallas privadas, y componente `<Button>` + `buttonClass()` como única fuente del botón. | `/impeccable extract`: la sombra y el botón estaban copiados a mano con variantes (6 hovers, 3 radios) y el Índigo fijo ignoraba el tema personal. |
+| 2026-12-15 | Plata cambia su `action-primary` de `#555B6E` (igual al texto secundario) a grafito `#2B2F3A`; ningún tema puede repetir ese gris en el botón principal. | `/impeccable critique` (F13): con Plata, «Nuevo deal» y «Guardar cambios» parecían deshabilitados. |

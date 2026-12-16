@@ -82,7 +82,7 @@ export default function KbSuggestionsPanel({
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div>
                     <p className="font-medium text-text-primary">{s.authorName}</p>
-                    <p className="text-[10px] uppercase text-text-secondary">
+                    <p className="text-xs uppercase text-text-secondary">
                       {TYPE_LABELS[s.type]} · {new Date(s.createdAt).toLocaleString("es-MX")}
                     </p>
                   </div>

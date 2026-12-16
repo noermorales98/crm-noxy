@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useDialog } from "@/src/components/ui";
+import { Button, useDialog } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Cancel01Icon, Delete01Icon, PlugSocketIcon } from "@hugeicons/core-free-icons";
 import { Block, Chip, DataList, EmptyState, Switch } from "@/src/components/ui";
@@ -182,14 +182,13 @@ export function McpIntegrations() {
                 <button type="button" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-nav-hover lg:min-h-10">
                   Cancelar
                 </button>
-                <button
+                <Button
                   type="submit"
                   disabled={adding}
-                  className="crm-press inline-flex min-h-11 items-center gap-2 rounded-control bg-action-primary px-5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10"
                 >
                   <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
                   {adding ? "Agregando…" : "Agregar"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
