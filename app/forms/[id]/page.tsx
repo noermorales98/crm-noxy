@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, SaveIcon, Add01Icon, HandGripIcon, Delete01Icon, Settings02Icon, Layout01Icon, Copy01Icon, LinkSquare02Icon, CheckmarkCircle01Icon, GitBranchIcon, LinkSquare01Icon, PencilEdit01Icon, ToggleOffIcon, ToggleOnIcon, UserMultipleIcon, ArrowDown01Icon, ArrowUp01Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, SaveIcon, Add01Icon, HandGripIcon, Delete01Icon, Settings02Icon, Layout01Icon, Copy01Icon, LinkSquare02Icon, CheckmarkCircle01Icon, GitBranchIcon, PencilEdit01Icon, ArrowDown01Icon, ArrowUp01Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { BackLink } from "@/src/components/PageControls";
+import { input as inputCls } from "@/src/lib/crm-ui";
 import { useHeader } from "@/src/context/HeaderContext";
-import { Button, CheckRow, Switch, useDialog } from "@/src/components/ui";
+import { ActionMenu, Button, CheckRow, Switch, useDialog } from "@/src/components/ui";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import Link from "next/link";
 import FormWhatsAppRecipients from "@/src/components/FormWhatsAppRecipients";
@@ -77,6 +81,25 @@ function ColorSetting({
   );
 }
 
+/**
+ * Bloque de Ajustes plegable: una línea con el título y el estado actual; al abrirlo, sus controles.
+ * Así la pestaña es una lista corta en lugar de siete tarjetas abiertas una tras otra.
+ */
+function SettingsSection({ title, status, defaultOpen = false, children }: { title: string; status?: ReactNode; defaultOpen?: boolean; children: ReactNode }) {
+  return (
+    <details open={defaultOpen} className="group rounded-surface border border-line bg-surface-elevated">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-text-primary">{title}</span>
+          {status && <span className="block truncate text-xs text-text-secondary">{status}</span>}
+        </span>
+        <HugeiconsIcon icon={ArrowDown01Icon} size={16} className="shrink-0 text-text-secondary transition-transform group-open:rotate-180" aria-hidden="true" />
+      </summary>
+      <div className="flex flex-col gap-4 border-t border-line px-4 py-4 sm:px-5">{children}</div>
+    </details>
+  );
+}
+
 function FieldPreview({ field }: { field: any }) {
   const base = "noxy-form-control min-h-10 py-2 text-sm text-text-secondary pointer-events-none";
   const opts = field.options ? field.options.split(",").map((o: string) => o.trim()).filter(Boolean) : [];
@@ -135,6 +158,7 @@ function FieldPreview({ field }: { field: any }) {
 
 export default function FormBuilderPage() {
   const { addToast } = useToast();
+  const { confirm } = useConfirm();
   const { setConfig, resetState } = useHeader();
   const { id } = useParams() as { id: string };
   const router = useRouter();
@@ -184,6 +208,7 @@ export default function FormBuilderPage() {
   const [variantDescription, setVariantDescription] = useState("");
   const [isSavingVariant, setIsSavingVariant] = useState(false);
   const [copiedVariantId, setCopiedVariantId] = useState<string | null>(null);
+  const [whatsAppCount, setWhatsAppCount] = useState<number | null>(null);
 
   const publicUrl = typeof window !== "undefined" ? `${window.location.origin}/form/${id}` : `/form/${id}`;
 
@@ -257,6 +282,13 @@ export default function FormBuilderPage() {
   };
 
   const handleDeleteVariant = async (variant: any) => {
+    const ok = await confirm({
+      title: "Eliminar variante",
+      description: `¿Eliminar «${variant.name}»? Su enlace dejará de funcionar; los leads que ya llegaron se conservan.`,
+      confirmText: "Eliminar",
+      variant: "danger",
+    });
+    if (!ok) return;
     const res = await fetch(`/api/forms/${id}/variants/${variant.id}`, { method: "DELETE" });
     if (res.ok) { addToast("Variante eliminada", "success"); fetchVariants(); }
     else { addToast("Error al eliminar", "error"); }
@@ -383,6 +415,8 @@ export default function FormBuilderPage() {
       <main className="flex-1 min-h-0 flex flex-col overflow-hidden bg-background font-sans">
           {/* Top Bar */}
           <div className="border-b border-line bg-surface-elevated px-4 sm:px-6 py-2.5 lg:py-3 flex items-center gap-3 sm:gap-4 shrink-0">
+            {/* Salida: volver a la lista de formularios (el encabezado común no se pinta en el constructor). */}
+            <BackLink />
             {/* En móvil la barra superior ya muestra el nombre: aquí queda solo para lectores de pantalla. */}
             <div className="sr-only min-w-0 flex-1 lg:not-sr-only">
               <div className="flex items-center gap-2">
@@ -404,7 +438,7 @@ export default function FormBuilderPage() {
                 className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "BUILDER" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
                 <HugeiconsIcon icon={Layout01Icon} size={14} className="max-2xl:hidden" />
-                Constructor
+                <span className="sm:hidden">Campos</span><span className="max-sm:hidden">Constructor</span>
               </button>
               <button
                 onClick={() => setActiveTab("SETTINGS")}
@@ -658,118 +692,80 @@ export default function FormBuilderPage() {
             {/* VARIANTS TAB */}
             {activeTab === "VARIANTS" && (
               <div className="overflow-y-auto h-full p-4 sm:p-6">
-                <div className="max-w-2xl mx-auto flex flex-col gap-4 sm:gap-6">
-
-                  {/* Header */}
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-sm font-bold text-text-primary">Variantes del formulario</h2>
-                      <p className="text-xs text-text-secondary mt-0.5">
-                        Cada variante genera un link único. Cuando alguien se registre a través de un link de variante, podrás ver de cuál vino en el perfil del lead.
-                      </p>
+                <div className="mx-auto flex max-w-2xl flex-col gap-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold text-text-primary">Variantes</h2>
+                      <p className="text-sm text-text-secondary">Un enlace por oferta o fuente, para saber de dónde llega cada lead.</p>
                     </div>
-                    <Button
-                      onClick={openNewVariantModal}
-                      className="shrink-0"
-                    >
+                    <Button onClick={openNewVariantModal} className="shrink-0">
                       <HugeiconsIcon icon={Add01Icon} size={14} />
-                      Nueva variante
+                      Nueva<span className="max-sm:sr-only"> variante</span>
                     </Button>
                   </div>
 
-                  {/* How it works */}
-                  <div className="bg-amber-50 border border-amber-100 rounded-lg p-4 text-xs text-amber-800">
-                    <p className="font-bold mb-1">¿Cómo funciona?</p>
-                    <p>Crea una variante por cada oferta, precio o fuente de tráfico. Comparte el link único de cada variante. Cuando un lead se registre, verás exactamente en qué variante se registró. Así sabes si un lead viene del plan de $8,000 MXN o del de $15,000 MXN.</p>
-                  </div>
-
-                  {/* Variants List */}
                   {isLoadingVariants ? (
                     <div className="flex justify-center py-8">
                       <div className="w-6 h-6 border-2 border-line border-t-action-primary rounded-full animate-spin" role="status" aria-label="Cargando variantes" />
                     </div>
                   ) : variants.length === 0 ? (
-                    <div className="bg-surface-elevated border border-dashed border-line rounded-lg p-10 text-center">
-                      <HugeiconsIcon icon={GitBranchIcon} size={28} className="mx-auto mb-3 text-text-secondary" />
-                      <p className="text-sm font-semibold text-text-secondary">Sin variantes</p>
-                      <p className="text-xs text-text-secondary mt-1">Crea tu primera variante para segmentar tus leads por oferta o fuente.</p>
+                    <div className="rounded-surface border border-dashed border-line bg-surface-elevated p-6 text-center">
+                      <HugeiconsIcon icon={GitBranchIcon} size={24} className="mx-auto mb-2 text-text-secondary" />
+                      <p className="text-sm font-semibold text-text-primary">Aún no hay variantes</p>
+                      <p className="mx-auto mt-1 max-w-md text-sm text-text-secondary">
+                        Crea una por cada oferta, precio o anuncio y comparte su enlace. En la ficha del lead verás de cuál llegó; por ejemplo, del plan de $8,000 o del de $15,000.
+                      </p>
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-3">
+                    <ul className="flex flex-col gap-2">
                       {variants.map((variant) => {
                         const variantUrl = `${publicUrl}?v=${variant.id}`;
                         const isCopied = copiedVariantId === variant.id;
                         return (
-                          <div key={variant.id} className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                            <div className="p-4 flex items-start gap-3">
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-sm font-bold text-text-primary">{variant.name}</span>
-                                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${variant.isActive ? "bg-green-50 text-green-700" : "bg-surface-sidebar text-text-secondary"}`}>
-                                    {variant.isActive ? "Activa" : "Inactiva"}
-                                  </span>
-                                  <span className="text-xs text-text-secondary bg-surface-sidebar px-2 py-0.5 rounded-full border border-line">
-                                    <HugeiconsIcon icon={UserMultipleIcon} size={12} className="inline mr-1" />
-                                    {variant._count?.contacts ?? 0} leads
-                                  </span>
-                                </div>
-                                {variant.description && (
-                                  <p className="text-xs text-text-secondary mt-0.5">{variant.description}</p>
-                                )}
-                                <div className="flex items-center gap-1.5 mt-2">
-                                  <code className="min-w-0 flex-1 truncate text-xs text-text-secondary font-mono bg-surface-sidebar border border-line px-2 py-1 rounded-lg sm:max-w-xs sm:flex-none">
-                                    {variantUrl}
-                                  </code>
-                                  <button
-                                    onClick={() => copyVariantLink(variant.id)}
-                                    className={`shrink-0 flex min-h-11 items-center gap-1 px-3 rounded-control border text-sm font-semibold lg:min-h-8 ${isCopied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-secondary hover:bg-surface-sidebar"}`}
-                                  >
-                                    {isCopied ? <HugeiconsIcon icon={CheckmarkCircle01Icon} size={11} /> : <HugeiconsIcon icon={Copy01Icon} size={11} />}
-                                    {isCopied ? "¡Copiado!" : "Copiar"}
-                                  </button>
-                                  <a
-                                    href={variantUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="shrink-0 flex min-h-11 items-center gap-1 px-3 rounded-control border border-line text-sm font-semibold text-text-secondary hover:bg-surface-sidebar lg:min-h-8"
-                                  >
-                                    <HugeiconsIcon icon={LinkSquare02Icon} size={11} />
-                                    Ver
-                                  </a>
-                                </div>
+                          <li key={variant.id} className="rounded-surface border border-line bg-surface-elevated p-3 sm:p-4">
+                            <div className="flex items-start gap-2">
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-semibold text-text-primary">{variant.name}</p>
+                                <p className="text-xs text-text-secondary">
+                                  <span className="tabular-nums">{variant._count?.contacts ?? 0}</span> leads · {variant.isActive ? "Activa" : "Pausada"}
+                                  {variant.description && <span className="max-sm:hidden"> · {variant.description}</span>}
+                                </p>
                               </div>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  onClick={() => handleToggleVariant(variant)}
-                                  className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-8"
-                                  title={variant.isActive ? "Desactivar" : "Activar"}
-                                  aria-label={`${variant.isActive ? "Desactivar" : "Activar"} ${variant.name}`}
-                                  aria-pressed={variant.isActive}
-                                >
-                                  {variant.isActive ? <HugeiconsIcon icon={ToggleOnIcon} size={18} color="#16a34a" /> : <HugeiconsIcon icon={ToggleOffIcon} size={18} />}
-                                </button>
-                                <button
-                                  onClick={() => openEditVariantModal(variant)}
-                                  className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-8"
-                                  title="Editar"
-                                  aria-label={`Editar ${variant.name}`}
-                                >
-                                  <HugeiconsIcon icon={PencilEdit01Icon} size={14} />
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteVariant(variant)}
-                                  className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-8"
-                                  title="Eliminar"
-                                  aria-label={`Eliminar ${variant.name}`}
-                                >
-                                  <HugeiconsIcon icon={Delete01Icon} size={14} />
-                                </button>
-                              </div>
+                              <Switch checked={variant.isActive} onChange={() => handleToggleVariant(variant)} label={`${variant.isActive ? "Pausar" : "Activar"} ${variant.name}`} />
+                              <ActionMenu
+                                label={`Más acciones de ${variant.name}`}
+                                portal
+                                items={[
+                                  { key: "edit", label: "Editar", icon: PencilEdit01Icon, onSelect: () => openEditVariantModal(variant) },
+                                  { key: "delete", label: "Eliminar", icon: Delete01Icon, tone: "danger", onSelect: () => handleDeleteVariant(variant) },
+                                ]}
+                              />
                             </div>
-                          </div>
+                            <div className="mt-2 flex items-center gap-2">
+                              <code className="min-w-0 flex-1 truncate rounded-control border border-line bg-surface-sidebar px-2.5 py-2 font-mono text-xs text-text-secondary max-sm:hidden">{variantUrl}</code>
+                              <button
+                                type="button"
+                                onClick={() => copyVariantLink(variant.id)}
+                                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-control border px-3 text-sm font-semibold max-sm:flex-1 lg:min-h-9 ${isCopied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-primary hover:bg-surface-sidebar"}`}
+                              >
+                                <HugeiconsIcon icon={isCopied ? CheckmarkCircle01Icon : Copy01Icon} size={14} />
+                                {isCopied ? "¡Copiado!" : "Copiar enlace"}
+                              </button>
+                              <a
+                                href={variantUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Ver ${variant.name}`}
+                                title="Ver"
+                                className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9"
+                              >
+                                <HugeiconsIcon icon={LinkSquare02Icon} size={14} />
+                              </a>
+                            </div>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   )}
                 </div>
               </div>
@@ -777,7 +773,7 @@ export default function FormBuilderPage() {
 
             {/* API TAB */}
             {activeTab === "API" && (
-              <div className="overflow-y-auto h-full">
+              <div className="overflow-y-auto h-full p-4 sm:p-6">
                 <FormApiConfig formId={id as string} />
               </div>
             )}
@@ -785,214 +781,141 @@ export default function FormBuilderPage() {
             {/* SETTINGS TAB */}
             {activeTab === "SETTINGS" && (
               <div className="overflow-y-auto h-full p-4 sm:p-6">
-                <div className="max-w-2xl mx-auto flex flex-col gap-4 sm:gap-6">
-
-                  {/* General */}
-                  <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-line">
-                      <h2 className="text-sm font-bold text-text-primary">General</h2>
+                <div className="mx-auto flex max-w-2xl flex-col gap-2">
+                  <SettingsSection title="General" status={`${isActive ? "Activo: recibe envíos" : "Apagado: no recibe envíos"}`} defaultOpen>
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="settings-name" className="text-xs font-semibold text-text-secondary">Nombre del formulario</label>
+                      <input id="settings-name" type="text" value={name} onChange={e => setName(e.target.value)} className={`${inputCls} max-sm:text-base`} />
                     </div>
-                    <div className="p-4 sm:p-6 flex flex-col gap-4">
-                      <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-bold text-text-secondary">Nombre del formulario</label>
-                        <input
-                          type="text"
-                          value={name}
-                          onChange={e => setName(e.target.value)}
-                          className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-bold text-text-secondary">Descripción interna</label>
-                        <textarea
-                          value={description}
-                          onChange={e => setDescription(e.target.value)}
-                          rows={3}
-                          className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm resize-none focus:outline-none focus:ring-1 focus:ring-focus/40"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between py-3 px-4 bg-surface-sidebar rounded-lg border border-line">
-                        <div>
-                          <p className="text-sm font-semibold text-text-primary">Formulario activo</p>
-                          <p className="text-xs text-text-secondary">Permite recibir envíos públicos</p>
-                        </div>
-                        <Switch checked={isActive} onChange={setIsActive} label="Formulario activo" />
-                      </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="settings-description" className="text-xs font-semibold text-text-secondary">Descripción <span className="font-normal">(se ve arriba del formulario)</span></label>
+                      <textarea id="settings-description" value={description} onChange={e => setDescription(e.target.value)} rows={2} className={`${inputCls} resize-none max-sm:text-base`} />
                     </div>
-                  </section>
-
-                  {/* Apariencia */}
-                  <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-line flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <div>
-                        <h2 className="text-sm font-bold text-text-primary">Apariencia</h2>
-                        <p className="text-xs text-text-secondary mt-0.5">Personaliza los colores de la página pública del formulario</p>
+                        <p className="text-sm font-semibold text-text-primary">Formulario activo</p>
+                        <p className="text-xs text-text-secondary">Apagado, la página pública no acepta envíos.</p>
                       </div>
-                      {(accentColor || backgroundColor) && (
+                      <Switch checked={isActive} onChange={setIsActive} label="Formulario activo" />
+                    </div>
+                  </SettingsSection>
+
+                  <SettingsSection title="Al enviar" status={successAction === "REDIRECT" ? `Redirige a ${redirectUrl || "una URL"}` : "Muestra un mensaje"}>
+                    <div role="group" aria-label="Qué pasa al enviar" className="grid grid-cols-2 gap-1 rounded-control bg-surface-sidebar p-1">
+                      {[
+                        { value: "MESSAGE", label: "Mostrar mensaje" },
+                        { value: "REDIRECT", label: "Ir a una URL" },
+                      ].map(opt => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={successAction === opt.value}
+                          onClick={() => setSuccessAction(opt.value)}
+                          className={`min-h-11 rounded-control text-sm font-semibold lg:min-h-9 ${successAction === opt.value ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    {successAction === "MESSAGE" ? (
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="settings-success" className="text-xs font-semibold text-text-secondary">Mensaje</label>
+                        <textarea id="settings-success" value={successMessage} onChange={e => setSuccessMessage(e.target.value)} rows={2} placeholder="¡Gracias! Te contactamos pronto." className={`${inputCls} resize-none max-sm:text-base`} />
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="settings-redirect" className="text-xs font-semibold text-text-secondary">URL</label>
+                        <input id="settings-redirect" type="url" inputMode="url" placeholder="https://…" value={redirectUrl} onChange={e => setRedirectUrl(e.target.value)} className={`${inputCls} max-sm:text-base`} />
+                      </div>
+                    )}
+                  </SettingsSection>
+
+                  <SettingsSection
+                    title="Correo de bienvenida"
+                    status={welcomeEmailId ? `Envía «${campaigns.find(c => c.id === welcomeEmailId)?.subject ?? "una plantilla"}»` : "No se envía"}
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="settings-welcome" className="text-xs font-semibold text-text-secondary">Plantilla <span className="font-normal">(un borrador de campaña)</span></label>
+                      <select id="settings-welcome" value={welcomeEmailId} onChange={e => setWelcomeEmailId(e.target.value)} className={`${inputCls} max-sm:text-base`}>
+                        <option value="">No enviar correo</option>
+                        {campaigns.map(c => <option key={c.id} value={c.id}>{c.subject}</option>)}
+                      </select>
+                    </div>
+                  </SettingsSection>
+
+                  <SettingsSection
+                    title="Agendar cita"
+                    status={appointmentTypeId ? (appointmentTypes.find(a => a.id === appointmentTypeId)?.name ?? "Con selector de citas") : "Sin selector de citas"}
+                  >
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="settings-appointment" className="text-xs font-semibold text-text-secondary">Tipo de cita que se ofrece al final del formulario</label>
+                      <select id="settings-appointment" value={appointmentTypeId} onChange={e => setAppointmentTypeId(e.target.value)} className={`${inputCls} max-sm:text-base`}>
+                        <option value="">No ofrecer cita</option>
+                        {appointmentTypes.map(at => <option key={at.id} value={at.id}>{at.name} · {at.duration} min</option>)}
+                      </select>
+                    </div>
+                  </SettingsSection>
+
+                  <SettingsSection
+                    title="Avisos por WhatsApp"
+                    status={whatsAppCount === null ? "Además de ti" : whatsAppCount === 0 ? "Solo te avisa a ti" : `A ti y a ${whatsAppCount} número${whatsAppCount === 1 ? "" : "s"} más`}
+                  >
+                    <FormWhatsAppRecipients formId={id} bare onCount={setWhatsAppCount} />
+                  </SettingsSection>
+
+                  <SettingsSection title="Apariencia" status={accentColor || backgroundColor ? "Colores propios" : "Colores por defecto"}>
+                    <ColorSetting
+                      label="Color de los botones"
+                      help={`Vacío = ${DEFAULT_ACCENT_COLOR}.`}
+                      value={accentColor}
+                      fallback={DEFAULT_ACCENT_COLOR}
+                      onChange={setAccentColor}
+                    />
+                    <ColorSetting
+                      label="Color de fondo"
+                      help={`Vacío = ${DEFAULT_BACKGROUND_COLOR}.`}
+                      value={backgroundColor}
+                      fallback={DEFAULT_BACKGROUND_COLOR}
+                      onChange={setBackgroundColor}
+                    />
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-text-primary">Leyenda «Desarrollado por Noxy»</p>
+                        <p className="text-xs text-text-secondary">Al pie de la página pública.</p>
+                      </div>
+                      <Switch checked={showNoxyBrand} onChange={setShowNoxyBrand} label="Leyenda Desarrollado por Noxy" />
+                    </div>
+                    {(accentColor || backgroundColor) && (
+                      <button type="button" onClick={() => { setAccentColor(""); setBackgroundColor(""); }} className="-mx-2 min-h-11 self-start rounded-control px-2 text-sm font-semibold text-text-secondary-strong hover:bg-nav-hover lg:min-h-9">
+                        Volver a los colores por defecto
+                      </button>
+                    )}
+                  </SettingsSection>
+
+                  <SettingsSection title="Compartir" status="Enlace público y código para tu web">
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="settings-link" className="text-xs font-semibold text-text-secondary">Enlace público</label>
+                      <div className="flex gap-2">
+                        <input id="settings-link" readOnly value={publicUrl} className={`${inputCls} min-w-0 font-mono text-xs!`} />
+                        <button type="button" onClick={handleCopyLink} className={`min-h-11 shrink-0 rounded-control border px-3 text-sm font-semibold lg:min-h-10 ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-primary hover:bg-surface-sidebar"}`}>
+                          {copied ? "¡Copiado!" : "Copiar"}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label htmlFor="settings-iframe" className="text-xs font-semibold text-text-secondary">Código para insertar (iframe)</label>
                         <button
                           type="button"
-                          onClick={() => { setAccentColor(""); setBackgroundColor(""); }}
-                          className="text-xs font-semibold text-text-secondary hover:text-text-primary hover:underline shrink-0"
+                          onClick={() => { navigator.clipboard.writeText(`<iframe src="${publicUrl}" width="100%" height="600" frameborder="0" style="border:none;border-radius:16px;"></iframe>`); addToast("Código copiado", "success"); }}
+                          className="-my-2 min-h-11 shrink-0 rounded-control px-2 text-sm font-semibold text-action-ink hover:bg-nav-hover lg:min-h-8"
                         >
-                          Restablecer
+                          Copiar código
                         </button>
-                      )}
-                    </div>
-                    <div className="p-4 sm:p-6 flex flex-col gap-5">
-                      <ColorSetting
-                        label="Color de acento (botones)"
-                        help={`Vacío = color por defecto (${DEFAULT_ACCENT_COLOR}).`}
-                        value={accentColor}
-                        fallback={DEFAULT_ACCENT_COLOR}
-                        onChange={setAccentColor}
-                      />
-                      <ColorSetting
-                        label="Color de fondo"
-                        help={`Vacío = color por defecto (${DEFAULT_BACKGROUND_COLOR}).`}
-                        value={backgroundColor}
-                        fallback={DEFAULT_BACKGROUND_COLOR}
-                        onChange={setBackgroundColor}
-                      />
-                      <div className="flex items-center justify-between py-3 px-4 bg-surface-sidebar rounded-lg border border-line">
-                        <div>
-                          <p className="text-sm font-semibold text-text-primary">Leyenda “Desarrollado por Noxy”</p>
-                          <p className="text-xs text-text-secondary">Aparece al pie de la página pública del formulario</p>
-                        </div>
-                        <Switch checked={showNoxyBrand} onChange={setShowNoxyBrand} label="Leyenda Desarrollado por Noxy" />
                       </div>
+                      <textarea id="settings-iframe" readOnly rows={3} value={`<iframe src="${publicUrl}" width="100%" height="600" frameborder="0" style="border:none;border-radius:16px;"></iframe>`} className={`${inputCls} resize-none font-mono text-xs! text-text-secondary`} />
                     </div>
-                  </section>
-
-                  {/* On Submit */}
-                  <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-line">
-                      <h2 className="text-sm font-bold text-text-primary">Al enviar el formulario</h2>
-                    </div>
-                    <div className="p-4 sm:p-6 flex flex-col gap-4">
-                      <div className="flex gap-3">
-                        {[
-                          { value: "MESSAGE", label: "Mostrar mensaje" },
-                          { value: "REDIRECT", label: "Redirigir a URL" },
-                        ].map(opt => (
-                          <button
-                            key={opt.value}
-                            onClick={() => setSuccessAction(opt.value)}
-                            className={`flex-1 min-h-11 py-2.5 rounded-control border text-sm font-semibold ${successAction === opt.value ? "border-action-ink bg-action-primary text-action-primary-foreground" : "border-line text-text-secondary hover:bg-surface-sidebar"}`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                      {successAction === "MESSAGE" && (
-                        <div className="flex flex-col gap-1.5">
-                          <label className="text-xs font-bold text-text-secondary">Mensaje de éxito</label>
-                          <textarea
-                            value={successMessage}
-                            onChange={e => setSuccessMessage(e.target.value)}
-                            rows={2}
-                            className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm resize-none focus:outline-none focus:ring-1 focus:ring-focus/40"
-                          />
-                        </div>
-                      )}
-                      {successAction === "REDIRECT" && (
-                        <div className="flex flex-col gap-1.5">
-                          <label className="text-xs font-bold text-text-secondary">URL de redirección</label>
-                          <input
-                            type="url"
-                            placeholder="https://..."
-                            value={redirectUrl}
-                            onChange={e => setRedirectUrl(e.target.value)}
-                            className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </section>
-
-                  {/* Email de bienvenida */}
-                  <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-line">
-                      <h2 className="text-sm font-bold text-text-primary">Email de bienvenida</h2>
-                      <p className="text-xs text-text-secondary mt-0.5">Envía un email automáticamente a nuevos leads</p>
-                    </div>
-                    <div className="p-4 sm:p-6">
-                      <select
-                        value={welcomeEmailId}
-                        onChange={e => setWelcomeEmailId(e.target.value)}
-                        className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                      >
-                        <option value="">No enviar email de bienvenida</option>
-                        {campaigns.map(c => (
-                          <option key={c.id} value={c.id}>{c.subject}</option>
-                        ))}
-                      </select>
-                      <p className="text-xs text-text-secondary mt-2">Selecciona un borrador de campaña como plantilla.</p>
-                    </div>
-                  </section>
-
-                  {/* Calendario */}
-                  <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-line">
-                      <h2 className="text-sm font-bold text-text-primary">Integración con Calendario</h2>
-                      <p className="text-xs text-text-secondary mt-0.5">Muestra un selector de citas en el formulario público</p>
-                    </div>
-                    <div className="p-4 sm:p-6">
-                      <select
-                        value={appointmentTypeId}
-                        onChange={e => setAppointmentTypeId(e.target.value)}
-                        className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                      >
-                        <option value="">Sin integración de calendario</option>
-                        {appointmentTypes.map(at => (
-                          <option key={at.id} value={at.id}>{at.name} · {at.duration} min</option>
-                        ))}
-                      </select>
-                    </div>
-                  </section>
-
-                  <FormWhatsAppRecipients formId={id} />
-
-                  {/* Share */}
-                  <section className="bg-surface-elevated rounded-lg border border-line overflow-hidden">
-                    <div className="px-4 sm:px-6 py-4 border-b border-line">
-                      <h2 className="text-sm font-bold text-text-primary">Compartir formulario</h2>
-                    </div>
-                    <div className="p-6 flex flex-col gap-3">
-                      <div>
-                        <label className="text-xs font-bold text-text-secondary">Link público</label>
-                        <div className="flex gap-2 mt-1.5">
-                          <input readOnly value={publicUrl} className="flex-1 min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-xs text-text-secondary font-mono focus:outline-none" />
-                          <button
-                            onClick={handleCopyLink}
-                            className={`min-h-11 px-3 py-2.5 rounded-control border text-sm font-semibold shrink-0 lg:min-h-10 ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-secondary hover:bg-surface-sidebar"}`}
-                          >
-                            {copied ? "¡Copiado!" : "Copiar"}
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <label className="text-xs font-bold text-text-secondary">Código iframe</label>
-                        <div className="mt-1.5 relative">
-                          <textarea
-                            readOnly
-                            rows={3}
-                            value={`<iframe src="${publicUrl}" width="100%" height="600" frameborder="0" style="border:none;border-radius:16px;"></iframe>`}
-                            className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-xs text-text-secondary font-mono resize-none focus:outline-none"
-                          />
-                          <button
-                            onClick={() => {
-                              navigator.clipboard.writeText(`<iframe src="${publicUrl}" width="100%" height="600" frameborder="0" style="border:none;border-radius:16px;"></iframe>`);
-                              addToast("Iframe copiado", "success");
-                            }}
-                            className="absolute top-2 right-2 min-h-11 px-3 bg-surface-elevated border border-line rounded-control text-sm font-semibold text-text-secondary hover:bg-surface-sidebar lg:min-h-8"
-                          >
-                            Copiar
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </section>
-
+                  </SettingsSection>
                 </div>
               </div>
             )}
@@ -1000,6 +923,8 @@ export default function FormBuilderPage() {
           </div>
 
           {/* Móvil y tableta: pie propio con copiar, ver y guardar (la barra de navegación se oculta en el constructor). */}
+          {/* Variantes y API se guardan al momento: ahí el pie no lleva «Guardar». */}
+          {(activeTab === "BUILDER" || activeTab === "SETTINGS") && (
           <div className="flex shrink-0 items-center gap-2 border-t border-line bg-surface-elevated px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:hidden">
             <button type="button" onClick={handleCopyLink} aria-label="Copiar enlace público" title="Copiar enlace público" className={`flex size-11 shrink-0 items-center justify-center rounded-control border ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-secondary"}`}>
               <HugeiconsIcon icon={copied ? CheckmarkCircle01Icon : Copy01Icon} size={16} />
@@ -1012,57 +937,43 @@ export default function FormBuilderPage() {
               {isSaving ? "Guardando…" : "Guardar cambios"}
             </Button>
           </div>
+          )}
         </main>
 
-      {/* Variant Create/Edit Modal */}
-      {isVariantModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={variantDialogRef} role="dialog" aria-modal="true" aria-labelledby="variant-modal-title" className="bg-surface-elevated rounded-surface border border-line w-full max-w-md overflow-hidden flex flex-col shadow-overlay">
-            <div className="p-5 border-b border-line flex items-center justify-between gap-3">
-              <div>
-                <h3 id="variant-modal-title" className="text-base font-bold text-text-primary">{editingVariant ? "Editar variante" : "Nueva variante"}</h3>
-                <p className="text-xs text-text-secondary mt-0.5">El link de esta variante tendrá un parámetro único que identifica el origen del lead.</p>
+      {/* Variante nueva o editada: hoja desde abajo en el móvil, centrada en escritorio. */}
+      {isVariantModalOpen && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-brand-obsidian/35 sm:items-center sm:p-4" onClick={() => !isSavingVariant && setIsVariantModalOpen(false)}>
+          <div ref={variantDialogRef} role="dialog" aria-modal="true" aria-labelledby="variant-modal-title" onClick={(e) => e.stopPropagation()} className="w-full rounded-t-surface border border-line bg-surface-elevated shadow-overlay sm:max-w-md sm:rounded-surface">
+            <form onSubmit={(e) => { e.preventDefault(); handleSaveVariant(); }}>
+              <div className="flex items-start justify-between gap-3 px-5 pt-5">
+                <div className="min-w-0">
+                  <h2 id="variant-modal-title" className="text-base font-semibold text-text-primary">{editingVariant ? "Editar variante" : "Nueva variante"}</h2>
+                  <p className="mt-1 text-sm text-text-secondary">Tendrá su propio enlace para saber de dónde llega cada lead.</p>
+                </div>
+                <button type="button" onClick={() => setIsVariantModalOpen(false)} aria-label="Cerrar" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
+                  <HugeiconsIcon icon={Cancel01Icon} size={16} />
+                </button>
               </div>
-              <button type="button" onClick={() => setIsVariantModalOpen(false)} aria-label="Cerrar" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-8">
-                <HugeiconsIcon icon={Cancel01Icon} size={20} />
-              </button>
-            </div>
-            <div className="p-4 sm:p-6 flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="noxy-form-label">Nombre de la variante <span className="text-red-400">*</span></label>
-                <input
-                  type="text"
-                  value={variantName}
-                  onChange={e => setVariantName(e.target.value)}
-                  placeholder="Ej: Paquete Básico $8,000 MXN"
-                  className="noxy-form-control"
-                />
+              <div className="flex flex-col gap-4 px-5 pt-4">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="variant-name" className="text-xs font-semibold text-text-secondary">Nombre</label>
+                  <input id="variant-name" type="text" autoFocus value={variantName} onChange={e => setVariantName(e.target.value)} placeholder="Ej. Paquete básico $8,000" className={`${inputCls} max-sm:text-base`} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="variant-description" className="text-xs font-semibold text-text-secondary">Nota interna <span className="font-normal">(opcional)</span></label>
+                  <textarea id="variant-description" rows={2} value={variantDescription} onChange={e => setVariantDescription(e.target.value)} placeholder="Dónde se usa este enlace" className={`${inputCls} resize-none max-sm:text-base`} />
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="noxy-form-label">Descripción interna (opcional)</label>
-                <textarea
-                  rows={2}
-                  value={variantDescription}
-                  onChange={e => setVariantDescription(e.target.value)}
-                  placeholder="Notas internas sobre esta variante..."
-                  className="noxy-form-control min-h-20 resize-none"
-                />
+              <div className="mt-5 flex gap-2 border-t border-line px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-end">
+                <button type="button" onClick={() => setIsVariantModalOpen(false)} className="min-h-11 flex-1 rounded-control px-4 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover sm:flex-none lg:min-h-10">Cancelar</button>
+                <Button type="submit" disabled={isSavingVariant || !variantName.trim()} className="flex-1 sm:flex-none">
+                  {isSavingVariant ? "Guardando…" : editingVariant ? "Guardar cambios" : "Crear variante"}
+                </Button>
               </div>
-            </div>
-            <div className="p-4 border-t border-line flex justify-end gap-3 bg-surface-sidebar/50">
-              <button type="button" onClick={() => setIsVariantModalOpen(false)} className="min-h-11 px-4 rounded-control text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-10">
-                Cancelar
-              </button>
-              <button
-                onClick={handleSaveVariant}
-                disabled={isSavingVariant || !variantName.trim()}
-                className="noxy-form-button px-4 text-sm lg:min-h-10"
-              >
-                {isSavingVariant ? "Guardando..." : editingVariant ? "Guardar cambios" : "Crear variante"}
-              </button>
-            </div>
+            </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

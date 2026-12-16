@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Copy01Icon, RefreshIcon, CheckmarkCircle01Icon, LinkSquare02Icon, CodeIcon } from "@hugeicons/core-free-icons";
+import { Copy01Icon, RefreshIcon, CheckmarkCircle01Icon, CodeIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useToast } from "@/src/context/ToastContext";
 import { Switch } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
 
 interface ApiConfig {
   id: string | null;
@@ -20,11 +21,13 @@ interface FormApiConfigProps {
 
 export default function FormApiConfig({ formId }: FormApiConfigProps) {
   const { addToast } = useToast();
+  const { confirm } = useConfirm();
   const [config, setConfig] = useState<ApiConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
-  const [copied, setCopied] = useState(false);
+  // Qué se copió por última vez («token», «url», «ejemplo»), para marcar solo ese botón.
+  const [copied, setCopied] = useState<string | null>(null);
 
   const apiUrl = typeof window !== "undefined" 
     ? `${window.location.origin}/api/forms/${formId}/leads`
@@ -75,6 +78,13 @@ export default function FormApiConfig({ formId }: FormApiConfigProps) {
   };
 
   const regenerateToken = async () => {
+    const ok = await confirm({
+      title: "Regenerar token",
+      description: "El token actual dejará de funcionar y las integraciones que lo usan fallarán hasta que pongas el nuevo.",
+      confirmText: "Regenerar",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       setRegenerating(true);
       const res = await fetch(`/api/forms/${formId}/api-config`, {
@@ -98,149 +108,117 @@ export default function FormApiConfig({ formId }: FormApiConfigProps) {
     }
   };
 
-  const copyToClipboard = async (text: string) => {
+  const copyToClipboard = async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true);
-      addToast("Copiado al portapapeles", "success");
-      setTimeout(() => setCopied(false), 2000);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 2000);
     } catch (error) {
       addToast("Error al copiar", "error");
     }
   };
 
   if (loading) {
-    return (
-      <div className="p-8 text-center text-text-secondary">
-        Cargando configuración...
-      </div>
-    );
+    return <p className="mx-auto max-w-2xl py-8 text-center text-sm text-text-secondary">Cargando configuración…</p>;
   }
 
   if (!config) {
-    return (
-      <div className="p-8 text-center text-text-secondary">
-        Error al cargar la configuración
-      </div>
-    );
+    return <p className="mx-auto max-w-2xl py-8 text-center text-sm text-text-secondary">No se pudo cargar la configuración.</p>;
   }
 
+  const example = config.isPublic
+    ? `curl "${apiUrl}?page=1&limit=50"`
+    : `curl "${apiUrl}?page=1&limit=50" \\\n  -H "Authorization: Bearer ${config.apiToken}"`;
+  const copyButton = (text: string, what: string, label: string) => (
+    <button
+      type="button"
+      onClick={() => copyToClipboard(text, what)}
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-semibold lg:min-h-9 ${copied === what ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-primary hover:bg-surface-sidebar"}`}
+    >
+      <HugeiconsIcon icon={copied === what ? CheckmarkCircle01Icon : Copy01Icon} size={14} aria-hidden="true" />
+      {copied === what ? "¡Copiado!" : label}
+    </button>
+  );
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-start gap-4">
-        <div className="p-3 rounded-lg bg-surface-sidebar">
-          <HugeiconsIcon icon={CodeIcon} className="w-6 h-6 text-action-ink" />
-        </div>
-        <div className="flex-1">
-          <h3 className="text-lg font-semibold text-text-primary mb-1">API de Leads</h3>
-          <p className="text-sm text-text-secondary">
-            Configura el acceso a la API para consultar los leads registrados en este formulario.
-          </p>
-        </div>
+    <div className="mx-auto flex max-w-2xl flex-col gap-2">
+      <div className="mb-2">
+        <h2 className="text-base font-semibold text-text-primary">API de leads</h2>
+        <p className="text-sm text-text-secondary">Para que otro sistema lea los leads de este formulario.</p>
       </div>
 
-      <div className="space-y-4">
-        <div className="flex items-center justify-between p-4 rounded-lg border border-line bg-surface-sidebar">
-          <div>
-            <p className="text-sm font-medium text-text-primary">Habilitar API</p>
-            <p className="text-xs text-text-secondary mt-0.5">
-              Permite consultar los leads a través de la API
-            </p>
-          </div>
-          <Switch checked={config.isEnabled} onChange={(next) => saveConfig({ ...config, isEnabled: next })} label="Activar la API del formulario" disabled={saving} />
+      <div className="flex items-center justify-between gap-3 rounded-surface border border-line bg-surface-elevated px-4 py-3 sm:px-5">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-text-primary">API activa</p>
+          <p className="text-xs text-text-secondary">{config.isEnabled ? "Se puede consultar desde la URL de abajo." : "Apagada: nadie puede leer los leads por la API."}</p>
         </div>
+        <Switch checked={config.isEnabled} onChange={(next) => saveConfig({ ...config, isEnabled: next })} label="Activar la API del formulario" disabled={saving} />
+      </div>
 
-        {config.isEnabled && (
-          <>
-            <div className="flex items-center justify-between p-4 rounded-lg border border-line bg-surface-sidebar">
-              <div>
-                <p className="text-sm font-medium text-text-primary">Acceso Público</p>
-                <p className="text-xs text-text-secondary mt-0.5">
-                  {config.isPublic
-                    ? "La API es pública, no requiere token de autenticación"
-                    : "La API requiere un Bearer Token para acceder"}
-                </p>
+      {config.isEnabled && (
+        <>
+          <div className="flex items-center justify-between gap-3 rounded-surface border border-line bg-surface-elevated px-4 py-3 sm:px-5">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-text-primary">Sin contraseña</p>
+              <p className="text-xs text-text-secondary">
+                {config.isPublic ? "Cualquiera con la URL puede leer los leads." : "Se pide el token de abajo (recomendado)."}
+              </p>
+            </div>
+            <Switch checked={config.isPublic} onChange={(next) => saveConfig({ ...config, isPublic: next })} label="Acceso sin token" disabled={saving} />
+          </div>
+
+          <section className="flex flex-col gap-4 rounded-surface border border-line bg-surface-elevated px-4 py-4 sm:px-5">
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs font-semibold text-text-secondary">URL</p>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-control border border-line bg-surface-sidebar px-3 py-2.5 font-mono text-xs text-text-secondary">{apiUrl}</code>
+                {copyButton(apiUrl, "url", "Copiar")}
               </div>
-              <Switch checked={config.isPublic} onChange={(next) => saveConfig({ ...config, isPublic: next })} label="Acceso público" disabled={saving} />
             </div>
 
             {!config.isPublic && config.apiToken && (
-              <div className="space-y-3 p-4 rounded-lg border border-line bg-surface-elevated">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-text-primary">Bearer Token</p>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-text-secondary">Token <span className="font-normal">(no lo compartas)</span></p>
                   <button
+                    type="button"
                     onClick={regenerateToken}
                     disabled={regenerating}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-sidebar rounded-lg transition-colors disabled:opacity-50"
+                    className="-my-2 flex min-h-11 items-center gap-1.5 rounded-control px-2 text-sm font-semibold text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary disabled:opacity-50 lg:min-h-8"
                   >
-                    <HugeiconsIcon icon={RefreshIcon} className="w-3.5 h-3.5" />
-                    {regenerating ? "Regenerando..." : "Regenerar"}
+                    <HugeiconsIcon icon={RefreshIcon} size={14} aria-hidden="true" />
+                    {regenerating ? "Regenerando…" : "Regenerar"}
                   </button>
                 </div>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 px-3 py-2 text-xs font-mono bg-surface-sidebar rounded-lg border border-line overflow-x-auto">
-                    {config.apiToken}
-                  </code>
-                  <button
-                    onClick={() => copyToClipboard(config.apiToken!)}
-                    className="flex size-11 shrink-0 items-center justify-center rounded-control transition-colors hover:bg-surface-sidebar lg:size-9"
-                    title="Copiar token"
-                    aria-label="Copiar token"
-                  >
-                    <HugeiconsIcon 
-                      icon={copied ? CheckmarkCircle01Icon : Copy01Icon} 
-                      className={`w-4 h-4 ${copied ? "text-green-500" : "text-text-secondary"}`}
-                    />
-                  </button>
+                  <code className="min-w-0 flex-1 truncate rounded-control border border-line bg-surface-sidebar px-3 py-2.5 font-mono text-xs text-text-secondary">{config.apiToken}</code>
+                  {copyButton(config.apiToken, "token", "Copiar")}
                 </div>
-                <p className="text-xs text-text-secondary">
-                  Guarda este token de forma segura. No lo compartas públicamente.
-                </p>
               </div>
             )}
+          </section>
 
-            <div className="space-y-3 p-4 rounded-lg border border-line bg-surface-elevated">
-              <div className="flex items-center gap-2">
-                <HugeiconsIcon icon={LinkSquare02Icon} className="w-4 h-4 text-text-secondary" />
-                <p className="text-sm font-medium text-text-primary">URL del Endpoint</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 px-3 py-2 text-xs font-mono bg-surface-sidebar rounded-lg border border-line overflow-x-auto">
-                  {apiUrl}
-                </code>
-                <button
-                  onClick={() => copyToClipboard(apiUrl)}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-control transition-colors hover:bg-surface-sidebar lg:size-9"
-                  title="Copiar URL"
-                  aria-label="Copiar URL"
-                >
-                  <HugeiconsIcon icon={Copy01Icon} className="w-4 h-4 text-text-secondary" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-lg border border-line bg-surface-elevated space-y-3">
-              <p className="text-sm font-medium text-text-primary">Ejemplo de Uso</p>
-              <div className="space-y-2">
-                <p className="text-xs text-text-secondary">
-                  {config.isPublic ? "GET sin autenticación:" : "GET con Bearer Token:"}
-                </p>
-                <pre className="p-3 text-xs font-mono bg-surface-sidebar rounded-lg border border-line overflow-x-auto">
-{config.isPublic ? `curl "${apiUrl}?page=1&limit=50"` : `curl "${apiUrl}?page=1&limit=50" \\
-  -H "Authorization: Bearer ${config.apiToken}"`}
-                </pre>
-              </div>
-              <div className="space-y-1 pt-2">
-                <p className="text-xs font-medium text-text-primary">Parámetros opcionales:</p>
-                <ul className="text-xs text-text-secondary space-y-0.5 pl-4">
-                  <li>• <code className="text-xs font-mono bg-surface-sidebar px-1 py-0.5 rounded">page</code> - Número de página (default: 1)</li>
-                  <li>• <code className="text-xs font-mono bg-surface-sidebar px-1 py-0.5 rounded">limit</code> - Leads por página (default: 50, máximo: 100)</li>
+          <details className="group rounded-surface border border-line bg-surface-elevated">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-text-primary">Ejemplo de uso</span>
+                <span className="block text-xs text-text-secondary">Petición GET y parámetros</span>
+              </span>
+              <HugeiconsIcon icon={CodeIcon} size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
+            </summary>
+            <div className="flex flex-col gap-3 border-t border-line px-4 py-4 sm:px-5">
+              <pre className="overflow-x-auto rounded-control border border-line bg-surface-sidebar p-3 font-mono text-xs text-text-secondary">{example}</pre>
+              <div className="flex items-start justify-between gap-3">
+                <ul className="flex flex-col gap-1 text-xs text-text-secondary">
+                  <li><code className="font-mono text-text-primary">page</code>: página (1 por defecto)</li>
+                  <li><code className="font-mono text-text-primary">limit</code>: leads por página (50 por defecto, 100 máximo)</li>
                 </ul>
+                {copyButton(example, "ejemplo", "Copiar")}
               </div>
             </div>
-          </>
-        )}
-      </div>
+          </details>
+        </>
+      )}
     </div>
   );
 }

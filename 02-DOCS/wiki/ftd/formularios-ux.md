@@ -31,5 +31,18 @@ La dueña pidió mejorar el diálogo de crear formulario, la lista `/forms` y el
 ## Evidence
 Navegador a 375×812 y 1280×800. No se creó ni se guardó ningún formulario.
 
+## Segunda pasada: salida, Ajustes, Variantes y API
+- **Salida:** el constructor declara `pageHeader: true` pero no pinta PageHeader, así que el botón de volver no salía en ningún lado. Ahora `BackLink` va a la izquierda de las pestañas (móvil y escritorio). En el móvil la pestaña «Constructor» se llama «Campos» para que quepan las cuatro.
+- **Ajustes:** bloques plegables (`SettingsSection`, sobre `<details>`) con el estado actual en la línea de título; General abierto. Orden: General, Al enviar, Correo de bienvenida, Agendar cita, Avisos por WhatsApp, Apariencia, Compartir. Campos con el estilo común (`input` de crm-ui). En el móvil pasó de 2214px a 735px.
+- **Avisos por WhatsApp** (`FormWhatsAppRecipients`): modo `bare` dentro del bloque, conteo para el resumen, formulario de alta tras «Agregar número» y confirmación al quitar.
+- **Variantes:** la explicación solo en el estado vacío; cada variante con interruptor, «Copiar enlace», «Ver» y menú ⋯ (Editar, Eliminar con confirmación). Diálogo como hoja inferior en el móvil.
+- **API** (`FormApiConfig`): mismo ancho y estilo que Ajustes; «Regenerar» pide confirmación; copiar marca solo el botón pulsado; ejemplo de uso plegado.
+- El pie móvil con «Guardar» solo sale en Campos y Ajustes (Variantes y API guardan al momento).
+
+### Evidencia
+- 375px: botón de volver de 44px que lleva a /forms; las cuatro pestañas caben; Ajustes 735px; diálogo de variante como hoja.
+- 1280px: volver junto al nombre; Ajustes plegable.
+- No se activó la API ni se creó ninguna variante: el estado con API activa se revisó solo en código.
+
 ## Next
 Nada pendiente.
