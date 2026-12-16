@@ -19,5 +19,12 @@ La dueña pidió seguir con /kb después de la crítica con impeccable. Quería 
 - A 375 px: sin desborde horizontal; botones «Nueva carpeta» y «Nueva página»; 2 tarjetas.
 - `npm test`: 1442 pass, 0 fail. `tsc` sin errores en estos archivos.
 
+## Vista de carpeta (`src/components/kb/KbFolderView.tsx`)
+- [x] Fuera las 4 tarjetas de cifras, las 2 gráficas y la «Vista de árbol» (repetía el árbol del sidebar). Las cifras van en una línea bajo el título: «7 páginas · 1 borrador».
+- [x] Acciones en escritorio: «Nueva página» como botón principal; «Nueva carpeta» y «Exportar PDF» como iconos discretos. En el móvil sigue el menú de crear y el botón de exportar.
+- [x] «Recientes» solo desde 5 páginas, para no repetir la lista en carpetas pequeñas.
+- [x] «En esta carpeta» con el mismo estilo que «Todas las páginas»: fecha, «Carpeta» como dato y solo «Borrador» como excepción.
+- Evidencia (1440×900): «Datos Personales» (2 páginas) sin Recientes; «Angie Morales» (7) con 4 tarjetas y lista de 7. `npm test`: 1442 pass, 0 fail.
+
 ## Siguiente paso
-Opcional: la página de una carpeta (`KbFolderView`) todavía usa las 3 cifras y las etiquetas. Se puede llevar al mismo estilo.
+Sin probar: crear una carpeta o exportar el PDF desde los iconos nuevos (usan las mismas funciones de antes).
