@@ -105,7 +105,7 @@ function writeStorage(key: string, value: string) {
 }
 
 const ICON_BUTTON =
-  "flex size-11 shrink-0 items-center justify-center rounded-control border border-transparent hover:border-line text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none";
+  "flex size-11 lg:size-9 lg:!min-h-9 lg:!min-w-9 shrink-0 items-center justify-center rounded-control border border-transparent hover:border-line text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none";
 
 /** En Ajustes y Perfil la sidebar principal no aparece: manda la propia de Ajustes. */
 export default function Sidebar(props: SidebarProps) {
@@ -274,7 +274,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
       ? "flex h-full w-full flex-col rounded-surface border border-line bg-surface-sidebar"
       : variant === "pinned"
         ? "flex h-full w-full flex-col bg-surface-sidebar"
-        : `crm-sidebar-width flex h-full shrink-0 flex-col border-r border-line bg-surface-sidebar ${collapsed ? "w-16" : "w-64"}`;
+        : `crm-sidebar-width flex h-full shrink-0 flex-col border-r border-line bg-surface-sidebar ${collapsed ? "w-16" : "w-[272px]"}`;
 
   // Avisos (como mucho 2, los urgentes primero) solo de las secciones del modo abierto.
   const hints = listHints(summary, groups.flatMap((group) => group.items.map((item) => item.href)));
@@ -378,18 +378,18 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         ) : (
           <>
             {/* Contraer a la izquierda; avisos y búsqueda a la derecha. La marca vive en la tarjeta del pie. */}
-            <div className="flex h-14 shrink-0 items-center gap-0.5 px-2">
+            <div className="flex h-14 shrink-0 items-center gap-0.5 px-2.5">
               {collapseButton}
               <span className="flex-1" />
               <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="below" onNavigate={onNavigate} />
               {searchButton}
               {headerControl}
             </div>
-            <div className="shrink-0 px-3 pb-3">
+            <div className="shrink-0 px-3.5 pb-2">
               <button
                 type="button"
                 onClick={() => { onNavigate?.(); openSearch(); }}
-                className="flex h-11 w-full items-center gap-2 rounded-control border border-line bg-transparent [[data-borders=none]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] [[data-borders=soft]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] px-2.5 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:border-text-secondary hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:h-9 lg:!min-h-9"
+                className="flex h-11 w-full items-center gap-2 rounded-control border border-line bg-transparent [[data-borders=none]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] [[data-borders=soft]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] px-2.5 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:bg-nav-hover [[data-borders=none]_&]:hover:bg-nav-active [[data-borders=soft]_&]:hover:bg-nav-active focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:h-9 lg:!min-h-9"
               >
                 <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" />
                 <span className="flex-1">Buscar</span>
@@ -408,7 +408,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             onKeyDown={onTabsKeyDown}
             // Expandida: una franja gris con 5 iconos iguales; el modo activo es una ficha blanca con sombra suave.
             // El nombre sale al pasar el cursor.
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "mx-3 mb-3 grid shrink-0 grid-cols-5 gap-0.5 rounded-[10px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-0.5"}
+            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "mx-3.5 mb-4 grid shrink-0 grid-cols-5 gap-0.5 rounded-[12px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-[3px]"}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -425,10 +425,10 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   className={`flex items-center justify-center outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
                     collapsed
                       ? `size-11 shrink-0 rounded-control border lg:size-9 ${selected ? "border-line bg-nav-active text-[var(--nav-active-ink)]" : "border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"}`
-                      : `h-11 w-full rounded-[8px] lg:h-7 lg:!min-h-7 lg:!min-w-0 ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-text-secondary hover:text-text-primary"}`
+                      : `h-11 w-full rounded-[9px] lg:h-[30px] lg:!min-h-[30px] lg:!min-w-0 ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)]" : "text-text-secondary-strong hover:text-text-primary"}`
                   }`}
                 >
-                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={collapsed ? 18 : 17} strokeWidth={selected ? 1.9 : 1.6} aria-hidden="true" className="shrink-0" />
+                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} strokeWidth={selected ? 1.9 : 1.6} aria-hidden="true" className="shrink-0" />
                 </button>
               );
             })}
@@ -438,7 +438,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         {/* ── Lista plana del modo ──────────────────────────────────────────── */}
         <nav
           aria-label="Destinos"
-          className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3 ${collapsed ? "flex flex-col items-center gap-0.5 px-2 pt-2" : "px-3"}`}
+          className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3 ${collapsed ? "flex flex-col items-center gap-0.5 px-2 pt-2" : "px-3.5"}`}
         >
           {groups.map((group, index) =>
             collapsed ? (
@@ -486,7 +486,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             {collapseButton}
           </div>
         ) : (
-          <div className="shrink-0 px-3 pb-3 pt-2">
+          <div className="shrink-0 px-3.5 pb-3.5 pt-2">
             <AccountMenu
               placement="up"
               onNavigate={onNavigate}

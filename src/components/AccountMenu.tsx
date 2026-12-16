@@ -231,7 +231,14 @@ export default function AccountMenu({
           }`}
         >
           <span className="relative shrink-0">
-            <OrgMark brandColor={brand.brandColor} brandIcon={brand.brandIcon} name={brand.name} size={32} />
+            {brand.brandColor || brand.brandIcon ? (
+              <OrgMark brandColor={brand.brandColor} brandIcon={brand.brandIcon} name={brand.name} size={32} />
+            ) : (
+              // El isotipo de Noxy no es un cuadro: va dentro de uno blanco para que la foto se apoye en su esquina.
+              <span className="grid size-8 place-items-center rounded-control border border-line bg-surface-elevated">
+                <OrgMark brandColor={null} brandIcon={null} name={brand.name} size={24} />
+              </span>
+            )}
             {!loading && (
               <span className="absolute -bottom-1 -right-1 rounded-full ring-2 ring-[var(--color-surface-elevated)]">
                 <AccountAvatar size={20} name={name} src={avatarSrc} />
