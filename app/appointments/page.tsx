@@ -22,6 +22,7 @@ import { ManualAppointmentDialog, type EditableAppointment } from "@/src/compone
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
 import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, type AppointmentTab } from "@/src/lib/appointment-groups";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
 type AppointmentRow = EditableAppointment & {
   status: string;
@@ -55,6 +56,7 @@ export default function AppointmentsPage() {
   const [loadError, setLoadError] = useState(false);
   const [tab, setTab] = useState<AppointmentTab>("all");
   const [showNew, setShowNew] = useState(false);
+  useCreateIntent("cita", () => setShowNew(true));
   const [editing, setEditing] = useState<AppointmentRow | null>(null);
   // Solo la primera carga (sin datos todavía) muestra el esqueleto; una recarga no hace parpadear la cabecera.
   const firstLoad = isLoading && appointments.length === 0 && !loadError;

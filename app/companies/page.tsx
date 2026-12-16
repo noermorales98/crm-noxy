@@ -11,6 +11,7 @@ import { input as inputCls } from "@/src/lib/crm-ui";
 import { CompanyAvatar, CompanyIconPicker, useCompanyIcons, type CompanyIconKey } from "@/src/components/ui/EntityIcon";
 import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
 type CompanyRow = {
   id: string;
@@ -85,6 +86,7 @@ export default function CompaniesPage() {
     setIconDraft("building");
     setShowModal(true);
   };
+  useCreateIntent("empresa", openCreateModal);
 
   const displayed = useMemo(() => {
     const result = [...companies];

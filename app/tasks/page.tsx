@@ -14,6 +14,7 @@ import { input as inputCls } from "@/src/lib/crm-ui";
 import DatePicker from "@/src/components/DatePicker";
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
 type TaskRow = {
   id: string;
@@ -39,6 +40,7 @@ function TasksContent() {
   const [loadError, setLoadError] = useState(false);
   const [activeTab, setActiveTab] = useState<"pending" | "completed">("pending");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useCreateIntent("tarea", () => setIsModalOpen(true));
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");

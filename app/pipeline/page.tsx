@@ -41,6 +41,7 @@ import { readCache, writeCache } from "@/src/lib/client-cache";
 import { LostReasonDialog } from "@/src/components/pipeline/LostReasonDialog";
 import { useToast } from "@/src/context/ToastContext";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
 const DEALS_CACHE_KEY = "pipeline:deals";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -879,6 +880,7 @@ export default function PipelinePage() {
     setDefaultStageId(stageId);
     setShowDealModal(true);
   };
+  useCreateIntent("deal", () => openNewDeal(), !loading && pipelines.length > 0);
 
   // Un solo tablero: las columnas de todos los pipelines (o del elegido) juntas.
   const boardColumns = useMemo(() => buildBoardColumns(shownPipelines), [shownPipelines]);

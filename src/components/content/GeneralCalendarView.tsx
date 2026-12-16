@@ -15,6 +15,7 @@ import { matchesPublishFilter, type PublishListFilter } from "@/src/lib/content-
 import { formatMesParam, isCurrentMonth, parseMesParam, shiftMonth } from "@/src/lib/content-month";
 import { ContentItemEditor } from "./ContentCalendarView";
 import { useHeader } from "@/src/context/HeaderContext";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
 type ClientOption = {
   id: string;
@@ -229,6 +230,10 @@ export default function GeneralCalendarView() {
   const todayRef = useRef(goToday);
   syncRef.current = syncGoogle;
   createRef.current = startCreate;
+  useCreateIntent("pieza", () => {
+    const now = new Date();
+    startCreate(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`);
+  }, !loading);
   moveRef.current = moveMonth;
   todayRef.current = goToday;
 

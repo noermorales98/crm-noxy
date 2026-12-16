@@ -11,6 +11,7 @@ import { input as inputCls } from "@/src/lib/crm-ui";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
 import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
 type ContactRow = {
   id: string;
@@ -80,6 +81,7 @@ function ContactsContent() {
     setFormData({ firstName: "", lastName: "", email: "", phone: "", companyId: "" });
     setShowModal(true);
   };
+  useCreateIntent("contacto", openCreateModal);
 
   const fetchCompanies = async () => {
     try {

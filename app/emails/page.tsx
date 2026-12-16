@@ -41,6 +41,7 @@ import { useAi } from "@/src/hooks/useAi";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
 import { ActionMenu, Button } from "@/src/components/ui";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
 function sanitizeEmail(address: string | null | undefined, fallback = "desconocido"): string {
   if (!address) return fallback;
@@ -181,6 +182,7 @@ function EmailsPageInner() {
   const [mailMenu, setMailMenu] = useState(false);
   // Correo nuevo en blanco. Con una sola cuenta de envío, ya queda elegida.
   const openNewComposeRef = useRef<() => void>(() => {});
+  useCreateIntent("correo", () => openNewComposeRef.current());
   // Búsqueda en la carpeta cargada: remitente, destinatario o asunto, sin acentos ni mayúsculas.
   const [emailSearch, setEmailSearch] = useState("");
   const normText = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

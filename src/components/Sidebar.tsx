@@ -35,6 +35,10 @@ import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
 import SettingsSidebar from "@/src/components/SettingsSidebar";
 import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
+import SidebarNewButton from "@/src/components/sidebar/SidebarNewButton";
+import SidebarToday from "@/src/components/sidebar/SidebarToday";
+import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
+import { listHints, type Tone } from "@/src/lib/sidebar-insights";
 import { play } from "cuelume";
 import type { ModulePermissions, RoleName } from "@/src/lib/permissions";
 import {
@@ -64,6 +68,21 @@ const MODE_ICONS: Record<NavMode, typeof Home01Icon> = {
   spaces: Mail01Icon, // Correo
   knowledge: LibraryIcon, // Biblioteca (Docs y Bóveda)
   content: Megaphone01Icon,
+};
+
+/** Nombre corto del modo para la píldora de la pestaña activa. */
+const MODE_SHORT: Record<NavMode, string> = {
+  work: "Trabajo",
+  sales: "Ventas",
+  spaces: "Correo",
+  knowledge: "Biblioteca",
+  content: "Contenido",
+};
+
+const HINT_TONE: Record<Tone, string> = {
+  danger: "bg-danger-soft text-danger",
+  warning: "bg-warning-soft text-warning",
+  info: "bg-nav-active text-[var(--nav-active-ink)]",
 };
 
 interface SidebarProps {
@@ -113,6 +132,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const [notifOpen, setNotifOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
 
+  const summary = useSidebarSummary(pathname);
   const unreadEmailCount = notifications.filter((n) => n.type === "NEW_EMAIL" && !n.isRead).length;
   const role = session?.role as RoleName | undefined;
   const permissions = session?.permissions as ModulePermissions | undefined;
@@ -262,8 +282,11 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
       ? "flex h-full w-full flex-col rounded-surface border border-line bg-surface-sidebar"
       : variant === "pinned"
         ? "flex h-full w-full flex-col bg-surface-sidebar"
-        : `crm-sidebar-width flex h-full shrink-0 flex-col border-r border-line bg-surface-sidebar ${collapsed ? "w-16" : "w-60"}`;
+        : `crm-sidebar-width flex h-full shrink-0 flex-col border-r border-line bg-surface-sidebar ${collapsed ? "w-16" : "w-64"}`;
 
+  // Avisos (como mucho 2, los urgentes primero) solo de las secciones del modo abierto.
+  const hints = listHints(summary, groups.flatMap((group) => group.items.map((item) => item.href)));
+  const hintFor = (href: string) => hints.find((hint) => hint.href === href);
   const badgeFor = (item: NavEntry) => (item.kind !== "area" && item.badge === "unread-mail" ? unreadEmailCount : 0);
 
   const collapseButton = canCollapse ? (
@@ -310,6 +333,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           }`}
         >
           <HugeiconsIcon icon={icon} size={18} aria-hidden="true" />
+          {badge === 0 && hintFor(item.href) && (
+            <span aria-label={hintFor(item.href)!.aria} className={`crm-pop absolute right-1.5 top-1.5 size-2 rounded-full ${hintFor(item.href)!.tone === "info" ? "bg-action-primary" : hintFor(item.href)!.tone === "danger" ? "bg-danger" : "bg-warning"}`} />
+          )}
           {badge > 0 && (
             <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-action-primary px-1 text-xs font-semibold leading-none tabular-nums text-action-primary-foreground">
               {badge > 9 ? "9+" : badge}
@@ -328,7 +354,19 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         icon={icon}
         isActive={isActive && !childMarksPage}
         onChoose={chooseDestination}
-        trailing={badge > 0 ? <CountBadge count={badge} label={`${badge} correos sin leer`} /> : undefined}
+        trailing={
+          badge > 0 ? (
+            <CountBadge count={badge} label={`${badge} correos sin leer`} />
+          ) : hintFor(item.href) ? (
+            <span
+              title={hintFor(item.href)!.aria}
+              aria-label={hintFor(item.href)!.aria}
+              className={`crm-pop ml-auto shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${HINT_TONE[hintFor(item.href)!.tone]}`}
+            >
+              {hintFor(item.href)!.label}
+            </span>
+          ) : undefined
+        }
       />
     );
   };
@@ -362,7 +400,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
             // Expandida: 5 columnas iguales, así las cinco secciones caben siempre sin depender de un ancho fijo.
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "grid shrink-0 grid-flow-col auto-cols-fr items-center justify-items-center gap-1 px-3 pb-1 pt-1"}
+            // Expandida: la pestaña activa se abre en una píldora con su nombre; las demás reparten el resto como iconos
+            // (32px en escritorio, con ratón; 44px en táctil por el mínimo de toque).
+            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "flex shrink-0 items-center gap-0.5 px-2 pb-1 pt-1"}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -375,24 +415,32 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   aria-label={mode.label}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => { hideTip(); pickMode(mode.key); }}
-                  {...modeTipProps(mode.label)}
-                  className={`flex size-11 shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9 ${
+                  {...(collapsed || !selected ? modeTipProps(mode.label) : {})}
+                  className={`flex items-center justify-center rounded-full outline-none transition-[background-color,color,border-color,padding] duration-200 ease-[var(--ease-state)] focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+                    collapsed ? "size-11 shrink-0 lg:size-9" : selected ? "h-11 shrink-0 gap-1 px-2.5 lg:h-9" : "h-11 max-w-11 flex-1 basis-0 lg:h-9 lg:!min-w-8 lg:max-w-9"
+                  } ${
                     selected ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
                   }`}
                 >
-                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
+                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" className="shrink-0" />
+                  {!collapsed && (
+                    <span
+                      aria-hidden="true"
+                      className={`overflow-hidden whitespace-nowrap text-xs font-semibold transition-[max-width,opacity] duration-300 ease-[var(--ease-enter)] motion-reduce:transition-none ${selected ? "max-w-[5.5rem] opacity-100" : "max-w-0 opacity-0"}`}
+                    >
+                      {MODE_SHORT[mode.key]}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         )}
 
-        {/* Nombre de la sección activa: las pestañas son solo iconos y no hay sitio para el texto dentro de cada una. */}
-        {modes.length > 1 && !collapsed && (
-          <p key={activeMode} aria-hidden="true" className="crm-menu-enter truncate px-5 pb-1 pt-2 text-sm font-semibold text-text-primary">
-            {modes.find((mode) => mode.key === activeMode)?.label}
-          </p>
-        )}
+        {/* «Nuevo»: crea lo que toca en esta pantalla; la flecha abre el resto. */}
+        <div className={collapsed ? "flex shrink-0 justify-center px-2 pb-2" : "shrink-0 px-3 pb-2 pt-1"}>
+          <SidebarNewButton pathname={pathname} mode={activeMode} collapsed={collapsed} onNavigate={chooseDestination} />
+        </div>
 
         {/* ── Lista plana del modo ──────────────────────────────────────────── */}
         <nav
@@ -436,6 +484,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             <ContentMiniMonth />
           </Suspense>
         )}
+
+        {/* «Hoy»: próxima cita y una sugerencia a la vez. En Contenido el mini calendario ocupa ese sitio. */}
+        {!collapsed && !pathname.startsWith("/contenido") && <SidebarToday summary={summary} mode={activeMode} onNavigate={chooseDestination} />}
 
         {/* ── Pie: cuenta (Ajustes vive en su menú) ────────────────────────────────────────── */}
         <div className={`shrink-0 border-t border-line py-2 ${collapsed ? "flex flex-col items-center gap-0.5 px-2" : "px-3"}`}>

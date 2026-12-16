@@ -469,6 +469,22 @@ body {
   }
 }
 
+/* Avisos del sidebar (chips y puntos): aparecen con un pequeño rebote. */
+@keyframes crm-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes crm-sheet-up {
   from {
     transform: translateY(24px);
@@ -484,6 +500,10 @@ body {
   @media (prefers-reduced-motion: no-preference) {
     .crm-sheet-up {
       animation: crm-sheet-up 240ms var(--ease-state, cubic-bezier(0.22, 1, 0.36, 1)) both;
+    }
+
+    .crm-pop {
+      animation: crm-pop 320ms var(--ease-enter) backwards;
     }
 
     /* backwards: invisible durante el retraso y, al terminar, el elemento vuelve a sus propios
