@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: decisiones-critica
-status: in-progress
+status: done
 ---
 
 # Decisiones de la crítica (F29, F36, F38, F39)
@@ -17,7 +17,7 @@ Aplicar las decisiones que Noeli tomó el 2026-12-15 sobre los hallazgos de `/im
 - [x] F29 Barra móvil por defecto: Citas, Contenido, Correo (`DEFAULT_MOBILE_TAB_HREFS`). Sin permiso para alguno, se rellena con Pipeline, Tareas y Contactos para que siga habiendo tres. La elección guardada de cada persona se respeta.
 - [x] F36 Papelera: «Eliminar» pasa a un menú «⋯» por fila en Contactos, Empresas, Proyectos, Tareas y Correo (en Correo, junto a «Archivar»). Sigue pidiendo confirmación. El botón «⋯» mide 44 px en táctil (36 px en escritorio) en toda la app.
 - [x] F38 Asistente: el selector de modelo sale de la caja de texto y pasa a «Ajustes del asistente › Modelo»; el chat abierto adopta el cambio al momento. Sugerencias: 3 en vez de 6.
-- [ ] F39 Nombre bajo los iconos de sección: con 12 px solo caben 3 de 5 nombres (columna de ~44 px; «Biblioteca» 59 px, «Contenido» 61 px, «Contenido e IA» 87 px). Pendiente de nombres cortos.
+- [x] F39 Nombre corto bajo cada icono de sección: Trabajo · Ventas · Correo · Docs · IA (12 px). Los nombres completos no cabían («Biblioteca» 59 px, «Contenido e IA» 87 px en columnas de ~44 px); siguen en el rótulo de la sección, el tooltip y `aria-label`. Pestañas de 40–44×48 px; el riel contraído sigue solo con iconos. Prueba de contrato actualizada.
 
 ## Evidence
 - `npm test`: 1430 pasan, 0 fallan (prueba de la barra móvil actualizada y ampliada con el relleno por permisos).
@@ -26,10 +26,11 @@ Aplicar las decisiones que Noeli tomó el 2026-12-15 sobre los hallazgos de `/im
   - /contacts 18, /companies 10, /projects 20 menús «⋯» (tabla y vista móvil); 0 papeleras; en Empresas siguen los 5 botones de correo de envío.
   - /emails: menú de fila con «Archivar» y «Eliminar correo»; sin desbordamiento.
   - Móvil 375 px sin preferencia guardada: Inicio · Citas · Contenido · Correo · Más.
+  - Menú lateral a 1280 px: las 5 pestañas de 40–44×48 px, nombres a 12 px que caben; unos 5 px entre «Trabajo», «Ventas» y «Correo» (límite de una barra de 240 px).
   - /assistant/new: 3 sugerencias, sin nombre de modelo en la caja; Ajustes › Modelo muestra «Gemma 4 31B».
 
 ## Límites
 - `ChatInput` y `AssistantNewExperience` siguen recibiendo `model`/`onModelChange` (el modelo se sigue enviando con cada mensaje); solo dejan de pintar el selector.
 
 ## Next
-Elegir los nombres cortos de F39 y unir la rama a `main`.
+Unir la rama `decisiones-critica` a `main`. Quedan F22, F40 y F45.
