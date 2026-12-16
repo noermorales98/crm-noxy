@@ -38,3 +38,11 @@ Revisado en el navegador con la cuenta real; no se cambió de marca ni se cerró
 - La tarjeta del pie ya no oscurece su borde al pasar el cursor: el borde se queda igual y solo sube una sombra suave.
 - La barra inferior del móvil lleva una sombra ligera para no perderse sobre fondo blanco cuando la apariencia es «bordes suaves» o «sin bordes». Evidencia: sombra aplicada con `data-borders="none"` a 375px.
 - Buscador con «bordes suaves» o «sin bordes»: la dueña eligió la idea 1 (fondo suave). Toma el mismo gris de la franja de modos (`nav-active` al 70 %) solo con esos dos ajustes; con bordes normales sigue transparente con borde. Evidencia: con `data-borders="none"`, buscador y franja con el mismo fondo.
+
+## Ajuste visual (crítica con impeccable)
+- Una sola medida en escritorio: buscador, franja de modos y filas a 36px (las filas ya pintaban 36px dentro de sus 44px). Botones de cabecera a 36px.
+- Franja con aire: 3px de margen interior, fichas de 30px, iconos de 18px, esquinas concéntricas 12px/9px; iconos inactivos en `text-secondary-strong`.
+- Ritmo: 8px entre buscador y modos, 16px entre modos y lista. Sidebar de 272px con 14px de margen lateral.
+- Tarjeta: el isotipo de Noxy va en un cuadro blanco de 32px con borde, para que la foto se apoye en su esquina.
+- El buscador ya no oscurece su borde al pasar el cursor: solo se tiñe de gris.
+- Evidencia (1440×900): sidebar 272; buscador 243×36; franja 243×36; ficha 46×30; fila 36; huecos 8 y 16; tarjeta 243×56; logo 32×32; sin desborde.
