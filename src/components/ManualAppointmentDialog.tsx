@@ -197,7 +197,9 @@ export function ManualAppointmentDialog({
           </button>
         </div>
 
-        <form onSubmit={submit} className="flex min-h-0 flex-col gap-4 overflow-y-auto p-5">
+        {/* Los campos hacen scroll; el pie con «Cancelar» y «Crear cita» queda fijo abajo y siempre a la vista. */}
+        <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-5">
             <label className={LABEL}>
               Tipo de agenda
               <select value={form.typeId} onChange={(event) => set("typeId", event.target.value)} className={`${inputCls} font-normal`}>
@@ -270,10 +272,12 @@ export function ManualAppointmentDialog({
               <textarea rows={3} value={form.notes} onChange={(event) => set("notes", event.target.value)} className={`${inputCls} resize-none font-normal`} />
             </label>
 
-            {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{error}</p>}
+          </div>
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={onClose} className="inline-flex h-10 min-h-0! items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-nav-hover">
+          <div className="shrink-0 border-t border-line bg-surface-elevated px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {error && <p role="alert" className="mb-3 rounded-control bg-danger-soft px-3 py-2 text-sm font-medium text-danger">{error}</p>}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-nav-hover lg:min-h-10">
                 Cancelar
               </button>
               <Button
@@ -283,6 +287,7 @@ export function ManualAppointmentDialog({
                 {saving ? (editing ? "Guardando…" : "Creando…") : editing ? "Guardar cambios" : "Crear cita"}
               </Button>
             </div>
+          </div>
           </form>
       </div>
     </div>
