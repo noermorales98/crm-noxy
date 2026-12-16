@@ -537,12 +537,13 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
         </div>
       </aside>
 
-      {/* Móvil y tableta: total y acción fijos al pie. El relleno inferior de main ya deja libre la barra de navegación. */}
-      <div className="sticky -bottom-5 z-10 flex items-center gap-2 rounded-surface border border-line bg-surface-elevated px-4 py-2.5 lg:hidden">
-        <p className="mr-auto min-w-0 text-sm text-text-secondary">
-          Total <span className="font-bold tabular-nums text-text-primary">{fmt(totals.total)}</span>
+      {/* Móvil y tableta: sin barra de navegación en esta pantalla; el pie fijo lleva el total y «Crear cotización». */}
+      <div className="sticky bottom-0 z-10 -mx-4 flex items-center gap-3 border-t border-line bg-surface-elevated px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:hidden">
+        <p className="flex min-w-0 flex-col leading-tight">
+          <span className="text-xs text-text-secondary">Total</span>
+          <span className="truncate text-base font-semibold tabular-nums text-text-primary">{fmt(totals.total)}</span>
         </p>
-        <button type="submit" disabled={saving} className={btnPrimary}>
+        <button type="submit" disabled={saving} className={`${btnPrimary} ml-auto min-h-12 flex-1 max-w-64`}>
           {saving ? "Guardando…" : mode === "edit" ? "Guardar cambios" : "Crear cotización"}
         </button>
       </div>

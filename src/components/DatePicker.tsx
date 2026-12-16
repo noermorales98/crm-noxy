@@ -223,7 +223,7 @@ export default function DatePicker({
         ].join(" ")}
       >
         <HugeiconsIcon icon={CalendarCheckIn01Icon} size={compact ? 14 : 16} color="#6B7184" />
-        <span className={`flex-1 ${displayValue ? "text-text-primary" : "text-text-secondary"}`}>
+        <span className={`min-w-0 flex-1 truncate ${displayValue ? "text-text-primary" : "text-text-secondary"}`}>
           {displayValue || placeholder}
         </span>
         {value && (

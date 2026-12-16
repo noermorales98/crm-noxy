@@ -1006,3 +1006,15 @@ body {
     padding-bottom: max(0px, env(safe-area-inset-bottom));
   }
 }
+
+/* Listas desplegables: flecha propia con aire a la derecha. La del navegador quedaba pegada al borde
+   (el campo solo tiene 12px de relleno). Fuera de @layer para ganar al relleno de las utilidades. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7184' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 16px;
+  padding-right: 2.5rem;
+}

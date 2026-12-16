@@ -51,9 +51,10 @@ export function BackLink() {
       href={config.backHref}
       aria-label="Regresar"
       title="Regresar"
-      className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-9"
+      // Botón de volver visible: círculo con borde fino, la flecha en el color del texto.
+      className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-elevated text-text-primary outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:size-9"
     >
-      <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
+      <HugeiconsIcon icon={ArrowLeft01Icon} size={18} aria-hidden="true" />
     </Link>
   );
 }

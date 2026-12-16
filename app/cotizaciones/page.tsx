@@ -156,16 +156,17 @@ function CotizacionesContent() {
             </div>
           }
           actions={
-            <>
-              <select aria-label="Estado" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectInline}>
-                <option value="">Todos los estados</option>
+            // Móvil: estado, desde y hasta en una sola línea de tres columnas iguales.
+            <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
+              <select aria-label="Estado" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${selectInline} min-w-0 max-sm:w-full`}>
+                <option value="">Estado</option>
                 {Object.entries(QUOTE_STATUS_META).map(([value, meta]) => (
                   <option key={value} value={value}>{meta.label}</option>
                 ))}
               </select>
-              <DatePicker value={fromDate} onChange={setFromDate} placeholder="Desde" className="w-[152px] shrink-0" />
-              <DatePicker value={toDate} onChange={setToDate} placeholder="Hasta" align="right" className="w-[152px] shrink-0" />
-            </>
+              <DatePicker value={fromDate} onChange={setFromDate} placeholder="Desde" className="min-w-0 sm:w-[152px] sm:shrink-0" />
+              <DatePicker value={toDate} onChange={setToDate} placeholder="Hasta" align="right" className="min-w-0 sm:w-[152px] sm:shrink-0" />
+            </div>
           }
         />
       </Enter>

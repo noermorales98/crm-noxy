@@ -27,6 +27,8 @@ export default function MobileBottomTabBar() {
   const activeHref = activeMobileTab(pathname, tabs);
 
   if (pathname === "/assistant" || pathname.startsWith("/assistant/")) return null;
+  // Editor de cotizaciones: su barra con el total y «Crear cotización» ocupa el pie en lugar de la navegación.
+  if (pathname === "/cotizaciones/nueva") return null;
 
   return (
     <nav
