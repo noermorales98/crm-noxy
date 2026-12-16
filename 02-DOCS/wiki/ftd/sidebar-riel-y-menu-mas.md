@@ -32,3 +32,6 @@ Servidor del worktree en el puerto 3001. La hoja pasó de 1382px de contenido a 
 
 ## Next
 - Contadores en el riel o en la lista (deals que necesitan atención, cotizaciones por vencer): hoy solo existe el de correos sin leer; necesitan una consulta nueva.
+
+## Revertido (sidebar de escritorio)
+A la dueña no le gustó el riel en PC: `Sidebar.tsx` vuelve a la versión de 9070c74 (iconos arriba, 240px). El menú «Más» del móvil se queda. `src/lib/recent-visits.ts` queda sin usar por ahora, listo para una idea de «Recientes».
