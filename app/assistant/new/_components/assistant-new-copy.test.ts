@@ -7,39 +7,24 @@ import {
   pickAssistantGreeting,
 } from "./assistant-new-copy.ts";
 
-test("assistant new experience exposes the approved Spanish copy", () => {
-  assert.equal(ASSISTANT_NEW_COPY.subtitle, "¿Qué tipo de referencias estás buscando?");
-  assert.equal(
-    ASSISTANT_NEW_COPY.promptLabel,
-    "Describe las referencias que estás buscando",
-  );
+test("assistant new experience talks about the CRM, not design references", () => {
+  assert.equal(ASSISTANT_NEW_COPY.subtitle, "Pregúntale a tu CRM o pídele que haga algo por ti.");
+  assert.equal(ASSISTANT_NEW_COPY.promptLabel, "Escribe una pregunta o una tarea para el asistente");
   assert.equal(
     ASSISTANT_NEW_COPY.promptHint,
-    "Presiona Enter para enviar o Shift + Enter para una nueva línea.",
+    "Presiona Enter para enviar o Shift + Enter para una nueva línea. Escribe / para ver las habilidades.",
   );
   assert.equal(ASSISTANT_NEW_COPY.sendLabel, "Enviar mensaje");
   assert.deepEqual(ASSISTANT_NEW_COPY.prompts, [
-    "Crea el diseño de un dashboard financiero",
-    "Diseña una identidad de marca con la letra M",
-    "Crea un efecto de cristal líquido",
-    "Diseña una animación de carga",
-    "Crea una landing page para SaaS",
+    "¿Qué deals necesitan seguimiento esta semana?",
+    "Resume mis tareas vencidas",
+    "¿Qué citas tengo mañana?",
+    "Redacta un correo de seguimiento para un deal",
+    "¿Qué contenido va atrasado?",
   ]);
-});
-
-test("assistant new images and legal copy are fully localized", () => {
-  assert.deepEqual(ASSISTANT_NEW_COPY.cards, [
-    "Referencia de composición editorial",
-    "Referencia de interfaz de producto",
-    "Referencia de identidad de marca",
-  ]);
-  assert.equal(
-    ASSISTANT_NEW_COPY.legalPrefix,
-    "Al enviar un mensaje a ChatBot, aceptas nuestros",
-  );
-  assert.equal(ASSISTANT_NEW_COPY.terms, "Términos");
-  assert.equal(ASSISTANT_NEW_COPY.legalJoin, "y confirmas que leíste nuestra");
-  assert.equal(ASSISTANT_NEW_COPY.privacy, "Política de privacidad");
+  // Nada de la plantilla original: ni referencias de diseño ni «ChatBot».
+  const all = JSON.stringify(ASSISTANT_NEW_COPY);
+  assert.doesNotMatch(all, /referencia|ChatBot|cristal|landing page/i);
 });
 
 test("assistant greeting stays short and follows the hour and name", () => {

@@ -1,25 +1,17 @@
+// Texto de la pantalla nueva del asistente. Habla del trabajo del CRM (deals, tareas, citas, contenido, correo),
+// no de diseño: los ejemplos son preguntas reales que el equipo le hace a sus datos.
 export const ASSISTANT_NEW_COPY = {
-  subtitle: "¿Qué tipo de referencias estás buscando?",
-  promptLabel: "Describe las referencias que estás buscando",
-  promptHint: "Presiona Enter para enviar o Shift + Enter para una nueva línea.",
+  subtitle: "Pregúntale a tu CRM o pídele que haga algo por ti.",
+  promptLabel: "Escribe una pregunta o una tarea para el asistente",
+  promptHint: "Presiona Enter para enviar o Shift + Enter para una nueva línea. Escribe / para ver las habilidades.",
   sendLabel: "Enviar mensaje",
-  visualLabel: "Previsualizaciones de referencias de diseño",
   prompts: [
-    "Crea el diseño de un dashboard financiero",
-    "Diseña una identidad de marca con la letra M",
-    "Crea un efecto de cristal líquido",
-    "Diseña una animación de carga",
-    "Crea una landing page para SaaS",
+    "¿Qué deals necesitan seguimiento esta semana?",
+    "Resume mis tareas vencidas",
+    "¿Qué citas tengo mañana?",
+    "Redacta un correo de seguimiento para un deal",
+    "¿Qué contenido va atrasado?",
   ],
-  cards: [
-    "Referencia de composición editorial",
-    "Referencia de interfaz de producto",
-    "Referencia de identidad de marca",
-  ],
-  legalPrefix: "Al enviar un mensaje a ChatBot, aceptas nuestros",
-  terms: "Términos",
-  legalJoin: "y confirmas que leíste nuestra",
-  privacy: "Política de privacidad",
 } as const;
 
 const TIME_GREETINGS = {
