@@ -29,3 +29,7 @@ Revisado en el navegador con la cuenta real; no se cambió de marca ni se cerró
 
 ## Next
 - Decidir si se borra `SidebarToday` / `SidebarNewButton` (ya no se usan).
+
+## Ajuste de tamaños
+- La regla global de 44px mínimo en botones (`crm-framed.css`) agrandaba el buscador (44px) y aplastaba la tarjeta (44px). Se fijan como en la vista previa, solo en escritorio: buscador `lg:h-9 lg:!min-h-9` (36px) y tarjeta `h-14 !min-h-14` (56px). En táctil el buscador sigue en 44px.
+- Evidencia (1440×900): buscador 231×36, franja 231×32, tarjeta 231×56.
