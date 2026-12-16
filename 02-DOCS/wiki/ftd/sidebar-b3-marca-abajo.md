@@ -37,4 +37,4 @@ Revisado en el navegador con la cuenta real; no se cambió de marca ni se cerró
 ## Ajuste: hover de la tarjeta y barra inferior
 - La tarjeta del pie ya no oscurece su borde al pasar el cursor: el borde se queda igual y solo sube una sombra suave.
 - La barra inferior del móvil lleva una sombra ligera para no perderse sobre fondo blanco cuando la apariencia es «bordes suaves» o «sin bordes». Evidencia: sombra aplicada con `data-borders="none"` a 375px.
-- Pendiente de elegir: cómo se ve el buscador del sidebar con «sin bordes» (ideas dadas a la dueña).
+- Buscador con «bordes suaves» o «sin bordes»: la dueña eligió la idea 1 (fondo suave). Toma el mismo gris de la franja de modos (`nav-active` al 70 %) solo con esos dos ajustes; con bordes normales sigue transparente con borde. Evidencia: con `data-borders="none"`, buscador y franja con el mismo fondo.
