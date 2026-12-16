@@ -148,7 +148,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel }: Actio
                   item.onSelect();
                 }}
                 className={cn(
-                  "flex h-9 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40",
+                  "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-9",
                   item.tone === "danger"
                     ? "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
                     : "text-text-primary hover:bg-nav-hover focus-visible:bg-nav-hover",
@@ -184,7 +184,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel }: Actio
                   item.onSelect();
                 }}
                 className={cn(
-                  "flex h-9 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40",
+                  "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-9",
                   item.tone === "danger"
                     ? "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
                     : "text-text-primary hover:bg-nav-hover focus-visible:bg-nav-hover",

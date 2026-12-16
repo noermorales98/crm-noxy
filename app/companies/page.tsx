@@ -6,7 +6,7 @@ import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Delete01Icon, Cancel01Icon, ServerStack01Icon, GlobeIcon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
+import { Delete01Icon, Cancel01Icon, ServerStack01Icon, GlobeIcon, PencilEdit01Icon, ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { CompanyAvatar, CompanyIconPicker, useCompanyIcons, type CompanyIconKey } from "@/src/components/ui/EntityIcon";
 import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
@@ -240,17 +240,6 @@ export default function CompaniesPage() {
     </div>
   );
 
-  const smtpButton = (c: CompanyRow) => (
-    <button
-      type="button"
-      onClick={() => openSmtpModal(c)}
-      className="crm-press inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-8"
-    >
-      <HugeiconsIcon icon={ServerStack01Icon} size={14} />
-      Configurar
-    </button>
-  );
-
   const website = (c: CompanyRow) =>
     c.website ? (
       <a
@@ -283,23 +272,49 @@ export default function CompaniesPage() {
     { key: "actions", header: "Acciones", align: "right" as const, render: (c: CompanyRow) => rowActions(c, true) },
   ];
 
-  const mobileRow = (c: CompanyRow) => (
-    <div className="flex min-w-0 flex-1 flex-col gap-2 py-1">
-      <div className="flex min-w-0 items-center gap-3">
+  // Móvil: tarjeta compacta. Las acciones (editar, correo de envío, ocultar contactos, eliminar) viven en el menú «⋯»;
+  // debajo del nombre, una sola línea con la web, el número de contactos y solo los avisos que importan.
+  const mobileRow = (c: CompanyRow) => {
+    const count = c._count?.contacts || 0;
+    return (
+      <div className="flex min-w-0 flex-1 items-start gap-3 py-1">
         <CompanyAvatar icon={iconFor(c.id)} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-text-primary">{c.name}</p>
-          <p className="truncate text-xs text-text-secondary">{c.industry || "Sin industria"}</p>
+          <p className="line-clamp-2 text-xs text-text-secondary">{c.industry || "Sin industria"}</p>
+          <div className="flex min-w-0 items-center text-sm">
+            {c.website && (
+              <a
+                href={c.website.startsWith("http") ? c.website : `https://${c.website}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 font-medium text-action-ink hover:text-action-ink-hover"
+              >
+                <HugeiconsIcon icon={GlobeIcon} size={14} aria-hidden="true" />
+                <span className="truncate">{c.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
+              </a>
+            )}
+          </div>
+          <p className="truncate text-xs text-text-secondary">
+            <span className="tabular-nums">{count === 1 ? "1 contacto" : `${count} contactos`}</span>
+            {c.hideContacts && <span className="font-semibold text-warning"> · ocultos</span>}
+            {" · "}
+            {c.smtpHost ? "correo de envío listo" : "sin correo de envío"}
+          </p>
         </div>
-        {rowActions(c)}
+        <ActionMenu
+          portal
+          label={`Acciones de ${c.name}`}
+          items={[
+            { key: "edit", label: "Editar empresa", icon: PencilEdit01Icon, onSelect: () => openEditModal(c) },
+            { key: "smtp", label: c.smtpHost ? "Correo de envío" : "Configurar correo de envío", icon: ServerStack01Icon, onSelect: () => openSmtpModal(c) },
+            { key: "contacts", label: c.hideContacts ? "Mostrar contactos" : "Ocultar contactos", icon: c.hideContacts ? ViewIcon : ViewOffSlashIcon, onSelect: () => toggleHideContacts(c) },
+            { key: "delete", label: "Eliminar empresa", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(c) },
+          ]}
+        />
       </div>
-      <div className="flex flex-wrap items-center gap-2 pl-12">
-        {c.website && <span className="inline-flex min-h-11 max-w-full items-center">{website(c)}</span>}
-        {contactsCell(c)}
-        {smtpButton(c)}
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
@@ -371,8 +386,8 @@ export default function CompaniesPage() {
           {/* SMTP Modal */}
           {showSmtpModal && (
             <div className="fixed inset-0 bg-brand-obsidian/35 flex items-center justify-center z-50 p-4">
-              <div ref={smtpDialogRef} role="dialog" aria-modal="true" aria-labelledby="smtp-modal-title" className="w-full max-w-lg overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
-                <div className="flex items-start justify-between px-6 py-5 border-b border-line">
+              <div ref={smtpDialogRef} role="dialog" aria-modal="true" aria-labelledby="smtp-modal-title" className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
+                <div className="flex shrink-0 items-start justify-between px-6 py-5 border-b border-line">
                   <div>
                     <h2 id="smtp-modal-title" className="text-base font-semibold text-text-primary">Configuración SMTP</h2>
                     <p className="text-xs text-text-secondary mt-0.5">Los correos de <span className="font-semibold">{currentSmtpCompany?.name}</span> se enviarán con estas credenciales.</p>
@@ -381,9 +396,11 @@ export default function CompaniesPage() {
                     <HugeiconsIcon icon={Cancel01Icon} size={20} />
                   </button>
                 </div>
-                <form onSubmit={handleSmtpSubmit} className="p-6 flex flex-col gap-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="flex flex-col gap-1.5">
+                {/* Los campos hacen scroll; «Cancelar» y «Guardar configuración» quedan fijos abajo. */}
+                <form onSubmit={handleSmtpSubmit} className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-6">
+                  <div className="grid grid-cols-[1fr_7rem] gap-4">
+                    <div className="flex min-w-0 flex-col gap-1.5">
                       <label className="text-sm font-semibold text-text-primary">Host SMTP</label>
                       <input required type="text" value={smtpData.smtpHost} onChange={e => setSmtpData({ ...smtpData, smtpHost: e.target.value })} className={inputCls} placeholder="smtp.gmail.com" />
                     </div>
@@ -401,14 +418,14 @@ export default function CompaniesPage() {
                     <input type="password" value={smtpData.smtpPass} onChange={e => setSmtpData({ ...smtpData, smtpPass: e.target.value })} className={inputCls} placeholder="••••••••" />
                     <p className="text-xs text-text-secondary">Dejar vacío para no cambiar la contraseña actual.</p>
                   </div>
-                  <label className="flex items-center gap-2.5 cursor-pointer">
-                    <input type="checkbox" role="switch" checked={smtpData.smtpSecure} onChange={e => setSmtpData({ ...smtpData, smtpSecure: e.target.checked })} />
+                  <label className="flex min-h-11 items-center gap-2.5 cursor-pointer">
+                    <input type="checkbox" role="switch" className="min-h-0! min-w-0!" checked={smtpData.smtpSecure} onChange={e => setSmtpData({ ...smtpData, smtpSecure: e.target.checked })} />
                     <span className="text-sm font-medium text-text-primary">Usar conexión segura (SSL/TLS)</span>
                   </label>
 
                   <div className="mt-2 pt-4 border-t border-line">
                     <p className="text-sm font-semibold text-text-primary mb-3">Probar conexión</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <input type="email" value={testEmail} onChange={e => setTestEmail(e.target.value)} className={inputCls + " flex-1"} placeholder="correo@prueba.com" />
                       <button type="button" onClick={handleSmtpTest} disabled={isTestingSmtp} className="inline-flex min-h-11 items-center justify-center lg:min-h-10 px-4 py-2.5 text-sm font-semibold text-text-primary border border-line bg-surface-elevated hover:bg-surface-sidebar rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap">
                         {isTestingSmtp ? "Probando..." : "Enviar prueba"}
@@ -416,7 +433,8 @@ export default function CompaniesPage() {
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-2 border-t border-line mt-2">
+                  </div>
+                  <div className="flex shrink-0 justify-end gap-2 border-t border-line px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                     <button type="button" onClick={() => setShowSmtpModal(false)} className="inline-flex min-h-11 items-center justify-center lg:min-h-10 px-4 py-2.5 text-sm font-medium text-text-secondary hover:bg-nav-hover rounded-control transition-colors">Cancelar</button>
                     <Button disabled={isSavingSmtp} type="submit">{isSavingSmtp ? "Guardando..." : "Guardar configuración"}</Button>
                   </div>
