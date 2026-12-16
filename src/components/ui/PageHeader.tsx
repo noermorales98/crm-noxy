@@ -6,6 +6,8 @@ import { useOptionalHeader } from "@/src/context/HeaderContext";
 
 type PageHeaderProps = {
   title: string;
+  /** Título corto para el móvil (<640px) cuando el completo ocupa dos líneas. */
+  mobileTitle?: string;
   /** Línea de contexto: dónde está la persona y las cifras clave. */
   subtitle?: ReactNode;
   /** Como máximo una acción primaria; el resto, secundarias. */
@@ -31,7 +33,7 @@ function Controls({ actions }: { actions?: ReactNode }) {
   );
 }
 
-export function PageHeader({ title, subtitle, actions, leading, denseOnMobile = false, subtitleOnMobile = false }: PageHeaderProps) {
+export function PageHeader({ title, mobileTitle, subtitle, actions, leading, denseOnMobile = false, subtitleOnMobile = false }: PageHeaderProps) {
   const header = useOptionalHeader();
   const badge = header?.config.titleBadge;
   const hasBadge = badge || badge === 0;
@@ -46,7 +48,16 @@ export function PageHeader({ title, subtitle, actions, leading, denseOnMobile = 
         {leading}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="min-w-0 text-xl max-sm:line-clamp-2 sm:truncate font-semibold sm:text-2xl leading-tight tracking-[-0.02em] text-text-primary">{title}</h1>
+            <h1 className="min-w-0 text-xl max-sm:line-clamp-2 sm:truncate font-semibold sm:text-2xl leading-tight tracking-[-0.02em] text-text-primary">
+              {mobileTitle ? (
+                <>
+                  <span className="sm:hidden">{mobileTitle}</span>
+                  <span className="max-sm:hidden">{title}</span>
+                </>
+              ) : (
+                title
+              )}
+            </h1>
             {hasBadge && (
               <span className={`shrink-0 rounded-full bg-surface-elevated px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary ${typeof badge === "string" ? "max-sm:hidden" : ""}`}>{badge}</span>
             )}

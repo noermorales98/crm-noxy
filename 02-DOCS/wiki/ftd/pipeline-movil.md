@@ -39,5 +39,11 @@ Que el tablero del pipeline se pueda usar en el móvil igual que en el ordenador
 - [x] Por debajo de 640px el resumen pasa de una tira con scroll lateral (2 de 6 cifras a la vista, cada una con ✕ y «Activo») a una rejilla 2×2 con Pipeline y Ganados en USD y MXN: todo a la vista, sin ✕ ni insignias. Total y «necesitan atención» siguen en el subtítulo. Ocultar y restaurar cifras queda para tableta y escritorio.
 - Evidencia: 375px, rejilla de 171px con «$1,550 · 3 deals activos», «$81,000 · 4 deals activos», «$0 · 0 deals cerrados» ×2; ningún texto cortado; sin desbordamiento. 1280px: tira igual que antes (6 cifras, 6 botones de ocultar). `npm test` 1430 pasan.
 
+## 2026-12-16 · Título, vista e icono de Historial
+- [x] Título «Pipeline» en el móvil (prop `mobileTitle` de PageHeader); «Pipeline de ventas» desde 640px.
+- [x] «Lista / Tablero» deja su fila propia: dos iconos de 44px al final de la fila de categorías (solo por debajo de 1024px), con nombre accesible y la preferencia guardada igual que antes.
+- [x] El botón Historial usa el icono de historial de transacciones en vez de la carpeta (petición de la dueña).
+- Evidencia: 375px, título en una línea, iconos en la misma fila que las categorías, 44×44, «Tablero» queda pulsado y guardado; sin desbordamiento. 1280px: «Pipeline de ventas», sin iconos de vista. `npm test` 1430 pasan.
+
 ## Next
 Nada pendiente de esta funcionalidad.

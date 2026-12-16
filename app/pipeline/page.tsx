@@ -15,7 +15,9 @@ import {
   MessageIcon,
   Cancel01Icon,
   Building02Icon,
-  Folder01Icon,
+  TransactionHistoryIcon,
+  LeftToRightListBulletIcon,
+  KanbanIcon,
 } from "@hugeicons/core-free-icons";
 import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import { input as inputCls, selectInline } from "@/src/lib/crm-ui";
@@ -899,11 +901,12 @@ export default function PipelinePage() {
           <PageHeader
             subtitleOnMobile
           title="Pipeline de ventas"
+            mobileTitle="Pipeline"
             subtitle={loading ? "Cargando pipeline…" : `${plural(activeDeals.length, "deal en proceso", "deals en proceso")} · ${plural(overdueDeals.length, "necesita atención", "necesitan atención")}`}
             actions={
               <>
                 <Link href="/pipeline/historial" aria-label="Historial" className={secondaryAction}>
-                  <HugeiconsIcon icon={Folder01Icon} size={16} />
+                  <HugeiconsIcon icon={TransactionHistoryIcon} size={16} />
                   Historial
                 </Link>
                 <button type="button" onClick={() => openNewDeal()} disabled={loading || pipelines.length === 0} className={primaryAction}>
@@ -1007,6 +1010,25 @@ export default function PipelinePage() {
                     <span className="max-sm:sr-only">Nueva categoría</span>
                   </button>
                 )}
+                {/* Móvil y tableta: Lista / Tablero como iconos al final de la fila, sin una fila propia. */}
+                <div role="group" aria-label="Vista del pipeline" className="flex shrink-0 overflow-hidden rounded-full border border-line bg-surface-elevated lg:hidden">
+                  {([
+                    { value: "list", label: "Lista", icon: LeftToRightListBulletIcon },
+                    { value: "board", label: "Tablero", icon: KanbanIcon },
+                  ] as const).map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={mobileView === option.value}
+                      aria-label={option.label}
+                      title={option.label}
+                      onClick={() => chooseMobileView(option.value)}
+                      className={`crm-press flex size-11 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${mobileView === option.value ? "bg-nav-active text-[var(--nav-active-ink)]" : "text-text-secondary hover:bg-nav-hover hover:text-text-primary"}`}
+                    >
+                      <HugeiconsIcon icon={option.icon} size={18} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
                 {categoryError && <p role="alert" className="w-full text-xs text-danger">{categoryError}</p>}
               </div>
             )}
@@ -1018,14 +1040,6 @@ export default function PipelinePage() {
                 </div>
               ) : (
                 <>
-                <div className="mb-3 lg:hidden">
-                  <Segmented
-                    label="Vista del pipeline"
-                    value={mobileView}
-                    onChange={chooseMobileView}
-                    options={[{ value: "list", label: "Lista" }, { value: "board", label: "Tablero" }]}
-                  />
-                </div>
                 {mobileView === "list" && (
                   <div className="lg:hidden">
                     <DealList columns={boardColumns} columnDeals={columnDeals} categoryOf={categoryOf} onAddDeal={addDealIn} />
