@@ -18,9 +18,15 @@ import { useHeader, type HeaderAction } from "@/src/context/HeaderContext";
 
 const CONTROL =
   "flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:min-h-9 lg:min-w-9";
-const CONTROL_IDLE = "text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary";
-const CONTROL_ON = "bg-nav-active text-[var(--nav-active-ink)]";
 const MENU = "crm-floating-menu absolute z-[80] mt-2 rounded-surface border border-line bg-surface-elevated";
+// Ordenar y filtrar van juntos en una pieza con contorno (ring: no suma alto) (como un control segmentado), a la altura del botón principal.
+// Sin esquina propia: la pone el grupo, que sigue el radio de botón del ajuste de Apariencia.
+const SEGMENT =
+  "relative flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none max-sm:px-0 lg:min-h-9";
+const SEGMENT_IDLE = "text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary";
+const SEGMENT_ON = "text-text-primary";
+/** Punto de «hay algo activo» en el móvil, donde el control es solo un icono. */
+const ACTIVE_DOT = "absolute right-2 top-2 size-2 rounded-full bg-action-primary ring-2 ring-surface-elevated sm:hidden";
 
 function useOutsideClose(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -73,14 +79,16 @@ function SortMenu() {
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`${CONTROL} ${sortField ? CONTROL_ON : CONTROL_IDLE}`}
+        title={current ? `Ordenado por ${current.toLowerCase()}` : "Ordenar"}
+        className={`${SEGMENT} ${sortField ? SEGMENT_ON : SEGMENT_IDLE}`}
       >
-        <HugeiconsIcon icon={ArrowUpDownIcon} size={14} aria-hidden="true" />
+        <HugeiconsIcon icon={ArrowUpDownIcon} size={16} aria-hidden="true" />
         <span className="hidden items-center gap-1 sm:flex">
           {current ?? "Ordenar"}
-          {current && <HugeiconsIcon icon={sortOrder === "asc" ? ArrowUp01Icon : ArrowDown01Icon} size={11} aria-hidden="true" />}
+          {current && <HugeiconsIcon icon={sortOrder === "asc" ? ArrowUp01Icon : ArrowDown01Icon} size={12} aria-hidden="true" />}
         </span>
-        <span className="sr-only sm:hidden">Ordenar</span>
+        <span className="sr-only sm:hidden">{current ? `Ordenado por ${current}` : "Ordenar"}</span>
+        {sortField && <span className={ACTIVE_DOT} aria-hidden="true" />}
       </button>
       {open && (
         <div role="menu" className={`${MENU} right-0 w-48 py-1`}>
@@ -136,14 +144,16 @@ function FilterMenu() {
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`${CONTROL} ${count > 0 ? CONTROL_ON : CONTROL_IDLE}`}
+        title={count > 0 ? `${count} filtro${count === 1 ? "" : "s"} activo${count === 1 ? "" : "s"}` : "Filtros"}
+        className={`${SEGMENT} ${count > 0 ? SEGMENT_ON : SEGMENT_IDLE}`}
       >
-        <HugeiconsIcon icon={SlidersHorizontalIcon} size={14} aria-hidden="true" />
+        <HugeiconsIcon icon={SlidersHorizontalIcon} size={16} aria-hidden="true" />
         <span className="hidden sm:inline">Filtros</span>
-        <span className="sr-only sm:hidden">Filtros</span>
+        <span className="sr-only sm:hidden">{count > 0 ? `Filtros (${count} activos)` : "Filtros"}</span>
         {count > 0 && (
-          <span className="flex size-4 items-center justify-center rounded-full bg-action-primary text-xs font-semibold tabular-nums text-action-primary-foreground">{count}</span>
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-action-primary px-1 text-xs font-semibold tabular-nums text-action-primary-foreground max-sm:hidden">{count}</span>
         )}
+        {count > 0 && <span className={ACTIVE_DOT} aria-hidden="true" />}
       </button>
       {open && (
         <div role="dialog" aria-label="Filtros" className={`${MENU} right-0 flex w-60 flex-col gap-4 p-4`}>
@@ -238,9 +248,13 @@ export default function PageControls() {
   const { config } = useHeader();
   if (!useHasPageControls()) return null;
   return (
-    <div className="flex flex-wrap items-center gap-1 sm:gap-2" data-page-controls>
-      <SortMenu />
-      <FilterMenu />
+    <div className="flex flex-wrap items-center gap-2" data-page-controls>
+      {(config.sortOptions?.length || config.filterGroups?.length) ? (
+        <div role="group" aria-label="Ordenar y filtrar" className="flex items-stretch divide-x divide-line rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated ring-1 ring-line [&>*:first-child]:rounded-l-[inherit] [&>*:first-child>button]:rounded-l-[inherit] [&>*:last-child]:rounded-r-[inherit] [&>*:last-child>button]:rounded-r-[inherit]">
+          <SortMenu />
+          <FilterMenu />
+        </div>
+      ) : null}
       {config.actions?.map((action) => (
         <ActionButton key={action.key} action={action} />
       ))}
