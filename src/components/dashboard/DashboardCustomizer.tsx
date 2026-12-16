@@ -120,7 +120,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   return (
     <div className="flex flex-col gap-3 lg:gap-5">
       <Enter index={0}>
-        <PageHeader
+        <PageHeader subtitleOnMobile
           title={greeting?.headline ?? "Inicio"}
           denseOnMobile
           leading={

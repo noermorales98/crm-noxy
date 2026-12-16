@@ -21,6 +21,7 @@ import { useHeader } from "@/src/context/HeaderContext";
 import { ManualAppointmentDialog, type EditableAppointment } from "@/src/components/ManualAppointmentDialog";
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
 import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, type AppointmentTab } from "@/src/lib/appointment-groups";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type AppointmentRow = EditableAppointment & {
   status: string;
@@ -232,7 +233,8 @@ export default function AppointmentsPage() {
       <div className="mx-auto max-w-4xl">
         <Enter index={0}>
           <PageHeader
-            title="Citas"
+            subtitleOnMobile
+          title="Citas"
             subtitle={firstLoad ? "Cargando citas…" : todayCount > 0 ? `${todayCount} ${todayCount === 1 ? "cita hoy" : "citas hoy"} · ${counts.upcoming} próximas` : `${counts.upcoming} próximas`}
             actions={
               <Button
@@ -240,7 +242,7 @@ export default function AppointmentsPage() {
                 onClick={() => setShowNew(true)}
               >
                 <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
-                Nueva cita
+                <ShortLabel verb="Nueva" noun="cita" />
               </Button>
             }
           />

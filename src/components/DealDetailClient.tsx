@@ -802,7 +802,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
               </button>
             </div>
           ) : (
-            <PageHeader
+            <PageHeader subtitleOnMobile
               leading={<DealIconPicker value={deal.icon} onChange={changeIcon} />}
               title={deal.title}
               subtitle={

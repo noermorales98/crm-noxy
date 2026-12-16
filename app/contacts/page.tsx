@@ -6,10 +6,11 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAi } from "@/src/hooks/useAi";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Delete01Icon, PencilEdit01Icon, Cancel01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Delete01Icon, PencilEdit01Icon, Cancel01Icon, Search01Icon, Add01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
 import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type ContactRow = {
   id: string;
@@ -231,7 +232,8 @@ function ContactsContent() {
               type="button"
               onClick={openCreateModal}
             >
-              Agregar contacto
+              <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
+              <ShortLabel verb="Agregar" noun="contacto" />
             </Button>
           }
         />

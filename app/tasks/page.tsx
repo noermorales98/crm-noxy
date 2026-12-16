@@ -6,13 +6,14 @@ import { Suspense, useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Tick01Icon, Delete01Icon, FolderKanbanIcon, Cancel01Icon, Building04Icon, BrowserIcon, Calendar01Icon, UserIcon } from "@hugeicons/core-free-icons";
+import { Tick01Icon, Delete01Icon, FolderKanbanIcon, Cancel01Icon, Building04Icon, BrowserIcon, Calendar01Icon, UserIcon, Add01Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import DatePicker from "@/src/components/DatePicker";
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type TaskRow = {
   id: string;
@@ -185,7 +186,8 @@ function TasksContent() {
       <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
         <Enter index={0}>
           <PageHeader
-            title="Tareas"
+            subtitleOnMobile
+          title="Tareas"
             subtitle={loading ? "Cargando tareas…" : `${pendingTasks.length} pendientes · ${completedTasks.length} completadas`}
             actions={
               <>
@@ -201,7 +203,8 @@ function TasksContent() {
                   type="button"
                   onClick={() => setIsModalOpen(true)}
                 >
-                  Nueva tarea
+                  <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
+                  <ShortLabel verb="Nueva" noun="tarea" />
                 </Button>
               </>
             }

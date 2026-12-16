@@ -176,7 +176,7 @@ function QuoteDetailContent() {
   if (loading) {
     return (
       <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6">
-        <PageHeader title="Cotización" subtitle="Cargando cotización…" />
+        <PageHeader subtitleOnMobile title="Cotización" subtitle="Cargando cotización…" />
         <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
           <Skeleton shape="rows" count={4} label="Cargando cotización" />
         </div>
@@ -187,7 +187,7 @@ function QuoteDetailContent() {
   if (notFound || !quote) {
     return (
       <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6">
-        <PageHeader title="Cotización" />
+        <PageHeader subtitleOnMobile title="Cotización" />
         <div className="rounded-surface border border-line bg-surface-elevated">
           <EmptyState
             title="Cotización no encontrada"
@@ -228,7 +228,7 @@ function QuoteDetailContent() {
   return (
     <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6">
       <div className="max-w-5xl mx-auto">
-        <PageHeader
+        <PageHeader subtitleOnMobile
           title={quote.folio}
           subtitle={
             <span className="mt-1 flex flex-wrap items-center gap-2">

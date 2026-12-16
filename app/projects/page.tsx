@@ -7,6 +7,7 @@ import { Add01Icon, FolderIcon, ZapIcon, AnalyticsUpIcon, GitBranchIcon, Megapho
 import DeleteProjectButton from "@/src/components/DeleteProjectButton";
 import { useHeader } from "@/src/context/HeaderContext";
 import { DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type ProjectRow = {
   id: string;
@@ -139,7 +140,7 @@ export default function ProjectsPage() {
           actions={
             <Link href="/projects/create" className={primaryAction}>
               <HugeiconsIcon icon={Add01Icon} size={16} />
-              Nuevo proyecto
+              <ShortLabel verb="Nuevo" noun="proyecto" />
             </Link>
           }
         />

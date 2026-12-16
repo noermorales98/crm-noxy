@@ -67,7 +67,7 @@ export function RecordShell({ backHref, crumb, title, subtitle, leading, badges,
           )}
         </div>
         <div className="px-4 pb-4 pt-2 sm:px-6">
-          <PageHeader title={title} subtitle={subtitle} leading={leading} actions={badges} />
+          <PageHeader subtitleOnMobile title={title} subtitle={subtitle} leading={leading} actions={badges} />
         </div>
       </div>
 

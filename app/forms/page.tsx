@@ -21,6 +21,7 @@ import { input as inputCls } from "@/src/lib/crm-ui";
 import { ActionMenu, Chip, DataList, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type Form = {
   id: string;
@@ -276,8 +277,7 @@ export default function FormsPage() {
             actions={
               <button type="button" onClick={() => setIsModalOpen(true)} className={primaryAction}>
                 <HugeiconsIcon icon={Add01Icon} size={16} />
-                <span className="sm:hidden">Crear</span>
-                <span className="hidden sm:inline">Crear formulario</span>
+                <ShortLabel verb="Crear" noun="formulario" />
               </button>
             }
           />

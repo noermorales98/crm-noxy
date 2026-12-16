@@ -17,6 +17,7 @@ import { fmtUSD, fmtMXN, fmtCurrency, StatCard, StatChip, type StatDef } from "@
 import DeleteClientVaultDialog from "@/src/components/DeleteClientVaultDialog";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
 import { Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 const secondaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-10";
@@ -581,12 +582,13 @@ export default function ClientesPage() {
       <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
         <Enter index={0}>
           <PageHeader
-            title="Suscripciones"
+            subtitleOnMobile
+          title="Suscripciones"
             subtitle={loadingClients && clients.length === 0 ? "Cargando clientes…" : `${activeClients.length} activos · ${pendingThisMonth} pendientes de pago este mes`}
             actions={
               <button type="button" onClick={() => setShowClientModal(true)} className={primaryAction}>
                 <HugeiconsIcon icon={Add01Icon} size={16} />
-                Nuevo cliente
+                <ShortLabel verb="Nuevo" noun="cliente" />
               </button>
             }
           />

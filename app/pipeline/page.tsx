@@ -38,6 +38,7 @@ import { addStageFor, buildBoardColumns, dealsForColumn, dropStageFor, type Boar
 import { readCache, writeCache } from "@/src/lib/client-cache";
 import { LostReasonDialog } from "@/src/components/pipeline/LostReasonDialog";
 import { useToast } from "@/src/context/ToastContext";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 const DEALS_CACHE_KEY = "pipeline:deals";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -894,7 +895,8 @@ export default function PipelinePage() {
       <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
         <Enter index={0}>
           <PageHeader
-            title="Pipeline de ventas"
+            subtitleOnMobile
+          title="Pipeline de ventas"
             subtitle={loading ? "Cargando pipeline…" : `${plural(activeDeals.length, "deal en proceso", "deals en proceso")} · ${plural(overdueDeals.length, "necesita atención", "necesitan atención")}`}
             actions={
               <>
@@ -904,7 +906,7 @@ export default function PipelinePage() {
                 </Link>
                 <button type="button" onClick={() => openNewDeal()} disabled={loading || pipelines.length === 0} className={primaryAction}>
                   <HugeiconsIcon icon={Add01Icon} size={16} />
-                  Nuevo deal
+                  <ShortLabel verb="Nuevo" noun="deal" />
                 </button>
               </>
             }

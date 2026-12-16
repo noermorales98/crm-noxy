@@ -51,6 +51,7 @@ export default async function ContenidoResumenPage() {
     <main className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden lg:gap-5 overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
       <Enter index={0}>
         <PageHeader
+          subtitleOnMobile
           title="Contenido"
           denseOnMobile
           leading={

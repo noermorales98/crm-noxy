@@ -9,6 +9,7 @@ import { useHeader } from "@/src/context/HeaderContext";
 import Link from "next/link";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { ActionMenu, Chip, DataList, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 const primaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10";
@@ -238,7 +239,7 @@ export default function AppointmentTypesPage() {
                 </Link>
                 <button type="button" onClick={openCreate} disabled={schedules.length === 0} className={primaryAction}>
                   <HugeiconsIcon icon={Add01Icon} size={16} />
-                  Nuevo tipo
+                  <ShortLabel verb="Nuevo" noun="tipo" />
                 </button>
               </>
             }

@@ -14,6 +14,11 @@ type PageHeaderProps = {
   leading?: ReactNode;
   /** Sin separación inferior en móvil (los dos dashboards); desde `sm` es igual que siempre. */
   denseOnMobile?: boolean;
+  /**
+   * En el móvil el subtítulo se oculta (encabezado de una sola fila). Las pantallas cuyo subtítulo da
+   * información que no está en otro sitio (pendientes, avisos, datos de la ficha, saludo) lo mantienen con esto.
+   */
+  subtitleOnMobile?: boolean;
 };
 
 /** Cuerpo del encabezado: lleva también volver, insignia y controles que la pantalla declara en HeaderContext. */
@@ -26,7 +31,7 @@ function Controls({ actions }: { actions?: ReactNode }) {
   );
 }
 
-export function PageHeader({ title, subtitle, actions, leading, denseOnMobile = false }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, actions, leading, denseOnMobile = false, subtitleOnMobile = false }: PageHeaderProps) {
   const header = useOptionalHeader();
   const badge = header?.config.titleBadge;
   const hasBadge = badge || badge === 0;
@@ -46,7 +51,7 @@ export function PageHeader({ title, subtitle, actions, leading, denseOnMobile = 
               <span className={`shrink-0 rounded-full bg-surface-elevated px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary ${typeof badge === "string" ? "max-sm:hidden" : ""}`}>{badge}</span>
             )}
           </div>
-          {subtitle && <p className="mt-0.5 text-sm text-text-secondary max-sm:line-clamp-2">{subtitle}</p>}
+          {subtitle && <p className={`mt-0.5 text-sm text-text-secondary max-sm:line-clamp-2 ${subtitleOnMobile ? "" : "max-sm:hidden"}`}>{subtitle}</p>}
         </div>
       </div>
       {(actions || hasControls) && (

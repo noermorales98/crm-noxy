@@ -10,6 +10,7 @@ import { input as inputCls, selectInline } from "@/src/lib/crm-ui";
 import DatePicker from "@/src/components/DatePicker";
 import { QUOTE_STATUS_META, QuoteStatusBadge, formatQuoteMoney } from "@/src/components/quotes/shared";
 import { DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Skeleton, type DataColumn } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type QuoteRow = {
   id: string;
@@ -132,8 +133,7 @@ function CotizacionesContent() {
               </Link>
               <Link href="/cotizaciones/nueva" className={primaryAction}>
                 <HugeiconsIcon icon={Add01Icon} size={16} />
-                <span className="sm:hidden">Nueva</span>
-                <span className="hidden sm:inline">Nueva cotización</span>
+                <ShortLabel verb="Nueva" noun="cotización" />
               </Link>
             </>
           }

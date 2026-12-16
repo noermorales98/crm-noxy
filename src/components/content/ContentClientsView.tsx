@@ -7,6 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Calendar01Icon, Delete01Icon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
 import { CLIENT_PALETTE } from "@/src/lib/content-client-colors";
 import { Button, Chip, DataTable, EmptyState, Enter, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type ContentClient = {
   id: string;
@@ -286,7 +287,7 @@ export default function ContentClientsView() {
       onClick={() => { setEditing(null); setModalOpen(true); }}
     >
       <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
-      Nuevo cliente / marca
+      <ShortLabel verb="Nuevo" noun="cliente / marca" />
     </Button>
   );
 

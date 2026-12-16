@@ -7,6 +7,7 @@ import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog, type DataColumn } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 const primaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10";
@@ -339,7 +340,7 @@ export default function CampaignsPage() {
                 </button>
                 <button type="button" onClick={() => setIsModalOpen(true)} className={primaryAction}>
                   <HugeiconsIcon icon={Add01Icon} size={16} />
-                  Nueva campaña
+                  <ShortLabel verb="Nueva" noun="campaña" />
                 </button>
               </>
             }

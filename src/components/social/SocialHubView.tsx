@@ -14,6 +14,7 @@ import { SocialPostDialog } from "./SocialPostDialog";
 import { useNow } from "./useNow";
 import { SocialErrorNotice } from "./SocialErrorNotice";
 import { api, formatBytes, toUiError, type SocialAccount, type SocialPost, type UiError, type Usage } from "./social-api";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type Props = { role: string | null; clients: { id: string; name: string }[] };
 
@@ -115,7 +116,7 @@ export default function SocialHubView({ role, clients }: Props) {
         actions={
           <button type="button" disabled={connected === 0} onClick={() => setComposer(true)} className="crm-btn-primary gap-1.5 disabled:cursor-not-allowed disabled:opacity-40">
             <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
-            Nueva publicación
+            <ShortLabel verb="Nueva" noun="publicación" />
           </button>
         }
       />

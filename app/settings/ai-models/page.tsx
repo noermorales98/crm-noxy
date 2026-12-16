@@ -11,6 +11,7 @@ import { AiSkillsEditor } from "@/src/components/settings/AiSkillsEditor";
 import { AiSchedulesPanel } from "@/src/components/settings/AiSchedulesPanel";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Cancel01Icon, Delete02Icon, PencilEdit01Icon, ReloadIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 interface CustomModel {
   id: string;
@@ -170,7 +171,7 @@ export default function AiModelsPage() {
               onClick={openAdd}
             >
               <HugeiconsIcon icon={Add01Icon} size={16} />
-              Agregar modelo
+              <ShortLabel verb="Agregar" noun="modelo" />
             </Button>
           }
         />

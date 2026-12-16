@@ -51,7 +51,7 @@ export default function ProjectWorkspaceHeader({ project, tasksCount, docsCount,
   return (
     <div className="shrink-0 border-b border-line px-4 pt-5 sm:px-6 sm:pt-6">
       <div className="mx-auto w-full max-w-5xl">
-        <PageHeader
+        <PageHeader subtitleOnMobile
           title={project.name}
           subtitle={
             hasAssociations ? (

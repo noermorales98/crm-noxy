@@ -10,6 +10,7 @@ import PageIcon from "@/src/components/kb/PageIcon";
 import { KbItemMenu } from "@/src/components/kb/KbMobileMenus";
 import { useOptionalKbContext } from "@/src/context/KbContext";
 import { Chip, DataList, EmptyState, Enter, ErrorState, PageHeader, Skeleton, StatStrip } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 interface KbPage {
   id: string;
@@ -94,7 +95,7 @@ export default function KbHomePage() {
       </button>
       <button type="button" onClick={() => createPage(false)} disabled={creating} className={primaryAction}>
         <HugeiconsIcon icon={Add01Icon} size={16} />
-        Nueva página
+        <ShortLabel verb="Nueva" noun="página" />
       </button>
     </>
   );
