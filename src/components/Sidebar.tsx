@@ -66,6 +66,15 @@ const MODE_ICONS: Record<NavMode, typeof Home01Icon> = {
   content: Megaphone01Icon,
 };
 
+// Nombre corto bajo cada icono de sección (12 px en columnas de ~44 px). El nombre completo sigue en el rótulo y el tooltip.
+const MODE_SHORT_LABELS: Record<NavMode, string> = {
+  work: "Trabajo",
+  sales: "Ventas",
+  spaces: "Correo",
+  knowledge: "Docs",
+  content: "IA",
+};
+
 interface SidebarProps {
   variant?: "docked" | "floating" | "pinned";
   onNavigate?: () => void;
@@ -343,15 +352,15 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </div>
         )}
 
-        {/* ── Selector de modos: tres iconos circulares, sin texto ───────────── */}
+        {/* ── Selector de modos: icono circular con su nombre corto debajo (en el riel contraído, solo icono) ── */}
         {modes.length > 1 && (
           <div
             role="tablist"
             aria-label="Secciones"
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
-            // Expandida: 5 columnas iguales, así las cinco secciones caben siempre sin depender de un ancho fijo.
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "grid shrink-0 grid-flow-col auto-cols-fr items-center justify-items-center gap-1 px-3 pb-1 pt-1"}
+            // Expandida: cada pestaña mide lo que su nombre corto (mínimo 40×48 px) y el espacio que sobra queda entre ellas.
+            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "flex shrink-0 items-start justify-between px-1.5 pb-1 pt-1"}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -366,11 +375,32 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   tabIndex={selected ? 0 : -1}
                   onClick={() => pickMode(mode.key)}
                   {...tipProps(mode.label)}
-                  className={`flex shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${collapsed ? "size-11 lg:size-9" : "size-9"} ${
-                    selected ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
-                  }`}
+                  className={
+                    collapsed
+                      ? `flex size-11 shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9 ${
+                          selected ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
+                        }`
+                      : `group/mode flex min-h-12 min-w-10! flex-col items-center gap-0.5 rounded-control pb-0.5 outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+                          selected ? "text-[var(--nav-active-ink)]" : "text-text-secondary-strong hover:text-text-primary"
+                        }`
+                  }
                 >
-                  <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
+                  {collapsed ? (
+                    <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
+                  ) : (
+                    <>
+                      <span
+                        className={`flex size-8 items-center justify-center rounded-full border transition-colors duration-150 motion-reduce:transition-none ${
+                          selected ? "border-line bg-nav-active" : "border-transparent group-hover/mode:bg-nav-hover"
+                        }`}
+                      >
+                        <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
+                      </span>
+                      <span aria-hidden="true" className={`max-w-full whitespace-nowrap text-xs leading-none ${selected ? "font-semibold" : "font-medium"}`}>
+                        {MODE_SHORT_LABELS[mode.key]}
+                      </span>
+                    </>
+                  )}
                 </button>
               );
             })}

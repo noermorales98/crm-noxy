@@ -195,11 +195,12 @@ test("Ajustes and Perfil have their own sidebar and the main one does not render
   assert.match(settings, /<AccountMenu\b/, "the account stays at the bottom");
 });
 
-test("the three modes are circular icon buttons with no visible text; Ajustes lives in the account menu", () => {
+test("the modes are circular icons with a short visible name (full name for assistive tech); Ajustes lives in the account menu", () => {
   const tabs = sidebar.slice(sidebar.indexOf('role="tablist"'));
   assert.match(tabs, /rounded-full/, "circular");
   assert.match(tabs, /aria-label=\{mode\.label\}/, "named for assistive tech");
-  assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "no visible mode text");
+  assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "the long name is not squeezed into the tab");
+  assert.match(sidebar, /MODE_SHORT_LABELS\[mode\.key\]/, "a short name sits under each icon (decisión del 2026-12-15, F39)");
   assert.doesNotMatch(sidebar, /aria-label="Ajustes"/, "no Ajustes row in the sidebar");
   assert.match(raw("src/components/AccountMenu.tsx"), /href="\/settings"/, "Ajustes is in the account menu");
 });
