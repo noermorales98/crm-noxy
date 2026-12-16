@@ -33,3 +33,8 @@ Revisado en el navegador con la cuenta real; no se cambió de marca ni se cerró
 ## Ajuste de tamaños
 - La regla global de 44px mínimo en botones (`crm-framed.css`) agrandaba el buscador (44px) y aplastaba la tarjeta (44px). Se fijan como en la vista previa, solo en escritorio: buscador `lg:h-9 lg:!min-h-9` (36px) y tarjeta `h-14 !min-h-14` (56px). En táctil el buscador sigue en 44px.
 - Evidencia (1440×900): buscador 231×36, franja 231×32, tarjeta 231×56.
+
+## Ajuste: hover de la tarjeta y barra inferior
+- La tarjeta del pie ya no oscurece su borde al pasar el cursor: el borde se queda igual y solo sube una sombra suave.
+- La barra inferior del móvil lleva una sombra ligera para no perderse sobre fondo blanco cuando la apariencia es «bordes suaves» o «sin bordes». Evidencia: sombra aplicada con `data-borders="none"` a 375px.
+- Pendiente de elegir: cómo se ve el buscador del sidebar con «sin bordes» (ideas dadas a la dueña).

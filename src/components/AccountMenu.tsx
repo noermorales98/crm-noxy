@@ -226,8 +226,8 @@ export default function AccountMenu({
           }}
           onKeyDown={onTriggerKeyDown}
           data-account-trigger
-          className={`flex h-14 !min-h-14 w-full items-center gap-2.5 rounded-surface border bg-surface-elevated px-2 text-left shadow-[0_1px_2px_rgb(0_0_0/0.05)] outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
-            open ? "border-text-secondary" : "border-line hover:border-text-secondary"
+          className={`flex h-14 !min-h-14 w-full items-center gap-2.5 rounded-surface border border-line bg-surface-elevated px-2 text-left outline-none transition-shadow duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+            open ? "shadow-[0_2px_8px_-2px_rgb(0_0_0/0.12)]" : "shadow-[0_1px_2px_rgb(0_0_0/0.05)] hover:shadow-[0_2px_8px_-2px_rgb(0_0_0/0.12)]"
           }`}
         >
           <span className="relative shrink-0">

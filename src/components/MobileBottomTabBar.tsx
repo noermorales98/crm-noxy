@@ -36,7 +36,7 @@ export default function MobileBottomTabBar() {
       aria-label="Navegación principal"
       className="fixed inset-x-0 bottom-0 z-[55] flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden pointer-events-none"
     >
-      <ul className="pointer-events-auto flex w-full max-w-sm items-stretch gap-0.5 rounded-full border border-line bg-surface-elevated p-1.5">
+      <ul className="pointer-events-auto flex w-full max-w-sm items-stretch gap-0.5 rounded-full border border-line bg-surface-elevated p-1.5 shadow-[0_6px_20px_-8px_rgb(0_0_0/0.22),0_1px_3px_rgb(0_0_0/0.06)]">
         {tabs.map((tab) => {
           const isActive = tab.href === activeHref;
           return (
