@@ -31,5 +31,12 @@ La dueña no quedó conforme con el primer ajuste de /cotizaciones/nueva y pidi�
 ## Límites
 - No se probó «Editar cotización» con una cotización real ni el guardado.
 
+## 2026-12-16 · Pie propio, volver visible, filtros y flechas
+- [x] Sin barra de navegación en /cotizaciones/nueva: el pie fijo lleva el total y un «Crear cotización» grande (`MobileBottomTabBar` excluye esa ruta).
+- [x] Botón de volver compartido (`BackLink`): círculo con borde fino y flecha en el color del texto, en todas las pantallas que lo usan.
+- [x] /cotizaciones en móvil: Estado, Desde y Hasta en una sola línea de tres columnas (107px cada una); la primera opción del estado dice «Estado».
+- [x] Listas desplegables de toda la app: flecha propia con 40px de relleno a la derecha en lugar de la del navegador, que quedaba pegada al borde (`app/globals.css`).
+- Evidencia: 375px, barra de navegación ausente en la cotización nueva, tres selects con 40px a la derecha, sin desbordamiento; filtros en una fila. `npm test` 1430 pasan.
+
 ## Next
 Nada pendiente.
