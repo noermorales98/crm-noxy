@@ -221,3 +221,6 @@ next-env.d.ts
 
 # Informes y respaldos locales de scripts y de la bóveda (pueden contener texto plano)
 /backups/
+
+# rsc local state (hooks, seals, logs) and managed skill links — machine-local
+.claude/commands/rsc-ship.md
