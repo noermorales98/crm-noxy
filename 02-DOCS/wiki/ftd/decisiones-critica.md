@@ -33,6 +33,11 @@ Aplicar las decisiones que Noeli tomó el 2026-12-15 sobre los hallazgos de `/im
   - /assistant/new: 3 sugerencias, sin nombre de modelo en la caja; Ajustes › Modelo muestra «Gemma 4 31B».
 
 - 2026-12-16: `npm test` 1430 pasan, 0 fallan; `tsc` sin errores en `app/pipeline/page.tsx`.
+- Navegador 2026-12-16 (puerto 3000):
+  - /pipeline a 375px sin preferencia guardada: abre en lista; 4 etapas con deals («Cotizado · 4», «Entrevista · 1», «Manuscrito · 1», «Revisión · 1»), 7 filas de 58px, «+» de 44px, las 8 etapas vacías en una línea; tablero oculto; sin desbordamiento.
+  - «Tablero» muestra el tablero y se mantiene tras recargar. A 1280px con «Lista» guardada: tablero visible, sin lista ni selector.
+  - Barra inferior: fondo blanco opaco, `backdrop-filter: none`, `box-shadow: none`.
+  - «Nuevo correo» a 1280px: `box-shadow: none`, borde de 1px `rgb(215,218,225)`. Consola sin errores de la app.
 
 ## Límites
 - `ChatInput` y `AssistantNewExperience` siguen recibiendo `model`/`onModelChange` (el modelo se sigue enviando con cada mensaje); solo dejan de pintar el selector.
