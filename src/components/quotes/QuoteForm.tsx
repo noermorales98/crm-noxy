@@ -280,9 +280,9 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="max-w-4xl mx-auto flex flex-col gap-6">
+    <form onSubmit={handleSubmit} className="mx-auto flex max-w-4xl flex-col gap-4 sm:gap-6">
       {/* ── Remitente ───────────────────────────────────────────────────── */}
-      <section className="bg-surface-elevated border border-line rounded-lg p-6">
+      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
         <h2 className="text-sm font-bold text-text-primary mb-1">Remitente</h2>
         <p className="text-xs text-text-secondary mb-4">
           La empresa que emite la cotización y desde cuyo correo se envía. Opcional: si no eliges una, se usan los datos manuales de la configuración.
@@ -318,7 +318,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
       )}
 
       {/* ── Cliente ─────────────────────────────────────────────────────── */}
-      <section className="bg-surface-elevated border border-line rounded-lg p-6">
+      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
         <h2 className="text-sm font-bold text-text-primary mb-4">Cliente</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5 md:col-span-2">
@@ -356,19 +356,21 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
       </section>
 
       {/* ── Ítems ───────────────────────────────────────────────────────── */}
-      <section className="bg-surface-elevated border border-line rounded-lg p-6">
+      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
         <h2 className="text-sm font-bold text-text-primary mb-4">Ítems</h2>
         <div className="hidden md:grid grid-cols-[1fr_90px_130px_110px_120px_36px] gap-2 mb-2">
           {["Descripción", "Cantidad", "Precio unit.", "Desc. %", "Total", ""].map((h) => (
             <p key={h} className="text-xs font-semibold text-text-secondary">{h}</p>
           ))}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3 md:gap-2">
           {items.map((it, i) => (
-            <div key={i} className="grid grid-cols-1 md:grid-cols-[1fr_90px_130px_110px_120px_36px] gap-2 items-center">
-              <div className="flex flex-col gap-1">
+            // Móvil: cada ítem es una tarjeta con sus campos rotulados; desde md, una fila de la tabla.
+            <div key={i} className="grid grid-cols-3 gap-2 rounded-control border border-line p-3 md:grid-cols-[1fr_90px_130px_110px_120px_36px] md:items-center md:rounded-none md:border-0 md:p-0">
+              <div className="col-span-3 flex flex-col gap-1 md:col-span-1">
                 <input
                   type="text"
+                  aria-label={`Descripción del ítem ${i + 1}`}
                   value={it.description}
                   onChange={(e) => updateItem(i, { description: e.target.value })}
                   placeholder={`Descripción del ítem ${i + 1}`}
@@ -381,36 +383,49 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
                   context={aiContext}
                 />
               </div>
-              <input
-                type="number" min="0" step="any"
-                value={it.quantity}
-                onChange={(e) => updateItem(i, { quantity: e.target.value })}
-                className={inputCls}
-              />
-              <input
-                type="number" min="0" step="any"
-                value={it.unitPrice}
-                onChange={(e) => updateItem(i, { unitPrice: e.target.value })}
-                placeholder="0.00"
-                className={inputCls}
-              />
-              <input
-                type="number" min="0" max="100" step="any"
-                value={it.discount}
-                onChange={(e) => updateItem(i, { discount: e.target.value })}
-                className={inputCls}
-              />
-              <p className="text-sm font-semibold text-text-primary text-right md:text-left px-1">
-                {fmt(itemTotal(it))}
-              </p>
-              <button
-                type="button"
-                onClick={() => removeItem(i)}
-                className="flex size-11 items-center justify-center text-text-secondary hover:text-danger hover:bg-danger-soft rounded-control transition-colors justify-self-end lg:size-9"
-                title="Quitar ítem"
-              >
-                <HugeiconsIcon icon={Delete01Icon} size={15} />
-              </button>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="text-xs font-semibold text-text-secondary md:sr-only">Cantidad</span>
+                <input
+                  type="number" min="0" step="any"
+                  value={it.quantity}
+                  onChange={(e) => updateItem(i, { quantity: e.target.value })}
+                  className={inputCls}
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="text-xs font-semibold text-text-secondary md:sr-only">Precio unit.</span>
+                <input
+                  type="number" min="0" step="any"
+                  value={it.unitPrice}
+                  onChange={(e) => updateItem(i, { unitPrice: e.target.value })}
+                  placeholder="0.00"
+                  className={inputCls}
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1">
+                <span className="text-xs font-semibold text-text-secondary md:sr-only">Desc. %</span>
+                <input
+                  type="number" min="0" max="100" step="any"
+                  value={it.discount}
+                  onChange={(e) => updateItem(i, { discount: e.target.value })}
+                  className={inputCls}
+                />
+              </label>
+              <div className="col-span-3 flex items-center justify-between gap-2 md:contents">
+                <p className="px-1 text-sm font-semibold tabular-nums text-text-primary">
+                  <span className="text-xs font-medium text-text-secondary md:hidden">Total del ítem </span>
+                  {fmt(itemTotal(it))}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => removeItem(i)}
+                  aria-label={`Quitar ítem ${i + 1}`}
+                  className="flex size-11 items-center justify-center justify-self-end rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger lg:size-9"
+                  title="Quitar ítem"
+                >
+                  <HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -424,13 +439,13 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
         </button>
 
         {/* Totales */}
-        <div className="mt-6 pt-4 border-t border-line flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-6 text-sm">
+        <div className="mt-6 flex flex-col gap-1.5 border-t border-line pt-4 sm:items-end">
+          <div className="flex items-center justify-between gap-6 text-sm">
             <span className="text-text-secondary">Subtotal</span>
-            <span className="font-medium w-32 text-right">{fmt(totals.subtotal)}</span>
+            <span className="text-right font-medium tabular-nums sm:w-32">{fmt(totals.subtotal)}</span>
           </div>
-          <div className="flex items-center gap-6 text-sm">
-            <span className="text-text-secondary flex items-center gap-2">
+          <div className="flex items-center justify-between gap-6 text-sm">
+            <label className="flex items-center gap-2 text-text-secondary">
               Impuestos
               <input
                 type="number" min="0" max="100" step="any"
@@ -440,18 +455,18 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
                 title="Tasa de impuesto (%)"
               />
               %
-            </span>
-            <span className="font-medium w-32 text-right">{fmt(totals.taxAmount)}</span>
+            </label>
+            <span className="text-right font-medium tabular-nums sm:w-32">{fmt(totals.taxAmount)}</span>
           </div>
-          <div className="flex items-center gap-6 text-base pt-1">
+          <div className="flex items-center justify-between gap-6 pt-1 text-base">
             <span className="font-bold text-text-primary">Total</span>
-            <span className="font-bold w-32 text-right">{fmt(totals.total)}</span>
+            <span className="text-right font-bold tabular-nums sm:w-32">{fmt(totals.total)}</span>
           </div>
         </div>
       </section>
 
       {/* ── Condiciones ─────────────────────────────────────────────────── */}
-      <section className="bg-surface-elevated border border-line rounded-lg p-6">
+      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
         <h2 className="text-sm font-bold text-text-primary mb-4">Condiciones</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
@@ -484,7 +499,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
       </section>
 
       {/* ── Pagos parciales ─────────────────────────────────────────────── */}
-      <section className="bg-surface-elevated border border-line rounded-lg p-6">
+      <section className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
         <h2 className="text-sm font-bold text-text-primary mb-1">Pagos parciales</h2>
         <p className="text-xs text-text-secondary mb-4">
           Divide el cobro en un pago inicial (anticipo) y un pago final. Se generan dos links de pago cuando el cliente acepta.
@@ -528,11 +543,16 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
       </section>
 
       {/* ── Acciones ────────────────────────────────────────────────────── */}
-      <div className="flex justify-end gap-2">
+      {/* Barra fija al pie: el total y la acción siempre a la vista en un formulario largo.
+          En el móvil queda por encima de la barra de navegación flotante. */}
+      <div className="sticky bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] z-10 flex items-center gap-2 rounded-surface border border-line bg-surface-elevated px-4 py-2.5 lg:bottom-4">
+        <p className="mr-auto min-w-0 text-sm text-text-secondary">
+          Total <span className="font-bold tabular-nums text-text-primary">{fmt(totals.total)}</span>
+        </p>
         <button
           type="button"
           onClick={() => router.back()}
-          className="min-h-11 px-4 py-2.5 text-sm font-medium text-text-secondary hover:bg-nav-hover rounded-control transition-colors lg:min-h-10"
+          className="min-h-11 rounded-control px-4 py-2.5 text-sm font-medium text-text-secondary transition-colors hover:bg-nav-hover max-sm:hidden lg:min-h-10"
         >
           Cancelar
         </button>

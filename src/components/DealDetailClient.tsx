@@ -35,7 +35,7 @@ import { input as inputCls } from "@/src/lib/crm-ui";
 import { useAi } from "@/src/hooks/useAi";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAiPageContext } from "@/src/components/ai/AskAiButton";
-import { Button, Chip, DealIconBadge, DealIconPicker, PageHeader, RangeBar } from "@/src/components/ui";
+import { ActionMenu, Button, Chip, DealIconBadge, DealIconPicker, PageHeader, RangeBar } from "@/src/components/ui";
 import { sendToNotion } from "@/src/lib/notion-client";
 import { DealQuotesPanel } from "@/src/components/DealQuotesPanel";
 import { ManualAppointmentDialog } from "@/src/components/ManualAppointmentDialog";
@@ -47,7 +47,7 @@ import { LostReasonDialog } from "@/src/components/pipeline/LostReasonDialog";
 
 // Acción rápida circular de la cabecera. El marco fuerza 44 px a todo botón: se anula con min-h-0!/min-w-0!.
 const QUICK_ACTION =
-  "inline-flex size-9 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full border border-transparent text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
+  "inline-flex size-11 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full lg:size-9 border border-transparent text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
 const PROP_ROW = "flex min-h-11 items-center justify-between gap-3 px-4 py-1.5";
 const PROP_LABEL = "w-28 shrink-0 text-xs text-text-secondary";
 const PROP_VALUE = "flex min-w-0 flex-1 items-center justify-end";
@@ -707,7 +707,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
   ] as const;
 
   return (
-    <main className="crm-mobile-bottom-clearance flex-1 overflow-y-auto bg-surface-app">
+    <main className="crm-mobile-bottom-clearance flex-1 overflow-x-hidden overflow-y-auto bg-surface-app">
 
       {/* ── Header ── */}
       <div className="bg-surface-elevated border-b border-line">
@@ -717,7 +717,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
             type="button"
             onClick={() => router.push("/pipeline")}
             aria-label="Volver al pipeline"
-            className="flex size-9 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
+            className="flex size-11 min-h-0! min-w-0! lg:size-9 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={16} />
           </button>
@@ -749,6 +749,19 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                 <HugeiconsIcon icon={Mail01Icon} size={16} />
               </a>
             )}
+            {/* Móvil: Notion, Archivar y Eliminar van al menú «⋯» para que la fila no se parta en dos. */}
+            <span className="sm:hidden">
+              <ActionMenu
+                portal
+                label="Más acciones del deal"
+                items={[
+                  { key: "notion", label: notionState.busy ? "Enviando a Notion…" : "Enviar a Notion", icon: CloudUploadIcon, onSelect: () => { if (!notionState.busy) handleSendToNotion(); } },
+                  { key: "archive", label: deal.isArchived ? "Desarchivar" : "Archivar", icon: Folder01Icon, onSelect: () => { if (!archiving) toggleArchive(); } },
+                  { key: "delete", label: "Eliminar deal", icon: Delete02Icon, tone: "danger", onSelect: () => setShowDeleteDeal(true) },
+                ]}
+              />
+            </span>
+            <span className="contents max-sm:hidden">
             <span aria-hidden="true" className="mx-1 hidden h-4 w-px bg-line sm:block" />
             <button
               type="button"
@@ -764,7 +777,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
               type="button"
               onClick={toggleArchive}
               disabled={archiving}
-              className="inline-flex h-9 min-h-0! min-w-0! items-center rounded-control px-3 text-xs font-medium text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary disabled:opacity-50"
+              className="inline-flex h-11 min-h-0! min-w-0! items-center rounded-control px-3 text-xs font-medium text-text-secondary lg:h-9 transition-colors hover:bg-nav-hover hover:text-text-primary disabled:opacity-50"
               title={deal.isArchived ? "Desarchivar" : "Archivar"}
             >
               {deal.isArchived ? "Desarchivar" : "Archivar"}
@@ -778,6 +791,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
             >
               <HugeiconsIcon icon={Delete02Icon} size={16} />
             </button>
+            </span>
           </div>
         </div>
 
@@ -807,6 +821,10 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
               title={deal.title}
               subtitle={
                 <>
+                  <span className="block font-semibold tabular-nums text-text-primary lg:hidden">
+                    {fmt(effectiveValue.amount, effectiveValue.currency)}
+                    {currentStage?.name ? <span className="font-normal text-text-secondary"> · {currentStage.name}</span> : null}
+                  </span>
                   {deal.contact
                     ? [`${deal.contact.firstName} ${deal.contact.lastName || ""}`.trim(), deal.contact.email].filter(Boolean).join(" · ")
                     : `Creado ${fmtDate(deal.createdAt)}`}
@@ -852,7 +870,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
 
         {/* Recorrido de etapas: la etapa actual resaltada, las anteriores llenas y las siguientes vacías. Un toque cambia de etapa. */}
         <nav aria-label="Etapa del deal" className="border-t border-line px-4 py-3 sm:px-6">
-          <ol className="flex gap-1 overflow-x-auto pb-0.5">
+          <ol className="flex gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {stages.map((stage: any, index: number) => {
               const currentIndex = stages.findIndex((item: any) => item.id === deal.stage?.id);
               const isCurrent = index === currentIndex;
@@ -865,7 +883,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                     disabled={savingStage}
                     aria-current={isCurrent ? "step" : undefined}
                     title={isCurrent ? `Etapa actual: ${stage.name}` : `Mover a ${stage.name}`}
-                    className={`flex h-9 min-h-0! w-full items-center justify-center truncate rounded-control px-3 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 ${
+                    className={`flex h-11 min-h-0! w-full items-center justify-center truncate rounded-control px-3 lg:h-9 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 ${
                       isCurrent
                         ? stage.isLost
                           ? "bg-danger-soft text-danger"
@@ -886,7 +904,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
         </nav>
 
         {/* Pestañas */}
-        <div role="tablist" aria-label="Secciones del deal" className="flex items-center gap-1 overflow-x-auto border-t border-line px-3 sm:px-5">
+        <div role="tablist" aria-label="Secciones del deal" className="flex items-center gap-1 overflow-x-auto border-t border-line px-3 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden">
           {TAB_ITEMS.map((tab) => (
             <button
               key={tab.key}
@@ -915,14 +933,16 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
           {activeTab === "actividad" && (
             <>
               {/* Add activity */}
-              <div className="bg-surface-elevated rounded-lg border border-line p-5">
+              <div className="rounded-surface border border-line bg-surface-elevated p-4 sm:p-5">
                 <p className="text-sm font-bold text-text-primary mb-3">Registrar actividad</p>
-                <div className="flex gap-1.5 flex-wrap mb-3">
+                <div role="group" aria-label="Tipo de actividad" className="mb-3 flex gap-1.5 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap">
                   {ACTIVITY_TYPES.map((t) => (
                     <button
                       key={t.value}
+                      type="button"
+                      aria-pressed={activityType === t.value}
                       onClick={() => setActivityType(t.value)}
-                      className={`min-h-11 lg:min-h-10 flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-all ${
+                      className={`min-h-11 lg:min-h-10 flex shrink-0 items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition-all ${
                         activityType === t.value
                           ? "bg-nav-active text-text-primary border-line"
                           : "text-text-secondary border-line hover:bg-nav-hover hover:text-text-primary"

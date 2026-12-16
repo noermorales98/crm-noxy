@@ -376,6 +376,16 @@ body {
   border-color: transparent;
 }
 
+/* Los campos de formulario sí conservan su contorno: son blancos sobre tarjeta blanca y sin él no se ve dónde escribir. */
+[data-crm-theme] :where(input, select, textarea):where(
+  [class~="border-border-subtle"],
+  [class~="border-gray-100"],
+  [class~="border-gray-200"],
+  [class~="border-[#DCDFE6]"]
+):not(:focus) {
+  border-color: var(--color-border-subtle);
+}
+
 [data-crm-theme] :where(
   button[class~="border-border-subtle"],
   a[class~="border-border-subtle"]

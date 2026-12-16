@@ -32,16 +32,16 @@ export function SocialCalendar({ year, month, posts, truncated, loading, todayKe
   return (
     <section aria-label="Publicaciones del mes" aria-busy={loading}>
       <div className="mb-3 flex items-center gap-1">
-        <h2 className="mr-2 text-base font-semibold text-text-primary">
+        <h2 className="mr-2 whitespace-nowrap text-base font-semibold text-text-primary first-letter:uppercase">
           {MONTHS[month]} {year}
         </h2>
-        <button type="button" aria-label="Mes anterior" onClick={() => onMonth(-1)} className="flex size-9 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
+        <button type="button" aria-label="Mes anterior" onClick={() => onMonth(-1)} className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover lg:size-9">
           <HugeiconsIcon icon={ArrowLeft01Icon} size={18} aria-hidden="true" />
         </button>
-        <button type="button" aria-label="Mes siguiente" onClick={() => onMonth(1)} className="flex size-9 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
+        <button type="button" aria-label="Mes siguiente" onClick={() => onMonth(1)} className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover lg:size-9">
           <HugeiconsIcon icon={ArrowRight01Icon} size={18} aria-hidden="true" />
         </button>
-        <span className="ml-auto text-xs text-text-secondary">Publicado y programado</span>
+        <span className="ml-auto text-xs text-text-secondary max-sm:hidden">Publicado y programado</span>
       </div>
       {truncated && <p role="status" className="mb-2 text-xs text-text-secondary-strong">Hay más publicaciones de las que se muestran este mes.</p>}
       <div className="grid grid-cols-7 overflow-hidden rounded-surface border-l border-t border-line bg-surface-elevated">

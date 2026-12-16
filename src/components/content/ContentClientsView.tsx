@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Calendar01Icon, Delete01Icon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
 import { CLIENT_PALETTE } from "@/src/lib/content-client-colors";
-import { Button, Chip, DataTable, EmptyState, Enter, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
+import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
 type ContentClient = {
@@ -299,15 +299,18 @@ export default function ContentClientsView() {
           subtitle="Calendarios por cliente o marca, con avisos de grabación por WhatsApp."
           actions={
             <>
-              <Segmented
-                label="Vista"
-                value={view}
-                onChange={(next) => changeView(next as "cards" | "table")}
-                options={[
-                  { value: "cards", label: "Tarjetas" },
-                  { value: "table", label: "Tabla" },
-                ]}
-              />
+              {/* En el móvil siempre se ven las tarjetas compactas; el cambio de vista es para pantallas grandes. */}
+              <div className="max-sm:hidden">
+                <Segmented
+                  label="Vista"
+                  value={view}
+                  onChange={(next) => changeView(next as "cards" | "table")}
+                  options={[
+                    { value: "cards", label: "Tarjetas" },
+                    { value: "table", label: "Tabla" },
+                  ]}
+                />
+              </div>
               {newButton}
             </>
           }
@@ -320,8 +323,10 @@ export default function ContentClientsView() {
         <section className="rounded-surface border border-line bg-surface-elevated">
           <EmptyState title="Sin clientes ni marcas todavía" body="Crea tu primer cliente o marca para armar su calendario de contenido y avisarle cuándo grabar." action={newButton} />
         </section>
-      ) : view === "table" ? (
-        <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
+      ) : (
+        <>
+        {view === "table" && (
+        <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated max-sm:hidden">
           <DataTable
             label="Clientes de contenido"
             columns={columns}
@@ -342,24 +347,42 @@ export default function ContentClientsView() {
             empty={null}
           />
         </section>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        )}
+        <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 ${view === "table" ? "sm:hidden" : ""}`}>
           {clients.map((c) => (
-            <article key={c.id} className="flex flex-col rounded-surface border border-line bg-surface-elevated p-5">
-              <div className="mb-3 flex items-start gap-3">
+            // Móvil: tarjeta compacta; tocarla abre el calendario y Editar / Eliminar están en «⋯».
+            <article key={c.id} className="relative flex flex-col rounded-surface border border-line bg-surface-elevated p-4 transition-colors max-sm:hover:bg-nav-hover sm:p-5">
+              <div className="mb-2 flex items-start gap-3 sm:mb-3">
                 {avatar(c)}
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate font-semibold text-text-primary">{c.name}</h3>
+                  <h3 className="truncate font-semibold text-text-primary">
+                    <Link
+                      href={`/contenido/${c.id}`}
+                      className="rounded-control outline-none focus-visible:ring-2 focus-visible:ring-focus max-sm:after:absolute max-sm:after:inset-0 max-sm:after:content-['']"
+                    >
+                      {c.name}
+                    </Link>
+                  </h3>
                   <p className="truncate text-xs text-text-secondary">
                     {kindLabel(c)}
                     {c.description ? ` · ${c.description}` : ""}
                   </p>
                 </div>
+                <div className="relative z-10 -mr-2 -mt-2 sm:hidden">
+                  <ActionMenu
+                    portal
+                    label={`Acciones de ${c.name}`}
+                    items={[
+                      { key: "edit", label: "Editar", icon: PencilEdit01Icon, onSelect: () => { setEditing(c); setModalOpen(true); } },
+                      { key: "delete", label: "Eliminar", icon: Delete01Icon, tone: "danger", onSelect: () => setDeleting(c) },
+                    ]}
+                  />
+                </div>
               </div>
-              <p className="mb-4 flex flex-wrap items-center gap-x-2 text-xs text-text-secondary">
+              <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-secondary sm:mb-4">
                 <span>{c._count?.items ?? 0} piezas</span>
                 <span aria-hidden="true">·</span>
-                <span>{c._count?.phones ?? 0} números WhatsApp</span>
+                <span>{c._count?.phones ?? 0} WhatsApp</span>
                 {c.context && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -367,10 +390,11 @@ export default function ContentClientsView() {
                   </>
                 )}
               </p>
-              <div className="mt-auto">{rowActions(c)}</div>
+              <div className="mt-auto max-sm:hidden">{rowActions(c)}</div>
             </article>
           ))}
         </div>
+        </>
       )}
 
       {modalOpen && (

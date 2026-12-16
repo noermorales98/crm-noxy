@@ -133,21 +133,22 @@ export default function SocialHubView({ role, clients }: Props) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line pb-4">
+      {/* Cliente y sus cuentas en una sola pieza. Móvil: el cliente arriba a lo ancho y las cuentas en una fila que se desliza. */}
+      <section aria-label="Cliente y cuentas" className="flex flex-col gap-3 rounded-surface border border-line bg-surface-elevated p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:p-4">
         <label className="sr-only" htmlFor="social-client">Cliente de contenido</label>
-        <select id="social-client" value={clientId} onChange={(e) => pickClient(e.target.value)} className="crm-input w-auto min-w-44 max-w-64">
+        <select id="social-client" value={clientId} onChange={(e) => pickClient(e.target.value)} className="crm-input w-full sm:w-auto sm:min-w-44 sm:max-w-64">
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         {accounts === null ? <Skeleton shape="rows" count={1} label="Cargando cuentas" /> : <SocialAccounts accounts={accounts} clientId={clientId} canDisconnect={canDisconnect(role)} onDisconnect={setToDisconnect} />}
         {usage && (
-          <div className={`ml-auto flex items-center gap-2.5 text-xs tabular-nums ${tone === "danger" || tone === "high" ? "text-danger" : "text-text-secondary-strong"}`} title="Espacio de archivos">
+          <div className={`flex items-center gap-2.5 text-xs tabular-nums sm:ml-auto ${tone === "danger" || tone === "high" ? "text-danger" : "text-text-secondary-strong"}`} title="Espacio de archivos">
             <span>{formatBytes(usage.used)} de {formatBytes(usage.max)}</span>
             <span role="progressbar" aria-label={`Espacio usado: ${Math.round(usage.percent)} %`} aria-valuenow={Math.round(usage.percent)} aria-valuemin={0} aria-valuemax={100} className="h-1 w-24 overflow-hidden rounded-full bg-line">
               <span className={`block h-full ${tone === "danger" || tone === "high" ? "bg-danger" : tone === "warn" ? "bg-warning" : "bg-action-primary"}`} style={{ width: `${Math.min(100, usage.percent)}%` }} />
             </span>
           </div>
         )}
-      </div>
+      </section>
 
       {accounts !== null && accounts.length === 0 && (
         <div className="mt-6"><EmptyState title="Este cliente no tiene cuentas conectadas" body="Conecta una cuenta de Meta con «Conectar cuenta» para empezar a publicar." /></div>

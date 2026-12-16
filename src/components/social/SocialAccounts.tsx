@@ -20,7 +20,7 @@ type Props = {
 export function SocialAccounts({ accounts, clientId, canDisconnect, onDisconnect }: Props) {
   const connectHref = `/api/social/connect/meta?clientId=${encodeURIComponent(clientId)}`; // «Conectar cuenta» nueva: hoy solo Meta
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2 max-sm:-mx-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap">
       {accounts.map((a) => {
         const note = accountNote(a);
         const ok = a.status === "CONNECTED" && note.label === null;
@@ -32,7 +32,7 @@ export function SocialAccounts({ accounts, clientId, canDisconnect, onDisconnect
           ...(canDisconnect ? [{ key: "disconnect", label: "Desconectar y borrar datos", icon: Delete02Icon, tone: "danger" as const, onSelect: () => onDisconnect(a) }] : []),
         ];
         return (
-          <div key={a.id} className="flex min-h-10 items-center gap-2 rounded-control border border-line bg-surface-elevated py-1 pl-2.5 pr-1">
+          <div key={a.id} className="flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-line bg-surface-elevated py-0.5 pl-2.5 pr-0.5 lg:min-h-10">
             <NetworkIcon network={a.network} size={24} />
             <span className="max-w-40 truncate text-sm font-medium text-text-primary">{a.name}</span>
             {note.label ? <span className="rounded-full border border-line px-2 py-0.5 text-xs text-text-secondary">{note.label}</span> : null}
@@ -46,7 +46,7 @@ export function SocialAccounts({ accounts, clientId, canDisconnect, onDisconnect
           </div>
         );
       })}
-      <a href={connectHref} className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-dashed border-line px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover">
+      <a href={connectHref} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control lg:min-h-10 border border-dashed border-line px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover">
         <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
         Conectar cuenta
       </a>
