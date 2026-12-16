@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, CheckmarkCircle02Icon, Home01Icon, Megaphone01Icon, Settings01Icon, User02Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, CheckmarkCircle02Icon, Home01Icon, Megaphone01Icon, Search01Icon, Settings01Icon, User02Icon } from "@hugeicons/core-free-icons";
 import { NAV_ICONS } from "@/src/components/sidebar-parts";
 import OrgSwitchList from "@/src/components/org/OrgSwitchList";
 import { useDialog } from "@/src/components/ui";
@@ -19,7 +19,8 @@ function iconFor(href: string) {
 }
 
 /**
- * Menú «Más» del móvil: hoja que sube desde abajo con todas las secciones en una cuadrícula de iconos.
+ * Menú «Más» del móvil: hoja que sube desde abajo con un buscador y todas las secciones en dos columnas,
+ * con su nombre completo. Al pie, las cuentas y «Personalizar barra inferior».
  * No reutiliza la sidebar de escritorio. Se abre desde la barra inferior y desde el botón de menú.
  */
 export default function MobileMoreSheet() {
@@ -28,13 +29,19 @@ export default function MobileMoreSheet() {
   const mobileChrome = useOptionalMobileChrome();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [query, setQuery] = useState("");
   const { selected, toggle, reset } = useMobileTabs();
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => {
     setOpen(false);
     setEditing(false);
+    setQuery("");
   }, []);
   useDialog(ref, open, close);
+  // En pantallas táctiles el foco va a la hoja, no al buscador: así no se abre el teclado al entrar.
+  useEffect(() => {
+    if (open && window.matchMedia("(pointer: coarse)").matches) ref.current?.focus({ preventScroll: true });
+  }, [open]);
 
   useEffect(() => {
     if (!mobileChrome) return;
@@ -57,41 +64,46 @@ export default function MobileMoreSheet() {
 
   if (!open) return null;
 
-  const tileBody = (label: string, icon: typeof Home01Icon, isActive: boolean, picked = false) => (
-    <>
-      <span
-        aria-hidden="true"
-        className={`relative flex size-11 items-center justify-center rounded-full border ${isActive || picked ? "border-line bg-nav-active text-[var(--nav-active-ink)]" : "border-transparent bg-surface-sidebar text-text-secondary-strong"}`}
-      >
-        <HugeiconsIcon icon={icon} size={20} />
-        {picked && (
-          <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-action-primary text-action-primary-foreground">
-            <HugeiconsIcon icon={CheckmarkCircle02Icon} size={14} />
-          </span>
-        )}
-      </span>
-      <span className={`max-w-full truncate text-xs ${isActive || picked ? "font-semibold text-text-primary" : "font-medium text-text-secondary-strong"}`}>{label}</span>
-    </>
-  );
-  const tileClass = "flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-surface px-1 py-2 text-center outline-none focus-visible:ring-2 focus-visible:ring-focus";
+  // Filas con el nombre completo, en dos columnas (antes: iconos en cuadrícula de 4 con nombres recortados).
+  const rowClass =
+    "flex min-h-11 min-w-0 items-center gap-2.5 rounded-control px-2 text-left text-sm outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus";
   const full = selected.length >= MAX_CUSTOM_TABS;
+  const needle = query.trim().toLocaleLowerCase("es");
+  const matches = (label: string) => !needle || label.toLocaleLowerCase("es").normalize("NFD").replace(/\p{M}/gu, "").includes(needle.normalize("NFD").replace(/\p{M}/gu, ""));
 
-  const tile = (href: string, label: string, icon: typeof Home01Icon, isActive: boolean, pickable = false) => {
+  const row = (href: string, label: string, icon: typeof Home01Icon, isActive: boolean, pickable = false) => {
     if (editing && pickable) {
       const picked = selected.includes(href);
       return (
-        <button key={href} type="button" aria-pressed={picked} disabled={!picked && full} onClick={() => toggle(href)} className={`${tileClass} disabled:opacity-40`}>
-          {tileBody(label, icon, false, picked)}
+        <button key={href} type="button" aria-pressed={picked} disabled={!picked && full} onClick={() => toggle(href)} className={`${rowClass} disabled:opacity-40 ${picked ? "bg-nav-active font-semibold text-[var(--nav-active-ink)]" : "text-text-primary"}`}>
+          <HugeiconsIcon icon={picked ? CheckmarkCircle02Icon : icon} size={18} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 flex-1 leading-tight">{label}</span>
         </button>
       );
     }
     if (editing) return null;
     return (
-      <Link key={href} href={href} onClick={close} aria-current={isActive ? "page" : undefined} className={tileClass}>
-        {tileBody(label, icon, isActive)}
+      <Link
+        key={href}
+        href={href}
+        onClick={close}
+        aria-current={isActive ? "page" : undefined}
+        className={`${rowClass} ${isActive ? "bg-nav-active font-semibold text-[var(--nav-active-ink)]" : "text-text-primary"}`}
+      >
+        <HugeiconsIcon icon={icon} size={18} aria-hidden="true" className={`shrink-0 ${isActive ? "" : "text-text-secondary-strong"}`} />
+        <span className="min-w-0 flex-1 leading-tight">{label}</span>
       </Link>
     );
   };
+
+  // Un bloque por modo (sin el segundo nivel «Principal», «Agenda»…), filtrado por la búsqueda.
+  const blocks = modes
+    .map((mode) => ({ key: mode.key, label: mode.label, items: mode.groups.flatMap((group) => group.items).filter((item) => matches(item.label)) }))
+    .filter((block) => block.items.length > 0);
+  const account = [
+    { href: "/settings", label: "Ajustes", icon: Settings01Icon },
+    { href: "/profile", label: "Perfil", icon: User02Icon },
+  ].filter((item) => matches(item.label));
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end bg-brand-obsidian/35 lg:hidden" onClick={close}>
@@ -100,64 +112,71 @@ export default function MobileMoreSheet() {
         role="dialog"
         aria-modal="true"
         aria-label="Menú"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        className="crm-sheet-up max-h-[85dvh] w-full overflow-y-auto rounded-t-2xl border border-b-0 border-line bg-surface-elevated pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        className="crm-sheet-up max-h-[90dvh] outline-none w-full overflow-y-auto rounded-t-2xl border border-b-0 border-line bg-surface-elevated pb-[calc(1rem+env(safe-area-inset-bottom))]"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between bg-surface-elevated px-5 pb-1 pt-3">
+        <div className="sticky top-0 z-10 flex flex-col gap-2 bg-surface-elevated px-4 pb-2 pt-5">
           <span aria-hidden="true" className="absolute left-1/2 top-2 h-1 w-10 -translate-x-1/2 rounded-full bg-line" />
-          <h2 className="pt-3 text-base font-semibold text-text-primary">{editing ? "Tu barra inferior" : "Menú"}</h2>
-          <button
-            type="button"
-            onClick={() => setEditing((value) => !value)}
-            className="ml-auto mr-1 mt-3 inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-medium text-text-primary hover:bg-nav-hover"
-          >
-            {editing ? "Listo" : "Personalizar barra"}
-          </button>
-          <button type="button" onClick={close} aria-label="Cerrar menú" className="mt-3 flex size-11 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover">
-            <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="flex flex-col gap-4 px-3 pb-2">
+          <div className="flex items-center gap-2">
+            {editing ? (
+              <h2 className="min-w-0 flex-1 text-base font-semibold text-text-primary">Tu barra inferior</h2>
+            ) : (
+              <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-surface-sidebar px-3 focus-within:ring-2 focus-within:ring-focus">
+                <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary" />
+                <span className="sr-only">Buscar sección</span>
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar sección"
+                  className="min-w-0 flex-1 bg-transparent text-base text-text-primary outline-none placeholder:text-text-secondary"
+                />
+              </label>
+            )}
+            <button type="button" onClick={close} aria-label="Cerrar menú" className="flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover">
+              <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
+            </button>
+          </div>
           {editing && (
-            <p className="flex items-center justify-between gap-3 px-2 text-sm text-text-secondary">
-              <span>Inicio y Más son fijos. Elige hasta {MAX_CUSTOM_TABS} secciones ({selected.length} de {MAX_CUSTOM_TABS}).</span>
+            <p className="flex items-center justify-between gap-3 text-sm text-text-secondary">
+              <span>Inicio y Más son fijos. Elige hasta {MAX_CUSTOM_TABS} ({selected.length} de {MAX_CUSTOM_TABS}).</span>
               <button type="button" onClick={reset} className="min-h-11 shrink-0 px-2 text-sm font-semibold text-action-ink hover:underline">
                 Restablecer
               </button>
             </p>
           )}
-          {modes.map((mode) =>
-            mode.groups.length > 1 ? (
-              <section key={mode.key} aria-label={mode.label} className="flex flex-col gap-3">
-                <h3 className="px-2 pb-1 text-xs font-medium text-text-secondary-strong">{mode.label}</h3>
-                {mode.groups.map((group) => (
-                  <div key={group.label}>
-                    <p className="px-2 pb-1 text-xs font-medium text-text-secondary">{group.label}</p>
-                    <div className="grid grid-cols-4 gap-1">
-                      {group.items.map((item) => tile(item.href, item.label, iconFor(item.href), item.href === active, item.href !== "/"))}
-                    </div>
-                  </div>
-                ))}
-              </section>
-            ) : (
-              <section key={mode.key} aria-label={mode.label}>
-                <h3 className="px-2 pb-1 text-xs font-medium text-text-secondary-strong">{mode.label}</h3>
-                <div className="grid grid-cols-4 gap-1">
-                  {mode.groups.flatMap((group) => group.items).map((item) => tile(item.href, item.label, iconFor(item.href), item.href === active, item.href !== "/"))}
-                </div>
-              </section>
-            ),
+        </div>
+        <div className="flex flex-col gap-2 px-2 pb-2">
+          {blocks.map((block) => (
+            <section key={block.key} aria-label={block.label}>
+              <h3 className="px-2 pb-0.5 text-xs font-medium text-text-secondary">{block.label}</h3>
+              <div className="grid grid-cols-2 gap-x-1">
+                {block.items.map((item) => row(item.href, item.label, iconFor(item.href), item.href === active, item.href !== "/"))}
+              </div>
+            </section>
+          ))}
+          {!editing && account.length > 0 && (
+            <section aria-label="Cuenta">
+              <h3 className="px-2 pb-0.5 text-xs font-medium text-text-secondary">Cuenta</h3>
+              <div className="grid grid-cols-2 gap-x-1">{account.map((item) => row(item.href, item.label, item.icon, item.href === active))}</div>
+            </section>
           )}
-          {!editing && (
-          <section aria-label="Cuenta">
-            <h3 className="px-2 pb-1 text-xs font-medium text-text-secondary-strong">Cuenta</h3>
-            <OrgSwitchList />
-            <div className="grid grid-cols-4 gap-1">
-              {tile("/settings", "Ajustes", Settings01Icon, false)}
-              {tile("/profile", "Perfil", User02Icon, false)}
+          {blocks.length === 0 && account.length === 0 && (
+            <p className="px-2 py-6 text-center text-sm text-text-secondary">Ninguna sección se llama «{query.trim()}».</p>
+          )}
+          {!editing && !needle && (
+            <div className="border-t border-line pt-2">
+              <OrgSwitchList />
             </div>
-          </section>
           )}
+          <button
+            type="button"
+            onClick={() => { setEditing((value) => !value); setQuery(""); }}
+            className="mx-2 mt-1 inline-flex min-h-11 items-center justify-center rounded-full border border-line px-4 text-sm font-medium text-text-primary hover:bg-nav-hover"
+          >
+            {editing ? "Listo" : "Personalizar barra inferior"}
+          </button>
         </div>
       </div>
     </div>

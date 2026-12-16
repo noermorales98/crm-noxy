@@ -19,12 +19,15 @@ import {
   Briefcase01Icon,
   Mail01Icon,
   Megaphone01Icon,
+  Clock01Icon,
   Home01Icon,
   Search01Icon,
   SidebarLeftIcon,
   SidebarRightIcon,
 } from "@hugeicons/core-free-icons";
 import { useNotifications } from "@/src/context/NotificationContext";
+import { useHeader } from "@/src/context/HeaderContext";
+import { RECENT_VISITS_KEY, parseRecents, pushRecent, recentRootFor, type RecentVisit } from "@/src/lib/recent-visits";
 import { useGlobalSearch } from "@/src/context/SearchContext";
 import AccountMenu from "@/src/components/AccountMenu";
 import NotificationsMenu from "@/src/components/NotificationsMenu";
@@ -65,6 +68,36 @@ const MODE_ICONS: Record<NavMode, typeof Home01Icon> = {
   knowledge: LibraryIcon, // Biblioteca (Docs y Bóveda)
   content: Megaphone01Icon,
 };
+
+/** Nombres cortos para el riel, donde cada modo lleva su nombre debajo del icono. */
+const MODE_SHORT: Record<NavMode, string> = {
+  work: "Trabajo",
+  sales: "Ventas",
+  spaces: "Correo",
+  knowledge: "Biblioteca",
+  content: "Contenido",
+};
+
+/** Guarda la ficha abierta (con el título que puso la pantalla) y devuelve las últimas visitas. */
+function useRecentVisits(pathname: string): RecentVisit[] {
+  const { config } = useHeader();
+  const [recents, setRecents] = useState<RecentVisit[]>([]);
+  useEffect(() => {
+    setRecents(parseRecents(readStorage(RECENT_VISITS_KEY)));
+  }, []);
+  const title = typeof config.title === "string" ? config.title.trim() : "";
+  useEffect(() => {
+    const root = recentRootFor(pathname);
+    if (!root || !title) return;
+    setRecents((list) => {
+      if (list[0]?.href === pathname && list[0]?.label === title) return list;
+      const next = pushRecent(list, { href: pathname, label: title, root });
+      writeStorage(RECENT_VISITS_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, [pathname, title]);
+  return recents;
+}
 
 interface SidebarProps {
   variant?: "docked" | "floating" | "pinned";
@@ -113,6 +146,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const [notifOpen, setNotifOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
 
+  const recents = useRecentVisits(pathname);
   const unreadEmailCount = notifications.filter((n) => n.type === "NEW_EMAIL" && !n.isRead).length;
   const role = session?.role as RoleName | undefined;
   const permissions = session?.permissions as ModulePermissions | undefined;
@@ -262,7 +296,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
       ? "flex h-full w-full flex-col rounded-surface border border-line bg-surface-sidebar"
       : variant === "pinned"
         ? "flex h-full w-full flex-col bg-surface-sidebar"
-        : `crm-sidebar-width flex h-full shrink-0 flex-col border-r border-line bg-surface-sidebar ${collapsed ? "w-16" : "w-60"}`;
+        : `crm-sidebar-width flex h-full shrink-0 flex-col border-r border-line bg-surface-sidebar ${collapsed ? "w-16" : "w-[18rem]"}`;
 
   const badgeFor = (item: NavEntry) => (item.kind !== "area" && item.badge === "unread-mail" ? unreadEmailCount : 0);
 
@@ -354,15 +388,15 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </div>
         )}
 
-        {/* ── Selector de modos: iconos circulares; el nombre aparece en una etiqueta flotante al pasar el cursor o enfocar ── */}
+        {collapsed ? (
+          <>
         {modes.length > 1 && (
           <div
             role="tablist"
             aria-label="Secciones"
-            aria-orientation={collapsed ? "vertical" : "horizontal"}
+            aria-orientation="vertical"
             onKeyDown={onTabsKeyDown}
-            // Expandida: 5 columnas iguales, así las cinco secciones caben siempre sin depender de un ancho fijo.
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "grid shrink-0 grid-flow-col auto-cols-fr items-center justify-items-center gap-1 px-3 pb-1 pt-1"}
+            className="flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1"
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
@@ -385,13 +419,6 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
               );
             })}
           </div>
-        )}
-
-        {/* Nombre de la sección activa: las pestañas son solo iconos y no hay sitio para el texto dentro de cada una. */}
-        {modes.length > 1 && !collapsed && (
-          <p key={activeMode} aria-hidden="true" className="crm-menu-enter truncate px-5 pb-1 pt-2 text-sm font-semibold text-text-primary">
-            {modes.find((mode) => mode.key === activeMode)?.label}
-          </p>
         )}
 
         {/* ── Lista plana del modo ──────────────────────────────────────────── */}
@@ -429,6 +456,85 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             ),
           )}
         </nav>
+
+          </>
+        ) : (
+          // Expandida: riel de modos con su nombre a la izquierda y, a la derecha, la lista del modo y Recientes.
+          <div className="flex min-h-0 flex-1">
+            {modes.length > 1 && (
+              <div
+                role="tablist"
+                aria-label="Secciones"
+                aria-orientation="vertical"
+                onKeyDown={onTabsKeyDown}
+                className="flex w-20 shrink-0 flex-col items-stretch gap-1 border-r border-line px-1 pt-1"
+              >
+                {modes.map((mode) => {
+                  const selected = mode.key === activeMode;
+                  return (
+                    <button
+                      key={mode.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      aria-label={mode.label}
+                      title={mode.label}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => pickMode(mode.key)}
+                      className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-control px-0 text-xs outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+                        selected ? "bg-nav-active font-semibold text-[var(--nav-active-ink)]" : "font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
+                      }`}
+                    >
+                      <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} aria-hidden="true" />
+                      <span className="max-w-full truncate">{MODE_SHORT[mode.key]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <div className="flex min-w-0 flex-1 flex-col">
+              {modes.length > 1 && (
+                <p key={activeMode} aria-hidden="true" className="crm-menu-enter truncate px-4 pb-1 pt-2 text-sm font-semibold text-text-primary">
+                  {modes.find((mode) => mode.key === activeMode)?.label}
+                </p>
+              )}
+            <nav aria-label="Destinos" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-2 pb-3">
+              {groups.map((group, index) => (
+                <div key={group.label}>
+                  {index > 0 && <p className={groupLabelClass}>{group.label}</p>}
+                  {group.items.map((item) => (
+                    <Fragment key={item.href}>
+                      {item.href === "/kb" ? (
+                        <div className="relative">
+                          {itemRow(item)}
+                          <div className="absolute right-1 top-1/2 -translate-y-1/2">
+                            <KbRootActions onNavigate={onNavigate} />
+                          </div>
+                        </div>
+                      ) : (
+                        itemRow(item)
+                      )}
+                      {lowerSection && ownsSection(item.href) && <div className="my-1 border-y border-line py-1">{lowerSection}</div>}
+                    </Fragment>
+                  ))}
+                </div>
+              ))}
+              {/* Recientes: las últimas fichas abiertas, de cualquier sección. */}
+              {recents.filter((visit) => visit.href !== pathname).length > 0 && (
+                <div>
+                  <p className={groupLabelClass}>Recientes</p>
+                  {recents
+                    .filter((visit) => visit.href !== pathname)
+                    .slice(0, 4)
+                    .map((visit) => (
+                      <NavLeaf key={visit.href} href={visit.href} label={visit.label} icon={NAV_ICONS[visit.root] ?? Clock01Icon} isActive={false} onChoose={chooseDestination} />
+                    ))}
+                </div>
+              )}
+            </nav>
+            </div>
+          </div>
+        )}
 
         {/* Mini calendario del mes: fijo abajo, fuera del desplazamiento de la lista. */}
         {!collapsed && pathname.startsWith("/contenido") && (
