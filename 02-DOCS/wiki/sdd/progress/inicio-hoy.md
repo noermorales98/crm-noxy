@@ -81,3 +81,15 @@ slug: inicio-hoy
 - browser (BD local noxy_local, tareas «[QA local]»): teclado marcar hecho → foco a «Deshacer» y BD isCompleted=1; deshacer → fila vuelve, foco a su «Marcar hecho», BD isCompleted=0; fallo de red simulado → «No se guardó», fila vuelve, foco a su «Marcar hecho»
 - controls: tests ✅ tsc 0 ✅ eslint 0 en los archivos ✅ build ✅ traceability ✅ (AC1–AC5, AC10)
 - decision: markOk durante un deshacer en curso no pisa `last` (B queda hecha sin «Deshacer»); se evita encolar dos deshacer
+
+## T009 — 2026-12-18
+- status: complete
+- commit: 8784e3a
+- red: `node --test src/lib/dashboard-layout.test.ts` → pass 7 / fail 4 por aserción (reorderInGroup con stub)
+- green: 12/12 (incluye frontera from === longitud, L28); suite completa 1556/0
+- files: src/lib/dashboard-layout.ts, src/lib/dashboard-layout.test.ts, src/components/dashboard/DashboardGrid.tsx, src/components/dashboard/DashboardCustomizer.tsx
+- risk: tier 1 — un revisor
+- review: ronda 1 → 1 nit (L28 hueco de test de frontera, fixed; mutante comprobado muerto); pass
+- browser (BD local, 1440×900): al cargar Inicio y al entrar en «Personalizar» 0 PATCH; reordenar una cifra con teclado → 1 PATCH y queda en «Cifras»; quitar un widget → guardado; tras recargar se conservan orden y quitado; sin cifras → «Aún no tienes cifras: añádelas desde el panel». Preferencia restaurada después.
+- controls: tests ✅ tsc 0 ✅ eslint 0 en los archivos ✅ build ✅ traceability ✅ (AC15)
+- decision: guardar con refs de último valor y debounce de 500 ms desde los manejadores; el array guardado queda [...cifras, ...widgets] solo tras una acción
