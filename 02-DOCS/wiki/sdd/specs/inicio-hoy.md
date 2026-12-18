@@ -69,7 +69,9 @@ que vuelve a Inicio a mitad del día para ver qué queda.
 ## What the user can do
 - Cualquier persona con sesión iniciada que entra en Inicio ve la franja «Hoy» con lo que le
   corresponde y lo que su rol le permite ver.
-- Puede abrir cualquier fila de la franja y llegar al elemento concreto en su pantalla.
+- Puede abrir cualquier fila de la franja y llegar al elemento en su pantalla: la tarea, el deal y
+  la cita en su propia vista; la pieza de contenido en el calendario de su cliente (no hay página
+  propia de cada pieza).
 - Puede marcar como hecha una tarea suya o un seguimiento de deal desde la fila, y deshacerlo justo
   después.
 - No puede quitar, mover ni ocultar la franja «Hoy». La franja de cifras tiene sitio fijo, pero su
@@ -182,8 +184,6 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
   seguimiento vencido en Pipeline y el historial del deal muestra «Seguimiento hecho».
 - Given que acabo de marcar hecho un seguimiento, When pulso «Deshacer», Then vuelve a figurar en
   Pipeline con su fecha anterior y el historial ya no muestra esa actividad.
-- Given un rol que puede ver Pipeline pero no editarlo, When abre Inicio, Then ve las filas de
-  seguimiento sin «Marcar hecho».
 - Given que no hay nada pendiente, When abro Inicio, Then «Hoy» muestra solo «Estás al día» (y la
   próxima cita si existe).
 - Given que una fuente falla, When abro Inicio, Then el resto de filas se muestra y una línea dice
@@ -216,10 +216,11 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
 - **suposición tomada** — las piezas de contenido y las citas se muestran de toda la organización
   porque no tienen responsable (decisión de la dueña, 2026-12-18). *Riesgo:* en un equipo grande la
   franja se llena de lo ajeno; entonces toca la spec de responsables.
-- **suposición tomada** — «Marcar hecho» solo aparece si el rol puede editar ese módulo, y
-  cualquiera del equipo puede completar un seguimiento de la organización. *Base:* los deals no
-  tienen responsable y los permisos del CRM son por módulo. *Riesgo:* alguien cierra el seguimiento
-  de un deal que lleva otra persona.
+- **suposición tomada** — quien ve «Hoy» puede marcar hecho cualquier tarea suya y cualquier
+  seguimiento de la organización. *Base:* el CRM no separa ver de editar y entrar en Inicio ya exige
+  el permiso de CRM (decisión de la dueña, 2026-12-18). *Riesgo:* alguien cierra el seguimiento de un
+  deal que lleva otra persona.
+- **decisión diferida** — separar «ver» de «editar» en los permisos por módulo.
 - **decisión diferida** — responsable para deals, contenido y citas.
 - **decisión diferida** — Inicio por rol.
 - **área no formulable** — qué pasa con el bloque «Agenda» de la sidebar cuando «Hoy» ya muestra las
@@ -231,3 +232,6 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
 - 2026-12-18 — revisión con ojos frescos: orden del primer criterio fijado con fechas; añadidos
   deshacer de seguimiento y permiso de edición. Respuestas de la dueña: seguimiento hecho = quitar
   fecha + actividad; la franja de cifras son los KPI de cada persona.
+- 2026-12-18 — tras `analyze` (F1, F12), enmienda aprobada por la dueña: se retira el criterio «un
+  rol que puede ver Pipeline pero no editarlo no ve "Marcar hecho"» porque el CRM no separa ver de
+  editar; la fila de contenido lleva al calendario de su cliente.
