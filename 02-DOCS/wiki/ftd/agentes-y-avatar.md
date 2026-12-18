@@ -43,6 +43,9 @@ Portar de English On (Desktop/crear-crm/english-on-crm) dos ideas: un equipo de 
 - [x] Paleta pastel pareja de agentes (Sunny mantequilla, Spike cielo, Luna lila) — sin Lima ni el lavanda del menú
 - [x] Borrar un chat del historial pide confirmación en el popup de la app (`useConfirm`), no en la fila — probado abriendo y cancelando
 
+- [x] Columnas aplicadas a la base remota (2026-12-17): `User.avatar` y `AiConversation.agentId` con `prisma db execute`, y `prisma generate`. Verificado: un chat con Penny guarda `agentId: "cotizaciones"`; `/api/profile` trae `avatar`
+- [x] Sidebar «N hoy» de Citas cuenta solo las que aún no terminan (`endTime > now`) — verificado: la cita ya concluida de hoy dejó de contar
+
 ## Pendiente de la crítica (decidir con la dueña)
 - F4: Lima pura como color de burbuja/botón de Sunny choca con DESIGN.md (Lima = urgente).
 - F6: radios de 28px copiados de English On superan el tope de 24px de DESIGN.md; o se cambian o se registran como excepción.
@@ -50,5 +53,4 @@ Portar de English On (Desktop/crear-crm/english-on-crm) dos ideas: un equipo de 
 - F15: dos `aria-current="page"` a la vez (Asistente + chat activo).
 
 ## Next
-- Aplicar `prisma/add_conversation_agent.sql` y `prisma/add_user_avatar.sql` a la base y correr `prisma generate` (juntos: generar sin la columna rompe las consultas).
-Aplicar `prisma/add_user_avatar.sql` a la base antes de desplegar: sin la columna, el login falla.
+Columnas ya aplicadas en la base. Falta: decidir F6, F10 y F15, y fusionar `agentes-avatar` en main cuando lo apruebe la dueña.
