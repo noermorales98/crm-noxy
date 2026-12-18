@@ -6,12 +6,13 @@ tags: [sdd, spec, design, inicio]
 timestamp: 2026-12-18T17:00:00Z
 topic: sdd
 slug: inicio-hoy
-status: draft
+branch: inicio-hoy
+status: approved
 ---
 
 # Spec — Inicio guía: franja «Hoy»
 
-> Slug: `inicio-hoy` · Status: draft · Created: 2026-12-18
+> Slug: `inicio-hoy` · Status: approved (por la dueña, 2026-12-18: «Aprobada, sigue al plan») · Created: 2026-12-18
 > Inherits: [constitution](../constitution.md) · `PRODUCT.md` · `DESIGN.md`
 > Origen: critique de Inicio 22/40 (`.impeccable/critique/2026-12-18T16-29-03Z__app-page-tsx.md`, hallazgos F1, F2, F3, F7, F15, F18) y audit 13/20 (`.impeccable/audit/2026-12-18T16-36-17Z__app-page-tsx.md`).
 
@@ -207,9 +208,9 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
   el saludo y deja ver el inicio de las cifras. *Riesgo:* si el equipo suele tener más de cinco
   vencidas, «Ver N más» se convierte en el camino principal.
 - **suposición tomada** — el aviso de «Deshacer» dura unos segundos y se puede alcanzar con
-  teclado. *Base:* patrón habitual para acciones reversibles; el CRM aún no tiene ningún
-  «Deshacer» (comprobado en `src/components`, 2026-12-18). *Riesgo:* hay que crear ese aviso como
-  pieza común, no solo para «Hoy».
+  teclado. *Base:* el CRM ya tiene avisos con acción «Deshacer» (`useToast`, 6 s; corregido el
+  2026-12-18 al planificar). *Riesgo:* si ese aviso no es accesible con teclado, «Hoy» necesita su
+  propia región de estado.
 - **suposición tomada** — las citas de hoy que ya terminaron no aparecen. *Base:* «Hoy» es lo que
   queda por hacer. *Riesgo:* alguien que quiera registrar el resultado de la cita la pierde de vista.
 - **suposición tomada** — las piezas de contenido y las citas se muestran de toda la organización
