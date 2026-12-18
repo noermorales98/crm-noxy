@@ -2,7 +2,7 @@
 
 // Movimiento del sidebar al cambiar de área (petición de la dueña, 2026-12-17). Solo transform, opacity y clip-path.
 // 1. La ficha blanca del selector se desliza al modo elegido (clip-path sobre una capa fija) y los iconos se
-//    recolocan con FLIP en vez de saltar.
+//    recolocan con FLIP en vez de saltar; el nombre del modo aparece cuando la ficha ya llegó (crm-label-in).
 // 2. La lista del modo entra desde el lado del modo elegido (derecha si avanzas, izquierda si retrocedes), escalonada.
 // 3. Al elegir un destino de la misma lista, el resaltado viaja de la fila anterior a la nueva.
 // Con «reducir movimiento» del sistema no se mueve nada: el cambio es inmediato.
@@ -41,8 +41,36 @@ type Options = {
   collapsed: boolean;
 };
 
+/**
+ * Recorte de la ficha medido con la posición de maquetación (offsetLeft/Top/Width/Height), que no incluye las
+ * animaciones en curso: medir con getBoundingClientRect a mitad de un movimiento dejaba la ficha descolocada.
+ * `null` si el sidebar está oculto (panel estrecho, cajón cerrado) y no hay nada que medir.
+ */
+function measurePill(pill: HTMLElement, selected: HTMLElement): string | null {
+  const layer = pill.parentElement;
+  if (!layer || selected.offsetWidth === 0 || layer.offsetWidth === 0) return null;
+  return pillClip(
+    { width: layer.offsetWidth, height: layer.offsetHeight },
+    { left: selected.offsetLeft - layer.offsetLeft, top: selected.offsetTop - layer.offsetTop, width: selected.offsetWidth, height: selected.offsetHeight },
+  );
+}
+
+/** Posición de maquetación del icono de cada pestaña (relativa a la franja), sin transformaciones en curso. */
+function iconSpots(tabs: HTMLElement[]): Map<string, { x: number; y: number }> {
+  const spots = new Map<string, { x: number; y: number }>();
+  for (const tab of tabs) {
+    const icon = tab.querySelector<SVGElement>("svg");
+    if (!icon) continue;
+    // El icono va centrado o al inicio de la pestaña: su sitio sale del de la pestaña y su hueco dentro de ella.
+    const tabBox = tab.getBoundingClientRect();
+    const iconBox = icon.getBoundingClientRect();
+    spots.set(tab.id, { x: tab.offsetLeft + (iconBox.left - tabBox.left), y: tab.offsetTop + (iconBox.top - tabBox.top) });
+  }
+  return spots;
+}
+
 export function useSidebarMotion({ tablistRef, pillRef, listRef, modeKeys, activeMode, activeLeaf, collapsed }: Options) {
-  const prev = useRef<{ mode: string | null; collapsed: boolean; tabRects: Map<string, DOMRect>; clip: string | null } | null>(null);
+  const prev = useRef<{ mode: string | null; collapsed: boolean; icons: Map<string, { x: number; y: number }>; clip: string | null } | null>(null);
   const prevLeaf = useRef<{ href: string | null; mode: string | null } | null>(null);
   const modeIndex = modeKeys.indexOf(activeMode ?? "");
 
@@ -55,31 +83,36 @@ export function useSidebarMotion({ tablistRef, pillRef, listRef, modeKeys, activ
     const selected = tabs.find((tab) => tab.getAttribute("aria-selected") === "true");
     if (!selected) return;
 
-    const layerBox = pill.getBoundingClientRect();
-    const tabBox = selected.getBoundingClientRect();
-    // Oculta (panel estrecho, cajón cerrado): no hay nada que medir; la pestaña sigue pintando su propia ficha.
-    if (tabBox.width === 0 || layerBox.width === 0) {
+    const clip = measurePill(pill, selected);
+    if (!clip) {
       delete tablist.dataset.pill;
       prev.current = null;
       return;
     }
-    const clip = pillClip(layerBox, { left: tabBox.left - layerBox.left, top: tabBox.top - layerBox.top, width: tabBox.width, height: tabBox.height });
-    const tabRects = new Map(tabs.map((tab) => [tab.id, tab.getBoundingClientRect()]));
     const before = prev.current;
     const modeChanged = !!before && before.mode !== activeMode && before.collapsed === collapsed;
     const animate = modeChanged && !reducedMotion();
 
+    // Si un cambio anterior aún se mueve, la ficha sigue desde donde está ahora y los iconos se paran en su sitio.
+    const current = animate ? getComputedStyle(pill).clipPath : null;
+    pill.getAnimations().forEach((run) => run.cancel());
+    const icons = tabs.map((tab) => tab.querySelector<SVGElement>("svg")).filter((icon): icon is SVGElement => !!icon);
+    icons.forEach((icon) => icon.getAnimations().forEach((run) => run.cancel()));
+    const spots = iconSpots(tabs);
+
     if (animate && before.clip) {
-      pill.animate([{ clipPath: before.clip }, { clipPath: clip }], { duration: PILL_MS, easing: EASE_ENTER });
-      // FLIP: cada icono arranca donde estaba y llega a su sitio nuevo.
+      const from = current && current.startsWith("inset(") ? current : before.clip;
+      pill.animate([{ clipPath: from }, { clipPath: clip }], { duration: PILL_MS, easing: EASE_ENTER });
+      // FLIP solo de los iconos: la pestaña (foco, área de clic) se queda en su sitio y el nombre no viaja fuera de la ficha.
       for (const tab of tabs) {
-        const old = before.tabRects.get(tab.id);
-        const now = tabRects.get(tab.id);
-        if (!old || !now) continue;
-        const dx = old.left - now.left;
-        const dy = old.top - now.top;
+        const icon = tab.querySelector<SVGElement>("svg");
+        const old = before.icons.get(tab.id);
+        const now = spots.get(tab.id);
+        if (!icon || !old || !now) continue;
+        const dx = old.x - now.x;
+        const dy = old.y - now.y;
         if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-        tab.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: PILL_MS, easing: EASE_ENTER });
+        icon.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: PILL_MS, easing: EASE_ENTER });
       }
       // La lista entra desde el lado del modo elegido.
       const list = listRef.current;
@@ -103,7 +136,7 @@ export function useSidebarMotion({ tablistRef, pillRef, listRef, modeKeys, activ
     pill.style.clipPath = clip;
     // La capa pinta la ficha; la pestaña deja de pintarla ella misma.
     tablist.dataset.pill = "on";
-    prev.current = { mode: activeMode, collapsed, tabRects, clip };
+    prev.current = { mode: activeMode, collapsed, icons: spots, clip };
   });
 
   // Si cambia el ancho (contraer a riel, fijar el Asistente), la ficha sigue a su pestaña sin animar.
@@ -114,13 +147,11 @@ export function useSidebarMotion({ tablistRef, pillRef, listRef, modeKeys, activ
     const observer = new ResizeObserver(() => {
       const selected = tablist.querySelector<HTMLElement>("[role=tab][aria-selected=true]");
       if (!selected) return;
-      const layerBox = pill.getBoundingClientRect();
-      const tabBox = selected.getBoundingClientRect();
-      if (tabBox.width === 0 || layerBox.width === 0) {
+      const clip = measurePill(pill, selected);
+      if (!clip) {
         delete tablist.dataset.pill;
         return;
       }
-      const clip = pillClip(layerBox, { left: tabBox.left - layerBox.left, top: tabBox.top - layerBox.top, width: tabBox.width, height: tabBox.height });
       pill.style.clipPath = clip;
       tablist.dataset.pill = "on";
       if (prev.current) prev.current.clip = clip;

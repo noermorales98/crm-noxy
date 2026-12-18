@@ -532,7 +532,8 @@ body {
     }
 
     .crm-label-in {
-      animation: crm-label-in 220ms var(--ease-enter) 60ms backwards;
+      /* Espera a que la ficha (300ms) casi haya llegado: el nombre nunca se ve fuera de ella. */
+      animation: crm-label-in 200ms var(--ease-enter) 160ms backwards;
     }
 
     /* backwards: invisible durante el retraso y, al terminar, el elemento vuelve a sus propios

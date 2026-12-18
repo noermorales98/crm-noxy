@@ -37,6 +37,12 @@ La dueña: al hacer clic en el selector de modos y en las filas del sidebar, una
 - [x] `npm test` 1467 pass, `tsc` 0, ESLint limpio.
 - [ ] Landing sin sesión: no probada en vivo (habría que cerrar sesión); la lógica no cambia para ese caso.
 
+## Ficha descolocada (2026-12-18, tercera petición)
+- **Síntoma:** al elegir un modo, la ficha blanca «se salía»: el nombre del modo viajaba fuera de ella y a veces la ficha quedaba en un sitio intermedio.
+- **Causas:** (1) se medía con `getBoundingClientRect`, que incluye las animaciones en curso; el ResizeObserver medía a mitad del movimiento y dejaba la ficha en 129px en vez de 114px. (2) El FLIP movía la pestaña entera (icono y nombre) desde su sitio de icono, fuera de la ficha.
+- **Arreglo:** la ficha se mide con `offsetLeft/Width` (maquetación, sin transformaciones); solo se mueven los iconos (SVG), no la pestaña; si un cambio interrumpe a otro, la ficha sigue desde donde está; el nombre aparece a los 160ms, cuando la ficha ya llegó.
+- [x] Ventas, Contenido y Trabajo: 0 fotogramas con el nombre fuera de la ficha; la ficha termina exactamente sobre su pestaña; el nombre se ve a partir de ~176ms con la ficha ya en su sitio.
+
 ## Next
 - En desarrollo la primera visita a cada pantalla compila y tarda; en producción el cambio es mucho más rápido.
 - Opcional: pasar el resaltado también entre secciones de Recientes o al cambiar de modo (hoy solo dentro de la misma lista).
