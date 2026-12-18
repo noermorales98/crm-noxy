@@ -13,6 +13,7 @@
 | FTD — Inicio, monedas Lote D del audit | `02-DOCS/wiki/ftd/inicio-monedas-lote-d.md` |
 | FTD — Inicio, colores Lote E del audit | `02-DOCS/wiki/ftd/inicio-colores-lote-e.md` |
 | FTD — Inicio, móvil y capas Lote F del audit | `02-DOCS/wiki/ftd/inicio-movil-lote-f.md` |
+| FTD — Inicio, acabado de «Hoy» Lote G de la critique | `02-DOCS/wiki/ftd/inicio-hoy-acabado-lote-g.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildToday, type TodayInput } from "./today.ts";
+import { buildToday, todayCountLabel, todayMoreTotal, type TodayInput } from "./today.ts";
 
 const TZ = "America/Cancun"; // UTC-5 todo el año
 const d = (iso: string) => new Date(iso);
@@ -194,4 +194,17 @@ test("tareas solo con fecha en una zona al este de UTC (Madrid) también cuentan
     totals: { tasks: 3, followUps: 0, content: 0, appointments: 0 },
   }));
   assert.deepEqual(m.rows.map((r) => [r.id, r.overdue, r.when]), [["ayer", true, "vence ayer"], ["hoy", false, "hoy"]]);
+});
+
+test("F23 el total de la cabecera: singular, plural, «N de M» y vacío", () => {
+  assert.equal(todayCountLabel(1, 0), "1 elemento");
+  assert.equal(todayCountLabel(3, 0), "3 elementos");
+  assert.equal(todayCountLabel(5, 3), "5 de 8");
+  assert.equal(todayCountLabel(0, 0), "");
+  assert.equal(todayCountLabel(0, 2), "0 de 2");
+});
+
+test("F23 todayMoreTotal suma los elementos ocultos de todas las fuentes", () => {
+  assert.equal(todayMoreTotal([]), 0);
+  assert.equal(todayMoreTotal([{ count: 2 }, { count: 3 }]), 5);
 });
