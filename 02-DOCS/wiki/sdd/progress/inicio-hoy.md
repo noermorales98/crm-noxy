@@ -18,4 +18,54 @@ slug: inicio-hoy
 - Lote 1 en paralelo (archivos disjuntos): T001–T002, T004, T005, T007–T008.
 
 ## Decision queue
-_(vacía)_
+- [review-after] Q1 — Etiquetas heredadas ambiguas en la franja sin icono («Activas», «En progreso», «Pendientes», «Clientes activos»); se mantuvieron porque AC14 pide la misma etiqueta; renombrar es decisión de la dueña (tanda de textos/clarify), ledger L4, T008
+
+## T001–T002 — 2026-12-18
+- status: complete
+- red: `node --test src/lib/today.test.ts` → 13 fail con stub (AssertionError, sin errores de import)
+- green: mismo comando → 13 pass
+- files: src/lib/today.ts, src/lib/today.test.ts
+- risk: tier 1 (default) — 1 revisor
+- review: 2 reportados → 2 únicos → 0 confirmados como defecto (L1 nit: fila futura → se cubre en T003 con caso «mañana»; L2 question: empate por fuente/id es lo que fija el plan §3) — ronda 1, pass
+- controls: tests ✅ (1506 pass) · build/tsc ✅ (0) · security n/a (puro, sin entrada externa) · traceability ✅ (AC1, AC4, AC5, AC11, AC12)
+- decision: formas de fuentes TaskSrc/FollowUpSrc/ContentSrc/ApptSrc fijadas aquí; T003 mapea a ellas
+
+## T005 — 2026-12-18
+- status: complete
+- red: el agente no conservó la salida; demostrado por el orquestador con stub `resolveTaskFocus → null`: 3 fail / 1 pass (aserciones)
+- green: `node --test src/lib/task-focus.test.ts` → 4 pass
+- files: app/tasks/page.tsx, src/lib/task-focus.ts, src/lib/task-focus.test.ts
+- risk: tier 1 — 1 revisor
+- review: ronda 1 → 4 hallazgos (1 should-fix efecto repetido por dependencias de más, 1 question foco, 2 nit) → todos corregidos; ronda 2 → pass, 0 hallazgos
+- controls: tests ✅ · tsc ✅ (0) · eslint ✅ sin errores nuevos (10 preexistentes en page.tsx) · security n/a · traceability ✅ (AC1 destino de fila, AC13 teclado)
+- verificación en navegador: pendiente para T010
+
+## T007–T008 — 2026-12-18
+- status: complete
+- red: `node --test src/lib/dashboard-layout.test.ts` → 6 fail / 1 pass con stubs; registro: test de alertas falló («followups_overdue: stat() sin flag») antes del arreglo
+- green: dashboard-layout 7 pass; dashboard-stats-registry 3 pass
+- files: src/lib/dashboard-layout.ts(+test), src/lib/dashboard-stats-registry.test.ts, src/lib/dashboardWidgets.tsx, src/components/ui/StatStrip.tsx, src/components/dashboard/DashboardGrid.tsx
+- risk: tier 1 — 1 revisor por ronda
+- review: ronda 1 → 5 (2 should-fix confirmados por finding-verifier: alerta perdida en 3 KPI, multimoneda recortada; 1 question etiquetas; 2 nit) → should-fix y nit de test corregidos, nit a11y aceptado, question aparcada (Q1 review-after); ronda 2 → pass
+- controls: tests ✅ (1513) · tsc ✅ (0) · eslint ✅ sin nuevos (icon:any preexistente) · security n/a · traceability ✅ (AC14–AC16)
+- verificación visual: pendiente para T010
+
+## T004 — 2026-12-18
+- status: complete
+- red: ronda 1 → con stubs, fallos por aserción (`actual {ok:false,status:404}`); ronda 2 → el rojo falló por import (`UndoConflictError` no exportado), por eso el revisor de ronda 2 hizo mutation testing: 8/8 mutantes muertos
+- green: `node --test src/lib/follow-up-complete.test.ts` → 19 pass
+- files: src/lib/follow-up-complete.ts(+test), app/api/deals/[id]/follow-up/route.ts
+- risk: tier 1 — 1 revisor por ronda
+- review: ronda 1 → 3 (1 should-fix carrera en complete confirmado por finding-verifier; 1 nit doble undo 500; 1 question undo pisa fecha nueva) → todos corregidos con escrituras condicionales (updateMany/deleteMany + count) y sentinela que revierte la transacción; ronda 2 → pass
+- controls: tests ✅ (1513) · tsc ✅ (0) · eslint ✅ · security ✅ (org-scope en todas las escrituras, 403 por middleware /api/deals→crm, zod, sin IDOR en activityId) · traceability ✅ (AC8, AC9)
+- límite: la ruta no tiene test propio; el rollback real se verifica en navegador en T010
+
+## T003 — 2026-12-18
+- status: complete
+- red: por import (`appointmentWhere` no exportado), no por aserción → compensado con mutation testing del revisor (25 mutantes) y del orquestador
+- green: `node --test src/lib/today-data.test.ts` → 17 pass
+- files: src/lib/today-data.ts, src/lib/today-data.test.ts
+- risk: tier 1 — 1 revisor por ronda
+- review: ronda 1 → 4 (2 should-fix huecos de test: org-scope en contenido/citas y límites de zona horaria, reproducidos con mutantes supervivientes; 2 nit) → tests añadidos, 4/4 mutantes ahora muertos; separador «—»; nit del adaptador Prisma sin test aceptado (se verifica en navegador en T010); ronda 2 → pass
+- controls: tests ✅ (1530) · tsc ✅ (0) · eslint ✅ · security ✅ (organizationId en todas las consultas, solo tareas propias, contenido tras permiso) · traceability ✅ (AC1, AC3, AC4, AC5, AC11, AC12)
+- decisiones: límite `lt: startOfNextDay`; nextAppointment solo en estado vacío; zona por defecto America/Cancun
