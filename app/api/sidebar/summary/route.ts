@@ -58,7 +58,7 @@ export async function GET() {
       crm
         ? prisma.appointment.findMany({
             where: { organizationId, status: { not: "CANCELLED" }, startTime: { gte: from, lt: to } },
-            select: { id: true, startTime: true, guestName: true, title: true },
+            select: { id: true, startTime: true, endTime: true, guestName: true, title: true },
             orderBy: { startTime: "asc" },
             take: 20,
           })
@@ -83,7 +83,8 @@ export async function GET() {
       appointments: crm
         ? {
             today: appointments
-              .filter((a) => dayKey(a.startTime, timeZone) === today)
+              // Solo las que aún no terminan: una cita de hoy que ya pasó no es pendiente y no cuenta en «N hoy».
+              .filter((a) => dayKey(a.startTime, timeZone) === today && a.endTime > now)
               .map((a) => ({ id: a.id, startTime: a.startTime.toISOString(), label: a.title?.trim() || a.guestName })),
           }
         : null,
