@@ -59,3 +59,13 @@ slug: inicio-hoy
 - review: ronda 1 → 3 (1 should-fix carrera en complete confirmado por finding-verifier; 1 nit doble undo 500; 1 question undo pisa fecha nueva) → todos corregidos con escrituras condicionales (updateMany/deleteMany + count) y sentinela que revierte la transacción; ronda 2 → pass
 - controls: tests ✅ (1513) · tsc ✅ (0) · eslint ✅ · security ✅ (org-scope en todas las escrituras, 403 por middleware /api/deals→crm, zod, sin IDOR en activityId) · traceability ✅ (AC8, AC9)
 - límite: la ruta no tiene test propio; el rollback real se verifica en navegador en T010
+
+## T003 — 2026-12-18
+- status: complete
+- red: por import (`appointmentWhere` no exportado), no por aserción → compensado con mutation testing del revisor (25 mutantes) y del orquestador
+- green: `node --test src/lib/today-data.test.ts` → 17 pass
+- files: src/lib/today-data.ts, src/lib/today-data.test.ts
+- risk: tier 1 — 1 revisor por ronda
+- review: ronda 1 → 4 (2 should-fix huecos de test: org-scope en contenido/citas y límites de zona horaria, reproducidos con mutantes supervivientes; 2 nit) → tests añadidos, 4/4 mutantes ahora muertos; separador «—»; nit del adaptador Prisma sin test aceptado (se verifica en navegador en T010); ronda 2 → pass
+- controls: tests ✅ (1530) · tsc ✅ (0) · eslint ✅ · security ✅ (organizationId en todas las consultas, solo tareas propias, contenido tras permiso) · traceability ✅ (AC1, AC3, AC4, AC5, AC11, AC12)
+- decisiones: límite `lt: startOfNextDay`; nextAppointment solo en estado vacío; zona por defecto America/Cancun
