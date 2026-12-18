@@ -53,4 +53,4 @@ Portar de English On (Desktop/crear-crm/english-on-crm) dos ideas: un equipo de 
 - F15: dos `aria-current="page"` a la vez (Asistente + chat activo).
 
 ## Next
-Aplicar `prisma/add_user_avatar.sql` a la base antes de desplegar: sin la columna, el login falla.
+Columnas ya aplicadas en la base. Falta: decidir F6, F10 y F15, y fusionar `agentes-avatar` en main cuando lo apruebe la dueña.
