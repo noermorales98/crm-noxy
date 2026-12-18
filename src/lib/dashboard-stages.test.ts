@@ -26,3 +26,47 @@ test("si el CRM tiene menos de 5 etapas, salen todas", () => {
   assert.equal(ids(pickStageRows([stage("a", 0), stage("b", 3)])), "a,b");
   assert.deepEqual(pickStageRows([]), []);
 });
+
+import { stageBarWidths } from "./dashboard-stages.ts";
+
+test("barras por valor cuando hay una sola moneda (la mayor llega al 100%)", () => {
+  const w = stageBarWidths([
+    { count: 1, value: { USD: 100 } },
+    { count: 3, value: { USD: 400 } },
+    { count: 0, value: {} },
+  ]);
+  assert.deepEqual(w, [25, 100, 0]);
+});
+
+test("con varias monedas la barra va por número de deals, no por importes mezclados", () => {
+  const w = stageBarWidths([
+    { count: 1, value: { MXN: 68000 } },
+    { count: 4, value: { USD: 20 } },
+  ]);
+  assert.deepEqual(w, [25, 100]);
+});
+
+test("sin deals todas las barras a 0, sin dividir entre cero", () => {
+  assert.deepEqual(stageBarWidths([{ count: 0, value: {} }, { count: 0, value: {} }]), [0, 0]);
+});
+
+test("una etapa con una moneda en cero y otra con importe no vacía la barra", () => {
+  const w = stageBarWidths([
+    { count: 2, value: { USD: 0, MXN: 100 } },
+    { count: 1, value: { MXN: 50 } },
+  ]);
+  assert.deepEqual(w, [100, 50]);
+});
+
+test("un importe pequeño pero real nunca se redondea a una barra vacía", () => {
+  const w = stageBarWidths([
+    { count: 1, value: { USD: 1 } },
+    { count: 1, value: { USD: 1000 } },
+  ]);
+  assert.ok(w[0] > 0);
+  assert.equal(w[1], 100);
+});
+
+test("un valor negativo no da un ancho negativo", () => {
+  assert.deepEqual(stageBarWidths([{ count: 1, value: { USD: -5 } }, { count: 1, value: { USD: 10 } }]), [0, 100]);
+});

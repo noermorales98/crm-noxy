@@ -25,8 +25,8 @@ import { KpiWidget } from "@/src/components/dashboard/KpiWidget";
 import { WidgetCard } from "@/src/components/dashboard/WidgetCard";
 import { DetailTrigger, type RowDetail } from "@/src/components/dashboard/DetailDialog";
 import { DataList, EmptyState, type StatItem } from "@/src/components/ui";
-import { pickStageRows } from "@/src/lib/dashboard-stages";
-import { formatCurrency } from "@/src/lib/format";
+import { pickStageRows, stageBarWidths } from "@/src/lib/dashboard-stages";
+import { formatMoney, formatMoneyMap } from "@/src/lib/money-format";
 import { contentTypeLabel } from "@/src/lib/content-client-colors";
 import { publishStatusColor, publishStatusLabel } from "@/src/lib/content-publish";
 import type { ContentPieceRow, DashboardData, DataKey, LostDealRow, QuoteRow } from "@/src/lib/dashboardData";
@@ -54,14 +54,6 @@ function shortDate(date: Date) {
   return format(date, "dd MMM", { locale: es });
 }
 
-const fmtMoney = (amount: number, currency: string) => `$${amount.toLocaleString("es-MX", { maximumFractionDigits: 2 })} ${currency}`;
-
-/** «$1,200 MXN · $300 USD»: cada moneda aparte, nunca sumadas entre sí. */
-function moneyText(money: Money | undefined) {
-  const parts = Object.entries(money ?? {}).filter(([, amount]) => amount !== 0);
-  return parts.length ? parts.map(([currency, amount]) => fmtMoney(amount, currency)).join(" · ") : "$0";
-}
-
 const longDate = (date: Date) => format(date, "EEEE d 'de' MMMM yyyy", { locale: es });
 const longDateTime = (date: Date) => format(date, "EEEE d 'de' MMMM, h:mm a", { locale: es });
 const fullName = (c: { firstName: string; lastName?: string | null }) => `${c.firstName} ${c.lastName ?? ""}`.trim();
@@ -76,8 +68,8 @@ function quoteDetail(q: QuoteRow): RowDetail {
     subtitle: `${q.clientName}${q.clientCompany ? ` · ${q.clientCompany}` : ""}`,
     fields: [
       { label: "Estado", value: QUOTE_STATUS_LABEL[q.status] ?? q.status },
-      { label: "Total", value: fmtMoney(q.total, q.currency) },
-      { label: "Saldo por cobrar", value: q.balance != null ? fmtMoney(q.balance, q.currency) : null },
+      { label: "Total", value: formatMoney(q.total, q.currency) },
+      { label: "Saldo por cobrar", value: q.balance != null ? formatMoney(q.balance, q.currency) : null },
       { label: "Deal conectado", value: q.dealTitle ?? (q.status === "PAGADA" ? "Ninguno: esta venta no sale en el historial hasta conectarla" : "Ninguno") },
       { label: "Válida hasta", value: q.validUntil ? longDate(new Date(q.validUntil)) : null },
     ],
@@ -93,7 +85,7 @@ function lostDealDetail(d: LostDealRow): RowDetail {
     fields: [
       { label: "Motivo de la pérdida", value: d.lostReason ?? "Sin motivo guardado (perdido antes de pedirlo)" },
       { label: "Se perdió", value: d.lostAt ? longDate(new Date(d.lostAt)) : null },
-      { label: "Valor", value: d.value != null ? fmtMoney(d.value, d.currency) : null },
+      { label: "Valor", value: d.value != null ? formatMoney(d.value, d.currency) : null },
     ],
     href: `/pipeline/${d.id}`,
     hrefLabel: "Abrir deal",
@@ -244,9 +236,9 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["pipelineByCurrency"],
     kind: "stat",
-    stat: (d) => ({ label: "Pipeline activo", value: moneyText(d.pipelineByCurrency), href: "/pipeline" }),
+    stat: (d) => ({ label: "Pipeline activo", value: formatMoneyMap(d.pipelineByCurrency), href: "/pipeline" }),
     render: (d) => (
-      <KpiWidget icon={DollarCircleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={moneyText(d.pipelineByCurrency)} label="Pipeline activo" href="/pipeline" />
+      <KpiWidget icon={DollarCircleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={formatMoneyMap(d.pipelineByCurrency)} label="Pipeline activo" href="/pipeline" />
     ),
   },
   {
@@ -270,9 +262,9 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["monthSales"],
     kind: "stat",
-    stat: (d) => ({ label: "Cobros recibidos (mes)", value: moneyText(d.monthSales?.paymentsReceived), href: "/pipeline/historial" }),
+    stat: (d) => ({ label: "Cobros recibidos (mes)", value: formatMoneyMap(d.monthSales?.paymentsReceived), href: "/pipeline/historial" }),
     render: (d) => (
-      <KpiWidget icon={DollarCircleIcon} iconBg="#F0E6F9" iconColor="#9065B0" value={moneyText(d.monthSales?.paymentsReceived)} label="Cobros recibidos (mes)" href="/pipeline/historial" />
+      <KpiWidget icon={DollarCircleIcon} iconBg="#F0E6F9" iconColor="#9065B0" value={formatMoneyMap(d.monthSales?.paymentsReceived)} label="Cobros recibidos (mes)" href="/pipeline/historial" />
     ),
   },
   {
@@ -283,9 +275,9 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["pendingPaymentsValue"],
     kind: "stat",
-    stat: (d) => ({ label: "Pagos por cobrar", value: formatCurrency(d.pendingPaymentsValue ?? 0), href: "/pipeline" }),
+    stat: (d) => ({ label: "Pagos por cobrar", value: formatMoneyMap(d.pendingPaymentsValue), href: "/pipeline" }),
     render: (d) => (
-      <KpiWidget icon={Money02Icon} iconBg="#FFECD2" iconColor="#D9730D" value={formatCurrency(d.pendingPaymentsValue ?? 0)} label="Pagos por cobrar" href="/pipeline" />
+      <KpiWidget icon={Money02Icon} iconBg="#FFECD2" iconColor="#D9730D" value={formatMoneyMap(d.pendingPaymentsValue)} label="Pagos por cobrar" href="/pipeline" />
     ),
   },
   {
@@ -391,19 +383,19 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       // Solo las etapas con deals; si hay menos de 5, se completan con las siguientes hasta tener 5 filas.
       const stages = pickStageRows(d.dealsByStage ?? []);
-      const maxValue = Math.max(1, ...stages.map((s) => s.value));
+      const widths = stageBarWidths(stages);
       return (
         <WidgetCard title="Deals por etapa" href="/pipeline">
           {stages.length > 0 ? (
             <div className="px-5 py-4 flex flex-col gap-3">
-              {stages.map((s) => (
+              {stages.map((s, i) => (
                 <div key={s.stageId}>
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-xs font-medium text-text-primary">{s.name} ({s.count})</span>
-                    <span className="text-xs text-text-secondary tabular-nums">{formatCurrency(s.value)}</span>
+                    <span className="text-xs text-text-secondary tabular-nums">{formatMoneyMap(s.value)}</span>
                   </div>
                   <div className="h-1.5 rounded-full bg-surface-sidebar overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${(s.value / maxValue) * 100}%`, backgroundColor: s.color }} />
+                    <div className="h-full rounded-full" style={{ width: `${widths[i]}%`, backgroundColor: s.color }} />
                   </div>
                 </div>
               ))}
@@ -462,8 +454,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
                 dotColor={p.status === "RECIBIDO" ? "#4ade80" : p.status === "CANCELADO" ? "#6B7184" : "#fb923c"}
                 title={p.label}
                 subtitle={paymentStatusLabel(p.status)}
-                right={fmtMoney(p.amount, p.currency)}
-                detail={{ title: p.label, subtitle: p.source === "client" ? "Cliente recurrente" : "Pago de un deal", fields: [{ label: "Monto", value: fmtMoney(p.amount, p.currency) }, { label: "Estado", value: paymentStatusLabel(p.status) }, { label: "Registrado", value: longDate(new Date(p.createdAt)) }, { label: "Recibido", value: p.receivedAt ? longDate(new Date(p.receivedAt)) : null }], href: p.source === "client" ? "/pipeline/clientes" : "/pipeline", hrefLabel: "Abrir pipeline" }}
+                right={formatMoney(p.amount, p.currency)}
+                detail={{ title: p.label, subtitle: p.source === "client" ? "Cliente recurrente" : "Pago de un deal", fields: [{ label: "Monto", value: formatMoney(p.amount, p.currency) }, { label: "Estado", value: paymentStatusLabel(p.status) }, { label: "Registrado", value: longDate(new Date(p.createdAt)) }, { label: "Recibido", value: p.receivedAt ? longDate(new Date(p.receivedAt)) : null }], href: p.source === "client" ? "/pipeline/clientes" : "/pipeline", hrefLabel: "Abrir pipeline" }}
               />} empty={<EmptyState title="No hay pagos registrados" />} />
         </WidgetCard>
       );
@@ -521,9 +513,9 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["clientPaymentStats"],
     kind: "stat",
-    stat: (d) => ({ label: "MRR clientes", value: formatCurrency(d.clientPaymentStats?.mrr ?? 0), href: "/pipeline/clientes" }),
+    stat: (d) => ({ label: "MRR clientes", value: formatMoneyMap(d.clientPaymentStats?.mrr), href: "/pipeline/clientes" }),
     render: (d) => (
-      <KpiWidget icon={Money02Icon} iconBg="#E2F6E9" iconColor="#448361" value={formatCurrency(d.clientPaymentStats?.mrr ?? 0)} label="MRR clientes" href="/pipeline/clientes" />
+      <KpiWidget icon={Money02Icon} iconBg="#E2F6E9" iconColor="#448361" value={formatMoneyMap(d.clientPaymentStats?.mrr)} label="MRR clientes" href="/pipeline/clientes" />
     ),
   },
   {
@@ -568,8 +560,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
                 dotColor={c.isPaid ? "#4ade80" : "#fbbf24"}
                 title={c.name}
                 subtitle={`Día ${c.billingDay} · ${c.isPaid ? "Pagado" : "Pendiente"}`}
-                right={formatCurrency(c.monthlyFee)}
-                detail={{ title: c.name, subtitle: c.isPaid ? "Pagado este mes" : "Pago pendiente este mes", fields: [{ label: "Mensualidad", value: fmtMoney(c.monthlyFee, c.currency) }, { label: "Día de cobro", value: `Día ${c.billingDay} de cada mes` }, { label: "Recibido", value: c.receivedAt ? longDate(new Date(c.receivedAt)) : null }], href: "/pipeline/clientes", hrefLabel: "Abrir clientes" }}
+                right={formatMoney(c.monthlyFee, c.currency)}
+                detail={{ title: c.name, subtitle: c.isPaid ? "Pagado este mes" : "Pago pendiente este mes", fields: [{ label: "Mensualidad", value: formatMoney(c.monthlyFee, c.currency) }, { label: "Día de cobro", value: `Día ${c.billingDay} de cada mes` }, { label: "Recibido", value: c.receivedAt ? longDate(new Date(c.receivedAt)) : null }], href: "/pipeline/clientes", hrefLabel: "Abrir clientes" }}
               />} empty={<EmptyState title="No hay clientes recurrentes activos" />} />
         </WidgetCard>
       );
@@ -768,10 +760,10 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const [year, month] = (sales?.month ?? "").split("-").map(Number);
       const monthName = year ? format(new Date(year, month - 1, 1), "LLLL yyyy", { locale: es }) : "este mes";
       const rows: { label: string; value: string }[] = [
-        { label: "Ventas ganadas", value: `${sales?.won.count ?? 0} · ${moneyText(sales?.won.byCurrency)}` },
+        { label: "Ventas ganadas", value: `${sales?.won.count ?? 0} · ${formatMoneyMap(sales?.won.byCurrency)}` },
         { label: "Perdidos", value: String(sales?.lost.count ?? 0) },
         { label: "Tasa de cierre", value: sales?.closingRate == null ? "Sin cierres" : `${sales.closingRate}%` },
-        { label: "Cobros recibidos", value: moneyText(sales?.paymentsReceived) },
+        { label: "Cobros recibidos", value: formatMoneyMap(sales?.paymentsReceived) },
       ];
       const pending = sales?.inProgress.count ?? 0;
       return (
@@ -786,7 +778,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           </dl>
           <p className="border-t border-line px-4 py-2.5 text-xs text-text-secondary sm:px-5">
             {pending > 0
-              ? `${pending === 1 ? "1 venta ganada sigue" : `${pending} ventas ganadas siguen`} a mitad de proceso (${moneyText(sales?.inProgress.byCurrency)}): ya cuenta${pending === 1 ? "" : "n"}, pero aún falta cobrar o terminar.`
+              ? `${pending === 1 ? "1 venta ganada sigue" : `${pending} ventas ganadas siguen`} a mitad de proceso (${formatMoneyMap(sales?.inProgress.byCurrency)}): ya cuenta${pending === 1 ? "" : "n"}, pero aún falta cobrar o terminar.`
               : "Mes en curso: las cifras se actualizan en vivo."}
           </p>
         </WidgetCard>
@@ -812,8 +804,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
                 dotColor="#fbbf24"
                 title={deal.title}
                 subtitle={deal.reason}
-                right={fmtMoney(deal.amount, deal.currency)}
-                detail={{ title: deal.title, subtitle: "Venta ganada que aún no termina", fields: [{ label: "Monto", value: fmtMoney(deal.amount, deal.currency) }, { label: "Qué falta", value: deal.reason }], href: `/pipeline/${deal.id}`, hrefLabel: "Abrir deal" }}
+                right={formatMoney(deal.amount, deal.currency)}
+                detail={{ title: deal.title, subtitle: "Venta ganada que aún no termina", fields: [{ label: "Monto", value: formatMoney(deal.amount, deal.currency) }, { label: "Qué falta", value: deal.reason }], href: `/pipeline/${deal.id}`, hrefLabel: "Abrir deal" }}
               />
             )}
             empty={<EmptyState title="Ninguna venta del mes está a medias" />}
@@ -887,7 +879,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
         <DataList
           rows={d.unlinkedPaidQuotes?.rows ?? []}
           getKey={(q) => q.id}
-          renderRow={(q) => <ListRow dotColor="#fb923c" title={q.folio} subtitle={`${q.clientName} · conéctala a un deal`} right={fmtMoney(q.total, q.currency)} detail={quoteDetail(q)} />}
+          renderRow={(q) => <ListRow dotColor="#fb923c" title={q.folio} subtitle={`${q.clientName} · conéctala a un deal`} right={formatMoney(q.total, q.currency)} detail={quoteDetail(q)} />}
           empty={<EmptyState title="Todas las cotizaciones pagadas ya tienen deal" />}
         />
       </WidgetCard>
@@ -910,7 +902,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
               dotColor="#fbbf24"
               title={q.folio}
               subtitle={`${q.clientName} · anticipo pagado`}
-              right={q.balance != null ? fmtMoney(q.balance, q.currency) : fmtMoney(q.total, q.currency)}
+              right={q.balance != null ? formatMoney(q.balance, q.currency) : formatMoney(q.total, q.currency)}
               detail={quoteDetail(q)}
             />
           )}
@@ -936,7 +928,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
               dotColor="#60a5fa"
               title={q.folio}
               subtitle={`${q.clientName} · ${QUOTE_STATUS_LABEL[q.status] ?? q.status}`}
-              right={fmtMoney(q.total, q.currency)}
+              right={formatMoney(q.total, q.currency)}
               detail={quoteDetail(q)}
             />
           )}

@@ -15,3 +15,20 @@ export function pickStageRows<T extends { count: number }>(stages: T[], min: num
   const fill = new Set(stages.filter((s) => s.count <= 0).slice(0, missing));
   return stages.filter((s) => s.count > 0 || fill.has(s));
 }
+
+/**
+ * Ancho (0–100) de la barra de cada etapa. Por valor si todo el dinero está en una sola moneda; si hay varias, por número
+ * de deals, porque comparar importes de monedas distintas sería el mismo error que sumarlos.
+ */
+export function stageBarWidths(stages: { count: number; value: Record<string, number> }[]): number[] {
+  const currencies = new Set(stages.flatMap((s) => Object.keys(s.value).filter((c) => s.value[c] !== 0)));
+  // Con una sola moneda se mide su importe (aunque una etapa traiga además una moneda en 0); si no, el número de deals.
+  const [only] = currencies.size === 1 ? [...currencies] : [undefined];
+  const measure = (s: { count: number; value: Record<string, number> }) => Math.max(0, only ? (s.value[only] ?? 0) : s.count);
+  const max = Math.max(0, ...stages.map(measure));
+  // Un valor real nunca se redondea a una barra vacía: mínimo 2%.
+  return stages.map((s) => {
+    const m = measure(s);
+    return m > 0 && max > 0 ? Math.max(2, Math.round((m / max) * 100)) : 0;
+  });
+}
