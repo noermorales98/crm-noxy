@@ -19,3 +19,13 @@ slug: inicio-hoy
 
 ## Decision queue
 _(vacía)_
+
+## T001–T002 — 2026-12-18
+- status: complete
+- red: `node --test src/lib/today.test.ts` → 13 fail con stub (AssertionError, sin errores de import)
+- green: mismo comando → 13 pass
+- files: src/lib/today.ts, src/lib/today.test.ts
+- risk: tier 1 (default) — 1 revisor
+- review: 2 reportados → 2 únicos → 0 confirmados como defecto (L1 nit: fila futura → se cubre en T003 con caso «mañana»; L2 question: empate por fuente/id es lo que fija el plan §3) — ronda 1, pass
+- controls: tests ✅ (1506 pass) · build/tsc ✅ (0) · security n/a (puro, sin entrada externa) · traceability ✅ (AC1, AC4, AC5, AC11, AC12)
+- decision: formas de fuentes TaskSrc/FollowUpSrc/ContentSrc/ApptSrc fijadas aquí; T003 mapea a ellas
