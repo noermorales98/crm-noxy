@@ -69,3 +69,15 @@ slug: inicio-hoy
 - review: ronda 1 → 4 (2 should-fix huecos de test: org-scope en contenido/citas y límites de zona horaria, reproducidos con mutantes supervivientes; 2 nit) → tests añadidos, 4/4 mutantes ahora muertos; separador «—»; nit del adaptador Prisma sin test aceptado (se verifica en navegador en T010); ronda 2 → pass
 - controls: tests ✅ (1530) · tsc ✅ (0) · eslint ✅ · security ✅ (organizationId en todas las consultas, solo tareas propias, contenido tras permiso) · traceability ✅ (AC1, AC3, AC4, AC5, AC11, AC12)
 - decisiones: límite `lt: startOfNextDay`; nextAppointment solo en estado vacío; zona por defecto America/Cancun
+
+## T006 — 2026-12-18
+- status: complete
+- commit: 46214ac
+- red: `node --test src/lib/today-actions.test.ts` → pass 15 / fail 6 por aserción (carrera de deshacer, claves de undo, noticeSeq) antes del arreglo de la ronda 1
+- green: 21/21; suite completa 1551/0
+- files: app/page.tsx, src/components/dashboard/TodayStrip.tsx, src/components/dashboard/DashboardCustomizer.tsx, src/lib/today-actions.ts, src/lib/today-actions.test.ts
+- risk: tier 1 — un revisor por ronda
+- review: ronda 1 → 8 hallazgos (L19–L26, fixed); ronda 2 → 1 (L27 foco con teclado, fixed); ronda 3 → 0, pass
+- browser (BD local noxy_local, tareas «[QA local]»): teclado marcar hecho → foco a «Deshacer» y BD isCompleted=1; deshacer → fila vuelve, foco a su «Marcar hecho», BD isCompleted=0; fallo de red simulado → «No se guardó», fila vuelve, foco a su «Marcar hecho»
+- controls: tests ✅ tsc 0 ✅ eslint 0 en los archivos ✅ build ✅ traceability ✅ (AC1–AC5, AC10)
+- decision: markOk durante un deshacer en curso no pisa `last` (B queda hecha sin «Deshacer»); se evita encolar dos deshacer
