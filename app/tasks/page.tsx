@@ -15,6 +15,7 @@ import DatePicker from "@/src/components/DatePicker";
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { resolveTaskFocus } from "@/src/lib/task-focus";
 
 type TaskRow = {
   id: string;
@@ -34,6 +35,9 @@ function TasksContent() {
   useAiPageContext({ page: "tasks", label: "Lista de tareas" });
   const searchParams = useSearchParams();
   const filterProjectId = searchParams.get("projectId");
+  const focusTaskParam = searchParams.get("task");
+  const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const focusHandled = useRef(false);
 
   const [tasks, setTasks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,6 +92,33 @@ function TasksContent() {
     } catch { console.error("Error loading tasks"); setLoadError(true); }
     finally { setLoading(false); }
   };
+
+  // `/tasks?task=<id>`: al cargar, abre la pestaña de esa tarea (una sola vez); id desconocido o fuera del filtro de proyecto se ignora.
+  useEffect(() => {
+    if (loading || loadError || focusHandled.current || !focusTaskParam) return;
+    focusHandled.current = true;
+    const tab = resolveTaskFocus(tasks, focusTaskParam, filterProjectId);
+    if (!tab) return;
+    setActiveTab(tab);
+    setFocusTaskId(focusTaskParam);
+  }, [loading, loadError, tasks, focusTaskParam, filterProjectId]);
+
+  // Con la fila ya pintada: desplaza y resalta unos segundos con tokens del sistema.
+  useEffect(() => {
+    if (!focusTaskId) return;
+    const anchor = document.getElementById(`task-${focusTaskId}`);
+    const row = anchor?.closest("li");
+    if (!anchor || !row) return;
+    // Una sola vez: se consume el id para que cambiar de pestaña no repita el salto.
+    setFocusTaskId(null);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    // El foco de teclado llega a la tarea; el resaltado es solo fondo (el anillo índigo es del foco).
+    anchor.focus({ preventScroll: true });
+    const classes = ["bg-surface-sidebar"];
+    row.classList.add(...classes);
+    window.setTimeout(() => row.classList.remove(...classes), 3000);
+  }, [focusTaskId]);
 
   const pendingTasks = useMemo(() => tasks.filter(t => !t.isCompleted), [tasks]);
   const completedTasks = useMemo(() => tasks.filter(t => t.isCompleted), [tasks]);
@@ -279,7 +310,7 @@ function TasksContent() {
                           {task.isCompleted && <HugeiconsIcon icon={Tick01Icon} size={12} />}
                         </span>
                       </button>
-                      <div className="min-w-0 flex-1 py-2">
+                      <div id={`task-${task.id}`} tabIndex={-1} className="min-w-0 flex-1 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`min-w-0 font-semibold ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}
