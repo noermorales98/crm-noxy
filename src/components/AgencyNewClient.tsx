@@ -38,7 +38,7 @@ export default function AgencyNewClient() {
     try {
       const res = await fetch("/api/organizations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "No se pudo crear el cliente");
+      if (!res.ok) throw new Error(data.error || "No se pudo crear la marca");
       setName("");
       setOpen(false);
       router.refresh();
@@ -53,7 +53,7 @@ export default function AgencyNewClient() {
     <>
       <button type="button" onClick={() => setOpen(true)} className={primary}>
         <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
-        <ShortLabel verb="Nuevo" noun="cliente" />
+        <ShortLabel verb="Nueva" noun="marca" />
       </button>
 
       {/* Portal al body: el encabezado está dentro de un contenedor animado (transform) que rompería el «fixed». */}
@@ -70,7 +70,7 @@ export default function AgencyNewClient() {
             <form onSubmit={submit}>
               <div className="flex items-start justify-between gap-3 px-5 pt-5">
                 <div className="min-w-0">
-                  <h2 id="new-client-title" className="text-base font-semibold text-text-primary">Nuevo cliente</h2>
+                  <h2 id="new-client-title" className="text-base font-semibold text-text-primary">Nueva marca</h2>
                   <p className="mt-1 text-sm text-text-secondary">Una sub-cuenta con su propio pipeline, contactos y formularios. Tendrás acceso total a ella.</p>
                 </div>
                 <button type="button" onClick={close} aria-label="Cerrar" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
@@ -78,7 +78,7 @@ export default function AgencyNewClient() {
                 </button>
               </div>
               <div className="px-5 pt-4">
-                <label htmlFor="new-client-name" className="text-xs font-semibold text-text-secondary">Nombre del cliente</label>
+                <label htmlFor="new-client-name" className="text-xs font-semibold text-text-secondary">Nombre de la marca</label>
                 <input
                   id="new-client-name"
                   autoFocus
@@ -96,7 +96,7 @@ export default function AgencyNewClient() {
                   Cancelar
                 </button>
                 <button type="submit" disabled={busy || !name.trim()} className={`${primary} flex-1 sm:flex-none`}>
-                  {busy ? "Creando…" : "Crear cliente"}
+                  {busy ? "Creando…" : "Crear marca"}
                 </button>
               </div>
             </form>

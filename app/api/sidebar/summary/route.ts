@@ -7,7 +7,7 @@ import { dayKey, type SidebarSummary } from "@/src/lib/sidebar-insights";
 
 /**
  * Resumen ligero para el sidebar: deals con seguimiento vencido, cotizaciones por vencer, tareas tuyas,
- * citas de hoy y contenido de hoy sin publicar. Solo lo de los módulos que puedes ver; «hoy» en la zona de la organización.
+ * citas de hoy que aún no pasan, contenido de hoy sin publicar y contenido atrasado (la misma cuenta que el saludo del Inicio). Solo lo de los módulos que puedes ver; «hoy» en la zona de la organización.
  */
 export async function GET() {
   try {
@@ -28,7 +28,7 @@ export async function GET() {
     const to = new Date(now.getTime() + 36 * 3_600_000);
     const soon = new Date(now.getTime() + 3 * 86_400_000);
 
-    const [overdueDeals, overdueCount, expiringQuotes, expiringCount, tasks, appointments, contentItems] = await Promise.all([
+    const [overdueDeals, overdueCount, expiringQuotes, expiringCount, tasks, appointments, contentItems, overdueContent] = await Promise.all([
       crm
         ? prisma.deal.findMany({
             where: { organizationId, isArchived: false, followUpAt: { lt: now }, stage: { isWon: false, isLost: false } },
@@ -70,6 +70,10 @@ export async function GET() {
             take: 50,
           })
         : [],
+      // Atrasado = no subido y con fecha anterior a hoy, igual que «Tienes N piezas de contenido atrasadas» del Inicio.
+      content
+        ? prisma.contentItem.count({ where: { organizationId, publishStatus: { not: "subido" }, date: { lt: new Date(`${today}T00:00:00Z`) } } })
+        : 0,
     ]);
 
     const overdueTasks = tasks.filter((task) => task.dueDate && dayKey(task.dueDate, timeZone) < today);
@@ -83,11 +87,12 @@ export async function GET() {
       appointments: crm
         ? {
             today: appointments
-              .filter((a) => dayKey(a.startTime, timeZone) === today)
+              // Solo las que aún no empiezan: «1 hoy» no debe seguir saliendo cuando la cita ya pasó.
+              .filter((a) => dayKey(a.startTime, timeZone) === today && a.startTime.getTime() > now.getTime())
               .map((a) => ({ id: a.id, startTime: a.startTime.toISOString(), label: a.title?.trim() || a.guestName })),
           }
         : null,
-      content: content ? { todayPending: contentItems.length } : null,
+      content: content ? { todayPending: contentItems.length, overdue: overdueContent } : null,
     };
     return NextResponse.json(summary, { headers: { "Cache-Control": "private, max-age=30" } });
   } catch (error) {

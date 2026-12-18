@@ -57,3 +57,11 @@ test("aviso del modo: tono más urgente de sus secciones y correos sin leer", ()
   assert.equal(modeAlert(summary, ["/kb", "/boveda"]), null);
   assert.equal(modeAlert(null, ["/pipeline"]), null);
 });
+
+test("contenido atrasado: aviso rojo en Calendario y manda sobre el de hoy", () => {
+  const late = { ...summary, content: { todayPending: 3, overdue: 8 } };
+  const [hint] = listHints(late, ["/contenido/general"]);
+  assert.deepEqual([hint.tone, hint.label, hint.aria], ["danger", "8 atrasadas", "8 piezas de contenido atrasadas"]);
+  assert.equal(modeAlert(late, ["/contenido", "/contenido/general"])!.tone, "danger");
+  assert.equal(listHints(summary, ["/contenido/general"])[0].label, "3 hoy", "sin atrasadas sigue el aviso de hoy");
+});

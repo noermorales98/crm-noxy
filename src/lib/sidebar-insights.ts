@@ -9,7 +9,8 @@ export type SidebarSummary = {
   quotes: { expiring: number; top: { folio: string; clientName: string; validUntil: string }[] } | null;
   tasks: { overdue: number; today: number; top: { id: string; title: string } | null } | null;
   appointments: { today: { id: string; startTime: string; label: string }[] } | null;
-  content: { todayPending: number } | null;
+  /** `overdue`: piezas no subidas con fecha anterior a hoy (opcional para respuestas en caché de antes). */
+  content: { todayPending: number; overdue?: number } | null;
 };
 
 export type Tone = "danger" | "warning" | "info";
@@ -34,7 +35,10 @@ export function listHints(summary: SidebarSummary | null, visibleHrefs: readonly
     all.push({ href: "/tasks", tone: "danger", label: plural(summary.tasks.overdue, "vencida", "vencidas"), aria: plural(summary.tasks.overdue, "tarea vencida", "tareas vencidas") });
   const appts = summary.appointments?.today.length ?? 0;
   if (appts > 0) all.push({ href: "/appointments", tone: "info", label: `${appts} hoy`, aria: plural(appts, "cita hoy", "citas hoy") });
-  if (summary.content && summary.content.todayPending > 0)
+  const contentOverdue = summary.content?.overdue ?? 0;
+  if (contentOverdue > 0)
+    all.push({ href: "/contenido/general", tone: "danger", label: plural(contentOverdue, "atrasada", "atrasadas"), aria: plural(contentOverdue, "pieza de contenido atrasada", "piezas de contenido atrasadas") });
+  else if (summary.content && summary.content.todayPending > 0)
     all.push({ href: "/contenido/general", tone: "warning", label: `${summary.content.todayPending} hoy`, aria: plural(summary.content.todayPending, "pieza para hoy sin publicar", "piezas para hoy sin publicar") });
   return all
     .filter((hint) => visibleHrefs.includes(hint.href))
