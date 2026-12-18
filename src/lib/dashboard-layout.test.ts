@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mergeWidgets, splitWidgets } from "./dashboard-layout.ts";
+import { mergeWidgets, reorderInGroup, splitWidgets } from "./dashboard-layout.ts";
 
 const map = {
   a: { kind: "stat" as const },
@@ -37,4 +37,28 @@ test("mergeWidgets sin cifras o sin resto", () => {
 test("split y merge son inversos para una lista con cifras primero", () => {
   const { stats, others } = splitWidgets(["a", "c", "b", "d"], map);
   assert.deepEqual(mergeWidgets(stats, others), ["a", "c", "b", "d"]);
+});
+
+test("reorderInGroup mueve una cifra solo entre cifras", () => {
+  // cifras [a, c] → [c, a]; el resto [b, d] no cambia
+  assert.deepEqual(reorderInGroup(["a", "b", "c", "d"], map, "stats", 0, 1), ["c", "a", "b", "d"]);
+});
+
+test("reorderInGroup mueve un widget solo entre widgets", () => {
+  // resto [b, d] → [d, b]; las cifras [a, c] no cambian
+  assert.deepEqual(reorderInGroup(["a", "b", "c", "d"], map, "others", 1, 0), ["a", "c", "d", "b"]);
+});
+
+test("reorderInGroup descarta ids desconocidos y usa índices del grupo", () => {
+  // con un id huérfano delante, el índice 0 del grupo sigue siendo «b»
+  assert.deepEqual(reorderInGroup(["zzz", "b", "a", "d"], map, "others", 0, 1), ["a", "d", "b"]);
+});
+
+test("reorderInGroup con índices fuera de rango no cambia nada salvo agrupar", () => {
+  assert.deepEqual(reorderInGroup(["a", "b", "c"], map, "stats", 5, 0), ["a", "c", "b"]);
+});
+
+test("reorderInGroup con from igual a la longitud del grupo no inserta nada", () => {
+  // cifras [a, c]: from=2 está fuera; no debe colarse `undefined` en la lista
+  assert.deepEqual(reorderInGroup(["a", "b", "c"], map, "stats", 2, 0), ["a", "c", "b"]);
 });

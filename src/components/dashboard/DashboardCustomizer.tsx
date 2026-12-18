@@ -34,7 +34,6 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
 
-  const isFirstRender = useRef(true);
   const { data: session } = useSession();
   const { setConfig, resetState } = useHeader();
   const name = session?.user?.name ?? "";
@@ -63,13 +62,20 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
     setConfig({ pageHeader: true, title: "Inicio" });
     return () => setConfig({});
   }, [resetState, setConfig]);
+  // Se guarda solo desde las acciones de la persona (añadir, quitar, reordenar), nunca al montar:
+  // así abrir Inicio no reescribe la preferencia. Las refs llevan el último valor entre clics seguidos.
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const widgetsRef = useRef(initialWidgets);
+  const tabsRef = useRef(initialTabs);
+  useEffect(() => () => {
+    if (saveTimeout.current) clearTimeout(saveTimeout.current);
+  }, []);
 
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
+  function commit(nextWidgets: string[], nextTabs: string[]) {
+    widgetsRef.current = nextWidgets;
+    tabsRef.current = nextTabs;
+    setWidgets(nextWidgets);
+    setTabs(nextTabs);
     setSaveStatus("saving");
     if (saveTimeout.current) clearTimeout(saveTimeout.current);
     saveTimeout.current = setTimeout(async () => {
@@ -77,7 +83,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         const res = await fetch("/api/dashboard-preferences", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ widgets, tabs }),
+          body: JSON.stringify({ widgets: widgetsRef.current, tabs: tabsRef.current }),
         });
         if (!res.ok) throw new Error("save failed");
         setSaveStatus("saved");
@@ -86,25 +92,28 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         setSaveStatus("error");
       }
     }, 500);
-    return () => {
-      if (saveTimeout.current) clearTimeout(saveTimeout.current);
-    };
-  }, [widgets, tabs]);
+  }
 
   function handleMergeData(partial: DashboardData) {
     setData((prev) => ({ ...prev, ...partial }));
   }
   function handleAddWidget(id: string) {
-    setWidgets((prev) => [...prev, id]);
+    commit([...widgetsRef.current, id], tabsRef.current);
   }
   function handleRemoveWidget(id: string) {
-    setWidgets((prev) => prev.filter((w) => w !== id));
+    commit(widgetsRef.current.filter((w) => w !== id), tabsRef.current);
+  }
+  function handleReorderWidgets(next: string[]) {
+    commit(next, tabsRef.current);
   }
   function handleAddTab(id: string) {
-    setTabs((prev) => [...prev, id]);
+    commit(widgetsRef.current, [...tabsRef.current, id]);
   }
   function handleRemoveTab(id: string) {
-    setTabs((prev) => prev.filter((t) => t !== id));
+    commit(widgetsRef.current, tabsRef.current.filter((t) => t !== id));
+  }
+  function handleReorderTabs(next: string[]) {
+    commit(widgetsRef.current, next);
   }
 
   function handleToggleEditMode() {
@@ -163,12 +172,12 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           widgetIds={widgets}
           data={data}
           editMode={editMode}
-          onReorder={setWidgets}
+          onReorder={handleReorderWidgets}
           onRemove={handleRemoveWidget}
         />
       </Enter>
       <Enter index={3}>
-        <DashboardTabsTable tabIds={tabs} data={data} editMode={editMode} onReorder={setTabs} onRemove={handleRemoveTab} />
+        <DashboardTabsTable tabIds={tabs} data={data} editMode={editMode} onReorder={handleReorderTabs} onRemove={handleRemoveTab} />
       </Enter>
       {editMode && pickerOpen && (
         <WidgetPicker
