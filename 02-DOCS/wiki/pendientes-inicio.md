@@ -9,7 +9,17 @@ Origen: cola de decisiones de [inicio-hoy](sdd/progress/inicio-hoy.md), [critiqu
 - [x] **Q2 · Línea base de eslint** en la constitución: 572 → 621 errores (v1.0.2, 2026-12-18). Aprobado por ti. Aparte, la de tsc (52) también está desfasada: se mide 0. Pendiente de tu decisión.
 
 ## 2. Arreglos técnicos del audit (13/20)
-- [ ] Repasar los hallazgos del audit que siguen abiertos y arreglarlos con FTD.
+Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-page-tsx.md). Estado contrastado con el código el 2026-12-18. Un lote a la vez, cada uno con FTD (test primero donde hay lógica, revisor, controles).
+
+- [x] **#11** PATCH en cada carga: cerrado por «Hoy» (T009), verificado con 0 PATCH.
+- [ ] **Lote A · Accesibilidad de Inicio** (#1 panel «Agregar al dashboard» como diálogo con Escape y foco, #2 vista previa fuera del orden de Tab, #3 instrucciones de arrastre en español, #4 enlace «Saltar al contenido»).
+- [x] **#15** botón de quitar dentro del tirador: ya no aplica; tras la reescritura del modo edición (T009) «Mover» y «Quitar» son hermanos en `DashboardGrid.tsx`.
+- [ ] **Lote B · Controles** (#14 pestañas con semántica de tablist, #16 tres «Ver todo» con el mismo nombre, #17 revisar texto de estados de pago; el badge «ACTIVO» ya no está en el código).
+- [ ] **Lote C · Rendimiento** (#5 consultas sin límite en `dashboardData.ts`, #9 Google Calendar bloquea la carga, #10 consultas repetidas por carga, #12 /api/kb y sync de correo).
+- [ ] **Lote D · Monedas** (#6 MRR, ingresos y pagos suman monedas distintas). Necesita decidir cómo se muestra.
+- [ ] **Lote E · Colores** (#13 colores fijos que no siguen el tema, ~90 en `dashboardWidgets`).
+- [ ] **Lote F · Móvil y capas** (#7 burbuja de IA sobre el botón de edición, #8 Personalizar en móvil; ver F11 de la critique).
+- [ ] **P3 (#18–#25)**: dentro del polish final. #20 (EmptyState muerto) y #25 (hover sin efecto) a revisar; no están confirmados.
 
 ## 3. Lo que queda de la critique (27/40)
 - [ ] F20 · Con 6 cifras la franja deja media fila vacía.
