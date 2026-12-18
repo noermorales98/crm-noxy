@@ -36,3 +36,8 @@ export function reorderInGroup(
   }
   return mergeWidgets(stats, others);
 }
+
+/** Mueve un widget una posición (delta -1 sube, +1 baja) dentro de su grupo; en los extremos no hace nada. */
+export function moveInGroup(ids: string[], map: StatKindMap, group: WidgetGroup, index: number, delta: -1 | 1): string[] {
+  return reorderInGroup(ids, map, group, index, index + delta);
+}

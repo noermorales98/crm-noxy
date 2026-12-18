@@ -1,13 +1,14 @@
 "use client";
 
 import { DragDropContext, Droppable, Draggable, type DragStart, type DragUpdate, type DropResult, type ResponderProvided } from "@hello-pangea/dnd";
+import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 import { EmptyState, StatStrip, type StatItem } from "@/src/components/ui";
 import { WIDGET_MAP, widgetSizeClass } from "@/src/lib/dashboardWidgets";
-import { reorderInGroup, splitWidgets, type WidgetGroup } from "@/src/lib/dashboard-layout";
+import { moveInGroup, reorderInGroup, splitWidgets, type WidgetGroup } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
-import { DRAG_INSTRUCTIONS, endMessage, startMessage, updateMessage } from "@/src/lib/dashboard-drag-messages";
+import { DRAG_INSTRUCTIONS, endMessage, moveMessage, startMessage, updateMessage } from "@/src/lib/dashboard-drag-messages";
 
 interface DashboardGridProps {
   widgetIds: string[];
@@ -99,6 +100,7 @@ export function DashboardGrid({ widgetIds, data, editMode, onReorder, onRemove }
           ids={stats}
           data={data}
           onRemove={onRemove}
+          onMove={(index, delta) => onReorder(moveInGroup(widgetIds, WIDGET_MAP, "stats", index, delta))}
           empty="Aún no tienes cifras: añádelas desde el panel"
         />
         <EditGroup
@@ -107,6 +109,7 @@ export function DashboardGrid({ widgetIds, data, editMode, onReorder, onRemove }
           ids={others}
           data={data}
           onRemove={onRemove}
+          onMove={(index, delta) => onReorder(moveInGroup(widgetIds, WIDGET_MAP, "others", index, delta))}
           empty="Aún no tienes widgets: añádelos desde el panel"
         />
       </div>
@@ -120,6 +123,7 @@ function EditGroup({
   ids,
   data,
   onRemove,
+  onMove,
   empty,
 }: {
   group: WidgetGroup;
@@ -127,14 +131,27 @@ function EditGroup({
   ids: string[];
   data: DashboardData;
   onRemove: (id: string) => void;
+  /** Alternativa a arrastrar (táctil, teclado): sube o baja un puesto dentro del grupo. */
+  onMove: (index: number, delta: -1 | 1) => void;
   empty: string;
 }) {
   const headingId = `dashboard-edit-${group}`;
+  // Anuncio para lector de pantalla tras Subir/Bajar: al moverse la tarjeta, el botón cambia de sitio y no hay otro aviso.
+  const [announcement, setAnnouncement] = useState("");
+  function move(index: number, delta: -1 | 1) {
+    const to = index + delta;
+    if (to < 0 || to >= ids.length) return; // en los extremos no hay nada que mover ni que guardar
+    onMove(index, delta);
+    setAnnouncement(moveMessage(WIDGET_MAP[ids[index]]?.label ?? "Widget", to, ids.length));
+  }
   return (
     <section aria-labelledby={headingId} className="space-y-2">
       <h2 id={headingId} className="text-sm font-semibold text-text-primary">
         {title}
       </h2>
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
       {ids.length === 0 ? (
         <p className="rounded-surface border border-dashed border-line px-4 py-3 text-sm text-text-secondary">{empty}</p>
       ) : (
@@ -152,21 +169,44 @@ function EditGroup({
                         className={`${widgetSizeClass(w.size)} relative group ${dragSnapshot.isDragging ? "z-10" : ""}`}
                       >
                         <div className="absolute inset-0 rounded-surface ring-2 ring-action-ink/20 pointer-events-none" />
-                        <div
-                          {...dragProvided.dragHandleProps}
-                          className="absolute left-2 top-2 z-20 flex size-8 cursor-grab items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary active:cursor-grabbing"
-                          aria-label={`Mover ${w.label}`}
-                        >
-                          <HugeiconsIcon icon={DragDropVerticalIcon} size={14} />
+                        {/* Una sola fila: asa, subir/bajar y quitar caben en tarjetas de ~140 px sin pisarse. */}
+                        <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1">
+                          <div
+                            {...dragProvided.dragHandleProps}
+                            className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary active:cursor-grabbing"
+                            aria-label={`Mover ${w.label}`}
+                          >
+                            <HugeiconsIcon icon={DragDropVerticalIcon} size={14} />
+                          </div>
+                          <div className="flex gap-1">
+                            <button
+                              type="button"
+                              onClick={() => move(index, -1)}
+                              aria-disabled={index === 0}
+                              className="flex size-8 items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary aria-disabled:opacity-40 aria-disabled:hover:text-text-secondary"
+                              aria-label={`Subir ${w.label}`}
+                            >
+                              <HugeiconsIcon icon={ArrowUp01Icon} size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => move(index, 1)}
+                              aria-disabled={index === ids.length - 1}
+                              className="flex size-8 items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary aria-disabled:opacity-40 aria-disabled:hover:text-text-secondary"
+                              aria-label={`Bajar ${w.label}`}
+                            >
+                              <HugeiconsIcon icon={ArrowDown01Icon} size={14} />
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onRemove(w.id)}
+                            className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:border-danger/40 hover:text-danger"
+                            aria-label={`Quitar ${w.label}`}
+                          >
+                            <HugeiconsIcon icon={Cancel01Icon} size={14} />
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onRemove(w.id)}
-                          className="absolute right-2 top-2 z-20 flex size-8 items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:border-danger/40 hover:text-danger"
-                          aria-label={`Quitar ${w.label}`}
-                        >
-                          <HugeiconsIcon icon={Cancel01Icon} size={14} />
-                        </button>
                         <div inert className="opacity-90 pointer-events-none h-full">{w.render(data)}</div>
                       </div>
                     )}

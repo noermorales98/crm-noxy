@@ -24,3 +24,8 @@ export function endMessage({ label, from, to, total, reason }: { label: string; 
   if (to === null || to === from) return `Has soltado «${label}» en su posición original, ${from + 1} de ${total}. Sin cambios.`;
   return `Has soltado «${label}» en la ${place(to, total)}.`;
 }
+
+/** Anuncio tras Subir/Bajar (sin arrastre): el lector de pantalla oye dónde quedó el widget. */
+export function moveMessage(label: string, to: number, total: number): string {
+  return `«${label}» movido a la ${place(to, total)}.`;
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DRAG_INSTRUCTIONS, endMessage, startMessage, updateMessage } from "./dashboard-drag-messages.ts";
+import { DRAG_INSTRUCTIONS, endMessage, moveMessage, startMessage, updateMessage } from "./dashboard-drag-messages.ts";
 
 test("las instrucciones explican coger, mover, soltar y cancelar, en español", () => {
   assert.match(DRAG_INSTRUCTIONS, /espacio/i);
@@ -49,4 +49,11 @@ test("al cancelar se dice que vuelve a su posición", () => {
   const m = endMessage({ label: "Citas", from: 3, to: 0, total: 5, reason: "CANCEL" });
   assert.match(m, /cancelado/i);
   assert.match(m, /posición 4 de 5/);
+});
+
+test("moveMessage dice qué widget se movió y a qué posición, en base 1", () => {
+  const m = moveMessage("Citas", 1, 5);
+  assert.match(m, /Citas/);
+  assert.match(m, /posición 2 de 5/);
+  assert.match(m, /movido/);
 });
