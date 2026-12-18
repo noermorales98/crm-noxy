@@ -589,6 +589,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
         <WidgetCard title="Google Calendar: próximos eventos" href="/appointments">
           {!cal?.connected ? (
             <EmptyState title="Conecta tu Google Calendar en Ajustes para ver tus próximos eventos" />
+          ) : cal?.unavailable ? (
+            <EmptyState title="Google Calendar no respondió a tiempo" body="Recarga Inicio para volver a intentarlo." />
           ) : (
             <DataList
               rows={events}

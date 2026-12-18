@@ -1,9 +1,12 @@
+import { cache } from "react";
 import { ACTIVE_DEALS } from "@/src/lib/deal-filters";
 import { prisma } from "@/src/lib/db";
 import { visibleContactWhere } from "@/src/lib/visible-contacts";
 import { listGoogleCalendarEvents } from "@/src/lib/google-calendar";
 import { loadMonthMetrics, type InProgressSales } from "@/src/lib/month-metrics";
 import { monthKeyInZone } from "@/src/lib/month-close";
+import { moneyByCurrency } from "@/src/lib/money-sum";
+import { withTimeout } from "@/src/lib/with-timeout";
 import type { Money } from "@/src/lib/deal-sales";
 import type { Appointment, AppointmentType, Contact, Task, EmailCampaign, Project, ActivityLog } from "@prisma/client";
 
@@ -98,6 +101,8 @@ export interface QuoteRow {
 
 export interface GoogleCalendarData {
   connected: boolean;
+  /** Google no respondió a tiempo: la lista vacía no significa «sin eventos». */
+  unavailable?: boolean;
   events: {
     id: string;
     summary: string;
@@ -169,8 +174,11 @@ export interface DashboardData {
 
 export type DataKey = keyof DashboardData;
 
+/** Tiempo máximo que Inicio espera a Google Calendar antes de mostrar el resto. */
+const GOOGLE_CALENDAR_TIMEOUT_MS = 4000;
+
 /** Active recurring clients (billed via /pipeline "Clientes") plus their payment record for the given month, if any. */
-async function getActiveClientsWithCurrentPayment(organizationId: string, month: number, year: number) {
+const getActiveClientsWithCurrentPayment = cache(async (organizationId: string, month: number, year: number) => {
   const clients = await prisma.client.findMany({
     where: { organizationId, isActive: true },
     orderBy: { billingDay: "asc" },
@@ -184,15 +192,16 @@ async function getActiveClientsWithCurrentPayment(organizationId: string, month:
     },
   });
   return clients.map((c) => ({ ...c, currentPayment: c.payments[0] ?? null }));
-}
+});
 
-async function organizationTimeZone(organizationId: string): Promise<string> {
+/** `cache` comparte el resultado dentro de una misma carga (varios widgets lo piden). */
+const organizationTimeZone = cache(async (organizationId: string): Promise<string> => {
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
     select: { timezone: true },
   });
   return org?.timezone || "America/Cancun";
-}
+});
 
 function zonedDateKey(now: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -342,11 +351,11 @@ export const DATA_FETCHERS: {
     projectsCount: await prisma.project.count({ where: { organizationId } }),
   }),
   pipelineValue: async (organizationId) => {
-    const deals = await prisma.deal.findMany({
+    const total = await prisma.deal.aggregate({
       where: { organizationId, ...ACTIVE_DEALS, stage: { isWon: false, isLost: false } },
-      select: { value: true },
+      _sum: { value: true },
     });
-    return { pipelineValue: deals.reduce((s, d) => s + (d.value ?? 0), 0) };
+    return { pipelineValue: total._sum.value ?? 0 };
   },
   dealStats: async (organizationId, now) => {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -363,29 +372,29 @@ export const DATA_FETCHERS: {
   revenueThisMonth: async (organizationId, now) => {
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const [dealPayments, clientPayments] = await Promise.all([
-      prisma.payment.findMany({
+      prisma.payment.aggregate({
         where: { organizationId, status: "RECIBIDO", receivedAt: { gte: startOfMonth } },
-        select: { amount: true },
+        _sum: { amount: true },
       }),
-      prisma.clientPayment.findMany({
+      prisma.clientPayment.aggregate({
         where: { organizationId, status: "RECIBIDO", receivedAt: { gte: startOfMonth } },
-        select: { amount: true },
+        _sum: { amount: true },
       }),
     ]);
-    const total = [...dealPayments, ...clientPayments].reduce((s, p) => s + (p.amount ?? 0), 0);
+    const total = (dealPayments._sum.amount ?? 0) + (clientPayments._sum.amount ?? 0);
     return { revenueThisMonth: total };
   },
   pendingPaymentsValue: async (organizationId, now) => {
-    const dealPayments = await prisma.payment.findMany({
+    const dealPayments = await prisma.payment.aggregate({
       where: { organizationId, status: "PENDIENTE" },
-      select: { amount: true },
+      _sum: { amount: true },
     });
     const clients = await getActiveClientsWithCurrentPayment(organizationId, now.getMonth() + 1, now.getFullYear());
     const clientPendingValue = clients.reduce((s, c) => {
       if (c.currentPayment?.status === "RECIBIDO") return s;
       return s + (c.currentPayment?.amount ?? c.monthlyFee);
     }, 0);
-    const dealPendingValue = dealPayments.reduce((s, p) => s + (p.amount ?? 0), 0);
+    const dealPendingValue = dealPayments._sum.amount ?? 0;
     return { pendingPaymentsValue: dealPendingValue + clientPendingValue };
   },
   vaultClientsCount: async (organizationId) => ({
@@ -415,18 +424,23 @@ export const DATA_FETCHERS: {
     }),
   }),
   dealsByStage: async (organizationId) => {
-    const stages = await prisma.stage.findMany({
-      where: { pipeline: { organizationId } },
-      orderBy: { order: "asc" },
-      include: { deals: { where: ACTIVE_DEALS, select: { value: true } } },
-    });
+    const [stages, totals] = await Promise.all([
+      prisma.stage.findMany({ where: { pipeline: { organizationId } }, orderBy: { order: "asc" } }),
+      prisma.deal.groupBy({
+        by: ["stageId"],
+        where: { ...ACTIVE_DEALS, stage: { pipeline: { organizationId } } },
+        _count: { _all: true },
+        _sum: { value: true },
+      }),
+    ]);
+    const byStage = new Map(totals.map((t) => [t.stageId, t]));
     return {
       dealsByStage: stages.map((s) => ({
         stageId: s.id,
         name: s.name,
         color: s.color,
-        count: s.deals.length,
-        value: s.deals.reduce((sum, d) => sum + (d.value ?? 0), 0),
+        count: byStage.get(s.id)?._count._all ?? 0,
+        value: byStage.get(s.id)?._sum.value ?? 0,
       })),
     };
   },
@@ -653,12 +667,12 @@ export const DATA_FETCHERS: {
     };
   },
   pipelineByCurrency: async (organizationId) => {
-    const deals = await prisma.deal.findMany({
+    const groups = await prisma.deal.groupBy({
+      by: ["currency"],
       where: { organizationId, ...ACTIVE_DEALS, stage: { isWon: false, isLost: false } },
-      select: { value: true, currency: true },
+      _sum: { value: true },
     });
-    const byCurrency: Money = {};
-    for (const d of deals) byCurrency[d.currency] = (byCurrency[d.currency] ?? 0) + (d.value ?? 0);
+    const byCurrency: Money = moneyByCurrency(groups);
     return { pipelineByCurrency: byCurrency };
   },
   lostDealsRecent: async (organizationId) => {
@@ -719,7 +733,8 @@ export const DATA_FETCHERS: {
     if (!token) return { googleCalendar: { connected: false, events: [] } };
 
     const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-    const events = await listGoogleCalendarEvents(organizationId, now, in14Days);
+    const events = await withTimeout(listGoogleCalendarEvents(organizationId, now, in14Days), GOOGLE_CALENDAR_TIMEOUT_MS, null);
+    if (events === null) return { googleCalendar: { connected: true, unavailable: true, events: [] } };
     return {
       googleCalendar: {
         connected: true,

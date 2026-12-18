@@ -10,6 +10,8 @@ import {
   ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { hasPermission } from "@/src/lib/permissions";
 import { moveBetweenLists, reorderList } from "@/src/lib/kb-tree-dnd";
 
 export interface KbNode {
@@ -77,6 +79,8 @@ function saveExpandedToStorage(ids: Set<string>) {
 
 export function KbProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { data: session } = useSession();
+  const canKb = hasPermission(session?.role, session?.permissions, "kb");
   const [rootPages, setRootPages] = useState<KbNode[]>([]);
   const [rootLoading, setRootLoading] = useState(true);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => loadExpandedFromStorage());
@@ -97,10 +101,15 @@ export function KbProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshRoot = useCallback(async () => {
+    // Sin permiso de Docs no se pide el árbol: el servidor lo rechazaría y la carga de Inicio pagaría la petición.
+    if (!canKb) {
+      setRootLoading(false);
+      return;
+    }
     const res = await fetch("/api/kb");
     if (res.ok) setRootPages(await res.json());
     setRootLoading(false);
-  }, []);
+  }, [canKb]);
 
   useEffect(() => {
     refreshRoot();

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { isPublicRoute } from "@/src/components/AppShell";
+import { hasPermission } from "@/src/lib/permissions";
 
 /** Guarda local para no llamar al servidor al alternar pestañas seguido. El límite real (15 min) lo pone el servidor. */
 const MIN_CLIENT_GAP_MS = 60_000;
@@ -40,7 +41,11 @@ export function EmailSyncProvider({ children }: { children: ReactNode }) {
   const userId = session?.user?.id;
   const organizationId = (session as { currentOrganizationId?: string | null } | null)?.currentOrganizationId;
   const sessionKey = userId && organizationId ? `${userId}:${organizationId}` : null;
-  const activeKey = inCrm ? sessionKey : null;
+  // Sin permiso de correo no hay nada que sincronizar: no se llama al servidor al abrir el CRM.
+  const role = session?.role;
+  const permissions = session?.permissions;
+  const canMail = hasPermission(role, permissions, "mail");
+  const activeKey = inCrm && canMail ? sessionKey : null;
 
   const inFlightRef = useRef(false);
   const lastCallRef = useRef(0);
