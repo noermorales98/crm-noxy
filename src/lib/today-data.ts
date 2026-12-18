@@ -83,7 +83,9 @@ export const taskWhere = (s: Scope, b: DayBounds) => ({
   organizationId: s.organizationId,
   assignedToId: s.userId,
   isCompleted: false,
-  dueDate: { lt: b.startOfNextDay },
+  // Las tareas con solo fecha se guardan a medianoche UTC: la de mañana cae antes de startOfNextDay
+  // en zonas al oeste de UTC, así que se excluye ese instante exacto.
+  dueDate: { lt: b.startOfNextDay, not: new Date(b.utcToday.getTime() + 86_400_000) },
 });
 
 export const followUpWhere = (s: Scope, b: DayBounds) => ({
@@ -102,7 +104,7 @@ export const contentWhere = (s: Scope, b: DayBounds) => ({
 export const appointmentWhere = (s: Scope, b: DayBounds, now: Date) => ({
   organizationId: s.organizationId,
   status: { not: "CANCELLED" },
-  startTime: { lt: b.startOfNextDay },
+  startTime: { gte: b.startOfDay, lt: b.startOfNextDay },
   endTime: { gte: now },
 });
 

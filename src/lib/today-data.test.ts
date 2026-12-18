@@ -51,7 +51,7 @@ test("AC3: la consulta de tareas filtra por assignedToId = userId y por organiza
   assert.equal(w.assignedToId, "u1");
   assert.equal(w.organizationId, "org1");
   assert.equal(w.isCompleted, false);
-  assert.deepEqual(w.dueDate, { lt: b.startOfNextDay });
+  assert.deepEqual(w.dueDate, { lt: b.startOfNextDay, not: new Date(b.utcToday.getTime() + 86_400_000) });
 });
 
 test("AC3: loadToday pasa userId y organización a la consulta de tareas, con take 6", async () => {
@@ -98,7 +98,7 @@ test("citas: canceladas fuera, hoy en zona de la org y aún no terminadas", () =
   const b = dayBounds(NOW, "America/Cancun");
   const w = appointmentWhere({ organizationId: "org1", userId: "u1" }, b, NOW) as Record<string, unknown>;
   assert.deepEqual(w.status, { not: "CANCELLED" });
-  assert.deepEqual(w.startTime, { lt: b.startOfNextDay });
+  assert.deepEqual(w.startTime, { gte: b.startOfDay, lt: b.startOfNextDay });
   assert.deepEqual(w.endTime, { gte: NOW });
   assert.equal(w.organizationId, "org1");
   const n = nextAppointmentWhere({ organizationId: "org1", userId: "u1" }, b) as Record<string, unknown>;

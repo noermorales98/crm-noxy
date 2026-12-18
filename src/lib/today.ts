@@ -58,6 +58,13 @@ function dayNumber(key: string): number {
   return Date.UTC(y, m - 1, d) / 86_400_000;
 }
 
+/** Día de una tarea: las guardadas solo con fecha (medianoche UTC exacta) son un día de calendario. */
+function taskDayKey(date: Date, timeZone: string): string {
+  const dateOnly =
+    date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
+  return dateOnly ? date.toISOString().slice(0, 10) : dayKeyIn(date, timeZone);
+}
+
 function timeIn(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 }
@@ -95,6 +102,7 @@ export function buildToday(input: TodayInput): TodayModel {
     href: string,
   ) => {
     const days = todayN - dayNumber(dayKey);
+    if (days < 0) return; // de un día posterior: no es de hoy
     const overdue = days > 0;
     const isAppt = source === "appointment";
     const when = isAppt ? timeIn(sortAt, timeZone) : overdue ? overdueWhen(source, days) : "hoy";
@@ -115,7 +123,7 @@ export function buildToday(input: TodayInput): TodayModel {
     });
   };
 
-  for (const t of input.tasks ?? []) push("task", t.id, t.title, dayKeyIn(t.dueDate, timeZone), t.dueDate, `/tasks?task=${t.id}`);
+  for (const t of input.tasks ?? []) push("task", t.id, t.title, taskDayKey(t.dueDate, timeZone), t.dueDate, `/tasks?task=${t.id}`);
   for (const f of input.followUps ?? []) push("followUp", f.id, f.title, dayKeyIn(f.followUpAt, timeZone), f.followUpAt, `/pipeline/${f.id}`);
   for (const c of input.content ?? []) push("content", c.id, c.title, c.date.toISOString().slice(0, 10), c.date, `/contenido/${c.clientId}`);
   for (const a of input.appointments ?? []) push("appointment", a.id, a.title, dayKeyIn(a.startTime, timeZone), a.startTime, `/appointments/${a.id}`);

@@ -168,3 +168,30 @@ test("when texts: 'vence ayer', 'venció hace N d', 'hoy', 'atrasada N d'", () =
   const w = Object.fromEntries(m.rows.map((r) => [r.id, r.when]));
   assert.deepEqual(w, { t1: "vence ayer", t2: "venció hace 4 d", t3: "hoy", f1: "vence ayer", c4: "atrasada 4 d" });
 });
+
+test("tareas solo con fecha (medianoche UTC) cuentan por su día de calendario, no por la zona", () => {
+  // El formulario de Tareas guarda «2026-12-18» como 2026-12-18T00:00Z, que en Cancún es la tarde del 17.
+  const m = buildToday(base({
+    tasks: [
+      { id: "hoy", title: "H", dueDate: d("2026-12-18T00:00:00Z") },
+      { id: "ayer", title: "Y", dueDate: d("2026-12-17T00:00:00Z") },
+      { id: "manana", title: "M", dueDate: d("2026-12-19T00:00:00Z") },
+    ],
+    totals: { tasks: 3, followUps: 0, content: 0, appointments: 0 },
+  }));
+  assert.deepEqual(m.rows.map((r) => [r.id, r.overdue, r.when]), [["ayer", true, "vence ayer"], ["hoy", false, "hoy"]]);
+});
+
+test("tareas solo con fecha en una zona al este de UTC (Madrid) también cuentan por su día", () => {
+  const m = buildToday(base({
+    timeZone: "Europe/Madrid",
+    now: d("2026-12-18T23:30:00Z"), // 00:30 del 19 en Madrid
+    tasks: [
+      { id: "hoy", title: "H", dueDate: d("2026-12-19T00:00:00Z") },
+      { id: "ayer", title: "Y", dueDate: d("2026-12-18T00:00:00Z") },
+      { id: "manana", title: "M", dueDate: d("2026-12-20T00:00:00Z") },
+    ],
+    totals: { tasks: 3, followUps: 0, content: 0, appointments: 0 },
+  }));
+  assert.deepEqual(m.rows.map((r) => [r.id, r.overdue, r.when]), [["ayer", true, "vence ayer"], ["hoy", false, "hoy"]]);
+});
