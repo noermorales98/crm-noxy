@@ -5,13 +5,17 @@ const TINTA = "#0B0B18";
 const r2 = (n: number) => +n.toFixed(2);
 
 /** Colores de cada figura (paleta de Noxy). */
+/**
+ * Paleta pastel pareja (misma luminosidad, matiz distinto) para que ningún agente grite más que otro. Evita los tonos
+ * de la interfaz: Lima es «urgente» en DESIGN.md y #DDE3FE es la pastilla activa del menú.
+ */
 export const AGENT_COLOR: Record<AgentShape, string> = {
-  flor: "#C8FE37",
-  luna: "#DDE3FE",
-  pinchos: "#7F96F9",
-  gota: "#CFF1DD",
-  piedra: "#FFD9C7",
-  trapecio: "#F9D3E6",
+  flor: "#FBE29C", // Sunny · mantequilla
+  luna: "#E3DAFB", // Luna · lila
+  pinchos: "#BFE0F5", // Spike · cielo
+  gota: "#C9EEDA", // Penny · menta
+  piedra: "#FFD3BF", // Ruby · durazno
+  trapecio: "#F8CFE2", // Tina · rosa
 };
 
 const petals = (cx: number, cy: number, n: number, radius: number) =>
