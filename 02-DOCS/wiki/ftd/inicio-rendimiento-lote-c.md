@@ -24,13 +24,14 @@ Fuera, con motivo: `followUpDeals` (el widget usa `.length` como cifra, un lími
 - [x] #12 evaluado: arreglado o descartado con motivo.
 - [x] `rsc risk`, revisor fresco, tests, tsc.
 - [x] Comprobado en el navegador: los números de Inicio no cambian; calendario con tiempo límite.
-- [ ] Build: NO ejecutado (hay un `next dev` del usuario en esta carpeta y el build pisa `.next`). Pendiente de hacerlo cuando el usuario lo autorice.
+- [x] Build ejecutado con permiso del usuario (se paró su `next dev`, se hizo el build y se volvió a arrancar).
 
 ## Evidence
 - Rojo por aserción: 9 fallos (with-timeout, money-sum, contrato) y 2 en #12. Verde: `npm test` 1612 pass / 0 fail; `tsc` 0.
 - Equivalencia contra la BD local (código viejo vs nuevo, mismas consultas): pipelineValue, pipelineByCurrency (MXN 68000, USD 1550), dealsByStage (13 etapas) y pagos idénticos. Los pagos de la BD local están vacíos, así que ahí la comparación es trivial.
 - `rsc risk`: tier 1. Revisor fresco, ronda 1, sin blockers: F1 moneda con mayúsculas distintas se fusionaría (intentional, L307); F2 orden de suma Float (irrelevant, L308); F3 contrato laxo (fixed, L309, comprobado con un mutante: quitar el filtro de organización ahora falla); F4 (irrelevant, L310).
 - Navegador (tu `next dev` en :3000, sesión OWNER): Inicio carga, barra lateral y «Hoy» presentes, «Deals por etapa» con cifras ($68K en Cotizado); `/api/kb` y `POST /api/sync/emails` siguen llamándose con permiso. La sesión del cliente trae `role` y 9 permisos.
+- `npm run build`: exit 0 sobre el código commiteado (505e8f1).
 - No verificado: el caso sin permiso (no hay usuario sin permisos) y el tiempo límite de Google Calendar en vivo; ambos solo por test de contrato / pruebas unitarias del helper.
 - Fuera, con motivo: `followUpDeals` (la cifra es `.length`) y `greetingSummary` (necesita todas las tareas abiertas por zona horaria); cambiar su forma exige un conteo aparte.
 
