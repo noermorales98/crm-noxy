@@ -111,3 +111,6 @@ slug: inicio-hoy
 - revisión de cierre: reviews/inicio-hoy.md — ronda 1: L29, L30 fixed (96cfaa6), L31 parked (Q1); ronda 2: pass
 - controls: tests 1558/0 ✅ tsc 0 ✅ eslint = base ✅ build ✅
 - risk: tier 1 — sin aprobación humana obligatoria; sin push (main despliega en Vercel)
+
+## Q2 cerrada — 2026-12-18
+- La dueña aprobó actualizar la línea base de eslint; la constitución pasa a v1.0.2 con 621 errores (P8 y DoD) y `config.yaml` igual. Q2 queda resuelta.

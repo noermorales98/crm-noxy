@@ -6,7 +6,7 @@ Origen: cola de decisiones de [inicio-hoy](sdd/progress/inicio-hoy.md), [critiqu
 ## 1. Fallos y decisiones de la cola
 - [x] **Q3 · Fechas de tareas un día antes** en la barra lateral, la pantalla de Tareas y las tareas de proyecto (también la vista pública). Hecho 2026-12-18, verificado en navegador con la BD local. Detalle: [ftd/tareas-fecha-sin-desfase](ftd/tareas-fecha-sin-desfase.md).
 - [x] **Q1 · Renombrar etiquetas de cifras**: Campañas activas, Proyectos en curso, Tareas pendientes, Clientes en Bóveda, Seguimientos vencidos. Hecho 2026-12-18. Detalle: [ftd/etiquetas-cifras-inicio](ftd/etiquetas-cifras-inicio.md).
-- [ ] **Q2 · Línea base de eslint** en la constitución: 572 → 621 errores medidos. Necesita tu visto bueno (es la constitución).
+- [x] **Q2 · Línea base de eslint** en la constitución: 572 → 621 errores (v1.0.2, 2026-12-18). Aprobado por ti. Aparte, la de tsc (52) también está desfasada: se mide 0. Pendiente de tu decisión.
 
 ## 2. Arreglos técnicos del audit (13/20)
 - [ ] Repasar los hallazgos del audit que siguen abiertos y arreglarlos con FTD.

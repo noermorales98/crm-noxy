@@ -10,7 +10,7 @@ version: v1.0.2
 
 # crm-noxy — Constitution
 
-> Versión: v1.0.1 · Ratificada: 2026-11-06 · Última enmienda: 2026-12-02
+> Versión: v1.0.2 · Ratificada: 2026-11-06 · Última enmienda: 2026-12-18
 > Las reglas que obedece cada fase de rsc-sdd. La mecánica de cada herramienta vive en su
 > config (`tsconfig.json`, `eslint.config.mjs`, `prisma/schema.prisma`); aquí solo va la regla.
 
