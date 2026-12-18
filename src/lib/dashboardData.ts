@@ -5,7 +5,7 @@ import { visibleContactWhere } from "@/src/lib/visible-contacts";
 import { listGoogleCalendarEvents } from "@/src/lib/google-calendar";
 import { loadMonthMetrics, type InProgressSales } from "@/src/lib/month-metrics";
 import { monthKeyInZone } from "@/src/lib/month-close";
-import { moneyByCurrency } from "@/src/lib/money-sum";
+import { mergeStageGroups, moneyByCurrency, pendingMoney, sumMoney } from "@/src/lib/money-sum";
 import { withTimeout } from "@/src/lib/with-timeout";
 import type { Money } from "@/src/lib/deal-sales";
 import type { Appointment, AppointmentType, Contact, Task, EmailCampaign, Project, ActivityLog } from "@prisma/client";
@@ -15,7 +15,8 @@ export interface DealsByStageEntry {
   name: string;
   color: string;
   count: number;
-  value: number;
+  /** Valor de los deals de la etapa, por moneda. */
+  value: Money;
 }
 
 export interface FollowUpDeal {
@@ -37,7 +38,8 @@ export interface RecentPaymentEntry {
 }
 
 export interface ClientPaymentStats {
-  mrr: number;
+  /** Mensualidades activas, una cifra por moneda (no se suman monedas distintas). */
+  mrr: Money;
   pendingCount: number;
 }
 
@@ -140,7 +142,7 @@ export interface DashboardData {
   pipelineValue?: number;
   dealStats?: { closingRate: number };
   revenueThisMonth?: number;
-  pendingPaymentsValue?: number;
+  pendingPaymentsValue?: Money;
   vaultClientsCount?: number;
   latestContacts?: Contact[];
   upcomingAppointments?: (Appointment & { appointmentType: AppointmentType | null })[];
@@ -188,7 +190,7 @@ const getActiveClientsWithCurrentPayment = cache(async (organizationId: string, 
       monthlyFee: true,
       currency: true,
       billingDay: true,
-      payments: { where: { month, year }, select: { id: true, amount: true, status: true, receivedAt: true } },
+      payments: { where: { month, year }, select: { id: true, amount: true, currency: true, status: true, receivedAt: true } },
     },
   });
   return clients.map((c) => ({ ...c, currentPayment: c.payments[0] ?? null }));
@@ -385,17 +387,13 @@ export const DATA_FETCHERS: {
     return { revenueThisMonth: total };
   },
   pendingPaymentsValue: async (organizationId, now) => {
-    const dealPayments = await prisma.payment.aggregate({
+    const dealPayments = await prisma.payment.groupBy({
+      by: ["currency"],
       where: { organizationId, status: "PENDIENTE" },
       _sum: { amount: true },
     });
     const clients = await getActiveClientsWithCurrentPayment(organizationId, now.getMonth() + 1, now.getFullYear());
-    const clientPendingValue = clients.reduce((s, c) => {
-      if (c.currentPayment?.status === "RECIBIDO") return s;
-      return s + (c.currentPayment?.amount ?? c.monthlyFee);
-    }, 0);
-    const dealPendingValue = dealPayments._sum.amount ?? 0;
-    return { pendingPaymentsValue: dealPendingValue + clientPendingValue };
+    return { pendingPaymentsValue: pendingMoney(dealPayments.map((g) => ({ currency: g.currency, amount: g._sum.amount })), clients) };
   },
   vaultClientsCount: async (organizationId) => ({
     vaultClientsCount: await prisma.client.count({ where: { organizationId, isActive: true } }),
@@ -427,20 +425,20 @@ export const DATA_FETCHERS: {
     const [stages, totals] = await Promise.all([
       prisma.stage.findMany({ where: { pipeline: { organizationId } }, orderBy: { order: "asc" } }),
       prisma.deal.groupBy({
-        by: ["stageId"],
+        by: ["stageId", "currency"],
         where: { ...ACTIVE_DEALS, stage: { pipeline: { organizationId } } },
         _count: { _all: true },
         _sum: { value: true },
       }),
     ]);
-    const byStage = new Map(totals.map((t) => [t.stageId, t]));
+    const byStage = mergeStageGroups(totals.map((t) => ({ stageId: t.stageId, currency: t.currency, count: t._count._all, value: t._sum.value })));
     return {
       dealsByStage: stages.map((s) => ({
         stageId: s.id,
         name: s.name,
         color: s.color,
-        count: byStage.get(s.id)?._count._all ?? 0,
-        value: byStage.get(s.id)?._sum.value ?? 0,
+        count: byStage.get(s.id)?.count ?? 0,
+        value: byStage.get(s.id)?.value ?? {},
       })),
     };
   },
@@ -546,7 +544,7 @@ export const DATA_FETCHERS: {
   },
   clientPaymentStats: async (organizationId, now) => {
     const clients = await getActiveClientsWithCurrentPayment(organizationId, now.getMonth() + 1, now.getFullYear());
-    const mrr = clients.reduce((s, c) => s + c.monthlyFee, 0);
+    const mrr = sumMoney(clients.map((c) => ({ currency: c.currency, amount: c.monthlyFee })));
     const pendingCount = clients.filter((c) => c.currentPayment?.status !== "RECIBIDO").length;
     return { clientPaymentStats: { mrr, pendingCount } };
   },

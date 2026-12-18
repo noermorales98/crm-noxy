@@ -11,7 +11,7 @@ import {
   FolderKanbanIcon,
 } from "@hugeicons/core-free-icons";
 import { EmptyState } from "@/src/components/ui";
-import { formatCurrency } from "@/src/lib/format";
+import { formatMoney } from "@/src/lib/money-format";
 import type { DashboardData, DataKey } from "@/src/lib/dashboardData";
 import { paymentStatusLabel } from "@/src/lib/status-labels";
 
@@ -190,7 +190,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
                 </div>
                 <span className="col-span-4 text-sm font-medium text-text-primary truncate pr-3">{deal.title}</span>
                 <span className="col-span-3 text-sm text-text-secondary truncate pr-3">{deal.stage.name}</span>
-                <span className="col-span-3 text-sm font-semibold text-text-primary tabular-nums">{formatCurrency(deal.value ?? 0)}</span>
+                <span className="col-span-3 text-sm font-semibold text-text-primary tabular-nums">{formatMoney(deal.value ?? 0, deal.currency)}</span>
               </div>
             ))
           ) : (
@@ -220,7 +220,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
                   <span className="text-xs text-text-secondary tabular-nums">{formatShortDate(new Date(p.createdAt))}</span>
                 </div>
                 <span className="col-span-5 text-sm font-medium text-text-primary truncate pr-3">{p.label}</span>
-                <span className="col-span-3 text-sm font-semibold text-text-primary tabular-nums">{formatCurrency(p.amount)}</span>
+                <span className="col-span-3 text-sm font-semibold text-text-primary tabular-nums">{formatMoney(p.amount, p.currency)}</span>
                 <span className="col-span-2">
                   <Badge text={paymentStatusLabel(p.status)} color={p.status === "RECIBIDO" ? "green" : p.status === "PENDIENTE" ? "orange" : "gray"} />
                 </span>

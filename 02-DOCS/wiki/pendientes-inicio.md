@@ -16,7 +16,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] **#15** botón de quitar dentro del tirador: ya no aplica; tras la reescritura del modo edición (T009) «Mover» y «Quitar» son hermanos en `DashboardGrid.tsx`.
 - [x] **Lote B · Controles** (#14 pestañas con semántica de tablist, #16 tres «Ver todo» con el mismo nombre, #17 revisar texto de estados de pago; el badge «ACTIVO» ya no está en el código). (hecho 2026-12-18; [ftd/inicio-controles-lote-b](ftd/inicio-controles-lote-b.md))
 - [x] **Lote C · Rendimiento** (#5 consultas sin límite en `dashboardData.ts`, #9 Google Calendar bloquea la carga, #10 consultas repetidas por carga, #12 /api/kb y sync de correo). (hecho 2026-12-18, build en verde; [ftd/inicio-rendimiento-lote-c](ftd/inicio-rendimiento-lote-c.md))
-- [ ] **Lote D · Monedas** (#6 MRR, ingresos y pagos suman monedas distintas). Necesita decidir cómo se muestra.
+- [x] **Lote D · Monedas** (#6 MRR, ingresos y pagos suman monedas distintas). Necesita decidir cómo se muestra. (hecho 2026-12-18 en la rama `inicio-monedas`; [ftd/inicio-monedas-lote-d](ftd/inicio-monedas-lote-d.md))
 - [ ] **Lote E · Colores** (#13 colores fijos que no siguen el tema, ~90 en `dashboardWidgets`).
 - [ ] **Lote F · Móvil y capas** (#7 burbuja de IA sobre el botón de edición, #8 Personalizar en móvil; ver F11 de la critique).
 - [ ] **P3 (#18–#25)**: dentro del polish final. #20 (EmptyState muerto) y #25 (hover sin efecto) a revisar; no están confirmados.
@@ -26,7 +26,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [ ] F21 · Demasiado rojo en «Hoy».
 - [ ] F22 · Columna de acciones de «Hoy» desalineada.
 - [ ] F24 · En móvil los títulos se cortan.
-- [ ] F4 · Cifras de dinero en USD fijo.
+- [x] F4 · Cifras de dinero en USD fijo (cubierto por el Lote D).
 - [ ] F11 · No se puede personalizar Inicio en móvil.
 - [ ] F23 · Sin total ni «Ver todo» en «Hoy».
 - [ ] F27 · Sin «Reintentar» si falla la carga.

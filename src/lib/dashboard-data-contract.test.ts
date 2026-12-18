@@ -24,7 +24,7 @@ test("#5 las sumas se hacen en la base de datos, sin traer filas", () => {
   assert.match(revenue, /payment\.aggregate\(/);
   assert.match(revenue, /clientPayment\.aggregate\(/);
   assert.doesNotMatch(revenue, /findMany/);
-  assert.match(fetcher("pendingPaymentsValue"), /payment\.aggregate\(/);
+  assert.match(fetcher("pendingPaymentsValue"), /payment\.groupBy\(/);
   assert.doesNotMatch(fetcher("pendingPaymentsValue"), /payment\.findMany/);
   const stages = fetcher("dealsByStage");
   assert.match(stages, /deal\.groupBy\(/);
@@ -47,7 +47,8 @@ test("#5 cada agregado queda acotado a su organización y a los deals no archiva
   const stages = fetcher("dealsByStage");
   assert.match(stages, /where: \{ \.\.\.ACTIVE_DEALS, stage: \{ pipeline: \{ organizationId \} \} \}/);
   assert.match(stages, /prisma\.stage\.findMany\(\{ where: \{ pipeline: \{ organizationId \} \}, orderBy: \{ order: "asc" \} \}\)/);
-  assert.match(stages, /\?\? 0,\s*\n\s*value: byStage\.get\(s\.id\)\?\._sum\.value \?\? 0/);
+  // Una etapa sin deals sale con 0 deals y sin importes (no desaparece).
+  assert.match(stages, /count: byStage\.get\(s\.id\)\?\.count \?\? 0,\s*\n\s*value: byStage\.get\(s\.id\)\?\.value \?\? \{\}/);
 });
 
 test("#10 las consultas repetidas se comparten dentro de una carga con React.cache", () => {
