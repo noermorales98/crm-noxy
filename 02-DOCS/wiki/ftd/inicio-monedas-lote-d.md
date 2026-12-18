@@ -33,4 +33,4 @@ Fuera: convertir monedas (sin tipo de cambio fiable); `pipelineValue` y `revenue
 - Anotado, no tocado: `pipelineValue` y `revenueThisMonth` del servidor suman sin moneda pero ningún widget los usa.
 
 ## Next
-Hecho. La rama `inicio-monedas` espera fusión en main. Siguiente: Lote E (colores).
+Hecho. Fusionado en main (22ec1cd). Siguiente: Lote E (colores).
