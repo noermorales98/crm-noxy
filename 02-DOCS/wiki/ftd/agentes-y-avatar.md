@@ -39,12 +39,16 @@ Portar de English On (Desktop/crear-crm/english-on-crm) dos ideas: un equipo de 
 - Navegador (localhost:3002): al pasar el cursor sobre Sunny, cara feliz, saludo, giro y escala 1.08, sin contorno ni borde. Al tocarla se abre `?agente=agenda` con «Hola, Noelí. Soy Sunny.», «Puedo ver: citas, contactos, tareas» y 3 sugerencias. Al tocar una, sale la carita pensando con puntos y frases que cambian («Déjame revisar la agenda…» → «Buscando tus citas…»), y luego la respuesta con datos de citas.
 - Nota: Turbopack no recompilaba `app/globals.css` en el worktree; las animaciones viven en `src/styles/agents.css`, importado desde `AgentFace.tsx`.
 
+- [x] F7: el agente de cada chat se guarda en la base (`AiConversation.agentId`, `prisma/add_conversation_agent.sql`). El código lo lee solo si el registro lo trae (`storedAgentId`/`canStoreAgent`, con prueba), así funciona antes y después del SQL; localStorage queda de respaldo para chats viejos. Verificado: `/api/assistant/conversations` responde 200 con `agentId: null` sin la columna
+- [x] Paleta pastel pareja de agentes (Sunny mantequilla, Spike cielo, Luna lila) — sin Lima ni el lavanda del menú
+- [x] Borrar un chat del historial pide confirmación en el popup de la app (`useConfirm`), no en la fila — probado abriendo y cancelando
+
 ## Pendiente de la crítica (decidir con la dueña)
-- F7: guardar el agente de cada chat en la base (hoy solo en localStorage; en otro dispositivo se pierde y hay un parpadeo al cargar).
 - F4: Lima pura como color de burbuja/botón de Sunny choca con DESIGN.md (Lima = urgente).
 - F6: radios de 28px copiados de English On superan el tope de 24px de DESIGN.md; o se cambian o se registran como excepción.
 - F10: enlazar registros mencionados en las respuestas (chips como en English On).
 - F15: dos `aria-current="page"` a la vez (Asistente + chat activo).
 
 ## Next
+- Aplicar `prisma/add_conversation_agent.sql` y `prisma/add_user_avatar.sql` a la base y correr `prisma generate` (juntos: generar sin la columna rompe las consultas).
 Aplicar `prisma/add_user_avatar.sql` a la base antes de desplegar: sin la columna, el login falla.

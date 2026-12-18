@@ -9,6 +9,7 @@ import { useOptionalEmailContext } from "@/src/context/EmailContext";
 import { useAssistantConversations } from "@/src/components/useAssistantConversations";
 import { Blobatar } from "@blobatar/react";
 import { chatBlobSeed } from "@/src/lib/chat-blob";
+import { useConfirm } from "@/src/context/ConfirmContext";
 import { storedChatAgent } from "@/src/lib/chat-agent";
 import { agentById } from "@/src/lib/ai-agents";
 import { AgentFace } from "@/src/components/ai/AgentFace";
@@ -222,22 +223,25 @@ export function AssistantNav() {
     hasSnapshot: hasConversationSnapshot,
     refresh: refreshConversations,
   } = useAssistantConversations(Boolean(session?.user));
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const { confirm } = useConfirm();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const { pinned, toggle: togglePin } = usePinnedChats();
   const [showAll, setShowAll] = useState(false);
 
-  const deleteConv = async (id: string) => {
-    try {
-      await fetch(`/api/assistant/conversations/${id}`, { method: "DELETE" });
-      void refreshConversations();
-      if (pathname === `/assistant/${id}`) {
-        router.push("/assistant/new");
-      }
-    } finally {
-      setDeletingId(null);
-    }
+  // Borrar pide confirmación en un popup (el mismo de toda la app), no en la fila.
+  const deleteConv = async (conv: AiConversation) => {
+    const ok = await confirm({
+      title: "Eliminar chat",
+      description: `Se borrará «${conv.title}» con todos sus mensajes. Esto no se puede deshacer.`,
+      confirmText: "Eliminar",
+      cancelText: "Cancelar",
+      variant: "danger",
+    });
+    if (!ok) return;
+    await fetch(`/api/assistant/conversations/${conv.id}`, { method: "DELETE" });
+    void refreshConversations();
+    if (pathname === `/assistant/${conv.id}`) router.push("/assistant/new");
   };
 
   const startRename = (conv: AiConversation) => {
@@ -261,7 +265,7 @@ export function AssistantNav() {
     { key: "pin", label: pinned.includes(conv.id) ? "Desanclar" : "Anclar", icon: pinned.includes(conv.id) ? PinOffIcon : PinIcon, onSelect: () => togglePin(conv.id) },
     { key: "rename", label: "Renombrar", icon: PencilEdit01Icon, onSelect: () => startRename(conv) },
     { key: "settings", label: "Configurar", icon: Settings01Icon, onSelect: () => router.push(`/assistant/${conv.id}?ajustes=1`) },
-    { key: "delete", label: "Eliminar", icon: Delete01Icon, tone: "danger", onSelect: () => setDeletingId(conv.id) },
+    { key: "delete", label: "Eliminar", icon: Delete01Icon, tone: "danger", onSelect: () => void deleteConv(conv) },
   ];
 
   // Los anclados van arriba en su propio grupo; el resto, por día.
@@ -355,26 +359,7 @@ export function AssistantNav() {
                           {pinned.includes(conv.id) && <HugeiconsIcon icon={PinIcon} size={12} className="shrink-0 text-text-secondary" aria-label="Anclado" />}
                         </Link>
                       )}
-                      {deletingId === conv.id ? (
-                        <div className="absolute inset-y-1 right-0 left-0 z-10 flex items-center justify-end gap-1 rounded-control bg-surface-elevated pr-1">
-                          <span className="mr-auto truncate pl-3 text-xs text-text-secondary">¿Eliminar?</span>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingId(null)}
-                            className="min-h-11 rounded-control px-2 text-xs text-text-secondary-strong hover:text-text-primary"
-                          >
-                            Cancelar
-                          </button>
-                          <button
-                            type="button"
-                            autoFocus
-                            onClick={() => deleteConv(conv.id)}
-                            className="min-h-11 rounded-control px-2 text-xs font-semibold text-danger hover:bg-danger-soft"
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      ) : renamingId === conv.id ? null : (
+                      {renamingId === conv.id ? null : (
                         <div className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100 motion-reduce:transition-none max-lg:opacity-100">
                           <ActionMenu portal label={`Acciones del chat «${conv.title}»`} items={menuItems(conv)} />
                         </div>
