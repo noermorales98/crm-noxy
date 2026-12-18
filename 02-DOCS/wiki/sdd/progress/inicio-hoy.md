@@ -19,6 +19,7 @@ slug: inicio-hoy
 
 ## Decision queue
 - [review-after] Q1 — Etiquetas heredadas ambiguas en la franja sin icono («Activas», «En progreso», «Pendientes», «Clientes activos»); se mantuvieron porque AC14 pide la misma etiqueta; renombrar es decisión de la dueña (tanda de textos/clarify), ledger L4, T008
+- [review-after] Q2 — La línea base de eslint de la constitución (572, del 2026-11-06, nunca re-medida) está desfasada: el commit base a056c8c ya da 744 problemas (621 errores) y esta rama no añade ninguno; actualizar la línea base es decisión de la dueña (constitución P8), verifications/inicio-hoy-2026-12-18.md, T010
 
 ## T001–T002 — 2026-12-18
 - status: complete
@@ -93,3 +94,12 @@ slug: inicio-hoy
 - browser (BD local, 1440×900): al cargar Inicio y al entrar en «Personalizar» 0 PATCH; reordenar una cifra con teclado → 1 PATCH y queda en «Cifras»; quitar un widget → guardado; tras recargar se conservan orden y quitado; sin cifras → «Aún no tienes cifras: añádelas desde el panel». Preferencia restaurada después.
 - controls: tests ✅ tsc 0 ✅ eslint 0 en los archivos ✅ build ✅ traceability ✅ (AC15)
 - decision: guardar con refs de último valor y debounce de 500 ms desde los manejadores; el array guardado queda [...cifras, ...widgets] solo tras una acción
+
+## T010 — 2026-12-18
+- status: complete
+- verification: 02-DOCS/wiki/sdd/verifications/inicio-hoy-2026-12-18.md (pass)
+- controls: tests 1556/0 ✅ tsc 0 ✅ eslint 744 = base, 0 nuevos ✅ build ✅
+- browser: recorrido Tab anotado; capturas 1440×900 y 375×812; seguimiento de deal hecho/deshacer verificado en BD local
+- critique: 27/40 (antes 22/40); F1, F2, F3 fixed; quedan 14 P2 y 9 P3 para polish/FTD
+- decision: Q2 review-after (línea base eslint desfasada)
+- datos de prueba borrados de la BD local
