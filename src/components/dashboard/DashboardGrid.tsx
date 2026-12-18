@@ -3,8 +3,9 @@
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
-import { EmptyState } from "@/src/components/ui";
+import { EmptyState, StatStrip, type StatItem } from "@/src/components/ui";
 import { WIDGET_MAP, widgetSizeClass } from "@/src/lib/dashboardWidgets";
+import { splitWidgets } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
 
 interface DashboardGridProps {
@@ -35,13 +36,26 @@ export function DashboardGrid({ widgetIds, data, editMode, onReorder, onRemove }
   }
 
   if (!editMode) {
+    const { stats, others } = splitWidgets(widgetIds, WIDGET_MAP);
+    const statItems = stats.flatMap((id) => {
+      const item = WIDGET_MAP[id].stat?.(data);
+      return item ? [item satisfies StatItem] : [];
+    });
     return (
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {widgets.map((w) => (
-          <div key={w.id} className={widgetSizeClass(w.size)}>
-            {w.render(data)}
+      <div className="space-y-3 sm:space-y-4">
+        {statItems.length > 0 && <StatStrip items={statItems} />}
+        {others.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            {others.map((id) => {
+              const w = WIDGET_MAP[id];
+              return (
+                <div key={w.id} className={widgetSizeClass(w.size)}>
+                  {w.render(data)}
+                </div>
+              );
+            })}
           </div>
-        ))}
+        )}
       </div>
     );
   }

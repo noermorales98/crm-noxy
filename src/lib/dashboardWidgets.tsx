@@ -24,7 +24,7 @@ import {
 import { KpiWidget } from "@/src/components/dashboard/KpiWidget";
 import { WidgetCard } from "@/src/components/dashboard/WidgetCard";
 import { DetailTrigger, type RowDetail } from "@/src/components/dashboard/DetailDialog";
-import { DataList, EmptyState } from "@/src/components/ui";
+import { DataList, EmptyState, type StatItem } from "@/src/components/ui";
 import { pickStageRows } from "@/src/lib/dashboard-stages";
 import { formatCurrency } from "@/src/lib/format";
 import { contentTypeLabel } from "@/src/lib/content-client-colors";
@@ -41,6 +41,9 @@ export interface WidgetDefinition {
   icon: any;
   size: WidgetSize;
   dataKeys: DataKey[];
+  /** "stat": el widget es una cifra y, en vista, se pinta dentro de la franja de cifras. */
+  kind?: "stat";
+  stat?: (data: DashboardData) => StatItem;
   render: (data: DashboardData) => React.ReactNode;
 }
 
@@ -161,6 +164,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: UserMultipleIcon,
     size: "sm",
     dataKeys: ["contactsCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Contactos registrados", value: String(d.contactsCount ?? 0), href: "/contacts" }),
     render: (d) => (
       <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.contactsCount ?? 0)} label="Contactos registrados" href="/contacts" />
     ),
@@ -172,6 +177,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: UserMultipleIcon,
     size: "sm",
     dataKeys: ["newContactsCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Contactos nuevos (mes)", value: String(d.newContactsCount ?? 0), href: "/contacts" }),
     render: (d) => (
       <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.newContactsCount ?? 0)} label="Contactos nuevos (mes)" href="/contacts" />
     ),
@@ -183,6 +190,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: CalendarCheckIn01Icon,
     size: "sm",
     dataKeys: ["upcomingAppointmentsCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Próximas citas", value: String(d.upcomingAppointmentsCount ?? 0), href: "/appointments" }),
     render: (d) => (
       <KpiWidget icon={CalendarCheckIn01Icon} iconBg="#F0E6F9" iconColor="#9065B0" value={String(d.upcomingAppointmentsCount ?? 0)} label="Próximas citas" href="/appointments" />
     ),
@@ -194,6 +203,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Task01Icon,
     size: "sm",
     dataKeys: ["pendingTasksCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Pendientes", value: String(d.pendingTasksCount ?? 0), href: "/tasks" }),
     render: (d) => (
       <KpiWidget icon={Task01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.pendingTasksCount ?? 0)} label="Pendientes" href="/tasks" />
     ),
@@ -205,6 +216,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Mail01Icon,
     size: "sm",
     dataKeys: ["campaignsCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Activas", value: String(d.campaignsCount ?? 0), href: "/campaigns" }),
     render: (d) => (
       <KpiWidget icon={Mail01Icon} iconBg="#FFE2E2" iconColor="#D44020" value={String(d.campaignsCount ?? 0)} label="Activas" href="/campaigns" />
     ),
@@ -216,6 +229,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: FolderKanbanIcon,
     size: "sm",
     dataKeys: ["projectsCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "En progreso", value: String(d.projectsCount ?? 0), href: "/projects" }),
     render: (d) => (
       <KpiWidget icon={FolderKanbanIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.projectsCount ?? 0)} label="En progreso" href="/projects" />
     ),
@@ -227,6 +242,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: DollarCircleIcon,
     size: "sm",
     dataKeys: ["pipelineByCurrency"],
+    kind: "stat",
+    stat: (d) => ({ label: "Pipeline activo", value: moneyText(d.pipelineByCurrency), href: "/pipeline" }),
     render: (d) => (
       <KpiWidget icon={DollarCircleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={moneyText(d.pipelineByCurrency)} label="Pipeline activo" href="/pipeline" />
     ),
@@ -238,6 +255,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Analytics01Icon,
     size: "sm",
     dataKeys: ["monthSales"],
+    kind: "stat",
+    stat: (d) => ({ label: "Tasa de cierre (mes)", value: d.monthSales?.closingRate == null ? "—" : `${d.monthSales.closingRate}%`, href: "/pipeline/historial" }),
     render: (d) => (
       <KpiWidget icon={Analytics01Icon} iconBg="#E2F6E9" iconColor="#448361" value={d.monthSales?.closingRate == null ? "—" : `${d.monthSales.closingRate}%`} label="Tasa de cierre (mes)" href="/pipeline/historial" />
     ),
@@ -249,6 +268,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: DollarCircleIcon,
     size: "sm",
     dataKeys: ["monthSales"],
+    kind: "stat",
+    stat: (d) => ({ label: "Cobros recibidos (mes)", value: moneyText(d.monthSales?.paymentsReceived), href: "/pipeline/historial" }),
     render: (d) => (
       <KpiWidget icon={DollarCircleIcon} iconBg="#F0E6F9" iconColor="#9065B0" value={moneyText(d.monthSales?.paymentsReceived)} label="Cobros recibidos (mes)" href="/pipeline/historial" />
     ),
@@ -260,6 +281,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Money02Icon,
     size: "sm",
     dataKeys: ["pendingPaymentsValue"],
+    kind: "stat",
+    stat: (d) => ({ label: "Pagos por cobrar", value: formatCurrency(d.pendingPaymentsValue ?? 0), href: "/pipeline" }),
     render: (d) => (
       <KpiWidget icon={Money02Icon} iconBg="#FFECD2" iconColor="#D9730D" value={formatCurrency(d.pendingPaymentsValue ?? 0)} label="Pagos por cobrar" href="/pipeline" />
     ),
@@ -271,6 +294,11 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: CalendarCheckIn01Icon,
     size: "sm",
     dataKeys: ["followUpDeals"],
+    kind: "stat",
+    stat: (d) => {
+      const count = d.followUpDeals?.length ?? 0;
+      return { label: "Follow-ups vencidos", value: String(count), href: "/pipeline", ...(count > 0 && { flag: "Vencidos", alert: true }) };
+    },
     render: (d) => {
       const count = d.followUpDeals?.length ?? 0;
       return (
@@ -293,6 +321,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: LockIcon,
     size: "sm",
     dataKeys: ["vaultClientsCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Clientes activos", value: String(d.vaultClientsCount ?? 0), href: "/boveda" }),
     render: (d) => (
       <KpiWidget icon={LockIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.vaultClientsCount ?? 0)} label="Clientes activos" href="/boveda" />
     ),
@@ -489,6 +519,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Money02Icon,
     size: "sm",
     dataKeys: ["clientPaymentStats"],
+    kind: "stat",
+    stat: (d) => ({ label: "MRR clientes", value: formatCurrency(d.clientPaymentStats?.mrr ?? 0), href: "/pipeline/clientes" }),
     render: (d) => (
       <KpiWidget icon={Money02Icon} iconBg="#E2F6E9" iconColor="#448361" value={formatCurrency(d.clientPaymentStats?.mrr ?? 0)} label="MRR clientes" href="/pipeline/clientes" />
     ),
@@ -500,6 +532,11 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Money02Icon,
     size: "sm",
     dataKeys: ["clientPaymentStats"],
+    kind: "stat",
+    stat: (d) => {
+      const count = d.clientPaymentStats?.pendingCount ?? 0;
+      return { label: "Clientes con pago pendiente", value: String(count), href: "/pipeline/clientes", ...(count > 0 && { flag: "Pendiente", alert: true }) };
+    },
     render: (d) => {
       const count = d.clientPaymentStats?.pendingCount ?? 0;
       return (
@@ -588,6 +625,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Building04Icon,
     size: "sm",
     dataKeys: ["companiesCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Empresas", value: String(d.companiesCount ?? 0), href: "/companies" }),
     render: (d) => (
       <KpiWidget icon={Building04Icon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.companiesCount ?? 0)} label="Empresas" href="/companies" />
     ),
@@ -599,6 +638,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Invoice01Icon,
     size: "sm",
     dataKeys: ["openQuotesCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Cotizaciones abiertas", value: String(d.openQuotesCount ?? 0), href: "/cotizaciones" }),
     render: (d) => (
       <KpiWidget icon={Invoice01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.openQuotesCount ?? 0)} label="Cotizaciones abiertas" href="/cotizaciones" />
     ),
@@ -610,6 +651,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: MegaphoneIcon,
     size: "sm",
     dataKeys: ["contentCalendarsCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Calendarios activos", value: String(d.contentCalendarsCount ?? 0), href: "/contenido" }),
     render: (d) => (
       <KpiWidget icon={MegaphoneIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.contentCalendarsCount ?? 0)} label="Calendarios activos" href="/contenido" />
     ),
@@ -621,6 +664,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Calendar01Icon,
     size: "sm",
     dataKeys: ["contentDueTodayCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Piezas de hoy", value: String(d.contentDueTodayCount ?? 0), href: "/contenido/general" }),
     render: (d) => (
       <KpiWidget icon={Calendar01Icon} iconBg="#F0E6F9" iconColor="#9065B0" value={String(d.contentDueTodayCount ?? 0)} label="Piezas de hoy" href="/contenido/general" />
     ),
@@ -632,6 +677,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: CalendarCheckIn01Icon,
     size: "sm",
     dataKeys: ["contentPendingMonthCount"],
+    kind: "stat",
+    stat: (d) => ({ label: "Pendientes del mes", value: String(d.contentPendingMonthCount ?? 0), href: "/contenido/general" }),
     render: (d) => (
       <KpiWidget icon={CalendarCheckIn01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.contentPendingMonthCount ?? 0)} label="Pendientes del mes" href="/contenido/general" />
     ),
@@ -669,6 +716,15 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: CheckmarkCircle01Icon,
     size: "sm",
     dataKeys: ["monthSales"],
+    kind: "stat",
+    stat: (d) => {
+      const inProgress = d.monthSales?.inProgress.count ?? 0;
+      return {
+        label: inProgress > 0 ? `Ventas ganadas (${inProgress} a mitad de proceso)` : "Ventas ganadas (mes)",
+        value: String(d.monthSales?.won.count ?? 0),
+        href: "/pipeline/historial",
+      };
+    },
     render: (d) => {
       const sales = d.monthSales;
       const inProgress = sales?.inProgress.count ?? 0;
@@ -691,6 +747,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Cancel01Icon,
     size: "sm",
     dataKeys: ["monthSales"],
+    kind: "stat",
+    stat: (d) => ({ label: "Perdidos (mes)", value: String(d.monthSales?.lost.count ?? 0), href: "/pipeline/historial" }),
     render: (d) => (
       <KpiWidget icon={Cancel01Icon} iconBg="#FFE2E2" iconColor="#D44020" value={String(d.monthSales?.lost.count ?? 0)} label="Perdidos (mes)" href="/pipeline/historial" />
     ),
@@ -794,6 +852,11 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: File01Icon,
     size: "sm",
     dataKeys: ["unlinkedPaidQuotes"],
+    kind: "stat",
+    stat: (d) => {
+      const count = d.unlinkedPaidQuotes?.count ?? 0;
+      return { label: "Pagadas sin deal (no salen en el historial)", value: String(count), href: "/cotizaciones", ...(count > 0 && { flag: "Por conectar", alert: true }) };
+    },
     render: (d) => {
       const count = d.unlinkedPaidQuotes?.count ?? 0;
       return (
