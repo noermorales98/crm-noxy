@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { MemoryStorage } from "./memory.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { R2Storage } from "./r2.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { signHeaders } from "./sigv4.ts";
 
 const CFG = { accountId: "acct123", accessKeyId: "AK", secretAccessKey: "SK", bucket: "noxy-media" };

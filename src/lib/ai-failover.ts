@@ -1,5 +1,4 @@
 // Cambio automático de modelo cuando uno deja de funcionar. Funciones puras, sin base de datos ni red.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { isPersistentStatus } from "./ai-key-pool.ts";
 
 /** Qué hacer ante un estado HTTP del proveedor. */

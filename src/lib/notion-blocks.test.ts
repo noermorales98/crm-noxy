@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { markdownToNotionBlocks, richText } from "./notion-blocks.ts";
 
 const text = (block: any) => block[block.type].rich_text.map((t: any) => t.text.content).join("");

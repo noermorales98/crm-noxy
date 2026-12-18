@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { expandSkill, FACTORY_SKILLS, matchSkill, mergeSkills, parseCustomSkills, slugCommand, suggestSkills } from "./ai-skills.ts";
 
 test("slugCommand deja un comando limpio", () => {

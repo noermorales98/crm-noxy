@@ -10,7 +10,6 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
 import { visibleContactWhere } from "@/src/lib/visible-contacts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { canonicalAction, definedRecord, gateWrite } from "./approval.ts";
 import { loadSalesMetrics } from "@/src/lib/mcp/sales-metrics";
 import { loadMonthMetrics, loadYearMetrics } from "@/src/lib/month-metrics";
@@ -19,7 +18,6 @@ import { dealToQuotePrefill } from "@/src/lib/deal-sales";
 import { computeQuoteTotals, nextQuoteFolio } from "@/src/lib/quotes";
 import { tryPublicUrls } from "@/src/lib/url";
 import { normalizeDraft } from "@/src/lib/email-drafts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { canEditQuote, quoteScalarData, validateQuoteEdit } from "./quote-input.ts";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import {
   ASSISTANT_SIDEBAR_MODE_STORAGE_KEY,
   INITIAL_ASSISTANT_SIDEBAR_STATE,

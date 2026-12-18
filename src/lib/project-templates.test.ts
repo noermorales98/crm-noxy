@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { DEFAULT_TEMPLATES, buildTaskDrafts, parseTemplateTasks, pickService } from "./project-templates.ts";
 
 test("pickService: pipeline Editorial y palabras clave, General por defecto", () => {

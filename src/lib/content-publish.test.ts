@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { PUBLISH_STATUSES, matchesPublishFilter, parsePublishStatus, publishStatusColor, publishStatusLabel, uploadedAtForStatus } from "./content-publish.ts";
 
 test("el orden de estados incluye «aprobado» entre «editado» y «subido»", () => {

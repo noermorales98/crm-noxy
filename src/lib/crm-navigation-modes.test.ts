@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { ALL_PERMISSIONS } from "./permissions.ts";
 import {
   MODE_STORAGE_KEY,
@@ -23,7 +22,6 @@ import {
   parseMode,
   resolveMode,
   visibleModes,
-  // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 } from "./crm-navigation.ts";
 
 // Modelo de navegación por modos (spec rediseno-obsidiana-estructural, Revisions «Ronda 3»).

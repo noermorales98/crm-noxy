@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { DECLARED_NETWORKS, ENABLED_NETWORKS, isEnabled, networkLabel, networkVisual, profileHref, reconnectHref } from "./networks.ts";
 
 test("solo Facebook e Instagram están encendidas; TikTok y YouTube declaradas y apagadas", () => {

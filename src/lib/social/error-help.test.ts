@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node runner requires an explicit extension.
 import { SocialConfigError, configMissing } from "./config-error.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { helpFor } from "./error-help.ts";
 
 test("configMissing lista solo los nombres de las variables vacías", () => {

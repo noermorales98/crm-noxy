@@ -1,10 +1,7 @@
 // Reporte de contenido en PDF para el cliente: portada con logos y paleta, resumen, cifras, gráficos, publicaciones
 // destacadas con su portada, ideas y un glosario. Se arma en el navegador con jsPDF (A4, milímetros).
-// @ts-expect-error Node runner requires an explicit extension.
 import { pdfText } from "./social/metrics-report.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { hexToRgb, initials, patternHex, textOn, tint, type Branding } from "./report-branding.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { coverOps, type Op } from "./report-cover.ts";
 
 export type PdfImage = { data: string; w: number; h: number; format: "PNG" | "JPEG" };

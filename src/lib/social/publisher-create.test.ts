@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { Publisher } from "./publisher.ts";
 
 // Crear una publicación con varios archivos, tipo (Publicación/Reel/Historia/Video) y vínculo con una pieza del calendario (T112).

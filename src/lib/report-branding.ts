@@ -11,7 +11,6 @@ export const PALETTES: Palette[] = [
   { id: "lavanda", name: "Lavanda", primary: "#7C3AED", accent: "#F0ABFC", ink: "#1E1033" },
 ];
 
-// @ts-expect-error Node runner requires an explicit extension.
 import { BG_PATTERNS, COVER_TEMPLATES, type BgPattern, type CoverTemplate } from "./report-cover.ts";
 
 /** De dónde sale el logo de tu empresa: el de Noxy configurado en Cotizaciones, uno subido aquí, o ninguno. */

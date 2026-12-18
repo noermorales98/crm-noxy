@@ -26,6 +26,10 @@ La dueña pidió avanzar con los pendientes del sidebar, con una condición: **e
 ## Evidence
 Servidor de desarrollo reiniciado con `.next` limpio: Turbopack deja módulos rotos («module factory is not available») tras muchos cambios seguidos; no es un fallo del código.
 
+## Limpieza (2026-12-17, con visto bueno de la dueña)
+- [x] Worktrees `ui-controles-encabezado`, `ui-sidebar-menu` y `agentes-avatar` retirados (ya unidos a main, sin cambios, `.env` igual al de main). Las ramas se conservan. Antes se detuvo el servidor de `agentes-avatar` en el puerto 3002.
+- [x] TypeScript: `tsc --noEmit` pasa de 52 errores a 0. `allowImportingTsExtensions` en tsconfig (seguro: `noEmit` ya estaba), 312 comentarios `@ts-expect-error` que solo tapaban esos imports quitados, y tipos de 6 tests corregidos. `npm test` 1463 pass; ESLint en los archivos tocados igual que antes (39 errores previos, ninguno nuevo).
+
 ## Next
-- 52 errores de TypeScript solo en tests (imports con `.ts`, tipos de fixtures). Opción: `allowImportingTsExtensions` en tsconfig y arreglar fixtures.
-- Worktrees `ui-controles-encabezado`, `ui-sidebar-menu` y `agentes-avatar`: ya unidos a main; solo tienen copias ignoradas (.env, .next, node_modules). Se pueden retirar con el visto bueno de la dueña.
+- Carpeta suelta `.worktrees/nav-conocimientos-ia`: solo un `.next` viejo (20 KB), no es un worktree registrado.
+- 39 errores previos de ESLint (`no-explicit-any`, sobre todo en tests).

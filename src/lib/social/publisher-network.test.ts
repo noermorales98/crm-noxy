@@ -2,13 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-// @ts-expect-error node --test carga el .ts directo
 import { Publisher } from "./publisher.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { withNetworkGuard } from "./provider-guard.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { sealToken } from "./token-vault.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { MemoryStorage } from "./storage/memory.ts";
 
 process.env.TOKEN_ENC_KEY = "k".repeat(48);

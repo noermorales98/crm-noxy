@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { pickFollowupCompany, parseFollowupJson, shouldDraftFollowup, FOLLOWUP_SYSTEM_PROMPT } from "./followup-draft.ts";
 
 const co = (id: string, name: string, smtp: boolean) => ({ id, name, smtpHost: smtp ? "smtp.x.com" : null });

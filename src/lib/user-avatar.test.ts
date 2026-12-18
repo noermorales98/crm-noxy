@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { USER_AVATARS, isUserAvatarId, parseUserAvatar, userAvatarById } from "./user-avatar.ts";
 
 test("hay 12 avatares con ids únicos y colores válidos", () => {

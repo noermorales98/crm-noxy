@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { addKey, isCoolingDown, markResult, maskKey, moveKey, parsePool, removeKey, serializePool, updateKey, usableKeys } from "./ai-key-pool.ts";
 
 const k = (id: string, extra: Record<string, unknown> = {}) => ({ id, label: id, key: `key-${id}`, enabled: true, failedAt: null, lastStatus: null, ...extra });

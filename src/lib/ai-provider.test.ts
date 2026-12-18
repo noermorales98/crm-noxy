@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { CHAT_ENDPOINTS, LIGHT_NVIDIA_MODELS, fallbackCandidates, isNvidiaChatModelId, mergeNvidiaModels, missingKeyMessage, providerHeaders, providerKeys, providerModelName, parseProviderApiKey, providerOfModelId, shouldTryNextKey } from "./ai-provider.ts";
 
 test("el prefijo nvidia: manda el modelo a NVIDIA y se quita antes de enviarlo; lo demás es OpenRouter", () => {

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { CRM_THEMES, DEFAULT_CRM_THEME_ID, actionInk, actionInkHover, contrastRatio, crmThemeCssVariables, isCrmThemeId, navActiveInk, resolveCrmTheme, type CrmThemeTokens } from "./crm-themes.ts";
 
 const TOKEN_KEYS: Array<keyof CrmThemeTokens> = [

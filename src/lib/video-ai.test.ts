@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { buildAiReportPrompt, fallbackReport, parseAiReport, statsForAi } from "./video-ai.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { demoVideos } from "./video-demo.ts";
 
 const NOW = Date.UTC(2026, 11, 7, 18);

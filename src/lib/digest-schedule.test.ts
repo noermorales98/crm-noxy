@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { fallbackDigestMessage, isDigestDue, nextDigestRun, shouldNotifyDigestError } from "./digest-schedule.ts";
 
 const daily = { enabled: true, frequency: "daily" as const, customDays: [], weeklyDay: 1, monthlyDay: 1, hour: 8, minute: 0 };

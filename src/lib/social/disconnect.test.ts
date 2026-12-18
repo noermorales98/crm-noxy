@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { DisconnectService, audit } from "./disconnect.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { MemoryStorage } from "./storage/memory.ts";
 
 type Row = { organizationId: string; targetId?: string | null; event: string; detail: unknown };

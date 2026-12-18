@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { clearCache, readCache, writeCache } from "./client-cache.ts";
 
 test("lo guardado se lee mientras no caduque y caduca después", () => {

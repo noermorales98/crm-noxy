@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { MediaService } from "./media-service.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { MemoryStorage } from "./storage/memory.ts";
 
 const MSG = "Red no disponible: quita esa cuenta para continuar.";

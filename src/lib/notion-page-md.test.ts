@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { blocksToMarkdown, notionPageTitle, parseNotionPageId } from "./notion-page-md.ts";
 
 const ID = "0123abcd-4567-89ab-cdef-0123456789ab";

@@ -2,11 +2,8 @@
 // no se modifican después: si una falla, Facebook o Instagram cambiaron de comportamiento.
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { NETWORK_LABEL, captionLimit, composerBlock, limitOf } from "./ui-rules.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { createPrismaAccessDb } from "./access-db.factory.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { createPrismaMetricsDb } from "./metrics-db.factory.ts";
 
 test("límites de texto de Meta: Instagram 2200, Facebook 63206", () => {

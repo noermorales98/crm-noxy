@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { clampToStep, keyboardValue, valueFromPosition } from "./range-math.ts";
 
 test("clampToStep rounds to the step and stays inside the range", () => {

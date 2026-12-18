@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { leadToNotionProperties } from "./notion-map.ts";
 
 test("el deal se mapea a las propiedades fijas de Notion", () => {
@@ -24,7 +23,6 @@ test("el deal se mapea a las propiedades fijas de Notion", () => {
 });
 
 test("docToNotionProperties sets the title and the CRM doc id", async () => {
-  // @ts-expect-error: node --test carga el .ts directo
   const { docToNotionProperties } = await import("./notion-map.ts");
   assert.deepEqual(docToNotionProperties({ title: "  ", docId: "abc" }), {
     Name: { title: [{ text: { content: "Sin título" } }] },

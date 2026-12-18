@@ -1,4 +1,3 @@
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { normalizeRestNote, type GranolaNoteData } from "./granola-parse.ts";
 
 export type GranolaErrorCode = "INVALID_KEY" | "FORBIDDEN" | "RATE_LIMITED" | "NEEDS_RECONNECT" | "UNAVAILABLE";

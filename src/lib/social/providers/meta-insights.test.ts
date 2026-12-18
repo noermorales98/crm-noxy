@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { MetaInsights } from "./meta-insights.ts";
 
 type Reply = { status: number; json: unknown } | Error;

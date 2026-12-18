@@ -1,6 +1,4 @@
-// @ts-expect-error Node runner requires an explicit extension.
 import { openToken, sealToken } from "./token-vault.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { signState, verifyState } from "./oauth-state.ts";
 
 export type ConnectedAccountRow = { id: string; network: string; name: string; status: string; contentClientId: string };

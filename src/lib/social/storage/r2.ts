@@ -1,9 +1,6 @@
-// @ts-expect-error Node runner requires an explicit extension.
 import { awsEncode, canonicalQuery, presignUrl, signHeaders, type SigCreds } from "./sigv4.ts";
 import type { StorageProvider } from "./types.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { SocialConfigError, configMissing } from "../config-error.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { assertKey, assertPrefix, assertPresign, assertRange } from "./keys.ts";
 
 export type R2Config = { accountId: string; accessKeyId: string; secretAccessKey: string; bucket: string };

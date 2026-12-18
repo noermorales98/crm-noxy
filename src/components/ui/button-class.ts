@@ -1,4 +1,3 @@
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { cn } from "./cn.ts";
 
 export type ButtonVariant = "primary" | "secondary";

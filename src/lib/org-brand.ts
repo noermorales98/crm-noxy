@@ -1,7 +1,5 @@
 // Identidad por empresa (sub-cuenta): color, icono y tema. Funciones puras, sin base de datos.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { isCrmThemeId, resolveCrmTheme } from "./crm-themes.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { DEFAULT_APPEARANCE, type Appearance } from "./appearance.ts";
 
 /** Colores ofrecidos (sin violeta). El primero es el índigo de Noxy. */

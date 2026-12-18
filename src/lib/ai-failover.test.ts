@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { buildModelChain, classifyStatus, describeSwitch, parseAiPrefs, shouldPromote } from "./ai-failover.ts";
 
 test("classifyStatus: bien, probar otra cuenta, o saltar de modelo", () => {

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { checkMcpCallback } from "./granola-oauth.ts";
 
 const base = { storedState: "abc123", state: "abc123", code: "c0de", error: null };

@@ -1,11 +1,7 @@
 import type { StorageProvider } from "./storage/types";
-// @ts-expect-error Node runner requires an explicit extension.
 import { readImageSize, type SocialNetwork } from "./rules/image.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { isEnabled } from "./networks.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { checkFormat, formatKindOf, validateFormat, type FormatFile, type PostKind } from "./rules/format.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { isAbandonedUpload, ABANDONED_UPLOAD_MS } from "./rules/retention.ts";
 
 export type MediaRecord = {

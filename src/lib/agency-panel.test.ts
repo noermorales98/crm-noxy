@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { agencyMemberships, buildAgencyCard, monthLabel, readClose, sortAgencyCards } from "./agency-panel.ts";
 
 const m = (organizationId: string, role: string, permissions: unknown = {}) => ({ organizationId, organizationName: organizationId, role, permissions });

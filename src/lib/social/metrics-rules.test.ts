@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error node --test carga el .ts directo
 import { engagement, hasInsightsScope, isDue } from "./metrics-rules.ts";
 
 const D = 86_400_000;

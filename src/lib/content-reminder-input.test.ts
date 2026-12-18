@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { parseBulkReminderInput } from "./content-reminder-input.ts";
 
 test("acepta «all» y listas de clientes, sin duplicados", () => {

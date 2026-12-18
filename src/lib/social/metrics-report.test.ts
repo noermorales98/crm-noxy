@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { buildReport, isReportDays, pdfFileName, pdfText, periodOf, sumOrNull, periodFromDates } from "./metrics-report.ts";
 
 const NOW = new Date("2026-11-30T15:00:00Z");

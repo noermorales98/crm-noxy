@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { classifyMcpError, createMcpProvider, createMcpSource } from "./granola-mcp.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { GranolaError } from "./granola-client.ts";
 
 const meeting = (id: string, updated: string, extra = "") =>

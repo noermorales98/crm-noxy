@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { postKind, startPeriod, filterByClient, restoreClient, bestAndWorst, customRange, presetRange, splitRange, byDuration, byWeekday, change, findings, groupBy, heatmap, platformCompare, sortVideos, splitPeriod, timeline, totals } from "./video-dashboard.ts";
 
 const NOW = Date.UTC(2026, 11, 7, 12); // lunes 7 dic 2026
@@ -113,7 +112,6 @@ test("rango personalizado en días de Cancún, ambos incluidos", () => {
 });
 
 test("consulta de redes para el mismo periodo que la pantalla", async () => {
-  // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
   const { socialQuery } = await import("./video-dashboard.ts");
   const c = { from: "2026-11-01", to: "2026-11-30" };
   assert.deepEqual(socialQuery("30", c, NOW), { report: "dias=30", ranking: "desde=2026-11-08&hasta=2026-12-07", label: "los últimos 30 días" });

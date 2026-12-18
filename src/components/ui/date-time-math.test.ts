@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { addDays, addMonths, buildMonthGrid, formatDateLabel, formatTimeLabel, isIsoDate, parseTimeInput, timeSlots } from "./date-time-math.ts";
 
 test("buildMonthGrid returns six weeks starting on Monday and marks days outside the month", () => {

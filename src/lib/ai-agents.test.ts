@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, scopeCrmContext, thinkingPhrases, WAIT_PHRASES, agentForPath, storedAgentId, canStoreAgent } from "./ai-agents.ts";
 
 test("hay 6 agentes, cada uno con su id, figura y nombre únicos", () => {

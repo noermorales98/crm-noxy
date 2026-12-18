@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { encryptSecret, isEncryptedSecret } from "./secret-box.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { notesAreEncrypted, openVaultEntry, sealValue, sealVaultData } from "./vault-crypto.ts";
 
 const KEY = "clave-de-prueba-suficientemente-larga-para-el-test";

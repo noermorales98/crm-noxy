@@ -1,4 +1,3 @@
-// @ts-expect-error Node runner requires an explicit extension.
 import { checkCronAuth } from "./cron-auth.ts";
 
 export type CronResult = { status: number; body: Record<string, unknown> };

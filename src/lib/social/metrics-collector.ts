@@ -1,7 +1,6 @@
 // Recolección diaria de estadísticas de Instagram y Facebook (entrega 1 de Contenido conectado).
 // SOLO LECTURA: usa `MetaInsights` (únicamente GET). Cuelga del reloj diario existente; no añade ningún cron.
 // Publicar nunca depende de medir: una cuenta sin permiso de estadísticas solo cambia su estado de medición.
-// @ts-expect-error Node runner requires an explicit extension.
 import { hasInsightsScope, isDue, type MetricsStatus, type PostNumbers } from "./metrics-rules.ts";
 import type { AccountNumbers, Fail, MediaItem, MediaNumbers, MetaInsights, Network } from "./providers/meta-insights.ts";
 

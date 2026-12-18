@@ -1,6 +1,5 @@
 // Reporte de un periodo (entrega 3 de Contenido conectado, primera parte). Puro: sin red ni base de datos.
 // «Sin dato» es `null`, nunca 0: un total solo suma lo que la red entregó.
-// @ts-expect-error Node runner requires an explicit extension.
 import { engagement, type PostNumbers } from "./metrics-rules.ts";
 
 export type DailyPoint = { network: string; day: Date; followers: number | null; reach: number | null };

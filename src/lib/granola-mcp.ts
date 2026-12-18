@@ -2,9 +2,7 @@ import { randomBytes } from "node:crypto";
 import { auth, UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { GranolaError, isUnchanged, newestUnknownFirst, windowStart, type FetchResult, type GranolaSource } from "./granola-client.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { countMeetingTags, parseMcpMeetings, type GranolaNoteData } from "./granola-parse.ts";
 
 export const GRANOLA_MCP_URL = "https://mcp.granola.ai/mcp";

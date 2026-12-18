@@ -1,4 +1,3 @@
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { parseReminderDaysBefore } from "./content-reminder-options.ts";
 
 export type BulkReminderInput = {

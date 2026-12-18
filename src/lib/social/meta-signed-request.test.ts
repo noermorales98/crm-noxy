@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { parseSignedRequest } from "./meta-signed-request.ts";
 
 const SECRET = "app-secret-de-prueba";

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { AUTO_SYNC_MIN_INTERVAL_MS, MANUAL_SYNC_MIN_INTERVAL_MS, hasAttachmentPart, hasNewUids, isSyncDue, newUidMessages, requestMinInterval } from "./email-sync-rules.ts";
 
 const now = new Date("2026-11-29T12:00:00Z");

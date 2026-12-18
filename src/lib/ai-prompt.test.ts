@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { CONTEXT_BUDGET, RECORD_BUDGET, assembleSystemPrompt } from "./ai-prompt.ts";
 
 const base = { relevant: "", pageSection: "", actions: "ACCIONES" };

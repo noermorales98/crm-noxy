@@ -1,6 +1,5 @@
 /** Shared CRM UI class strings — Noxy product design system */
 
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { buttonClass } from "../components/ui/button-class.ts";
 
 export const pageMain = "flex-1 min-h-0 overflow-x-hidden overflow-y-auto bg-surface-app";

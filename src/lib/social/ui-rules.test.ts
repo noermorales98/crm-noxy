@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { mediaTypeLabel, KIND_LABEL, connectNotice, initialPick, pickSelections, pickCount, failureNotice, acceptFor, allowsMany, canDeletePost, networksToDelete, kindForPiece, calendarWindow, cancunDay, canDisconnect, canRetryTarget, captionLimit, composerBlock, filesBlock, monthGrid, moveItem, needsPolling, postBadge, reconnectNeeded, scheduleError, scheduleFrom, targetState, textFor, usageTone } from "./ui-rules.ts";
 
 const NOW = new Date("2026-12-03T17:00:00Z"); // 12:00 en Cancún (UTC−5)
@@ -287,7 +286,6 @@ test("avisos al volver de Meta: cada resultado dice qué pasó y qué hacer", ()
 });
 
 // Fase 0 multi-red: una red no encendida nunca hereda reglas de Meta.
-// @ts-expect-error node --test carga el .ts directo
 import { accountNote, limitOf as limitOfNet, pickableAccounts } from "./ui-rules.ts";
 
 test("limitOf y captionLimit: una red no encendida tiene límite 0 (nunca 2200); Meta igual que antes", () => {

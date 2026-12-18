@@ -1,6 +1,5 @@
 // Guarda de red (fase 0 multi-red): envuelve al proveedor de publicación en UN solo punto. Para una red no encendida no se
 // llama al proveedor interno (ni se envía token a ninguna API) y el destino falla de forma permanente con un mensaje claro.
-// @ts-expect-error Node runner requires an explicit extension.
 import { isEnabled } from "./networks.ts";
 import type { PublisherDeps } from "./publisher";
 

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { BG_PATTERNS, COVER_TEMPLATES, coverOps as rawCoverOps, patternOps as rawPatternOps, wrapName } from "./report-cover.ts";
 
 type Loose = { k: string; text?: string; slot?: string; opacity?: number };

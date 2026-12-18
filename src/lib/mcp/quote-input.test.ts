@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { canEditQuote, quoteScalarData, validateQuoteEdit } from "./quote-input.ts";
 
 test("solo se editan cotizaciones en borrador o enviadas", () => {

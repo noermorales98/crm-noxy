@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { AUTO_RUN_TYPES, isSensitiveAction, isAutoRunnable } from "./action-safety.ts";
 
 test("lo interno y reversible corre solo: borrador y tarea", () => {

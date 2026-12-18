@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { ORG_REF_MODELS, assertOrgRefs } from "./org-refs.ts";
 
 // Aislamiento entre organizaciones: un usuario de la org A no lee ni escribe datos de la org B.

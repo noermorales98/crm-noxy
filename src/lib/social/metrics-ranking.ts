@@ -1,5 +1,4 @@
 // Ranking de publicaciones medidas (entrega 1 de Contenido conectado). Puro: sin red ni base de datos.
-// @ts-expect-error Node runner requires an explicit extension.
 import { engagement, type PostNumbers } from "./metrics-rules.ts";
 
 export type RankRow = PostNumbers & {

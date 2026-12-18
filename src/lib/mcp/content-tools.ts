@@ -6,9 +6,7 @@ import { tryPublicUrls } from "@/src/lib/url";
 import { pushContentItem, removeContentItemEvent } from "@/src/lib/content-google-sync";
 import { applyBulkReminders } from "@/src/lib/content-reminder-bulk";
 import { parseBulkReminderInput } from "@/src/lib/content-reminder-input";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { canonicalAction, gateWrite } from "./approval.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { CONTENT_TYPES, buildItemCreateData, buildItemUpdateData, monthRange } from "./content-input.ts";
 
 function json(data: unknown) {

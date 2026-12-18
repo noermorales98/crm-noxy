@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { dealTitleForLead, normalizeLeadSource, pickLeadStage, resolveLeadSource } from "./form-lead.ts";
 
 test("normalizeLeadSource reconoce alias y manda lo raro a OTRO", () => {

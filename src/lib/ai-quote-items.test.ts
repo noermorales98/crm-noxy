@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error: import relativo con extensión para node --test
 import { parseQuoteLines, formatQuoteLines } from "./ai-quote-items.ts";
 
 test("interpreta descripción, cantidad y precio; ignora líneas vacías", () => {

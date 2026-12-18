@@ -1,8 +1,6 @@
 // Pestañas y agrupación por día de la lista de citas. Funciones puras: la página solo las dibuja.
 
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { addDays, formatDateLabel } from "../components/ui/date-time-math.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { utcToZonedParts } from "./manual-appointment.ts";
 
 export type AppointmentTab = "upcoming" | "past" | "cancelled" | "all";

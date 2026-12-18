@@ -1,5 +1,4 @@
 import type { StorageProvider } from "./types.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { assertKey, assertPrefix, assertPresign, assertRange } from "./keys.ts";
 
 /** Doble en memoria del almacenamiento, para pruebas. Guarda los objetos que se «suben» con `put`. */

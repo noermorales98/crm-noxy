@@ -1,7 +1,5 @@
 // Reglas puras de la pantalla Social Hub (T019): sin React ni red, para probarlas sin navegador.
-// @ts-expect-error Node runner requires an explicit extension.
 import { summarizeDetail, type MetaErrorDetail } from "./meta-error-detail.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { isEnabled, type EnabledNetwork } from "./networks.ts";
 export type Network = EnabledNetwork;
 export const NETWORK_LABEL: Record<string, string> = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook" };

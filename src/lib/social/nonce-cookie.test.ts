@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { clearNonceOptions, readNonce, setNonceOptions, NONCE_COOKIE, NONCE_COOKIE_PATH } from "./nonce-cookie.ts";
 
 test("la cookie se fija HttpOnly, Secure, Lax, acotada al callback y de 10 minutos", () => {

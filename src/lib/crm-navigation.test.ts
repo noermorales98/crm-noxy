@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { ALL_PERMISSIONS, SECTION_PERMISSION } from "./permissions.ts";
 import {
   CONTEXTUAL_SECTIONS,
@@ -25,7 +24,6 @@ import {
   modeGroups,
   modeForPath,
   visibleSettingsItems,
-  // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 } from "./crm-navigation.ts";
 
 test("Publicaciones y viralidad aparece en Contenido y abre su ruta", () => {
@@ -247,7 +245,7 @@ test("Ajustes has one screen per section, grouped; Equipo only for who manages t
     ["Modelos de IA", "/settings/ai-models", "Conexiones"],
     ["Apariencia y sonidos", "/settings/apariencia", "Personal"],
   ]);
-  const hrefs = (role: string, perms: unknown, team: boolean) => (visibleSettingsItems(role, perms, team) as Item[]).map((i) => i.href);
+  const hrefs = (role: string, perms: unknown, team: boolean) => (visibleSettingsItems(role as Parameters<typeof visibleSettingsItems>[0], perms as Parameters<typeof visibleSettingsItems>[1], team) as Item[]).map((i) => i.href);
   assert.equal(hrefs("OWNER", ALL_PERMISSIONS, true).length, 7);
   assert.ok(!hrefs("MEMBER", ALL_PERMISSIONS, false).includes("/settings/equipo"), "members do not see Equipo");
   assert.deepEqual(hrefs("MEMBER", { ...ALL_PERMISSIONS, settings: false }, false), [], "no settings permission, no sections");

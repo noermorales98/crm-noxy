@@ -8,7 +8,6 @@ import { prisma } from "@/src/lib/db";
 import { NEW_CATEGORY_STAGES, parseCategoryName } from "@/src/lib/pipeline-categories";
 import { tryPublicUrls } from "@/src/lib/url";
 import { purgeClientMedia, StoragePurgeError } from "@/src/lib/social/purge-server";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { canonicalAction, gateWrite } from "./approval.ts";
 
 function json(data: unknown) {

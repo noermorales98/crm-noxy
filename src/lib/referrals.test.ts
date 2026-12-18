@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { summarizeReferrals } from "./referrals.ts";
 
 const deal = (id: string, referrerId: string, name: string, stage: { isWon: boolean; isLost: boolean }, value: number | null, currency = "USD") =>

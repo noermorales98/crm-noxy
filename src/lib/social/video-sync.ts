@@ -1,5 +1,4 @@
 // «Publicaciones» ↔ Estadísticas de redes. Reglas puras: sin red ni base de datos.
-// @ts-expect-error Node runner requires an explicit extension.
 import { mediaTypeLabel } from "./ui-rules.ts";
 
 const DAY_MS = 86_400_000;

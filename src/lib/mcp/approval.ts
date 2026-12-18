@@ -1,5 +1,4 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { currentMcpClient, currentMcpOrigin } from "./client-context.ts";
 
 // shortcut: sin almacén de sesión, la confirmación es un enlace firmado;

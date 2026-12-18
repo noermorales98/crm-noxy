@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { findDuplicateContacts, findDuplicateForms, normalizeEmail, normalizeName, normalizePhone } from "./duplicates.ts";
 
 const c = (id: string, email: string | null, phone: string | null, createdAt: string, firstName = "X") =>

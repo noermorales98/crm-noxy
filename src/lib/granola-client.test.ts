@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { createRestSource, GranolaError, isUnchanged, statusForError, windowStart } from "./granola-client.ts";
 
 type Reply = { status?: number; body?: unknown };

@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { DEFAULT_APPEARANCE, RADII, parseAppearance, radiusVars, serializeAppearance } from "./appearance.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { appearanceStyleSheet, borderVars, darkPaletteOverrides, frameVars } from "./appearance-css.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { CRM_THEMES, actionInk, contrastRatio, darkTheme, navActiveInk, resolveCrmTheme } from "./crm-themes.ts";
 
 test("parseAppearance: ida y vuelta, y basura vuelve al valor por defecto", () => {

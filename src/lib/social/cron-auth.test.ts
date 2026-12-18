@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { checkCronAuth } from "./cron-auth.ts";
 
 const S = "s".repeat(40);

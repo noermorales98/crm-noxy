@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { NOTE_SOURCE_INFO, countBySource, filterNotes, showUnassignedSessions } from "./appointment-actions.ts";
 
 const notes = [{ source: "GRANOLA" as const, id: 1 }, { source: "MANUAL" as const, id: 2 }, { source: "MANUAL" as const, id: 3 }, { source: "NOTION" as const, id: 4 }];

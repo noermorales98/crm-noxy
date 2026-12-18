@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { publicUrls } from "./url.ts";
 
 test("publicUrls arma los enlaces público y del CRM sin barras dobles", () => {

@@ -1,7 +1,5 @@
 // Validación de las piezas del calendario de contenido para el MCP. Mismas reglas que las rutas /api/content.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { parsePublishStatus, uploadedAtForStatus } from "../content-publish.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { parseReminderDaysBefore } from "../content-reminder-options.ts";
 
 export const CONTENT_TYPES = ["video", "reel", "flyer", "historia", "entrega", "edicion"] as const;

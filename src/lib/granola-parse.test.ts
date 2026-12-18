@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { countMeetingTags, normalizeRestNote, parseActionItems, parseMcpMeetings, parseParticipantLine } from "./granola-parse.ts";
 
 test("pasos: viñetas bajo «Siguientes pasos» y casillas pendientes", () => {

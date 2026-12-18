@@ -1,5 +1,4 @@
 // Panel de agencia («Clientes»): una tarjeta por sub-cuenta. Funciones puras, sin base de datos.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { hasPermission, normalizePermissions, isRoleName, type RoleName } from "./permissions.ts";
 
 export type Money = Record<string, number>;

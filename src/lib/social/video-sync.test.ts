@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { isVideoType, mergeLive, pickManualMatch, stripLive, syncVideo, videoTitle } from "./video-sync.ts";
 
 test("Reels y videos son los tipos de video", () => {

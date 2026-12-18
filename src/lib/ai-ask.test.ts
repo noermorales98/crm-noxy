@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { suggestedQuestions } from "./ai-ask.ts";
 
 test("cada tipo de registro tiene sus preguntas y lo desconocido cae a unas genéricas", () => {

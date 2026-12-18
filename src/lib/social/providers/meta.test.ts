@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { MetaProvider } from "./meta.ts";
 
 type Call = { method: string; url: string; body?: Record<string, string> };

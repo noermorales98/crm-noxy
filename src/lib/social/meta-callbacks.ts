@@ -1,4 +1,3 @@
-// @ts-expect-error Node runner requires an explicit extension.
 import { parseSignedRequest } from "./meta-signed-request.ts";
 import type { AuditData, AuditEvent } from "./disconnect";
 

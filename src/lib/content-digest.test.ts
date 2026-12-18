@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { buildContentDigestLines } from "./content-digest.ts";
 
 const item = (date: string, status: string, title = "Reel", clientName = "Casa Alba") => ({ date: new Date(`${date}T12:00:00Z`), title, publishStatus: status, clientName });

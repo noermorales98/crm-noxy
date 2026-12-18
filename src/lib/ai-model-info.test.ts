@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { classifyModel, modelSizeB, tierLabel } from "./ai-model-info.ts";
 
 test("modelSizeB lee el tamaño del nombre y no confunde los parámetros activos de un MoE", () => {

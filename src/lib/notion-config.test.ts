@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { extractNotionDatabaseId, parseNotionConfigInput } from "./notion-config.ts";
 
 const ID = "0b55310f8a1647778c2b191797944413";

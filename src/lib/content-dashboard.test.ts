@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { summarizeContent, contentGreeting } from "./content-dashboard.ts";
 
 type Item = { id: string; title: string; type: string; publishStatus: string; date: string; time: string | null; clientId: string; clientName: string };

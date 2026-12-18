@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-// @ts-expect-error Node runner requires an explicit extension.
 import { ALL_PERMISSIONS as ALL_PERMS, MEMBER_DEFAULT_PERMISSIONS, hasPermission, isPublicApiPath, normalizePermissions, parsePermissionsFromBody, resolveRouteAccess } from "../permissions.ts";
 
 // Contrato de acceso del Social Hub (T020). Las rutas necesitan sesión y base reales para ejecutarse, así que esta

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { isAllowedThumbnail } from "./thumbnail-host.ts";
 
 test("solo miniaturas HTTPS de los servidores de Meta", () => {

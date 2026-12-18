@@ -1,7 +1,5 @@
 // CSS de la apariencia sobre un tema: modo oscuro (fijo o según el dispositivo), bordes y radios. Puro.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { crmThemeCssVariables, darkTheme, type CrmThemeDefinition } from "./crm-themes.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { RADII, radiusVars, type Appearance, type BorderStyle } from "./appearance.ts";
 
 type Vars = Record<`--${string}`, string>;

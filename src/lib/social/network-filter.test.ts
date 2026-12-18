@@ -2,15 +2,10 @@
 // (un filtro que solo existe en el simulador no protege nada). El cliente simulado aplica el `where` real que recibe.
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { AccessCheck } from "./access-check.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { MetricsCollector } from "./metrics-collector.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { createPrismaAccessDb } from "./access-db.factory.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { createPrismaMetricsDb } from "./metrics-db.factory.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { ENABLED_NETWORKS } from "./networks.ts";
 
 type Row = Record<string, unknown> & { network: string; status: string };

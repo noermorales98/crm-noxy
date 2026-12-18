@@ -1,5 +1,4 @@
 import type { PrismaClient } from "@prisma/client";
-// @ts-expect-error Node runner requires an explicit extension.
 import { ENABLED_NETWORKS } from "./networks.ts";
 import type { AccessDb } from "./access-check";
 

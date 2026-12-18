@@ -1,5 +1,4 @@
 // Cierre mensual de ventas: funciones puras (meses en la zona de la organización y métricas de la foto).
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { effectiveDealValue, type Money } from "./deal-sales.ts";
 
 export type MonthKey = string; // "YYYY-MM"

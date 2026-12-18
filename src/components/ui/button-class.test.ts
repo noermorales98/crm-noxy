@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { buttonClass } from "./button-class.ts";
 
 const classes = (s: string) => new Set(s.split(/\s+/).filter(Boolean));

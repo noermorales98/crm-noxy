@@ -1,6 +1,5 @@
 // Programaciones del asistente: «cada lunes dame el resumen» y alertas (deal sin movimiento, contenido atrasado, cobro vencido).
 // Funciones puras, sin base de datos ni red.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { isDigestDue, type DigestFrequency } from "./digest-schedule.ts";
 
 export type AiScheduleKind = "prompt" | "stale_deals" | "late_content" | "overdue_payments" | "client_reports";

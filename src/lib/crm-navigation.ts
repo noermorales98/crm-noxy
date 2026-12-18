@@ -1,6 +1,5 @@
 // Modelo de navegación del shell «marco claro» (spec rediseno-obsidiana-estructural; plan §3).
 // Puro: sin React ni iconos, para probarlo ejecutándolo con `node --test`.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { SECTION_PERMISSION, hasPermission, type ModulePermissions, type PermissionModule, type RoleName } from "./permissions.ts";
 
 /** Áreas del primer nivel que agrupan varios destinos (ronda 2). */

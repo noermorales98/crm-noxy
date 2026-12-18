@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error: node --test carga el .ts directo
 import { parseRecents, pushRecent, recentRootFor, visibleRecents } from "./recent-visits.ts";
 
 test("solo las rutas de detalle cuentan como recientes", () => {

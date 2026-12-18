@@ -1,4 +1,3 @@
-// @ts-expect-error Node runner requires an explicit extension.
 import { crossedThresholds, thresholdsToClear, wouldExceed, type Threshold } from "./rules/quota.ts";
 
 export type MediaRow = { id: string; organizationId: string; postId: string | null; bytes: number; deletedAt: Date | null };

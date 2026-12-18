@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { assistantConversationListReducer, groupConversationsByDay, INITIAL_ASSISTANT_CONVERSATION_LIST_STATE } from "./assistant-conversation-list-state.ts";
 
 const existing = [{ id: "one", title: "Ventas de julio", updatedAt: "2026-07-16" }];
@@ -104,7 +103,6 @@ test("history groups by local day: Hoy, Ayer, Últimos 7 días, Anteriores; empt
 });
 
 test("splitPinned separa los fijados, conserva el orden e ignora ids que ya no existen", async () => {
-  // @ts-expect-error: import relativo con extensión para node --test
   const { splitPinned } = await import("./assistant-conversation-list-state.ts");
   const list = [
     { id: "a", title: "A", updatedAt: "2026-01-03" },

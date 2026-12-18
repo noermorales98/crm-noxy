@@ -1,11 +1,7 @@
 // Lectura de estadísticas para la pantalla «Publicaciones y viralidad». Atada a organización y marca; con tope.
-// @ts-expect-error Node runner requires an explicit extension.
 import { rank, type RankRow, type SortKey } from "./metrics-ranking.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { buildReport, inPeriod, periodOf, type DailyPoint, type Period, type Report } from "./metrics-report.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { engagement, STATUS_TEXT, type MetricsStatus } from "./metrics-rules.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { isEnabled } from "./networks.ts";
 
 export type MetricRow = Omit<RankRow, "contentItemId" | "accountName"> & { accountId: string };

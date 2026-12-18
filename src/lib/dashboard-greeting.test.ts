@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { greetingFor, dayPart, firstName, summarizeWork } from "./dashboard-greeting.ts";
 
 // Cancún es UTC-5 todo el año: 15:00Z = 10:00 locales.

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { MIN_STAGE_ROWS, pickStageRows } from "./dashboard-stages.ts";
 
 const stage = (id: string, count: number) => ({ id, count });

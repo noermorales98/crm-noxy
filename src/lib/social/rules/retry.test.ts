@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { MAX_AUTO_ATTEMPTS, nextRetry } from "./retry.ts";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
@@ -33,7 +32,6 @@ test("si el contador viniera en 0 se trata como el primer fallo", () => {
 });
 
 test("un video se consulta cada 5 minutos y se da por fallado a los 30", async () => {
-  // @ts-expect-error: node --test carga el .ts directo
   const m = await import("./retry.ts");
   assert.equal(m.CHECK_EVERY_MS, 5 * MIN);
   assert.equal(m.PROCESSING_TIMEOUT_MS, 30 * MIN);

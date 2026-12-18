@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { busyAppointmentsWhere } from "./appointment-busy.ts";
 
 test("a schedule's busy time includes its own appointments and every appointment without a type", () => {

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { MetricsRead } from "./metrics-read.ts";
 
 const post = (id: string, o: Record<string, unknown> = {}) => ({ id: `row-${id}`, externalId: id, accountId: "a1", network: "INSTAGRAM", mediaType: "REEL", permalink: `https://i/${id}`, caption: null, thumbnailUrl: null, publishedAt: new Date("2026-11-01T00:00:00Z"), views: null, reach: null, likes: null, comments: null, saves: null, shares: null, interactions: null, ...o });

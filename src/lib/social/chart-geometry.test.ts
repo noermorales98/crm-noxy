@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { barGeometry, compact, lineGeometry, niceTicks } from "./chart-geometry.ts";
 
 const box = { w: 300, h: 100, left: 40, right: 10, top: 10, bottom: 20 };

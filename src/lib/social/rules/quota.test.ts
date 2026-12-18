@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { crossedThresholds, thresholdsToClear, usage, wouldExceed } from "./quota.ts";
 
 const GB = 1024 ** 3;

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay } from "./appointment-groups.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { utcToZonedParts, zonedDateTimeToUtc } from "./manual-appointment.ts";
 
 const at = (iso: string, status = "CONFIRMED", minutes = 30) => ({

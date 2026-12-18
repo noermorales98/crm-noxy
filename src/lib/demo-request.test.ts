@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { allowRequest, buildFormSubmission, parseDemoRequest } from "./demo-request.ts";
 
 const ok = { name: "Ana Pérez", email: "Ana@Empresa.com", company: "Acme", phone: "+52 998 123 4567", message: "Quiero ver el pipeline" };

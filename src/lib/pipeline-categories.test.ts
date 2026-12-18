@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { NEW_CATEGORY_STAGES, parseCategoryName, visiblePipelines } from "./pipeline-categories.ts";
 
 test("parseCategoryName limpia espacios y rechaza vacío, largo y duplicado (sin acentos ni mayúsculas)", () => {

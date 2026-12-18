@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { NetworkAudit } from "./network-audit.ts";
 
 type Acc = { id: string; orgId: string; network: string; name: string };

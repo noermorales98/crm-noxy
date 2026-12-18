@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { MediaService } from "./media-service.ts";
 import type { AbandonedCandidate, MediaDb, MediaQuota, MediaRecord } from "./media-service.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { MemoryStorage } from "./storage/memory.ts";
 
 const NOW = new Date("2026-12-10T12:00:00Z");

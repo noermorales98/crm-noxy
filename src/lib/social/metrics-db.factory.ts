@@ -1,8 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
-// @ts-expect-error Node runner requires an explicit extension.
 import { ENABLED_NETWORKS } from "./networks.ts";
 import type { MetricsDb } from "./metrics-collector";
-// @ts-expect-error Node runner requires an explicit extension.
 import { isVideoType, syncVideo, type VideoPort } from "./video-sync.ts";
 
 export const createPrismaMetricsDb = (prisma: PrismaClient): MetricsDb => ({

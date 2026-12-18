@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { buildManualAppointment, resolveTimezone, zonedDateTimeToUtc } from "./manual-appointment.ts";
 
 test("zonedDateTimeToUtc reads the date and time in the organisation's time zone", () => {

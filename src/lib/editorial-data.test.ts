@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error Native Node test runner needs the TypeScript extension.
 import { createSampleData, counts, overdueTasks, restoreCompleted, restoreWorkspace, SAMPLE_DEALS } from "./editorial-data.ts";
 test("completing the priority task updates all derived counts and removes the overdue finding", () => {
   const data = createSampleData();
@@ -26,7 +25,6 @@ test("stage totals reconcile to the pipeline using integer cents", () => {
   assert.equal(SAMPLE_DEALS.filter(d => d.stage === "Contacto").reduce((s, d) => s + d.cents, 0), 1800000);
 });
 
-// @ts-expect-error Native Node test runner needs the TypeScript extension.
 import { isPublicPagePath, resolveRouteAccess } from "./permissions.ts";
 test("only the isolated sample route and its explicit brand assets are public", () => {
   assert.equal(isPublicPagePath("/design-preview"), true);

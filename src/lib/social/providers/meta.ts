@@ -1,5 +1,4 @@
 // Publicación en Instagram y Facebook por la Graph API (T015). Sin SDK: la red se inyecta para probarla.
-// @ts-expect-error Node runner requires an explicit extension.
 import { detailFromGraph, type MetaErrorDetail } from "../meta-error-detail.ts";
 export type GraphReply = { status: number; json: unknown };
 export type GraphHttp = (method: "GET" | "POST" | "DELETE", url: string, body?: Record<string, string>, headers?: Record<string, string>) => Promise<GraphReply>;

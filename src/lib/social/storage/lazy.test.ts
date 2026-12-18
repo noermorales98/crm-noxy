@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node runner requires an explicit extension.
 import { lazyStorage } from "./lazy.ts";
 
 test("no construye el almacenamiento hasta que se usa", async () => {

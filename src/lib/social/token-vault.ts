@@ -1,4 +1,3 @@
-// @ts-expect-error Node runner requires an explicit extension.
 import { decryptSecret, encryptSecret } from "../secret-box.ts";
 
 // Cifrado de tokens de redes sociales (AES-256-GCM sobre secret-box) con TOKEN_ENC_KEY.

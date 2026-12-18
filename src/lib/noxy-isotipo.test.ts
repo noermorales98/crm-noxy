@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { noxyIsotipoMarker, noxyIsotipoSvg, parseNoxyIsotipo, resolveLogoSrc } from "./noxy-isotipo.ts";
 
 test("el marcador cabe en VARCHAR(191) y se lee de vuelta", () => {

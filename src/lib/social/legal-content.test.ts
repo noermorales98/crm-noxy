@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { LEGAL_PAGES, LEGAL_UPDATED_AT, LEGAL_CONTACT } from "./legal-content.ts";
 
 const flat = (k: "privacidad" | "terminos" | "eliminacion") =>

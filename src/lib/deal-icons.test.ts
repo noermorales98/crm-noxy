@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { DEAL_ICON_KEYS, DEAL_ICON_LABELS, DEFAULT_DEAL_ICON, normalizeDealIcon } from "./deal-icons.ts";
 
 test("normalizeDealIcon keeps known keys and rejects everything else", () => {

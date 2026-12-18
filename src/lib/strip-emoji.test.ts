@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error: import relativo con extensión para node --test
 import { stripEmojis } from "./strip-emoji.ts";
 
 test("quita emojis y deja el texto limpio", () => {

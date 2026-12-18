@@ -3,7 +3,6 @@
 //   Instagram — Reel: 3 s–15 min, ≤ 300 MB · historia de video: 3–60 s, ≤ 100 MB · historia de imagen: JPEG ≤ 8 MB.
 //   Facebook — Reel: 3–90 s, proporción 9:16 a 16:9, mínimo 540 px · historia: ≤ 60 s, foto ≤ 10 MB · video normal: sin límites publicados.
 // Lo que la documentación no dice no se rechaza de antemano: lo rechaza Meta y se traduce su motivo.
-// @ts-expect-error Node runner requires an explicit extension.
 import { validateImage } from "./image.ts";
 
 export type FormatNetwork = "INSTAGRAM" | "FACEBOOK";

@@ -1,5 +1,4 @@
 // Sección «CONTENIDO» del resumen diario. Pura: recibe las piezas y el día local, devuelve líneas de texto.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { parsePublishStatus, publishStatusLabel } from "./content-publish.ts";
 
 export type DigestContentItem = {

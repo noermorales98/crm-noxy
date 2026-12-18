@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { dealToQuotePrefill, effectiveDealValue, formatByCurrency, summarizeWonSales } from "./deal-sales.ts";
 
 test("formatByCurrency lists each currency or says there is nothing", () => {

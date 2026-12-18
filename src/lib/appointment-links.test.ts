@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { contactAfterDealLink, readLinkChange } from "./appointment-links.ts";
 
 test("readLinkChange distingue no tocar, desvincular y vincular", () => {

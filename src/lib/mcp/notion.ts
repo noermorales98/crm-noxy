@@ -3,9 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
 import { resolveNotionEnv } from "@/src/lib/mcp/notion-credentials";
 import { notionFetch } from "@/src/lib/notion-api";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { canonicalAction, definedRecord, gateWrite } from "./approval.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { leadToNotionProperties, type LeadNotionFields } from "./notion-map.ts";
 
 function json(data: unknown) {

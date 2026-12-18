@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { cell, isSortKey, pct, rank } from "./metrics-ranking.ts";
 
 const row = (id: string, o: Record<string, unknown> = {}) => ({ id, externalId: id, network: "INSTAGRAM", mediaType: "REEL", permalink: null, caption: null, thumbnailUrl: null, publishedAt: new Date("2026-11-01T00:00:00Z"), accountName: "x", contentItemId: null, views: null, reach: null, likes: null, comments: null, saves: null, shares: null, interactions: null, ...o });

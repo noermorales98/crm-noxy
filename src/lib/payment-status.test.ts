@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { dueAlertMessage, effectivePaymentStatus, localDayNumber, monthlyDueDate, needsDueAlert } from "./payment-status.ts";
 
 const TZ = "America/Cancun"; // UTC-5 todo el año

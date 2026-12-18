@@ -1,18 +1,10 @@
-// @ts-expect-error Node runner requires an explicit extension.
 import { openToken } from "./token-vault.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { MAX_ATTEMPTS, mediaDeletable, retryWindowOpen } from "./rules/retention.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { CHECK_EVERY_MS, PROCESSING_TIMEOUT_MS, nextRetry } from "./rules/retry.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { scrub } from "./disconnect.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { redact, serializeDetail, type MetaErrorDetail } from "./meta-error-detail.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { pieceStatusAfter } from "./calendar-link.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { CAROUSEL_MAX, formatKindOf, validateFormat } from "./rules/format.ts";
-// @ts-expect-error Node runner requires an explicit extension.
 import { isEnabled } from "./networks.ts";
 import type { AuditData, AuditEvent } from "./disconnect";
 import type { StorageProvider } from "./storage/types";

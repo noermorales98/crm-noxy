@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { CONTENT_TYPES, buildItemCreateData, buildItemUpdateData, monthRange, parseItemDate } from "./content-input.ts";
 
 test("parseItemDate pins a bare day at noon UTC and rejects garbage", () => {

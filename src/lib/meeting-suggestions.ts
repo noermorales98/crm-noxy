@@ -3,7 +3,6 @@
  * cuanto devuelve el modelo; nada se crea en el CRM hasta que el usuario acepta una sugerencia.
  */
 
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { buildManualAppointment, zonedDateTimeToUtc, type ManualAppointment } from "./manual-appointment.ts";
 
 export type SuggestionType = "TASK" | "APPOINTMENT" | "CONTACT" | "SUGGESTION";

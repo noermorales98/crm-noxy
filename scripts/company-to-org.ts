@@ -12,13 +12,9 @@
 import { createRequire } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-// @ts-expect-error: node ejecuta el .ts directo
 import { contactCopyData, contactIdsToCopy, dealCopyData, formCopyData, planPipelines } from "../src/lib/company-to-org.ts";
-// @ts-expect-error: node ejecuta el .ts directo
 import { DEFAULT_PIPELINES } from "../src/lib/organizations.ts";
-// @ts-expect-error: node ejecuta el .ts directo
 import { ALL_PERMISSIONS } from "../src/lib/permissions.ts";
-// @ts-expect-error: node ejecuta el .ts directo
 import { DEFAULT_TEMPLATES } from "../src/lib/project-templates.ts";
 
 for (const f of [".env", ".env.local"]) { try { process.loadEnvFile(f); } catch {} }

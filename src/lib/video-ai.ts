@@ -1,5 +1,4 @@
 // Resumen para el cliente e ideas con la IA del CRM. Puro: arma el texto de datos y el prompt, y lee la respuesta.
-// @ts-expect-error Node runner requires an explicit extension.
 import { bestAndWorst, byDuration, findings, groupBy, heatmap, totals, DAY_BANDS, WEEKDAYS, type DashVideo } from "./video-dashboard.ts";
 
 const nf = (n: number) => n.toLocaleString("es-MX");

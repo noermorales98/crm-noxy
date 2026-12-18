@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { contactCopyData, contactIdsToCopy, dealCopyData, formCopyData, planPipelines } from "./company-to-org.ts";
 
 const stage = (id: string, name: string, order: number, extra = {}) => ({ id, name, order, color: "#000", isWon: false, isLost: false, ...extra });
@@ -34,7 +33,9 @@ test("copied contacts point at the new company and remapped forms; unknown forms
 const deal = { title: "T", value: 10, currency: "USD", source: null, lostReason: null, probability: 50, notes: null, icon: null, allowedBookingTypes: '["old-type"]', isArchived: true, archivedAt: new Date(1), wonAt: new Date(2), createdAt: new Date(3), contactId: "c1", referredByContactId: "cX" };
 
 test("a copied deal keeps its history but drops tokens, Notion link, follow-up and foreign references", () => {
-  const out = dealCopyData({ ...deal, bookingToken: "tok", notionPageId: "n", followUpAt: new Date(), followUpNotifiedAt: new Date(), referredByClientId: "cl" }, { organizationId: "NEW", companyId: "NC", stageId: "S", pipelineId: "P", contactMap: new Map([["c1", "C1"]]) });
+  // Campos de más a propósito: el test comprueba que no se copian.
+  const withExtras = { ...deal, bookingToken: "tok", notionPageId: "n", followUpAt: new Date(), followUpNotifiedAt: new Date(), referredByClientId: "cl" };
+  const out = dealCopyData(withExtras, { organizationId: "NEW", companyId: "NC", stageId: "S", pipelineId: "P", contactMap: new Map([["c1", "C1"]]) });
   assert.equal(out.organizationId, "NEW");
   assert.equal(out.contactId, "C1");
   assert.equal(out.referredByContactId, null); // el contacto que refirió no se copió

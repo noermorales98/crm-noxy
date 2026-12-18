@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import postcss from "postcss";
+import postcss, { type AtRule, type ChildNode, type Declaration, type Rule } from "postcss";
+
+const isDecl = (node: ChildNode): node is Declaration => node.type === "decl";
 
 const projectRoot = new URL("../../", import.meta.url);
 
 function crmStyleRules() {
   const css = readFileSync(new URL("app/globals.css", projectRoot), "utf8");
-  return postcss.parse(css).nodes.filter((node) => node.type === "rule");
+  return postcss.parse(css).nodes.filter((node): node is Rule => node.type === "rule");
 }
 
 test("authenticated CRM neutral borders keep geometry without visible color", () => {
@@ -17,15 +19,15 @@ test("authenticated CRM neutral borders keep geometry without visible color", ()
   );
 
   assert.ok(rule, "the authenticated CRM needs a scoped neutral-border policy");
-  assert.equal(rule.nodes.find((node) => node.type === "decl" && node.prop === "border-color")?.value, "transparent");
-  assert.equal(rule.nodes.some((node) => node.type === "decl" && node.prop === "border-width"), false);
+  assert.equal(rule.nodes.filter(isDecl).find((node) => node.prop === "border-color")?.value, "transparent");
+  assert.equal(rule.nodes.filter(isDecl).some((node) => node.prop === "border-width"), false);
 });
 
 test("CRM cards are rounder than controls (DESIGN.md: surface 12px, control 10px)", () => {
   const css = readFileSync(new URL("app/globals.css", projectRoot), "utf8");
   const root = postcss.parse(css);
-  const theme = root.nodes.find((node) => node.type === "atrule" && node.name === "theme");
-  const declarations = theme?.nodes?.filter((node) => node.type === "decl") ?? [];
+  const theme = root.nodes.find((node): node is AtRule => node.type === "atrule" && node.name === "theme");
+  const declarations = theme?.nodes?.filter(isDecl) ?? [];
 
   assert.equal(declarations.find((node) => node.prop === "--radius-surface")?.value, "12px");
   assert.equal(declarations.find((node) => node.prop === "--radius-control")?.value, "10px");
@@ -40,7 +42,7 @@ test("neutral outlined actions receive an opaque surface", () => {
   );
 
   assert.ok(rule, "neutral buttons need a solid surface when their border is transparent");
-  assert.equal(rule.nodes.find((node) => node.type === "decl" && node.prop === "background-color")?.value, "var(--surface-sidebar)");
+  assert.equal(rule.nodes.filter(isDecl).find((node) => node.prop === "background-color")?.value, "var(--surface-sidebar)");
 });
 
 test("shared public panels retain their default outline outside the CRM shell", () => {
@@ -49,7 +51,7 @@ test("shared public panels retain their default outline outside the CRM shell", 
   const applyBySelector = new Map<string, string>();
 
   root.walkRules((rule) => {
-    const apply = rule.nodes.find((node) => node.type === "atrule" && node.name === "apply");
+    const apply = rule.nodes.find((node): node is AtRule => node.type === "atrule" && node.name === "apply");
     if (apply) applyBySelector.set(rule.selector, apply.params);
   });
 
@@ -74,7 +76,7 @@ test("floating menus use the structural overlay elevation without changing popup
 
   assert.ok(menuRule, "floating menus need a dedicated elevation class");
   assert.equal(
-    menuRule.nodes.find((node) => node.type === "decl" && node.prop === "box-shadow")?.value,
+    menuRule.nodes.filter(isDecl).find((node) => node.prop === "box-shadow")?.value,
     "var(--shadow-overlay)",
   );
   assert.match(emails, /contactDropdownRef[\s\S]*?crm-floating-menu/);

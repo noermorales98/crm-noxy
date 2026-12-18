@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { DEFAULT_BRANDING, hexToRgb, initials, isImageLink, isLogo, parseBranding, parseClientMark, patternHex, textOn, tint } from "./report-branding.ts";
 
 test("la marca guardada se valida campo a campo", () => {

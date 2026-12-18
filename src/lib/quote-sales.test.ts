@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { quoteReceipts, quoteSaleDate, receiptsInRange } from "./quote-sales.ts";
 
 const d = (s: string) => new Date(`${s}T12:00:00Z`);

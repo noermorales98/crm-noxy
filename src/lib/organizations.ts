@@ -1,6 +1,4 @@
-// @ts-expect-error: node --test carga el .ts directo
 import { isRoleName, normalizePermissions, type ModulePermissions, type RoleName } from "./permissions.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { EDITORIAL_PIPELINE_NAME, EDITORIAL_STAGES, SALES_STAGES, type DesiredStage } from "./pipeline-setup.ts";
 
 // Sub-cuentas: cada cliente es una Organization y el usuario es miembro de todas. Funciones puras (sin base de datos).

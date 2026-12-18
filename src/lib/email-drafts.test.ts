@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { textToHtml, normalizeDraft, draftReadyToSend } from "./email-drafts.ts";
 
 test("textToHtml escapa HTML y separa párrafos y saltos", () => {
@@ -11,18 +10,18 @@ test("textToHtml escapa HTML y separa párrafos y saltos", () => {
 test("normalizeDraft: el destinatario es opcional y el asunto tiene valor por defecto", () => {
   const r = normalizeDraft({ body: "Hola" });
   assert.equal(r.ok, true);
-  assert.equal(r.data.toAddress, "");
-  assert.equal(r.data.subject, "(sin asunto)");
-  assert.equal(r.data.bodyHtml, "<p>Hola</p>");
-  assert.equal(r.data.bodyText, "Hola");
+  assert.equal(r.data!.toAddress, "");
+  assert.equal(r.data!.subject, "(sin asunto)");
+  assert.equal(r.data!.bodyHtml, "<p>Hola</p>");
+  assert.equal(r.data!.bodyText, "Hola");
 });
 
 test("normalizeDraft: bodyHtml explícito se respeta y genera el texto plano", () => {
   const r = normalizeDraft({ to: " a@b.com ", subject: " Hola ", bodyHtml: "<p>Uno</p><p>Dos</p>" });
-  assert.equal(r.data.toAddress, "a@b.com");
-  assert.equal(r.data.subject, "Hola");
-  assert.equal(r.data.bodyHtml, "<p>Uno</p><p>Dos</p>");
-  assert.equal(r.data.bodyText, "Uno\n\nDos");
+  assert.equal(r.data!.toAddress, "a@b.com");
+  assert.equal(r.data!.subject, "Hola");
+  assert.equal(r.data!.bodyHtml, "<p>Uno</p><p>Dos</p>");
+  assert.equal(r.data!.bodyText, "Uno\n\nDos");
 });
 
 test("normalizeDraft rechaza tipos inválidos y cuerpos enormes", () => {

@@ -1,8 +1,6 @@
 // Contraseñas SMTP/IMAP de las empresas: se guardan cifradas (AES-256-GCM, la clave sale de AUTH_SECRET).
 // Lo ya guardado en texto plano se sigue leyendo hasta que corra scripts/encrypt-mail-secrets.mjs.
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { appSecretKey } from "./secret-box.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { openValue, sealValue } from "./vault-crypto.ts";
 
 /** Valor listo para guardar en la base (cifrado; un valor ya cifrado no se vuelve a cifrar). */

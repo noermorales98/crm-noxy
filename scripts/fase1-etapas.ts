@@ -2,7 +2,6 @@
 //   node scripts/fase1-etapas.ts                  → dry-run de todas las organizaciones
 //   node scripts/fase1-etapas.ts --org <id> --apply → aplica solo a esa organización
 import { createRequire } from "node:module";
-// @ts-expect-error: node ejecuta el .ts directo
 import { EDITORIAL_PIPELINE_NAME, EDITORIAL_STAGES, SALES_STAGES, planStages, type StageOp } from "../src/lib/pipeline-setup.ts";
 
 for (const f of [".env", ".env.local"]) { try { process.loadEnvFile(f); } catch {} }

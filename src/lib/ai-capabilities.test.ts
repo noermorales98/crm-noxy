@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error: import relativo con extensión para node --test
 import { buildCapabilityChips, CAPABILITY_EXAMPLES } from "./ai-capabilities.ts";
 
 const skill = (command: string, over: Record<string, unknown> = {}) => ({ id: `s-${command}`, command, name: command, description: "", instructions: "x", enabled: true, ...over });

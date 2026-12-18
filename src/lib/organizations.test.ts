@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { DEFAULT_PIPELINES, isValidTimezone, parseOrganizationInput, pickInitialMembership, resolveSwitch, sessionClaimsFor } from "./organizations.ts";
 
 const m = (id: string, organizationId: string, role: string, day: number, permissions: unknown = null) => ({ id, organizationId, role, permissions, createdAt: new Date(2026, 0, day) });
@@ -70,13 +69,9 @@ test("the organizations API requires a session and the switch validates membersh
 });
 
 // ── Formularios públicos (paso 3): todo cae en la organización dueña del formulario ─────────────────────────
-// @ts-expect-error: node --test carga el .ts directo
 import { sameOrg } from "./form-lead.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { pickNotifyOwner } from "./org-owner.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { buildFollowUpMessage } from "./followup-notify.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { dueAlertMessage } from "./payment-status.ts";
 
 test("a form link to another organization is ignored, one in the same organization is used", () => {

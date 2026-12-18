@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { chatPalette, contrastRatio, mixHex } from "./chat-blob.ts";
 
 test("mixHex mezcla los extremos", () => {

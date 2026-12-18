@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { withNetworkGuard } from "./provider-guard.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { MetaProvider } from "./providers/meta.ts";
 
 const REASON = "Red no disponible: no se publica en esta red.";

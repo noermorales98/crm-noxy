@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-// @ts-expect-error Node runner requires an explicit extension.
 import { tokenKey } from "./token-vault.ts";
 
 // Estado firmado del flujo OAuth: HMAC-SHA256 con TOKEN_ENC_KEY, vence a los 10 min y va atado al nonce de la cookie.

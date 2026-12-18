@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { buildMonthMetrics, isFinalWonStage, monthKeyInZone, monthKeysBetween, monthRangeInZone, nextMonthKey, previousMonthKey } from "./month-close.ts";
 
 test("previousMonthKey y nextMonthKey cruzan el año", () => {
@@ -61,7 +60,6 @@ test("isFinalWonStage archiva solo la etapa ganada final o la legado «Ganado»"
 });
 
 // auto-archive: solo etapa final ganadora, contando desde que se ganó.
-// @ts-expect-error: node --test carga el .ts directo
 import { isAutoArchivable } from "./month-close.ts";
 test("isAutoArchivable: la última etapa ganadora vieja se archiva; la de producción nunca", () => {
   const threshold = new Date("2026-11-01T00:00:00Z");

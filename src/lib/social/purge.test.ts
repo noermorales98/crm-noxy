@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { ClientPurger, StoragePurgeError } from "./purge.ts";
-// @ts-expect-error node --test carga el .ts directo
 import { MemoryStorage } from "./storage/memory.ts";
 
 function setup(opts: { rows?: { id: string; r2Key: string }[]; extraKeys?: string[]; failDelete?: boolean } = {}) {

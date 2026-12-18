@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { buildTaskData, isEditableNote } from "./granola-rules.ts";
 
 test("solo MANUAL y NOTION se editan; GRANOLA y cualquier otra cosa no", () => {

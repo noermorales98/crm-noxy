@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { CRM_SEARCH_PAGES, matchCrmSearchPages } from "./crm-search-pages.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { NAV_DESTINATIONS, SETTINGS_ITEMS } from "./crm-navigation.ts";
 
 type Page = { id: string; title: string; href: string };

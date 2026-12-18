@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { alertMessage, isScheduleDue, lateContentLines, normalizeSchedule, overduePaymentLines, parseSchedules, staleDealLines } from "./ai-schedules.ts";
 
 const NOW = new Date("2026-11-23T14:05:00Z"); // lunes

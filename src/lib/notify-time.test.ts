@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-// @ts-expect-error: node --test carga el .ts directo
 import { formatNotifyDateTime, formatNotifyShort, notifyTimeZone } from "./notify-time.ts";
 
 // 16:30 UTC = 11:30 en Cancún (UTC-5 todo el año) = 10:30 en Ciudad de México (UTC-6).

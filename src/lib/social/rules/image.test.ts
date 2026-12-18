@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { readImageSize, validateImage } from "./image.ts";
 
 const MB = 1024 * 1024;

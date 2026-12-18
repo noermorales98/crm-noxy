@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { openMailSecret, sealMailSecret } from "./mail-secret.ts";
-// @ts-expect-error: node --test carga el .ts directo
 import { isEncryptedSecret } from "./secret-box.ts";
 
 const KEY = "clave-de-prueba";

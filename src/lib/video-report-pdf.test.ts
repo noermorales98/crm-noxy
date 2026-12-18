@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { buildVideoReportPdf, compact, fit, reportFileName } from "./video-report-pdf.ts";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { DEFAULT_BRANDING } from "./report-branding.ts";
 
 // PNG de 1×1 px.

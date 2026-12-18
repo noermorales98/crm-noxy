@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error: node --test carga el .ts directo
 import { buildSuggestionsPrompt, describeAiError, extractSuggestionsJson, fingerprintOf, normalizeSuggestions, pickNotesForAi, planAcceptance, readStoredPayload, storedText, validDate, validTime } from "./meeting-suggestions.ts";
 
 const TODAY = "2026-11-17";

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-// @ts-expect-error node --test carga el .ts directo
 import { DailyJobs } from "./daily-jobs.ts";
 
 const T0 = new Date("2026-12-10T12:00:00Z");

@@ -7,7 +7,6 @@ import { loadAgencyCards } from "@/src/lib/agency-service";
 import { parseOrganizationInput } from "@/src/lib/organizations";
 import { BRAND_COLORS, BRAND_ICON_KEYS, parseOrgBrandPatch } from "@/src/lib/org-brand";
 import { CRM_THEMES } from "@/src/lib/crm-themes";
-// @ts-expect-error Node's native TypeScript runner requires an explicit extension.
 import { connectorUrl } from "./org-scope.ts";
 import { loadMcpAccess } from "./org-access";
 import { currentMcpOrigin } from "./client-context";
