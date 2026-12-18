@@ -107,6 +107,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               style={{ ...crmThemeCssVariables(theme), ...appearanceVars(theme, appearance) } as CSSProperties}
             >
               <style>{appearanceStyleSheet(baseTheme, appearance)}</style>
+              {/* Primera parada de Tab: salta la barra lateral y la cabecera hasta el contenido de la pantalla. */}
+              <a
+                href="#contenido-principal"
+                className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-control focus:border focus:border-line focus:bg-surface-elevated focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-text-primary focus:shadow-overlay focus:outline-none focus:ring-2 focus:ring-focus"
+              >
+                Saltar al contenido
+              </a>
               <div className="hidden lg:flex">
                 <Sidebar />
               </div>
@@ -122,7 +129,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   <SettingsMobileNav />
                   {!hideHeader && <PageBar />}
                   {/* Contenido de la pantalla: cada bloque nuevo (carga o pantalla lista) entra suave (useContentTransition). */}
-                  <div ref={contentRef} data-crm-content className="flex min-h-0 flex-1 flex-col">
+                  <div ref={contentRef} id="contenido-principal" tabIndex={-1} data-crm-content className="flex min-h-0 flex-1 flex-col outline-none">
                     <PermissionGate>{children}</PermissionGate>
                   </div>
                 </div>

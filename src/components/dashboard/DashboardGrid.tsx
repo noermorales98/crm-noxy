@@ -1,12 +1,13 @@
 "use client";
 
-import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
+import { DragDropContext, Droppable, Draggable, type DragStart, type DragUpdate, type DropResult, type ResponderProvided } from "@hello-pangea/dnd";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 import { EmptyState, StatStrip, type StatItem } from "@/src/components/ui";
 import { WIDGET_MAP, widgetSizeClass } from "@/src/lib/dashboardWidgets";
 import { reorderInGroup, splitWidgets, type WidgetGroup } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
+import { DRAG_INSTRUCTIONS, endMessage, startMessage, updateMessage } from "@/src/lib/dashboard-drag-messages";
 
 interface DashboardGridProps {
   widgetIds: string[];
@@ -20,11 +21,37 @@ export function DashboardGrid({ widgetIds, data, editMode, onReorder, onRemove }
   const { stats, others } = splitWidgets(widgetIds, WIDGET_MAP);
 
   // Cada grupo se reordena por separado: una cifra no puede acabar entre los widgets ni al revés.
-  function handleDragEnd(result: DropResult) {
+  const listFor = (droppableId: string) => (droppableId === "stats" ? stats : others);
+  const labelAt = (droppableId: string, index: number) => WIDGET_MAP[listFor(droppableId)[index]]?.label ?? "Widget";
+  // Posición de destino dentro del mismo grupo; null si el widget está fuera de su grupo o sin destino.
+  const sameGroupIndex = (source: DragStart["source"], destination: DragUpdate["destination"]) =>
+    destination && destination.droppableId === source.droppableId ? destination.index : null;
+
+  // Los anuncios de la librería vienen en inglés: `announce` los sustituye por los nuestros.
+  function handleDragStart(start: DragStart, provided: ResponderProvided) {
+    const { source } = start;
+    provided.announce(startMessage(labelAt(source.droppableId, source.index), source.index, listFor(source.droppableId).length));
+  }
+
+  function handleDragUpdate(update: DragUpdate, provided: ResponderProvided) {
+    const { source, destination } = update;
+    provided.announce(updateMessage(labelAt(source.droppableId, source.index), sameGroupIndex(source, destination), listFor(source.droppableId).length));
+  }
+
+  function handleDragEnd(result: DropResult, provided: ResponderProvided) {
     const { source, destination } = result;
-    if (!destination || destination.droppableId !== source.droppableId) return;
-    if (destination.index === source.index) return;
-    onReorder(reorderInGroup(widgetIds, WIDGET_MAP, source.droppableId as WidgetGroup, source.index, destination.index));
+    const to = sameGroupIndex(source, destination);
+    provided.announce(
+      endMessage({
+        label: labelAt(source.droppableId, source.index),
+        from: source.index,
+        to,
+        total: listFor(source.droppableId).length,
+        reason: result.reason,
+      }),
+    );
+    if (to === null || to === source.index) return;
+    onReorder(reorderInGroup(widgetIds, WIDGET_MAP, source.droppableId as WidgetGroup, source.index, to));
   }
 
   if (!editMode) {
@@ -59,7 +86,12 @@ export function DashboardGrid({ widgetIds, data, editMode, onReorder, onRemove }
   }
 
   return (
-    <DragDropContext onDragEnd={handleDragEnd}>
+    <DragDropContext
+      dragHandleUsageInstructions={DRAG_INSTRUCTIONS}
+      onDragStart={handleDragStart}
+      onDragUpdate={handleDragUpdate}
+      onDragEnd={handleDragEnd}
+    >
       <div className="space-y-5">
         <EditGroup
           group="stats"
@@ -135,7 +167,7 @@ function EditGroup({
                         >
                           <HugeiconsIcon icon={Cancel01Icon} size={14} />
                         </button>
-                        <div className="opacity-90 pointer-events-none h-full">{w.render(data)}</div>
+                        <div inert className="opacity-90 pointer-events-none h-full">{w.render(data)}</div>
                       </div>
                     )}
                   </Draggable>

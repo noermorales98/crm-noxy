@@ -6,7 +6,7 @@ import { Add01Icon, Cancel01Icon, ArrowDown01Icon, Search01Icon } from "@hugeico
 import { WIDGET_REGISTRY, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
 import { TAB_REGISTRY } from "@/src/lib/dashboardTabs";
 import type { DashboardData, DataKey } from "@/src/lib/dashboardData";
-import { Button } from "@/src/components/ui";
+import { Button, useDialog } from "@/src/components/ui";
 
 interface WidgetPickerProps {
   activeWidgetIds: string[];
@@ -37,6 +37,9 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [query, setQuery] = useState("");
   const requestId = useRef(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // El panel solo existe mientras está abierto: foco dentro, Tab no sale, Escape cierra y el foco vuelve al botón «Agregar widgets o pestañas».
+  useDialog(dialogRef, true, onClose);
 
   const merged: DashboardData = { ...data, ...extra };
   const hasData = (def: WidgetDefinition, source: DashboardData) => def.dataKeys.every((key) => source[key] !== undefined);
@@ -95,10 +98,16 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div className="absolute inset-0 bg-brand-obsidian/10" onClick={onClose} />
-      <div className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface-elevated shadow-overlay">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="widget-picker-title"
+        className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-line bg-surface-elevated shadow-overlay"
+      >
         <div className="sticky top-0 z-10 border-b border-line bg-surface-elevated px-5 py-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-text-primary">Agregar al dashboard</p>
+            <h2 id="widget-picker-title" className="text-sm font-semibold text-text-primary">Agregar al dashboard</h2>
             <button onClick={onClose} className="text-text-secondary hover:text-text-primary" aria-label="Cerrar">
               <HugeiconsIcon icon={Cancel01Icon} size={18} />
             </button>
@@ -172,7 +181,7 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
                           ) : status === "error" && !hasData(w, merged) ? (
                             <p role="alert" className="py-6 text-center text-sm text-danger">No se pudo cargar la vista previa. Intenta de nuevo.</p>
                           ) : (
-                            <div aria-label={`Vista previa de ${w.label}`} className="pointer-events-none select-none">
+                            <div inert className="pointer-events-none select-none">
                               {w.render(merged)}
                             </div>
                           )}

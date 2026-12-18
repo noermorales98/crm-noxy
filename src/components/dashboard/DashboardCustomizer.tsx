@@ -190,7 +190,8 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           onClose={() => setPickerOpen(false)}
         />
       )}
-      {editMode && !pickerOpen && (
+      {/* Sigue montado con el panel abierto (queda debajo): es el control al que vuelve el foco al cerrarlo. */}
+      {editMode && (
         <Button
           type="button"
           onClick={() => setPickerOpen(true)}
