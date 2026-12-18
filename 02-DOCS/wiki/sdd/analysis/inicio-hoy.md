@@ -12,7 +12,9 @@ slug: inicio-hoy
 
 > [Spec](../specs/inicio-hoy.md) · [Plan](../plans/inicio-hoy.md) · [Constitución](../constitution.md) · Lectura en contexto fresco.
 
-**GATE: BLOCKED** — 1 CRITICAL · 1 HIGH · 9 MEDIUM · 8 LOW
+**GATE: PASS** (segunda lectura, 2026-12-18) — 0 CRITICAL · 0 HIGH. F1–F13 y F15–F18 resueltos; F14 (ruta del registro de decisiones en la constitución, LOW) y F19 (informativo) quedan abiertos a sabiendas. Hallazgos nuevos de la segunda lectura N1 (MEDIUM: «Hoy» no debe pasar por `withDbFallback`), N2–N5 (LOW) cerrados en el plan.
+
+Primera lectura: **BLOCKED** — 1 CRITICAL · 1 HIGH · 9 MEDIUM · 8 LOW (tabla abajo).
 
 ## Hallazgos
 
