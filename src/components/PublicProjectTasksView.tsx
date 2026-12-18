@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick01Icon, Clock01Icon } from "@hugeicons/core-free-icons";
+import { taskDueChip } from "@/src/lib/task-due";
 
 type PublicTask = {
   id: string;
@@ -101,7 +102,7 @@ export default function PublicProjectTasksView({ token }: { token: string }) {
                     </span>
                     {task.dueDate && !task.isCompleted && (
                       <span className="text-xs font-bold  py-0.5 px-2 rounded-full bg-amber-50 text-amber-600">
-                        {new Date(task.dueDate).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}
+                        {taskDueChip(new Date(task.dueDate), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).label}
                       </span>
                     )}
                   </div>

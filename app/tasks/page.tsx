@@ -16,6 +16,7 @@ import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, Filt
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 import { resolveTaskFocus } from "@/src/lib/task-focus";
+import { taskDueChip } from "@/src/lib/task-due";
 
 type TaskRow = {
   id: string;
@@ -293,7 +294,8 @@ function TasksContent() {
                   )
                 }
                 renderRow={(task) => {
-                  const overdue = !!task.dueDate && !task.isCompleted && new Date(task.dueDate) < new Date();
+                  const due = task.dueDate ? taskDueChip(new Date(task.dueDate), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
+                  const overdue = !!due && !task.isCompleted && due.overdue;
                   return (
                     <>
                       <button
@@ -323,7 +325,7 @@ function TasksContent() {
                           )}
                           {task.dueDate && !task.isCompleted && (
                             <Chip tone={overdue ? "late" : "neutral"}>
-                              {`${overdue ? "Vencida · " : ""}${new Date(task.dueDate).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}`}
+                              {`${overdue ? "Vencida · " : ""}${due?.label ?? ""}`}
                             </Chip>
                           )}
                         </div>

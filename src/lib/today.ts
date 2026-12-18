@@ -1,3 +1,5 @@
+import { taskDayKey } from "./task-due.ts";
+
 export type SourceKey = "task" | "followUp" | "content" | "appointment";
 export type TaskSrc = { id: string; title: string; dueDate: Date };
 export type FollowUpSrc = { id: string; title: string; followUpAt: Date };
@@ -56,13 +58,6 @@ function dayKeyIn(date: Date, timeZone: string): string {
 function dayNumber(key: string): number {
   const [y, m, d] = key.split("-").map(Number);
   return Date.UTC(y, m - 1, d) / 86_400_000;
-}
-
-/** Día de una tarea: las guardadas solo con fecha (medianoche UTC exacta) son un día de calendario. */
-function taskDayKey(date: Date, timeZone: string): string {
-  const dateOnly =
-    date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
-  return dateOnly ? date.toISOString().slice(0, 10) : dayKeyIn(date, timeZone);
 }
 
 function timeIn(date: Date, timeZone: string): string {

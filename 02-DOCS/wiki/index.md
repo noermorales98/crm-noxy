@@ -4,6 +4,8 @@
 |----------|------|
 | Perfil del usuario | `02-DOCS/wiki/harness/user-profile.md` |
 | Hub MCP del CRM | `02-DOCS/wiki/ftd/hub-mcp-notion.md` |
+| Pendientes tras «Hoy» en Inicio (lista paso a paso) | `02-DOCS/wiki/pendientes-inicio.md` |
+| FTD — Fechas de tareas sin desfase de un día (Q3) | `02-DOCS/wiki/ftd/tareas-fecha-sin-desfase.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |

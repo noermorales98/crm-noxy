@@ -8,6 +8,7 @@ import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import DatePicker from "@/src/components/DatePicker";
+import { taskDueChip } from "@/src/lib/task-due";
 
 interface ProjectTask {
   id: string;
@@ -135,8 +136,8 @@ export default function ProjectTasksView({ projectId }: { projectId: string }) {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={`text-sm font-semibold ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}>{task.title}</span>
                     {task.dueDate && !task.isCompleted && (
-                      <span className={`text-xs font-bold  py-0.5 px-2 rounded-full ${new Date(task.dueDate) < new Date() ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}>
-                        📅 {new Date(task.dueDate).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}
+                      <span className={`text-xs font-bold  py-0.5 px-2 rounded-full ${taskDueChip(new Date(task.dueDate), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).overdue ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}>
+                        📅 {taskDueChip(new Date(task.dueDate), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).label}
                       </span>
                     )}
                   </div>

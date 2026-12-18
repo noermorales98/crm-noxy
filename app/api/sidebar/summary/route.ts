@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/db";
 import { hasPermission } from "@/src/lib/permissions";
 import { notifyTimeZone } from "@/src/lib/notify-time";
 import { dayKey, type SidebarSummary } from "@/src/lib/sidebar-insights";
+import { taskDayKey } from "@/src/lib/task-due";
 
 /**
  * Resumen ligero para el sidebar: deals con seguimiento vencido, cotizaciones por vencer, tareas tuyas,
@@ -76,8 +77,9 @@ export async function GET() {
         : 0,
     ]);
 
-    const overdueTasks = tasks.filter((task) => task.dueDate && dayKey(task.dueDate, timeZone) < today);
-    const todayTasks = tasks.filter((task) => task.dueDate && dayKey(task.dueDate, timeZone) === today);
+    // Las tareas de solo fecha son su día de calendario, no un instante (en Cancún caerían en el día anterior).
+    const overdueTasks = tasks.filter((task) => task.dueDate && taskDayKey(task.dueDate, timeZone) < today);
+    const todayTasks = tasks.filter((task) => task.dueDate && taskDayKey(task.dueDate, timeZone) === today);
 
     const summary: SidebarSummary = {
       timeZone,
