@@ -48,14 +48,9 @@ test("assistant conversation destinations keep the floating panel open", () => {
   assert.ok(conversationLink, "Missing conversation Link");
   assert.doesNotMatch(conversationLink, /onClick=\{onNavigate\}/);
 
-  assert.match(
-    assistantNavSource,
-    /if \(pathname === `\/assistant\/\$\{id\}`\) \{[\s\S]*?router\.push\("\/assistant\/new"\);[\s\S]*?\}/,
-  );
-  assert.doesNotMatch(
-    assistantNavSource,
-    /if \(pathname === `\/assistant\/\$\{id\}`\) \{[\s\S]*?onNavigate\?\.\(\);/,
-  );
+  // Borrar el chat abierto lleva a uno nuevo sin cerrar el panel (desde 2026-12-17 con confirmación en popup).
+  assert.match(assistantNavSource, /if \(pathname === `\/assistant\/\$\{conv\.id\}`\) router\.push\("\/assistant\/new"\);/);
+  assert.doesNotMatch(assistantNavSource, /if \(pathname === `\/assistant\/\$\{conv\.id\}`\)[^\n]*onNavigate/);
   assert.doesNotMatch(navsSource, /const createNew = \(\) =>/);
 });
 

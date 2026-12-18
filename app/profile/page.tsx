@@ -187,7 +187,7 @@ export default function ProfilePage() {
                         </span>
                       </span>
                     )}
-                    <span className="absolute -bottom-1 -right-1 rounded-full bg-text-primary px-1.5 py-0.5 text-[10px] font-semibold text-white ring-2 ring-surface-elevated">Editar</span>
+                    <span className="absolute -bottom-1 -right-1 rounded-full bg-text-primary px-1.5 py-0.5 text-xs font-semibold text-white ring-2 ring-surface-elevated">Editar</span>
                   </button>
                   <div className="flex-1 min-w-0">
                     <p className="text-lg font-bold text-text-primary truncate">{name || "Sin nombre"}</p>

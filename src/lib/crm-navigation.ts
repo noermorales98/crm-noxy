@@ -244,7 +244,7 @@ export type NavMode = "work" | "sales" | "spaces" | "knowledge" | "content";
 export type NavModeDef = { key: NavMode; label: string; groups: NavGroup[] };
 
 const CONTENT_HOME = "/contenido/general";
-// Gestión de contenido vive en el modo «Contenido»; el Asistente, en la zona fija; el modo «Correo» se queda solo con Correo.
+// Gestión de contenido y el Asistente viven en el modo «Contenido»; el modo «Correo» se queda solo con Correo.
 const ASSISTANT_HOME = "/assistant";
 const espaciosGroupItems = (NAV_GROUPS.find((group) => group.label === "Comunicación y contenido")?.items ?? []) as NavItem[];
 const espaciosModeItems = espaciosGroupItems.filter((item) => item.href !== CONTENT_HOME && item.href !== ASSISTANT_HOME);
@@ -259,22 +259,8 @@ const contentItems: NavItem[] = [
   { href: "/contenido/social", label: "Redes sociales", permission: "content" },
   { href: "/contenido/videos", label: "Rendimiento", permission: "content" },
   { href: "/contenido/recordatorios", label: "Recordatorios", permission: "content" },
-];
-
-/**
- * Zona fija sobre la franja de modos: lo que se usa desde cualquier modo (crítica 2026-12-18, F4/F5).
- * No cambia al cambiar de modo y abrirla no cambia el modo. El Asistente se abre también con ⌘J.
- */
-export const PINNED_ITEMS: readonly NavItem[] = [
-  { href: "/", label: "Inicio", permission: "crm" },
-  { href: "/tasks", label: "Tareas", permission: "crm" },
-  AREA_ITEMS.contacts[0],
   assistantItem,
 ];
-
-export function visiblePinned(role: Role, permissions: Permissions): NavItem[] {
-  return PINNED_ITEMS.filter((item) => hasPermission(role, permissions, item.permission));
-}
 
 /** ⌥1…⌥5 (Alt+1…5) muestra la lista del modo 1…5; `null` si no es el atajo o se está escribiendo. Usa `code` porque ⌥ cambia la tecla en Mac. */
 export function modeShortcutIndex(event: { code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; editable: boolean }): number | null {
@@ -290,8 +276,9 @@ export function isAssistantShortcut(event: { key: string; metaKey: boolean; ctrl
 }
 
 /**
- * Cinco modos, cada uno con listas planas cortas (sin ramas desplegables). Junto con la zona fija
- * (`PINNED_ITEMS`) reparten los destinos de siempre; un destino vive en un solo sitio.
+ * Cinco modos, cada uno con listas planas cortas (sin ramas desplegables). Reparten los mismos
+ * destinos de siempre; un destino vive en un solo modo. (La zona fija del 2026-12-18 se retiró: la dueña prefiere
+ * el selector arriba y debajo las opciones del modo.)
  */
 export const NAV_MODES: readonly NavModeDef[] = [
   {
@@ -301,9 +288,11 @@ export const NAV_MODES: readonly NavModeDef[] = [
       {
         label: "Principal",
         items: [
-          { href: "/projects", label: "Entregas", permission: "crm" },
-          { href: "/companies", label: "Empresas", permission: "crm" },
+          { href: "/", label: "Inicio", permission: "crm" },
           { href: "/clientes", label: "Marcas", permission: "agency" },
+          { href: "/tasks", label: "Tareas", permission: "crm" },
+          { href: "/projects", label: "Entregas", permission: "crm" },
+          ...AREA_ITEMS.contacts,
         ],
       },
       { label: "Agenda", items: [...AREA_ITEMS.agenda] },
@@ -340,11 +329,13 @@ export function visibleModes(role: Role, permissions: Permissions): NavModeDef[]
 }
 
 const MODE_BY_SECTION: Partial<Record<ContextualSection, NavMode>> = {
+  contacts: "work",
   agenda: "work",
   sales: "sales",
   mail: "spaces",
   kb: "knowledge",
   vault: "knowledge",
+  assistant: "content",
   content: "content",
 };
 
@@ -391,7 +382,6 @@ export function modeHome(mode: NavModeDef): string | null {
 export function sectionTitleFor(pathname: string): string {
   const titles = new Map<string, string>();
   for (const def of NAV_MODES) for (const group of def.groups) for (const item of group.items) titles.set(item.href, item.label);
-  for (const item of PINNED_ITEMS) titles.set(item.href, item.label);
   for (const item of SETTINGS_ITEMS) titles.set(item.href, item.label);
   titles.set("/profile", "Perfil");
   const best = activeNavHref(pathname, [...titles.keys()]);
@@ -427,7 +417,6 @@ const TAB_SHORT_LABEL: Record<string, string> = {
 /** Destinos que se pueden fijar en la barra (todos los visibles menos Inicio). */
 export function mobilePickableHrefs(role: Role, permissions: Permissions): string[] {
   return [
-    ...visiblePinned(role, permissions).map((item) => item.href),
     ...visibleModes(role, permissions).flatMap((mode) => mode.groups.flatMap((group) => group.items.map((item) => item.href))),
   ].filter((href) => href !== "/");
 }

@@ -11,7 +11,7 @@ import OrgSwitchList from "@/src/components/org/OrgSwitchList";
 import { useDialog } from "@/src/components/ui";
 import { useOptionalMobileChrome } from "@/src/context/MobileChromeContext";
 import { useMobileTabs } from "@/src/hooks/useMobileTabs";
-import { MAX_CUSTOM_TABS, activeNavHref, visibleModes, visiblePinned } from "@/src/lib/crm-navigation";
+import { MAX_CUSTOM_TABS, activeNavHref, visibleModes } from "@/src/lib/crm-navigation";
 import type { ModulePermissions, RoleName } from "@/src/lib/permissions";
 
 function iconFor(href: string) {
@@ -59,8 +59,7 @@ export default function MobileMoreSheet() {
   const role = session?.role as RoleName | undefined;
   const permissions = session?.permissions as ModulePermissions | undefined;
   const modes = visibleModes(role, permissions);
-  const pinned = visiblePinned(role, permissions);
-  const all = [...pinned.map((item) => item.href), ...modes.flatMap((mode) => mode.groups.flatMap((group) => group.items.map((item) => item.href)))];
+  const all = modes.flatMap((mode) => mode.groups.flatMap((group) => group.items.map((item) => item.href)));
   const active = activeNavHref(pathname, all);
 
   if (!open) return null;
@@ -98,9 +97,7 @@ export default function MobileMoreSheet() {
   };
 
   // Un bloque por modo (sin el segundo nivel «Principal», «Agenda»…), filtrado por la búsqueda.
-  // Primero la zona fija del sidebar (Inicio, Tareas, Contactos, Asistente), luego cada modo.
   const blocks = [
-    { key: "pinned", label: "Siempre a mano", items: pinned.filter((item) => matches(item.label)) },
     ...modes.map((mode) => ({ key: mode.key, label: mode.label, items: mode.groups.flatMap((group) => group.items).filter((item) => matches(item.label)) })),
   ].filter((block) => block.items.length > 0);
   const account = [

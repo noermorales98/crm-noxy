@@ -31,5 +31,8 @@ La segunda crítica (23/40, `.impeccable/critique/2026-12-18T01-19-09Z__src-comp
 ## Evidence
 Verificado en el navegador (1440×900 y 375×812, cuenta real) el 2026-12-17. Tests de contrato actualizados: `crm-navigation-modes.test.ts` (reparto, zona fija, ⌘J), `redesign-shell-contract.test.ts` (ficha activa con nombre), `sidebar-insights.test.ts` (atrasadas).
 
+## Revertido (2026-12-17)
+La zona fija (F4/F5) se retiró a petición de la dueña: prefiere el selector de modos arriba y debajo solo las opciones del modo. Inicio, Tareas y Contactos vuelven a Trabajo; el Asistente a Contenido con su historial bajo su fila. Se conserva ⌘J. Tras unir `agentes-avatar`, el servidor de desarrollo tenía módulos rotos (Turbopack «module factory is not available»): se reinició con `.next` limpio.
+
 ## Next
 - P2 pendientes de la segunda crítica: F7 (cambio de marca en un clic), F8 (borrar notificaciones sin deshacer), F11 (teclas del menú dentro de campos), F12 (error de avisos invisible), F13 (Social Hub, SMTP/IMAP), F15/F16 (modo que navega y foco tras navegar), F18, F19 (código muerto).
