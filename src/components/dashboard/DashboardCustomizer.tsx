@@ -149,7 +149,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
               type="button"
               onClick={handleToggleEditMode}
               aria-pressed={editMode}
-              className="crm-press hidden min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:inline-flex lg:min-h-10"
+              className="crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-10"
             >
               <HugeiconsIcon icon={editMode ? CheckmarkCircle01Icon : PencilEdit01Icon} size={16} />
               {editMode ? "Listo" : "Personalizar"}
@@ -157,12 +157,20 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           }
         />
       </Enter>
+      {/* Fila de edición: el botón de agregar vive en el flujo (no fijo), así ni la burbuja del asistente ni la barra inferior lo tapan.
+          Sigue montado con el panel abierto (queda debajo): es el control al que vuelve el foco al cerrarlo. */}
       {editMode && (
-        <p role="status" aria-live="polite" className="-mt-3 text-right text-xs text-text-secondary">
-          {saveStatus === "saving" && "Guardando…"}
-          {saveStatus === "saved" && "Guardado"}
-          {saveStatus === "error" && "Error al guardar, intenta de nuevo"}
-        </p>
+        <div className="-mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <Button type="button" onClick={() => setPickerOpen(true)}>
+            <HugeiconsIcon icon={Add01Icon} size={16} />
+            Agregar widgets o pestañas
+          </Button>
+          <p role="status" aria-live="polite" className="text-xs text-text-secondary">
+            {saveStatus === "saving" && "Guardando…"}
+            {saveStatus === "saved" && "Guardado"}
+            {saveStatus === "error" && "Error al guardar, intenta de nuevo"}
+          </p>
+        </div>
       )}
       <Enter index={1}>
         <TodayStrip model={today} />
@@ -189,17 +197,6 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           onAddTab={handleAddTab}
           onClose={() => setPickerOpen(false)}
         />
-      )}
-      {/* Sigue montado con el panel abierto (queda debajo): es el control al que vuelve el foco al cerrarlo. */}
-      {editMode && (
-        <Button
-          type="button"
-          onClick={() => setPickerOpen(true)}
-          className="fixed bottom-24 right-4 z-30 lg:bottom-6 lg:right-6"
-        >
-          <HugeiconsIcon icon={Add01Icon} size={16} />
-          Agregar widgets o pestañas
-        </Button>
       )}
     </div>
   );

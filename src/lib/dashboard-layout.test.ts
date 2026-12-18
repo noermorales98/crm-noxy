@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mergeWidgets, reorderInGroup, splitWidgets } from "./dashboard-layout.ts";
+import { mergeWidgets, moveInGroup, reorderInGroup, splitWidgets } from "./dashboard-layout.ts";
 
 const map = {
   a: { kind: "stat" as const },
@@ -61,4 +61,24 @@ test("reorderInGroup con índices fuera de rango no cambia nada salvo agrupar", 
 test("reorderInGroup con from igual a la longitud del grupo no inserta nada", () => {
   // cifras [a, c]: from=2 está fuera; no debe colarse `undefined` en la lista
   assert.deepEqual(reorderInGroup(["a", "b", "c"], map, "stats", 2, 0), ["a", "c", "b"]);
+});
+
+test("moveInGroup sube y baja un widget dentro de su grupo sin tocar el otro", () => {
+  const ids = ["a", "b", "c", "d"]; // cifras a, c · resto b, d
+  assert.deepEqual(moveInGroup(ids, map, "stats", 1, -1), ["c", "a", "b", "d"]);
+  assert.deepEqual(moveInGroup(ids, map, "stats", 0, 1), ["c", "a", "b", "d"]);
+  assert.deepEqual(moveInGroup(ids, map, "others", 1, -1), ["a", "c", "d", "b"]);
+});
+
+test("moveInGroup no hace nada en los extremos ni con índices fuera de rango", () => {
+  const ids = ["a", "c", "b", "d"]; // ya con las cifras primero, como las pinta el panel
+  assert.deepEqual(moveInGroup(ids, map, "stats", 0, -1), ids);
+  assert.deepEqual(moveInGroup(ids, map, "others", 1, 1), ids);
+  assert.deepEqual(moveInGroup(ids, map, "others", 7, -1), ids);
+});
+
+test("moveInGroup no modifica la lista original", () => {
+  const ids = ["a", "b", "c", "d"];
+  moveInGroup(ids, map, "stats", 1, -1);
+  assert.deepEqual(ids, ["a", "b", "c", "d"]);
 });
