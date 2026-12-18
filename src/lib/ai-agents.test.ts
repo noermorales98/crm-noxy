@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
-import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, scopeCrmContext, thinkingPhrases, WAIT_PHRASES } from "./ai-agents.ts";
+import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, scopeCrmContext, thinkingPhrases, WAIT_PHRASES, agentForPath } from "./ai-agents.ts";
 
 test("hay 6 agentes, cada uno con su id, figura y nombre únicos", () => {
   assert.equal(AGENTS.length, 6);
@@ -115,4 +115,24 @@ test("cada agente piensa con sus frases y luego las de espera", () => {
     assert.ok(a.frases.length >= 3);
     assert.deepEqual(f.slice(-WAIT_PHRASES.length), [...WAIT_PHRASES]);
   }
+});
+
+test("cada pantalla tiene su agente en la burbuja flotante", () => {
+  assert.equal(agentForPath("/appointments").id, "agenda");
+  assert.equal(agentForPath("/pipeline/123").id, "ventas");
+  assert.equal(agentForPath("/cotizaciones/abc").id, "cotizaciones");
+  assert.equal(agentForPath("/contenido").id, "contenido");
+  assert.equal(agentForPath("/tasks").id, "proyectos");
+  assert.equal(agentForPath("/settings/ai").id, "guia");
+});
+
+test("Inicio y pantallas sin dueño usan al primero del equipo; un prefijo parecido no cuenta", () => {
+  assert.equal(agentForPath("/").id, "agenda");
+  assert.equal(agentForPath("/desconocida").id, "agenda");
+  assert.equal(agentForPath("/tasksx").id, "agenda");
+});
+
+test("ninguna pantalla está repetida entre agentes", () => {
+  const all = (AGENTS as readonly { pantallas: readonly string[] }[]).flatMap((a) => a.pantallas);
+  assert.equal(new Set(all).size, all.length);
 });

@@ -13,17 +13,17 @@ export default function AgentHome({ corner }: { corner?: React.ReactNode }) {
   return (
     <main className="relative flex h-full min-h-0 flex-1 flex-col overflow-y-auto bg-surface-app px-4 py-8 sm:px-8">
       {corner}
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-start gap-6 sm:justify-center">
         <header>
           <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Tu equipo</h1>
-          <p className="mt-1 text-sm text-text-secondary-strong">Elige con quién hablar. Cada uno se encarga de un área de tu CRM y solo ve lo de su área.</p>
+          <p className="mt-1 text-sm text-pretty text-text-secondary-strong">Elige con quién hablar. Cada uno se encarga de un área de tu CRM y solo ve lo de su área.</p>
         </header>
         <ul className="grid grid-cols-3 gap-2.5 sm:gap-4">
           {AGENTS.map((a) => (
             <li key={a.id}>
               <Link
                 href={`/assistant/new?agente=${a.id}`}
-                className="agent-hover flex h-full flex-col items-center gap-2 rounded-[28px] bg-surface-elevated px-2 py-5 text-center shadow-[0_1px_2px_rgb(11_11_24/0.04)] outline-none transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-focus sm:gap-3 sm:px-5 sm:py-8"
+                className="agent-hover agent-blink flex h-full flex-col items-center gap-2 rounded-[28px] bg-surface-elevated px-2 py-5 text-center shadow-[0_1px_2px_rgb(11_11_24/0.04)] outline-none transition-[background-color,transform] duration-150 hover:bg-nav-hover motion-safe:hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-focus sm:gap-3 sm:px-5 sm:py-8"
               >
                 <AgentFace shape={a.figura} className="size-14 sm:size-20" />
                 <span>

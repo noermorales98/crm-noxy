@@ -114,7 +114,7 @@ export function AgentFaceDrawing({ shape }: { shape: AgentShape }) {
   return (
     <svg viewBox="0 0 64 64" className="absolute inset-0 size-full" aria-hidden data-agent-shape={shape}>
       <g className={`agent-shape ${SPINS.has(shape) ? "agent-spin" : "agent-float"}`}>{s.body}</g>
-      <g fill="none" stroke={TINTA} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <g className="agent-gaze" fill="none" stroke={TINTA} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
         <g className="agent-normal">{s.face}</g>
         <g className="agent-happy">
           <path d="M21.5 32.5 L25 29 L28.5 32.5" />
@@ -141,7 +141,7 @@ export function AgentFace({ shape, className = "size-10", happy = false, thinkin
   return (
     <span
       data-agent-happy={happy || undefined}
-      className={`agent-face-wrap relative inline-block shrink-0 overflow-hidden rounded-full bg-white shadow-[inset_0_0_0_1px_rgb(11_11_24/0.06)] ${thinking ? "agent-thinking" : ""} ${className}`}
+      className={`agent-face-wrap relative inline-block shrink-0 overflow-hidden rounded-full bg-white shadow-[inset_0_0_0_1px_rgb(11_11_24/0.10)] ${thinking ? "agent-thinking" : ""} ${className}`}
     >
       <AgentFaceDrawing shape={shape} />
     </span>

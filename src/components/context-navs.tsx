@@ -9,6 +9,9 @@ import { useOptionalEmailContext } from "@/src/context/EmailContext";
 import { useAssistantConversations } from "@/src/components/useAssistantConversations";
 import { Blobatar } from "@blobatar/react";
 import { chatBlobSeed } from "@/src/lib/chat-blob";
+import { storedChatAgent } from "@/src/lib/chat-agent";
+import { agentById } from "@/src/lib/ai-agents";
+import { AgentFace } from "@/src/components/ai/AgentFace";
 import { ActionMenu, type ActionMenuItem } from "@/src/components/ui";
 import { usePinnedChats } from "@/src/hooks/usePinnedChats";
 import { groupConversationsByDay, splitPinned, type AiConversation } from "@/src/components/assistant-conversation-list-state";
@@ -322,7 +325,7 @@ export function AssistantNav() {
                     <div key={conv.id} className="group relative">
                       {renamingId === conv.id ? (
                         <div className="flex items-center gap-2 px-3 py-1.5">
-                          <span className="shrink-0" aria-hidden="true"><Blobatar name={chatBlobSeed(conv.id)} size={22} /></span>
+                          <ChatAvatar id={conv.id} />
                           <input
                             autoFocus
                             value={renameValue}
@@ -347,7 +350,7 @@ export function AssistantNav() {
                           aria-current={isActive ? "page" : undefined}
                           className={navItemClass(isActive, "pr-11")}
                         >
-                          <span className="shrink-0" aria-hidden="true"><Blobatar name={chatBlobSeed(conv.id)} size={22} /></span>
+                          <ChatAvatar id={conv.id} />
                           <span className="min-w-0 flex-1 truncate">{conv.title}</span>
                           {pinned.includes(conv.id) && <HugeiconsIcon icon={PinIcon} size={12} className="shrink-0 text-text-secondary" aria-label="Anclado" />}
                         </Link>
@@ -395,5 +398,20 @@ export function AssistantNav() {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * La carita de un chat en el historial: la figura de su agente o, si es del asistente general, su criatura. Ocupa la
+ * misma casilla de 16px que los iconos del menú, así su centro cae en el eje (--sb-spine) y el título arranca donde
+ * arrancan los demás; la cara mide 20px y sobresale por igual a cada lado.
+ */
+function ChatAvatar({ id }: { id: string }) {
+  const agent = agentById(storedChatAgent(id));
+  return (
+    <span className="block size-4 shrink-0" title={agent ? `${agent.nombre} · ${agent.tarea}` : undefined}>
+      {agent ? <AgentFace shape={agent.figura} className="!block -m-0.5 size-5" /> : <span className="-m-0.5 block size-5" aria-hidden><Blobatar name={chatBlobSeed(id)} size={20} /></span>}
+      {agent && <span className="sr-only">{agent.nombre}: </span>}
+    </span>
   );
 }

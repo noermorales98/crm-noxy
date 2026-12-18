@@ -9,7 +9,7 @@ import { AgentFace } from "./AgentFace";
 /** «‹ Equipo / Sunny · Agenda» y, a la derecha, «Nueva conversación». */
 export function AgentChatBar({ agent, canRestart }: { agent: Agent; canRestart: boolean }) {
   return (
-    <div className="mb-4 flex w-full min-w-0 items-center gap-2">
+    <div className="mb-4 flex w-full min-w-0 items-center gap-2 pr-10 sm:pr-0">
       <nav aria-label="Ruta" className="flex min-w-0 flex-1 items-center gap-2 text-[0.9375rem]">
         <Link
           href="/assistant/new"
@@ -43,16 +43,16 @@ export function AgentChatBar({ agent, canRestart }: { agent: Agent; canRestart: 
 }
 
 /** El saludo del agente en un chat vacío: quién es, qué ve y sus preguntas de ejemplo (al tocarlas se envían). */
-export function AgentGreeting({ agent, name, onAsk, disabled }: { agent: Agent; name?: string | null; onAsk: (q: string) => void; disabled: boolean }) {
+export function AgentGreeting({ agent, name, onAsk, disabled, compact = false }: { agent: Agent; name?: string | null; onAsk: (q: string) => void; disabled: boolean; compact?: boolean }) {
   const first = name?.trim().split(/\s+/)[0];
   return (
-    <div className="flex flex-col gap-6 py-6 md:py-10">
+    <div className={`flex flex-col gap-6 ${compact ? "" : "py-6 md:py-10"}`}>
       <div className="flex flex-col items-center text-center">
-        <AgentFace shape={agent.figura} className="size-16" />
-        <h2 className="mt-3 text-2xl font-semibold tracking-tight text-text-primary">
+        <AgentFace shape={agent.figura} className={`agent-blink ${compact ? "size-12" : "size-16"}`} />
+        <h2 className={`mt-3 font-semibold tracking-tight text-text-primary ${compact ? "text-lg" : "text-2xl"}`}>
           Hola{first ? `, ${first}` : ""}. Soy {agent.nombre}.
         </h2>
-        <p className="mt-1 max-w-md text-[0.9375rem] text-text-secondary-strong">{agent.descripcion}</p>
+        <p className="mt-1 max-w-md text-pretty text-[0.9375rem] text-text-secondary-strong">{agent.descripcion}</p>
         <p className="mt-2 text-xs text-text-secondary">Puedo ver: {agent.secciones.map((s) => SECTION_LABEL[s]).join(", ")}.</p>
       </div>
       <section aria-label="Preguntas de ejemplo" className="flex flex-wrap justify-center gap-2">

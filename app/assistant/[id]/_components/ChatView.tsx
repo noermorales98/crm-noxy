@@ -11,6 +11,7 @@ import ChatIdentityPicker, { CHAT_TITLE_MAX } from "@/src/components/ai/ChatIden
 import ChatBlobatar, { randomBlobSeed, type BlobMood } from "@/src/components/ai/ChatBlobatar";
 import { blobColors, chatBlobSeed } from "@/src/lib/chat-blob";
 import { agentById, isAgentId, type AgentId } from "@/src/lib/ai-agents";
+import { storedChatAgent } from "@/src/lib/chat-agent";
 import { AgentFace, AGENT_COLOR } from "@/src/components/ai/AgentFace";
 import { AgentChatBar, AgentGreeting, AgentThinking } from "@/src/components/ai/AgentChatParts";
 import { useSession } from "next-auth/react";
@@ -132,9 +133,13 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     setStreaming(false);
   }, [conversationId, conversationTransitions, streamManager]);
 
+  // Solo al cambiar de conversación: si dependiera de `initialMessages`, un render del servidor (p. ej. tras el
+  // replaceState de la primera respuesta) vaciaría el chat que se está viendo.
+  const initialMessagesRef = useRef(initialMessages);
+  initialMessagesRef.current = initialMessages;
   useEffect(() => {
-    setMessages(initialMessages);
-  }, [conversationId, initialMessages]);
+    setMessages(initialMessagesRef.current);
+  }, [conversationId]);
 
   useEffect(() => () => {
     conversationTransitions.discard();
@@ -147,7 +152,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     setBlobSeed(conversationId === "new" ? randomBlobSeed() : chatBlobSeed(conversationId));
   }, [conversationId]);
   useEffect(() => {
-    const saved = conversationId === "new" ? initialAgent : getStored(`assistant-agent-${conversationId}`, "");
+    const saved = conversationId === "new" ? initialAgent : storedChatAgent(conversationId);
     const next = isAgentId(saved) ? saved : null;
     setAgent(next);
     agentRef.current = next;
@@ -489,6 +494,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
         model={model}
         onModelChange={switchModel}
         placeholder={activeAgent ? `Pregúntale a ${activeAgent.nombre}…` : undefined}
+        agentName={activeAgent?.nombre}
       />
     </div>
   );

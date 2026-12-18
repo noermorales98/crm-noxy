@@ -3,6 +3,9 @@ import { auth } from "@/auth";
 import { isAgentId } from "@/src/lib/ai-agents";
 import ChatView from "../[id]/_components/ChatView";
 
+/** Constante estable: un `[]` nuevo en cada render reiniciaba el chat al cambiar la URL tras la primera respuesta. */
+const NO_MESSAGES: never[] = [];
+
 export default async function AssistantNewPage({ searchParams }: { searchParams: Promise<{ agente?: string | string[] }> }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -18,7 +21,7 @@ export default async function AssistantNewPage({ searchParams }: { searchParams:
     <ChatView
       key={initialAgent ?? "equipo"}
       conversationId="new"
-      initialMessages={[]}
+      initialMessages={NO_MESSAGES}
       emptyExperience="references"
       initialAgent={initialAgent}
     />

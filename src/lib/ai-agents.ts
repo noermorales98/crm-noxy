@@ -59,6 +59,8 @@ export interface Agent {
   secciones: readonly ContextSection[];
   /** Lo que va diciendo mientras piensa, antes de las frases generales de espera. */
   frases: readonly string[];
+  /** Las pantallas donde sale en la burbuja flotante (la ruta y todo lo que cuelga de ella). */
+  pantallas: readonly string[];
 }
 
 export const AGENTS: readonly Agent[] = [
@@ -73,6 +75,7 @@ export const AGENTS: readonly Agent[] = [
     ejemplos: ["¿Qué citas tengo mañana?", "¿Qué citas faltan por confirmar?", "¿Quién no llegó a su cita esta semana?"],
     secciones: ["citas", "contactos", "tareas"],
     frases: ["Déjame revisar la agenda…", "Buscando tus citas…", "Viendo quién falta por confirmar…"],
+    pantallas: ["/appointments", "/appointment-types", "/availability", "/calendario", "/schedule"],
   },
   {
     id: "ventas",
@@ -85,6 +88,7 @@ export const AGENTS: readonly Agent[] = [
     ejemplos: ["¿Qué deals necesitan seguimiento esta semana?", "¿Cuánto hay en cada etapa del pipeline?", "Redacta un seguimiento para mi último deal"],
     secciones: ["ventas", "pipelines", "contactos", "empresas", "tareas", "cotizaciones"],
     frases: ["Revisando tu pipeline…", "Viendo qué deals se estancaron…", "Buscando a quién le toca seguimiento…"],
+    pantallas: ["/pipeline", "/contacts", "/companies", "/campaigns", "/forms"],
   },
   {
     id: "cotizaciones",
@@ -97,6 +101,7 @@ export const AGENTS: readonly Agent[] = [
     ejemplos: ["¿Qué cotizaciones están enviadas sin respuesta?", "¿Hay cotizaciones pagadas sin deal?", "Redacta un correo para una cotización enviada"],
     secciones: ["cotizaciones", "ventas", "empresas", "contactos", "clientes"],
     frases: ["Revisando las cotizaciones…", "Viendo cuáles ya se pagaron…", "Buscando las que siguen sin respuesta…"],
+    pantallas: ["/cotizaciones", "/cotizar", "/emails"],
   },
   {
     id: "contenido",
@@ -109,6 +114,7 @@ export const AGENTS: readonly Agent[] = [
     ejemplos: ["¿Qué contenido va atrasado?", "¿Qué piezas se publican esta semana?", "Dame ideas de contenido para un cliente"],
     secciones: ["contenido", "videos", "clientes", "docs"],
     frases: ["Revisando el calendario de contenido…", "Viendo qué piezas van atrasadas…", "Buscando ideas para tus marcas…"],
+    pantallas: ["/contenido", "/videos"],
   },
   {
     id: "proyectos",
@@ -121,6 +127,7 @@ export const AGENTS: readonly Agent[] = [
     ejemplos: ["Resume mis tareas vencidas", "¿Qué proyectos van más atrasados?", "Crea una tarea para dar seguimiento a un cliente"],
     secciones: ["tareas", "clientes", "citas", "contactos", "empresas", "docs"],
     frases: ["Revisando tus tareas…", "Viendo qué vence pronto…", "Juntando el avance de los proyectos…"],
+    pantallas: ["/projects", "/proyecto", "/tasks", "/clientes", "/boveda"],
   },
   {
     id: "guia",
@@ -133,6 +140,7 @@ export const AGENTS: readonly Agent[] = [
     ejemplos: ["¿Cómo creo una cotización?", "¿Dónde conecto mi calendario?", "¿Cómo invito a alguien a mi equipo?"],
     secciones: ["docs"],
     frases: ["Buscando en la guía del CRM…", "Viendo dónde está eso…", "Armando los pasos…"],
+    pantallas: ["/settings", "/profile", "/kb", "/docs"],
   },
 ];
 
@@ -154,7 +162,7 @@ export function agentPromptSection(id: unknown): string {
 }
 
 /** Frases generales de espera, después de las del agente: «ya casi», «está tardando». */
-export const WAIT_PHRASES = ["Un momento, por favor…", "Ya casi lo tengo…", "Esto está tardando un poco más; espérame tantito…"] as const;
+export const WAIT_PHRASES = ["Un momento, por favor…", "Ya casi lo tengo…", "Un momento más…"] as const;
 
 /** Las frases que va diciendo un agente mientras piensa (las suyas y luego las de espera). */
 export const thinkingPhrases = (a: Agent): string[] => [...a.frases, ...WAIT_PHRASES];
@@ -200,4 +208,16 @@ export function scopeCrmContext(summary: string, id: unknown): string {
     if (allowed.has(current)) out.push(line);
   }
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+const under = (path: string, base: string) => path === base || path.startsWith(base + "/");
+
+/**
+ * El agente de la burbuja flotante en una pantalla: el que tiene esa ruta (la más larga gana) o, si ninguno, el primero
+ * del equipo (Inicio y pantallas sin dueño).
+ */
+export function agentForPath(path: string): Agent {
+  let best: { a: Agent; len: number } | undefined;
+  for (const a of AGENTS) for (const p of a.pantallas) if (under(path, p) && (!best || p.length > best.len)) best = { a, len: p.length };
+  return best?.a ?? AGENTS[0];
 }

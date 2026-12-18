@@ -341,7 +341,7 @@ export default function MessageBubble({
                 aria-label="Reintentar con otro modelo"
               >
                 <RotateCcw size={9} strokeWidth={2} aria-hidden="true" />
-                <span>reintentar</span>
+                <span>Reintentar</span>
               </button>
             )}
             {accountLabel ? (
@@ -372,7 +372,7 @@ export default function MessageBubble({
               ) : (
                 <Copy size={9} strokeWidth={2} aria-hidden="true" />
               )}
-              <span>{copied ? "copiado" : "copiar"}</span>
+              <span>{copied ? "Copiado" : "Copiar"}</span>
             </button>
 
             {retryOpen && (

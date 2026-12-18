@@ -13,9 +13,11 @@ interface Props {
   onModelChange: (id: string) => void;
   /** Texto de ejemplo de la caja («Pregúntale a Sunny…» en el chat de un agente). */
   placeholder?: string;
+  /** Nombre del agente del chat, para el aviso y la etiqueta del cuadro; sin agente, «El asistente». */
+  agentName?: string;
 }
 
-export default function ChatInput({ onSend, onStop, disabled, model, onModelChange, placeholder = "Escribe un mensaje…" }: Props) {
+export default function ChatInput({ onSend, onStop, disabled, model, onModelChange, placeholder = "Escribe un mensaje…", agentName }: Props) {
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -51,7 +53,7 @@ export default function ChatInput({ onSend, onStop, disabled, model, onModelChan
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
           disabled={disabled}
-          aria-label="Mensaje para el asistente"
+          aria-label={`Mensaje para ${agentName ?? "el asistente"}`}
           placeholder={placeholder}
           rows={1}
           className={styles.textarea}
@@ -80,7 +82,7 @@ export default function ChatInput({ onSend, onStop, disabled, model, onModelChan
         </div>
       </div>
       <p className={styles.disclaimer}>
-        El asistente puede cometer errores. Verifica la información importante.
+        {agentName ?? "El asistente"} puede equivocarse. Verifica la información importante.
       </p>
     </div>
   );

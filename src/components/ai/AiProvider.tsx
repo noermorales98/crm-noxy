@@ -107,6 +107,14 @@ const BUBBLE_PATH_PREFIXES = [
   "/appointments",
   "/clientes",
   "/contenido",
+  // El agente de cada pantalla (ver agentForPath en src/lib/ai-agents.ts).
+  "/cotizaciones",
+  "/videos",
+  "/projects",
+  "/calendario",
+  "/campaigns",
+  "/settings",
+  "/profile",
 ];
 
 function ConditionalBubble() {
