@@ -35,4 +35,4 @@ Fuera, con motivo: deshacer al quitar (F10) y estado de guardado junto a «Listo
 - Fuera de este lote, anotado: objetivos táctiles de 32 px (por debajo de 44 px; el asa ya era así).
 
 ## Next
-Fusionar la rama `inicio-movil` en main. Siguiente: critique (F20, F21, F22…).
+Fusionado en main (75d87c2). Siguiente: critique (F20, F21, F22…).

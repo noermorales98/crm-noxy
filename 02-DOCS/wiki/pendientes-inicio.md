@@ -18,7 +18,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] **Lote C · Rendimiento** (#5 consultas sin límite en `dashboardData.ts`, #9 Google Calendar bloquea la carga, #10 consultas repetidas por carga, #12 /api/kb y sync de correo). (hecho 2026-12-18, build en verde; [ftd/inicio-rendimiento-lote-c](ftd/inicio-rendimiento-lote-c.md))
 - [x] **Lote D · Monedas** (#6 MRR, ingresos y pagos suman monedas distintas). Necesita decidir cómo se muestra. (hecho 2026-12-18 fusionado en main (22ec1cd); [ftd/inicio-monedas-lote-d](ftd/inicio-monedas-lote-d.md))
 - [x] **Lote E · Colores** (#13 colores fijos que no siguen el tema, ~90 en `dashboardWidgets`). (hecho 2026-12-18 fusionado en main (b71fb4f); [ftd/inicio-colores-lote-e](ftd/inicio-colores-lote-e.md))
-- [x] **Lote F · Móvil y capas** (#7 burbuja de IA sobre el botón de edición, #8 Personalizar en móvil; ver F11 de la critique). (hecho 2026-12-18 en la rama `inicio-movil`; [ftd/inicio-movil-lote-f](ftd/inicio-movil-lote-f.md))
+- [x] **Lote F · Móvil y capas** (#7 burbuja de IA sobre el botón de edición, #8 Personalizar en móvil; ver F11 de la critique). (hecho 2026-12-18 fusionado en main (75d87c2); [ftd/inicio-movil-lote-f](ftd/inicio-movil-lote-f.md))
 - [ ] **P3 (#18–#25)**: dentro del polish final. #20 (EmptyState muerto) y #25 (hover sin efecto) a revisar; no están confirmados.
 
 ## 3. Lo que queda de la critique (27/40)
