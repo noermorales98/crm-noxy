@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { DashboardCustomizer } from "@/src/components/dashboard/DashboardCustomizer";
 import DbUnavailableNotice from "@/src/components/DbUnavailableNotice";
-import HomeDashboardShell from "@/src/components/HomeDashboardShell";
 import LandingPage, { LANDING_DESCRIPTION, LANDING_TITLE } from "@/src/components/landing/LandingPage";
 import { auth } from "@/auth";
 import { isDbUnavailableError, withDbFallback } from "@/src/lib/db";
@@ -97,11 +96,9 @@ export default async function Home() {
   }
 
   return (
-    <HomeDashboardShell>
-      <main className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden lg:gap-5 overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
-        {dbDegraded && <DbUnavailableNotice stale={stale} compact />}
-        <DashboardCustomizer initialWidgets={widgetIds} initialTabs={tabIds} data={data} />
-      </main>
-    </HomeDashboardShell>
+    <main className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden lg:gap-5 overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
+      {dbDegraded && <DbUnavailableNotice stale={stale} compact />}
+      <DashboardCustomizer initialWidgets={widgetIds} initialTabs={tabIds} data={data} />
+    </main>
   );
 }

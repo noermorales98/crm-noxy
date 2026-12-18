@@ -19,6 +19,7 @@ import { crmThemeCssVariables, darkTheme } from "@/src/lib/crm-themes";
 import { appearanceStyleSheet, appearanceVars } from "@/src/lib/appearance-css";
 import { useAppearance } from "@/src/context/AppearanceContext";
 import { useEffect, useRef, type CSSProperties } from "react";
+import { useContentTransition } from "@/src/components/useContentTransition";
 
 function isHideHeaderRoute(pathname: string) {
   return /^\/kb\/[^/]+$/.test(pathname) || pathname.startsWith("/assistant");
@@ -32,6 +33,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const theme = appearance.mode === "dark" ? darkTheme(baseTheme) : baseTheme;
   const hideHeader = isHideHeaderRoute(pathname ?? "");
   const frameRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useContentTransition(contentRef);
   const isAssistant = (pathname ?? "").startsWith("/assistant");
 
   // La barra de estado y de navegación del sistema (Android/iOS) toman el color del navbar del tema activo.
@@ -118,7 +121,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 >
                   <SettingsMobileNav />
                   {!hideHeader && <PageBar />}
-                  <PermissionGate>{children}</PermissionGate>
+                  {/* Contenido de la pantalla: cada bloque nuevo (carga o pantalla lista) entra suave (useContentTransition). */}
+                  <div ref={contentRef} data-crm-content className="flex min-h-0 flex-1 flex-col">
+                    <PermissionGate>{children}</PermissionGate>
+                  </div>
                 </div>
               </div>
               <MobileBottomTabBar />

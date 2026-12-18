@@ -53,7 +53,7 @@ test("public forms retain their static no-motion contract", () => {
 test("personal themes wrap only the authenticated CRM shell", () => {
   const appShell = read("src/components/AppShell.tsx");
   const dashboardShell = read("src/components/DashboardShell.tsx");
-  const publicReturn = appShell.indexOf("if (isPublicRoute(pathname))");
+  const publicReturn = appShell.indexOf("if (isPublicRoute(pathname)");
   const provider = appShell.indexOf("<CrmThemeProvider>");
 
   assert.ok(publicReturn >= 0 && provider > publicReturn);

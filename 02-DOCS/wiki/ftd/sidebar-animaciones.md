@@ -28,5 +28,15 @@ La dueña: al hacer clic en el selector de modos y en las filas del sidebar, una
 - El resaltado de fila vive en `::before`; por eso se copia ese pseudo-elemento y se toma su color de la fila anterior (la nueva aún está en su transición de 150ms).
 - En una pestaña en segundo plano el navegador pausa las animaciones; un temporizador limpia el resaltado igual.
 
+## Contenido de la derecha y parpadeo (2026-12-18, segunda petición)
+- **Causa del parpadeo:** Inicio (`/`) montaba su propio marco (`HomeDashboardShell`) y el resto usaba el de `AppShell`. Entrar o salir de Inicio desmontaba el marco entero (sidebar, buscador, correo…) y lo montaba otra vez con `crm-shell-enter` (toda la pantalla desde opacidad 0).
+- **Arreglo:** `AppShell` envuelve también Inicio cuando hay sesión y empresa; `HomeDashboardShell` se borra; la landing sin sesión sigue igual.
+- **Transición del contenido:** `useContentTransition` (en `DashboardShell`) hace entrar cada bloque nuevo de la hoja con opacidad y 4px (220ms). La pantalla de carga espera 160ms: si la pantalla llega antes, no destella.
+- [x] Inicio → Tareas → Inicio por el sidebar: mismo marco y misma sidebar (no se desmontan), opacidad del marco siempre 1, la hoja nunca queda vacía, el contenido entra en 220ms.
+- [x] Mientras Pipeline compila, Inicio sigue visible entero; llega Pipeline completo. Sin errores en consola ni servidor.
+- [x] `npm test` 1467 pass, `tsc` 0, ESLint limpio.
+- [ ] Landing sin sesión: no probada en vivo (habría que cerrar sesión); la lógica no cambia para ese caso.
+
 ## Next
+- En desarrollo la primera visita a cada pantalla compila y tarda; en producción el cambio es mucho más rápido.
 - Opcional: pasar el resaltado también entre secciones de Recientes o al cambiar de modo (hoy solo dentro de la misma lista).
