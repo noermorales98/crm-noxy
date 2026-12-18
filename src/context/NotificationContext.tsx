@@ -227,14 +227,31 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     await fetch(`/api/notifications/${id}`, { method: "DELETE" }).catch(() => {});
   }, []);
 
-  const clearAll = useCallback(async () => {
-    const ids = notifications.map((n) => n.id);
+  // «Borrar» se puede deshacer: la lista se vacía ya, pero el borrado en el servidor espera 6 s (crítica 2026-12-18, F8).
+  // Si se cierra la pestaña antes, no se borra nada: perder un borrado es mejor que perder notificaciones.
+  const clearAll = useCallback(() => {
+    const snapshot = notifications;
+    const unread = unreadCount;
+    if (snapshot.length === 0) return;
     setNotifications([]);
     setUnreadCount(0);
-    await Promise.all(
-      ids.map((id) => fetch(`/api/notifications/${id}`, { method: "DELETE" }).catch(() => {}))
-    );
-  }, [notifications]);
+    const timer = setTimeout(() => {
+      void Promise.all(snapshot.map((n) => fetch(`/api/notifications/${n.id}`, { method: "DELETE" }).catch(() => {})));
+    }, 6000);
+    sileo.action({
+      title: snapshot.length === 1 ? "Notificación borrada" : `${snapshot.length} notificaciones borradas`,
+      position: "top-center",
+      duration: 6000,
+      button: {
+        title: "Deshacer",
+        onClick: () => {
+          clearTimeout(timer);
+          setNotifications(snapshot);
+          setUnreadCount(unread);
+        },
+      },
+    });
+  }, [notifications, unreadCount]);
 
   return (
     <NotificationContext.Provider

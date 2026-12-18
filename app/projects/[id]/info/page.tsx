@@ -45,7 +45,7 @@ export default async function ProjectInfoPage(props: { params: Promise<{ id: str
           <h3 className="font-bold text-text-primary text-sm">Asociaciones</h3>
         </div>
         {associations.length === 0 ? (
-          <p className="text-sm text-text-secondary">Este proyecto no tiene ninguna asociación todavía.</p>
+          <p className="text-sm text-text-secondary">Esta entrega no tiene ninguna asociación todavía.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {associations.map((a) => (

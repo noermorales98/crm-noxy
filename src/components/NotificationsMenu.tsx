@@ -46,6 +46,12 @@ export default function NotificationsMenu({ open, onOpenChange, placement = "bel
   const { notifications, unreadCount, markAsRead, markAllAsRead, deleteNotification, clearAll } = useNotifications();
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLParagraphElement>(null);
+
+  // Al abrir, el foco entra en el diálogo (su título), para que teclado y lector de pantalla sigan ahí (F18).
+  useEffect(() => {
+    if (open) titleRef.current?.focus();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -91,11 +97,11 @@ export default function NotificationsMenu({ open, onOpenChange, placement = "bel
       {open && (
         <div
           role="dialog"
-          aria-label="Notificaciones"
+          aria-labelledby="sidebar-notifications-title"
           className={`crm-floating-menu crm-menu-enter absolute z-[80] lg:w-72 overflow-hidden rounded-surface border border-line bg-surface-elevated ${position}`}
         >
           <div className="flex items-center justify-between border-b border-line px-4 py-2">
-            <p className="text-sm font-semibold text-text-primary">Notificaciones</p>
+            <p ref={titleRef} id="sidebar-notifications-title" tabIndex={-1} className="text-sm font-semibold text-text-primary outline-none">Notificaciones</p>
             <div className="flex items-center gap-1">
               {unreadCount > 0 && (
                 <button type="button" onClick={markAllAsRead} className="flex min-h-11 items-center gap-1 px-1 text-xs text-text-secondary-strong hover:text-text-primary">

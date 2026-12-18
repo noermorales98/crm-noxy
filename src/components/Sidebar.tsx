@@ -54,7 +54,7 @@ import {
   isCollapseShortcut,
   isSettingsRoute,
   modeForPath,
-  modeHome,
+  modeShortcutIndex,
   resolveMode,
   visibleModes,
   visiblePinned,
@@ -180,7 +180,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const [notifOpen, setNotifOpen] = useState(false);
   const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
 
-  const summary = useSidebarSummary(pathname);
+  const { summary, failed: summaryFailed, retry: retrySummary } = useSidebarSummary(pathname);
   const recents = useRecentVisits(pathname);
   const unreadEmailCount = notifications.filter((n) => n.type === "NEW_EMAIL" && !n.isRead).length;
   const role = session?.role as RoleName | undefined;
@@ -206,13 +206,12 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const wanted = picked && picked.path === pathname ? picked.mode : resolveMode(pathname, lastRouteMode ?? stored);
   const activeMode = modes.find((mode) => mode.key === wanted)?.key ?? modes[0]?.key ?? null;
   const groups = modes.find((mode) => mode.key === activeMode)?.groups ?? [];
-  // Elegir un modo abre su primera pantalla; la ruta nueva confirma el modo.
+  // Elegir un modo solo muestra su lista: no navega, así puedes mirar Ventas sin salir de la ficha y el foco se queda
+  // en la pestaña (crítica 2026-12-18, F15/F16). Navegar es elegir un destino; la ruta nueva confirma el modo.
   const pickMode = (mode: NavMode) => {
     setPicked({ mode, path: pathname });
     setStored(mode);
     writeStorage(MODE_STORAGE_KEY, mode);
-    const target = modeHome(modes.find((candidate) => candidate.key === mode) ?? { key: mode, label: "", groups: [] });
-    if (target && target !== pathname) router.push(target);
   };
 
   // El destino más específico de todos los modos (y de la zona fija) marca la fila activa.
@@ -223,9 +222,14 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   // Las páginas de un cliente de contenido pertenecen al calendario, no al resumen.
   const contentCalendarRoute = rawLeaf === "/contenido" && pathname.startsWith("/contenido/") && !/^\/contenido\/(clientes|recordatorios)(\/|$)/.test(pathname);
   const routeLeaf = contentCalendarRoute ? "/contenido/general" : (rawLeaf ?? (spaceFallback && allHrefs.includes(spaceFallback) ? spaceFallback : null));
-  // Al elegir un modo, su primera pantalla se marca ya, sin esperar a que cargue la ruta.
-  const pendingHome = picked && picked.path === pathname ? modeHome(modes.find((mode) => mode.key === picked.mode) ?? { key: picked.mode, label: "", groups: [] }) : null;
-  const activeLeaf = pendingHome && pendingHome !== pathname ? pendingHome : routeLeaf;
+  const activeLeaf = routeLeaf;
+  // La escucha de ⌥1…5 lee siempre los modos y el elegir de este render.
+  const modesRef = useRef(modes);
+  const pickModeRef = useRef(pickMode);
+  useEffect(() => {
+    modesRef.current = modes;
+    pickModeRef.current = pickMode;
+  });
 
   // ── Riel (solo la sidebar acoplada de escritorio) ─────────────────────────────
   const canCollapse = variant === "docked";
@@ -265,6 +269,20 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [canCollapse, toggleCollapsed]);
+
+  // ⌥1…⌥5 muestran la lista de cada modo (sin navegar).
+  useEffect(() => {
+    if (!canCollapse) return;
+    const onKey = (event: KeyboardEvent) => {
+      const index = modeShortcutIndex({ code: event.code, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, editable: isEditableTarget(event.target) });
+      const mode = index === null ? undefined : modesRef.current[index];
+      if (!mode) return;
+      event.preventDefault();
+      pickModeRef.current(mode.key);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canCollapse]);
 
   // ⌘J abre el Asistente desde cualquier pantalla (una sola escucha: la de la barra acoplada).
   const canAssist = pinned.some((item) => item.href === "/assistant");
@@ -323,8 +341,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     return () => container.removeEventListener("click", handleClick);
   }, []);
 
-  // ── Selector de modos: las flechas solo mueven el foco; Intro o Espacio eligen (activación manual) ──
-  // Elegir un modo navega a su primera pantalla, así que el teclado no puede ir cargando páginas al pasar.
+  // ── Selector de modos: como elegir ya no navega, las flechas eligen al pasar (activación automática) ──
   const onTabsKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) || modes.length === 0) return;
     event.preventDefault();
@@ -334,6 +351,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
     const next = event.key === "Home" ? 0 : event.key === "End" ? modes.length - 1 : (index + (forward ? 1 : -1) + modes.length) % modes.length;
     tabs[next]?.focus();
+    if (modes[next]) pickMode(modes[next].key);
   };
 
   // Lo pendiente de cada modo, aunque no esté abierto (vencidos en Ventas, correos sin leer, contenido de hoy…).
@@ -527,7 +545,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   aria-label={alert ? `${mode.label}, ${alert.aria}` : mode.label}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => { hideTip(); pickMode(mode.key); }}
-                  {...(selected && !collapsed ? {} : modeTipProps(mode.label))}
+                  {...(selected && !collapsed ? {} : modeTipProps(`${mode.label} · ⌥${modes.indexOf(mode) + 1}`))}
                   className={`relative flex h-11 items-center justify-center gap-1.5 rounded-[9px] ${collapsed ? "w-full" : selected ? "min-w-0 flex-1 px-2" : "w-11 shrink-0 lg:w-9"} outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-w-0 ${
                     collapsed ? "lg:h-9 lg:!min-h-9" : "lg:h-[30px] lg:!min-h-[30px]"
                   } ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)]" : "text-text-secondary-strong hover:text-text-primary"}`}
@@ -546,6 +564,16 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
               );
             })}
           </div>
+        )}
+
+        {/* Si los avisos no cargan, se dice: el silencio no puede parecer «todo al día» (F12). */}
+        {summaryFailed && !collapsed && (
+          <p role="status" className="mx-[var(--sb-pad)] -mt-1 mb-2 flex items-center gap-1 px-[var(--sb-inset)] text-xs text-text-secondary">
+            No se pudieron cargar los avisos.
+            <button type="button" onClick={retrySummary} className="min-h-6 font-medium text-text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus">
+              Reintentar
+            </button>
+          </p>
         )}
 
         {/* ── Lista del modo: su nombre arriba (los iconos solos no orientan) y la lista plana ── */}
@@ -572,7 +600,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                 </div>
               ) : (
                 <div key={group.label}>
-                  {index > 0 && <p className={groupLabelClass}>{group.label}</p>}
+                  {index > 0 && <h3 className={groupLabelClass}>{group.label}</h3>}
                   {group.items.map((item) => (
                     <Fragment key={item.href}>
                       {singleList === item.href ? (
@@ -601,7 +629,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           {/* Recientes: las últimas fichas abiertas, de cualquier modo. */}
           {!collapsed && recents.some((visit) => visit.href !== pathname) && (
             <div>
-              <p className={groupLabelClass}>Recientes</p>
+              <h3 className={groupLabelClass}>Recientes</h3>
               {recents
                 .filter((visit) => visit.href !== pathname)
                 .slice(0, 4)

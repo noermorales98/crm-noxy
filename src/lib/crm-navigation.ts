@@ -256,8 +256,8 @@ const contentItems: NavItem[] = [
   { href: "/contenido", label: "Resumen", permission: "content" },
   { href: "/contenido/clientes", label: "Clientes", permission: "content" },
   { href: CONTENT_HOME, label: "Calendario", permission: "content" },
-  { href: "/contenido/social", label: "Social Hub", permission: "content" },
-  { href: "/contenido/videos", label: "Publicaciones y viralidad", permission: "content" },
+  { href: "/contenido/social", label: "Redes sociales", permission: "content" },
+  { href: "/contenido/videos", label: "Rendimiento", permission: "content" },
   { href: "/contenido/recordatorios", label: "Recordatorios", permission: "content" },
 ];
 
@@ -274,6 +274,13 @@ export const PINNED_ITEMS: readonly NavItem[] = [
 
 export function visiblePinned(role: Role, permissions: Permissions): NavItem[] {
   return PINNED_ITEMS.filter((item) => hasPermission(role, permissions, item.permission));
+}
+
+/** ⌥1…⌥5 (Alt+1…5) muestra la lista del modo 1…5; `null` si no es el atajo o se está escribiendo. Usa `code` porque ⌥ cambia la tecla en Mac. */
+export function modeShortcutIndex(event: { code: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; editable: boolean }): number | null {
+  if (event.editable || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return null;
+  const match = /^Digit([1-5])$/.exec(event.code);
+  return match ? Number(match[1]) - 1 : null;
 }
 
 /** ⌘J / Ctrl+J abre el Asistente, salvo cuando se escribe. */

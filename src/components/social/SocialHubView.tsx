@@ -102,7 +102,7 @@ export default function SocialHubView({ role, clients }: Props) {
   if (clients.length === 0) {
     return (
       <div className="px-4 py-6 sm:px-8">
-        <PageHeader title="Social Hub" subtitle="Publica en Instagram y Facebook de tus clientes." />
+        <PageHeader title="Redes sociales" subtitle="Publica en Instagram y Facebook de tus clientes." />
         <EmptyState title="Aún no hay clientes de contenido" body="Crea un cliente en Contenido e IA › Clientes y conecta sus cuentas aquí." />
       </div>
     );
@@ -111,7 +111,7 @@ export default function SocialHubView({ role, clients }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8">
       <PageHeader
-        title="Social Hub"
+        title="Redes sociales"
         subtitle="Publica imágenes, carruseles, Reels e historias en Instagram y Facebook de tus clientes."
         actions={
           <button type="button" disabled={connected === 0} onClick={() => setComposer(true)} className="crm-btn-primary gap-1.5 disabled:cursor-not-allowed disabled:opacity-40">

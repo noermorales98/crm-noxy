@@ -140,7 +140,7 @@ export default function ProjectsPage() {
           actions={
             <Link href="/projects/create" className={primaryAction}>
               <HugeiconsIcon icon={Add01Icon} size={16} />
-              <ShortLabel verb="Nuevo" noun="proyecto" />
+              <ShortLabel verb="Nueva" noun="entrega" />
             </Link>
           }
         />
@@ -148,11 +148,11 @@ export default function ProjectsPage() {
       <Enter index={1}>
         {isLoading && projects.length === 0 ? (
           <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
-            <Skeleton shape="rows" count={4} label="Cargando proyectos" />
+            <Skeleton shape="rows" count={4} label="Cargando entregas" />
           </div>
         ) : loadError && projects.length === 0 ? (
           <div className="rounded-surface border border-line bg-surface-elevated">
-            <ErrorState title="No se pudieron cargar los proyectos" onRetry={fetchProjects} />
+            <ErrorState title="No se pudieron cargar las entregas" onRetry={fetchProjects} />
           </div>
         ) : (
           <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
@@ -164,8 +164,8 @@ export default function ProjectsPage() {
               mobileRow={mobileRow}
               empty={
                 <EmptyState
-                  title="Todavía no hay proyectos"
-                  body="Agrupa formularios, campañas, contactos y empresas creando tu primer proyecto."
+                  title="Todavía no hay entregas"
+                  body="Agrupa formularios, campañas, contactos y empresas creando tu primera entrega."
                   action={
                     <Link href="/projects/create" className={primaryAction}>
                       <HugeiconsIcon icon={Add01Icon} size={16} />

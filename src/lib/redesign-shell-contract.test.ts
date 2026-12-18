@@ -204,7 +204,8 @@ test("the modes are icon tabs in a track; only the active white chip says its na
   assert.match(sidebar, /role="tabpanel"/, "the destination list is the tab panel");
   assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "no visible mode text");
   assert.doesNotMatch(sidebar, /MODE_SHORT_LABELS/, "no name under the icons (retirado el 2026-12-16 a petición de la dueña)");
-  assert.match(sidebar, /modeTipProps\(mode\.label\)/, "the full name shows in a floating label on hover or keyboard focus");
+  assert.match(sidebar, /modeTipProps\(`\$\{mode\.label\} · ⌥\$\{modes\.indexOf\(mode\) \+ 1\}`\)/, "the full name and its ⌥ shortcut show in a floating label on hover or keyboard focus");
+  assert.doesNotMatch(sidebar, /router\.push\(target\)/, "picking a mode shows its list without navigating (crítica 2026-12-18, F15)");
   assert.match(sidebar, /role="tooltip"/, "the floating label is a tooltip");
   assert.doesNotMatch(sidebar, /aria-label="Ajustes"/, "no Ajustes row in the sidebar");
   assert.match(raw("src/components/AccountMenu.tsx"), /href="\/settings"/, "Ajustes is in the account menu");

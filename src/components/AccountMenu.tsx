@@ -192,6 +192,8 @@ export default function AccountMenu({
   };
 
   const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Dentro de un campo («Buscar marca», «Nombre de la marca») Inicio, Fin y Tab son del campo (crítica 2026-12-18, F11).
+    if ((event.target as HTMLElement).matches("input, textarea") && !["Escape", "ArrowDown", "ArrowUp"].includes(event.key)) return;
     const items = menuItems();
     const index = items.indexOf(document.activeElement as HTMLElement);
     switch (event.key) {
