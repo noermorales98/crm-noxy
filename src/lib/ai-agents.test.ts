@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
-import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, scopeCrmContext, thinkingPhrases, WAIT_PHRASES, agentForPath } from "./ai-agents.ts";
+import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, scopeCrmContext, thinkingPhrases, WAIT_PHRASES, agentForPath, storedAgentId, canStoreAgent } from "./ai-agents.ts";
 
 test("hay 6 agentes, cada uno con su id, figura y nombre únicos", () => {
   assert.equal(AGENTS.length, 6);
@@ -135,4 +135,13 @@ test("Inicio y pantallas sin dueño usan al primero del equipo; un prefijo parec
 test("ninguna pantalla está repetida entre agentes", () => {
   const all = (AGENTS as readonly { pantallas: readonly string[] }[]).flatMap((a) => a.pantallas);
   assert.equal(new Set(all).size, all.length);
+});
+
+test("el agente guardado se lee solo si la base trae la columna", () => {
+  assert.equal(storedAgentId({ id: "x" }), null);
+  assert.equal(canStoreAgent({ id: "x" }), false);
+  assert.equal(storedAgentId({ agentId: null }), null);
+  assert.equal(canStoreAgent({ agentId: null }), true);
+  assert.equal(storedAgentId({ agentId: "ventas" }), "ventas");
+  assert.equal(storedAgentId({ agentId: "otro" }), null);
 });

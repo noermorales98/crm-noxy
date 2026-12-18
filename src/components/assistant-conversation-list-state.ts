@@ -2,6 +2,8 @@ export interface AiConversation {
   id: string;
   title: string;
   updatedAt: string;
+  /** Agente del equipo guardado en la base; null o ausente = asistente general (o chat anterior a la columna). */
+  agentId?: string | null;
 }
 
 export type AssistantConversationListStatus = "loading" | "ready" | "refreshing" | "error";

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
+import { storedAgentId } from "@/src/lib/ai-agents";
 
 export async function GET() {
   const session = await auth();
@@ -23,10 +24,12 @@ export async function GET() {
       messages: { some: {} },
     },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, title: true, createdAt: true, updatedAt: true },
   });
 
-  return NextResponse.json(conversations);
+  // `agentId` solo existe tras aplicar prisma/add_conversation_agent.sql y `prisma generate`; hasta entonces es null.
+  return NextResponse.json(
+    conversations.map((c) => ({ id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt, agentId: storedAgentId(c) })),
+  );
 }
 
 export async function POST() {

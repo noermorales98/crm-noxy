@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
 import ChatView from "./_components/ChatView";
+import { storedAgentId } from "@/src/lib/ai-agents";
 
 export default async function AssistantConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,5 +31,5 @@ export default async function AssistantConversationPage({ params }: { params: Pr
     createdAt: m.createdAt.toISOString(),
   }));
 
-  return <ChatView conversationId={conversation.id} initialMessages={messages} contextLabel={conversation.contextLabel} contextPage={conversation.contextPage} />;
+  return <ChatView conversationId={conversation.id} initialMessages={messages} contextLabel={conversation.contextLabel} contextPage={conversation.contextPage} initialAgent={storedAgentId(conversation)} />;
 }

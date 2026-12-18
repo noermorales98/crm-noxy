@@ -11,7 +11,7 @@ import { buildBrandContext, buildModulesContext, buildSalesDocsContext, buildPag
 import { persistBeforeClosingStream } from "@/src/lib/assistant-stream-lifecycle";
 import { normalizeModelId } from "@/src/lib/ai-models";
 import { assembleSystemPrompt } from "@/src/lib/ai-prompt";
-import { agentPromptSection, scopeCrmContext } from "@/src/lib/ai-agents";
+import { agentPromptSection, canStoreAgent, isAgentId, scopeCrmContext, storedAgentId } from "@/src/lib/ai-agents";
 
 const ACTION_CARDS_PROMPT = `
 === ESTILO ===
@@ -201,6 +201,11 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
   }
 
+  // El agente del chat se fija con el primer mensaje que lo trae; después vale el guardado aunque el navegador no lo
+  // mande (otro dispositivo, localStorage borrado), para que el agente conserve su enfoque y su área.
+  const savedAgent = storedAgentId(conversation);
+  if (!isAgentId(agentId) && savedAgent) agentId = savedAgent;
+
   // Guardar el mensaje y el título ya no se esperan: la respuesta no depende de ellos y la función sigue viva mientras dura el stream.
   const isFirstMessage = conversation.messages.length === 0;
   // Si la persona le puso nombre al chat antes de empezar, se respeta; si no, se toma del primer mensaje.
@@ -212,6 +217,7 @@ export async function POST(req: Request) {
     !conversation.contextLabel && pageContext?.label
       ? prisma.aiConversation.update({ where: { id: conversationId }, data: { contextLabel: pageContext.label.slice(0, 200), contextPage: String(pageContext.page ?? "").slice(0, 40) || null } })
       : null,
+    canStoreAgent(conversation) && !savedAgent && isAgentId(agentId) ? prisma.aiConversation.update({ where: { id: conversationId }, data: { agentId } as Record<string, string> }) : null,
   ]).catch((err) => console.error("[assistant/chat] no se pudo guardar el mensaje del usuario:", err));
 
   // Contexto del CRM (12 consultas) y preferencias en paralelo; el contexto se reutiliza 60 s.

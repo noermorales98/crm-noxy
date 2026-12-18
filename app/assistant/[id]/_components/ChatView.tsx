@@ -152,7 +152,8 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     setBlobSeed(conversationId === "new" ? randomBlobSeed() : chatBlobSeed(conversationId));
   }, [conversationId]);
   useEffect(() => {
-    const saved = conversationId === "new" ? initialAgent : storedChatAgent(conversationId);
+    // El agente guardado en la base manda; localStorage solo cubre chats creados antes de la columna.
+    const saved = conversationId === "new" ? initialAgent : (initialAgent ?? storedChatAgent(conversationId));
     const next = isAgentId(saved) ? saved : null;
     setAgent(next);
     agentRef.current = next;

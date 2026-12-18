@@ -221,3 +221,17 @@ export function agentForPath(path: string): Agent {
   for (const a of AGENTS) for (const p of a.pantallas) if (under(path, p) && (!best || p.length > best.len)) best = { a, len: p.length };
   return best?.a ?? AGENTS[0];
 }
+
+/**
+ * El agente guardado en una conversación de la base, o null. Lee el campo solo si el registro lo trae: así el código
+ * funciona antes de aplicar `prisma/add_conversation_agent.sql` + `prisma generate` (el campo no existe) y después.
+ */
+export function storedAgentId(conversation: object): AgentId | null {
+  const value = "agentId" in conversation ? conversation.agentId : null;
+  return isAgentId(value) ? value : null;
+}
+
+/** Si la base ya tiene la columna `agentId` (el registro la trae, aunque sea null). */
+export function canStoreAgent(conversation: object): boolean {
+  return "agentId" in conversation;
+}
