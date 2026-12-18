@@ -204,9 +204,9 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["pendingTasksCount"],
     kind: "stat",
-    stat: (d) => ({ label: "Pendientes", value: String(d.pendingTasksCount ?? 0), href: "/tasks" }),
+    stat: (d) => ({ label: "Tareas pendientes", value: String(d.pendingTasksCount ?? 0), href: "/tasks" }),
     render: (d) => (
-      <KpiWidget icon={Task01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.pendingTasksCount ?? 0)} label="Pendientes" href="/tasks" />
+      <KpiWidget icon={Task01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.pendingTasksCount ?? 0)} label="Tareas pendientes" href="/tasks" />
     ),
   },
   {
@@ -217,22 +217,22 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["campaignsCount"],
     kind: "stat",
-    stat: (d) => ({ label: "Activas", value: String(d.campaignsCount ?? 0), href: "/campaigns" }),
+    stat: (d) => ({ label: "Campañas activas", value: String(d.campaignsCount ?? 0), href: "/campaigns" }),
     render: (d) => (
-      <KpiWidget icon={Mail01Icon} iconBg="#FFE2E2" iconColor="#D44020" value={String(d.campaignsCount ?? 0)} label="Activas" href="/campaigns" />
+      <KpiWidget icon={Mail01Icon} iconBg="#FFE2E2" iconColor="#D44020" value={String(d.campaignsCount ?? 0)} label="Campañas activas" href="/campaigns" />
     ),
   },
   {
     id: "projects_active",
-    label: "Proyectos en progreso",
+    label: "Proyectos en curso",
     category: "Proyectos",
     icon: FolderKanbanIcon,
     size: "sm",
     dataKeys: ["projectsCount"],
     kind: "stat",
-    stat: (d) => ({ label: "En progreso", value: String(d.projectsCount ?? 0), href: "/projects" }),
+    stat: (d) => ({ label: "Proyectos en curso", value: String(d.projectsCount ?? 0), href: "/projects" }),
     render: (d) => (
-      <KpiWidget icon={FolderKanbanIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.projectsCount ?? 0)} label="En progreso" href="/projects" />
+      <KpiWidget icon={FolderKanbanIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.projectsCount ?? 0)} label="Proyectos en curso" href="/projects" />
     ),
   },
   {
@@ -289,7 +289,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
   },
   {
     id: "followups_overdue",
-    label: "Follow-ups vencidos (KPI)",
+    label: "Seguimientos vencidos (KPI)",
     category: "Ventas",
     icon: CalendarCheckIn01Icon,
     size: "sm",
@@ -297,7 +297,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => {
       const count = d.followUpDeals?.length ?? 0;
-      return { label: "Follow-ups vencidos", value: String(count), href: "/pipeline", ...(count > 0 && { flag: "Vencidos", alert: true }) };
+      return { label: "Seguimientos vencidos", value: String(count), href: "/pipeline", ...(count > 0 && { flag: "Vencidos", alert: true }) };
     },
     render: (d) => {
       const count = d.followUpDeals?.length ?? 0;
@@ -307,7 +307,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           iconBg={count > 0 ? "#FFE2E2" : "#F7F7F5"}
           iconColor={count > 0 ? "#D44020" : "#6B7184"}
           value={String(count)}
-          label="Follow-ups vencidos"
+          label="Seguimientos vencidos"
           href="/pipeline"
           highlight={count > 0}
         />
@@ -316,15 +316,15 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
   },
   {
     id: "vault_clients",
-    label: "Clientes en bóveda",
+    label: "Clientes en Bóveda",
     category: "Bóveda",
     icon: LockIcon,
     size: "sm",
     dataKeys: ["vaultClientsCount"],
     kind: "stat",
-    stat: (d) => ({ label: "Clientes activos", value: String(d.vaultClientsCount ?? 0), href: "/boveda" }),
+    stat: (d) => ({ label: "Clientes en Bóveda", value: String(d.vaultClientsCount ?? 0), href: "/boveda" }),
     render: (d) => (
-      <KpiWidget icon={LockIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.vaultClientsCount ?? 0)} label="Clientes activos" href="/boveda" />
+      <KpiWidget icon={LockIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.vaultClientsCount ?? 0)} label="Clientes en Bóveda" href="/boveda" />
     ),
   },
   {
@@ -470,7 +470,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
   },
   {
     id: "followups_overdue_list",
-    label: "Follow-ups vencidos (lista)",
+    label: "Seguimientos vencidos (lista)",
     category: "Ventas",
     icon: CalendarCheckIn01Icon,
     size: "md",
@@ -478,14 +478,14 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const deals = d.followUpDeals ?? [];
       return (
-        <WidgetCard title="Follow-ups vencidos" href="/pipeline">
+        <WidgetCard title="Seguimientos vencidos" href="/pipeline">
           <DataList rows={deals} getKey={(f) => f.id} renderRow={(f) => <ListRow
                 dotColor="#f87171"
                 title={f.title}
                 subtitle={f.contact ? `${f.contact.firstName} ${f.contact.lastName ?? ""}` : undefined}
                 right={new Date(f.followUpAt).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}
                 detail={{ title: f.title, subtitle: f.contact ? fullName(f.contact) : undefined, fields: [{ label: "Seguimiento pendiente desde", value: longDate(new Date(f.followUpAt)) }], href: `/pipeline/${f.id}`, hrefLabel: "Abrir deal" }}
-              />} empty={<EmptyState title="No hay follow-ups vencidos" />} />
+              />} empty={<EmptyState title="No hay seguimientos vencidos" />} />
         </WidgetCard>
       );
     },

@@ -40,3 +40,33 @@ test("los 3 widgets de alerta propagan flag y alert en su stat()", () => {
     assert.match(body, /alert/, `${id}: stat() sin alert`);
   }
 });
+
+// Q1: la franja no lleva icono, así que la etiqueta debe decir sola qué cuenta. La del stat(), la de la
+// tarjeta y el nombre en el panel de widgets son la misma (AC14).
+const STAT_LABELS: Record<string, { label: string; panel: string }> = {
+  campaigns_active: { label: "Campañas activas", panel: "Campañas activas" },
+  projects_active: { label: "Proyectos en curso", panel: "Proyectos en curso" },
+  tasks_pending: { label: "Tareas pendientes", panel: "Tareas pendientes (KPI)" },
+  vault_clients: { label: "Clientes en Bóveda", panel: "Clientes en Bóveda" },
+  followups_overdue: { label: "Seguimientos vencidos", panel: "Seguimientos vencidos (KPI)" },
+};
+
+for (const [id, { label, panel }] of Object.entries(STAT_LABELS)) {
+  test(`${id}: etiqueta «${label}» igual en stat(), tarjeta y panel`, () => {
+    const b = blocks().get(id) ?? "";
+    // Anclado a la línea del panel (primera clave del bloque): `label: "X"` también aparece dentro de stat().
+    assert.ok(b.includes(`\n    label: "${panel}",`), `${id}: nombre en el panel`);
+    const statBody = b.slice(b.indexOf("\n    stat: "), b.indexOf("\n    render: "));
+    assert.ok(statBody.includes(`label: "${label}"`), `${id}: etiqueta en stat()`);
+    const renderBody = b.slice(b.indexOf("\n    render: "));
+    assert.ok(renderBody.includes(`label="${label}"`), `${id}: etiqueta en la tarjeta`);
+  });
+}
+
+test("la lista de seguimientos vencidos usa el mismo nombre y sin anglicismo", () => {
+  const b = blocks().get("followups_overdue_list") ?? "";
+  assert.ok(b.includes('label: "Seguimientos vencidos (lista)"'));
+  assert.ok(b.includes('title="Seguimientos vencidos"'));
+  assert.ok(b.includes('title="No hay seguimientos vencidos"'));
+  assert.ok(!/follow-ups?/i.test(b), "sigue quedando el texto «follow-up» en la lista");
+});
