@@ -40,6 +40,7 @@ import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
 import SidebarBrandList from "@/src/components/sidebar/SidebarBrandList";
 import ShortcutsDialog from "@/src/components/sidebar/ShortcutsDialog";
+import { useSidebarMotion } from "@/src/components/sidebar/useSidebarMotion";
 import SidebarSwitchNotice from "@/src/components/sidebar/SidebarSwitchNotice";
 import { useHeader } from "@/src/context/HeaderContext";
 import { RECENT_VISITS_KEY, parseRecents, pushRecent, recentRootFor, visibleRecents, type RecentVisit } from "@/src/lib/recent-visits";
@@ -257,6 +258,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const contentCalendarRoute = rawLeaf === "/contenido" && pathname.startsWith("/contenido/") && !/^\/contenido\/(clientes|recordatorios)(\/|$)/.test(pathname);
   const routeLeaf = contentCalendarRoute ? "/contenido/general" : (rawLeaf ?? (spaceFallback && allHrefs.includes(spaceFallback) ? spaceFallback : null));
   const activeLeaf = routeLeaf;
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   // La escucha de ⌥1…5 lee siempre los modos y el elegir de este render.
   const modesRef = useRef(modes);
   const pickModeRef = useRef(pickMode);
@@ -368,6 +372,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     container.addEventListener("click", handleClick);
     return () => container.removeEventListener("click", handleClick);
   }, []);
+
+  useSidebarMotion({ tablistRef, pillRef, listRef, modeKeys: modes.map((mode) => mode.key), activeMode, activeLeaf, collapsed });
 
   // ── Selector de modos: elegir navega, así que las flechas solo mueven el foco; Intro o Espacio eligen (activación manual) ──
   const onTabsKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -528,14 +534,20 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         {/* ── Franja de modos (igual abierta o en el riel): ficha blanca con su nombre para el activo y un punto si hay algo pendiente ── */}
         {modes.length > 1 && (
           <div
+            ref={tablistRef}
             role="tablist"
             aria-label="Secciones"
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
-            className={`shrink-0 gap-0.5 rounded-[12px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-[3px] ${
+            className={`group/tabs relative shrink-0 gap-0.5 rounded-[12px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-[3px] ${
               collapsed ? "mx-auto mb-2 flex w-[42px] flex-col" : "mx-[var(--sb-pad)] mb-3 flex"
             }`}
           >
+            {/* Ficha blanca del modo activo: una capa recortada (clip-path) que se desliza al elegir otro modo.
+                Hasta medirla está oculta y cada pestaña pinta su ficha; luego la pestaña deja de pintarla. */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-[3px] [filter:drop-shadow(0_1px_1px_rgb(0_0_0/0.04))_drop-shadow(0_1px_2px_rgb(0_0_0/0.08))]">
+              <span ref={pillRef} className="block size-full bg-surface-elevated" style={{ clipPath: "inset(50%)" }} />
+            </span>
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
               const alert = selected ? null : alertFor(mode);
@@ -553,11 +565,11 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   {...(selected && !collapsed ? {} : modeTipProps(`${mode.label} · ⌥${modes.indexOf(mode) + 1}`))}
                   className={`relative flex h-11 items-center justify-center gap-1.5 rounded-[9px] ${collapsed ? "w-full" : selected ? "min-w-0 flex-1 px-2" : "w-11 shrink-0 lg:w-9"} outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-w-0 ${
                     collapsed ? "lg:h-9 lg:!min-h-9" : "lg:h-[30px] lg:!min-h-[30px]"
-                  } ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)]" : "text-text-secondary-strong hover:text-text-primary"}`}
+                  } ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)] group-data-[pill=on]/tabs:bg-transparent group-data-[pill=on]/tabs:shadow-none" : "text-text-secondary-strong hover:text-text-primary"}`}
                 >
                   <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} strokeWidth={selected ? 1.9 : 1.6} aria-hidden="true" className="shrink-0" />
                   {/* El modo abierto dice su nombre: los iconos solos no orientan (crítica 2026-12-18, F2). */}
-                  {selected && !collapsed && <span aria-hidden="true" className="truncate text-xs font-semibold">{mode.label}</span>}
+                  {selected && !collapsed && <span aria-hidden="true" className="crm-label-in truncate text-xs font-semibold">{mode.label}</span>}
                   {alert && (
                     <span
                       aria-hidden="true"
@@ -584,9 +596,10 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         {/* ── Lista del modo: su nombre arriba (los iconos solos no orientan) y la lista plana ── */}
         <nav
           aria-label="Destinos"
-          className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3 ${collapsed ? "border-t border-line px-2 pt-2 [scrollbar-gutter:stable_both-edges]" : "px-[var(--sb-pad)]"}`}
+          className={`relative isolate min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3 ${collapsed ? "border-t border-line px-2 pt-2 [scrollbar-gutter:stable_both-edges]" : "px-[var(--sb-pad)]"}`}
         >
           <div
+            ref={listRef}
             role="tabpanel"
             id="sidebar-destinos"
             aria-labelledby={activeMode ? `sidebar-tab-${activeMode}` : undefined}
@@ -627,7 +640,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
 
           {/* Recientes: fichas y pantallas abiertas hace poco que no están en la lista del modo abierto. */}
           {!collapsed && shownRecents.length > 0 && (
-            <div>
+            <div data-sidebar-recents>
               <h3 className={groupLabelClass}>Recientes</h3>
               {shownRecents.map((visit) => (
                   <NavLeaf key={visit.href} href={visit.href} label={visit.label} icon={NAV_ICONS[visit.root] ?? Clock01Icon} isActive={false} onChoose={chooseDestination} />

@@ -493,6 +493,18 @@ body {
   }
 }
 
+/* Nombre del modo activo en el selector: aparece mientras la ficha llega. */
+@keyframes crm-label-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes crm-sheet-up {
   from {
     transform: translateY(24px);
@@ -512,6 +524,15 @@ body {
 
     .crm-pop {
       animation: crm-pop 320ms var(--ease-enter) backwards;
+    }
+
+    /* Fila destino del sidebar mientras el resaltado viaja hasta ella (useSidebarMotion). */
+    [data-row-arriving]::before {
+      opacity: 0;
+    }
+
+    .crm-label-in {
+      animation: crm-label-in 220ms var(--ease-enter) 60ms backwards;
     }
 
     /* backwards: invisible durante el retraso y, al terminar, el elemento vuelve a sus propios

@@ -197,7 +197,7 @@ test("Ajustes and Perfil have their own sidebar and the main one does not render
 test("the modes are icon tabs in a track; only the active white chip says its name (crítica 2026-12-18, F2); Ajustes lives in the account menu", () => {
   const tabs = sidebar.slice(sidebar.indexOf('role="tablist"'));
   assert.match(tabs, /rounded-\[12px\][\s\S]{0,240}mb-3 flex"/, "one track: the active chip grows, the rest stay icons (ficha blanca, elegida el 2026-12-16)");
-  assert.match(tabs, /\{selected && !collapsed && <span aria-hidden="true" className="truncate text-xs font-semibold">\{mode\.label\}<\/span>\}/, "only the open mode shows its name");
+  assert.match(tabs, /\{selected && !collapsed && <span aria-hidden="true" className="crm-label-in truncate text-xs font-semibold">\{mode\.label\}<\/span>\}/, "only the open mode shows its name");
   assert.match(tabs, /selected \? "bg-surface-elevated/, "the active mode is a white chip");
   assert.match(tabs, /aria-label=\{alert \? `\$\{mode\.label\}, \$\{alert\.aria\}` : mode\.label\}/, "named for assistive tech, with what is pending in that mode");
   assert.match(tabs, /alertFor\(mode\)/, "a mode that is not open still shows a dot when something is pending (crítica 2026-12-18, F1)");

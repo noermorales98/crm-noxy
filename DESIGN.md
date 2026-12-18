@@ -190,6 +190,7 @@ El movimiento comunica jerarquía, respuesta y cambio de estado. Solo anima `tra
 
 - **Entradas escalonadas:** al montar una pantalla, sus bloques entran con `opacity` y un desplazamiento de 8px, con 40ms entre bloques y 280ms de duración; la secuencia completa dura menos de 500ms. No se repiten al filtrar, paginar ni reordenar.
 - **Hover:** las tarjetas enlazadas suben 1px. **Pulsación:** los botones bajan 1px.
+- **Sidebar (2026-12-18):** al elegir un modo, la ficha blanca se desliza hasta él (`clip-path`), los iconos se recolocan (FLIP) y su nombre aparece; la lista entra desde el lado del modo elegido, escalonada (máx. 6 filas). Al elegir un destino de la misma lista, el resaltado viaja de la fila anterior a la nueva. 220–300ms con `--ease-enter`; con movimiento reducido, cambio inmediato. Código: `useSidebarMotion`.
 - **Tablero:** las tarjetas se animan hasta su sitio al arrastrarlas; la tarjeta en arrastre usa la sombra de overlay.
 - **Formulario público** (`/form/:id`): sin ningún movimiento, bajo cualquier preferencia.
 
