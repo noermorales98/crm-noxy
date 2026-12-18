@@ -4,7 +4,7 @@ Creada: 2026-12-18. Se avanza paso a paso, en este orden. Al terminar un paso se
 Origen: cola de decisiones de [inicio-hoy](sdd/progress/inicio-hoy.md), [critique 27/40](../../.impeccable/critique/2026-12-18T19-00-00Z__app-page-tsx.md) y el audit 13/20.
 
 ## 1. Fallos y decisiones de la cola
-- [ ] **Q3 · Fechas de tareas un día antes** en la barra lateral, la pantalla de Tareas y las tareas de proyecto (también la vista pública). Detalle: [ftd/tareas-fecha-sin-desfase](ftd/tareas-fecha-sin-desfase.md).
+- [x] **Q3 · Fechas de tareas un día antes** en la barra lateral, la pantalla de Tareas y las tareas de proyecto (también la vista pública). Hecho 2026-12-18, verificado en navegador con la BD local. Detalle: [ftd/tareas-fecha-sin-desfase](ftd/tareas-fecha-sin-desfase.md).
 - [ ] **Q1 · Renombrar etiquetas de cifras** («Activas», «En progreso», «Pendientes», «Clientes activos», «Follow-ups vencidos»). Necesita que elijas los textos.
 - [ ] **Q2 · Línea base de eslint** en la constitución: 572 → 621 errores medidos. Necesita tu visto bueno (es la constitución).
 
