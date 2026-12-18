@@ -23,7 +23,7 @@ testing:
     verify:
       - "npm test"                 # baseline 2026-12-02: 703 tests, 0 failures
       - "npx tsc --noEmit"         # baseline 2026-12-02: 52 errors; no new errors in touched files
-      - "npx eslint app src auth.ts auth.config.ts middleware.ts"  # baseline 572 (2026-11-06), not re-measured
+      - "npx eslint app src auth.ts auth.config.ts middleware.ts"  # baseline 2026-12-18: 621 errors (744 problems)
       - "npm run build"
 phase_rules:
   proposal: optional-on-ambiguity

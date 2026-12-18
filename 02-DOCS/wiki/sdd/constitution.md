@@ -3,14 +3,14 @@ type: constitution
 title: crm-noxy — Constitution
 description: Principios no negociables que obedece cada fase de rsc-sdd en Noxy CRM.
 tags: [sdd, constitution]
-timestamp: 2026-11-06T02:30:00Z
+timestamp: 2026-12-18T21:30:00Z
 topic: sdd
-version: v1.0.1
+version: v1.0.2
 ---
 
 # crm-noxy — Constitution
 
-> Versión: v1.0.1 · Ratificada: 2026-11-06 · Última enmienda: 2026-12-02
+> Versión: v1.0.2 · Ratificada: 2026-11-06 · Última enmienda: 2026-12-18
 > Las reglas que obedece cada fase de rsc-sdd. La mecánica de cada herramienta vive en su
 > config (`tsconfig.json`, `eslint.config.mjs`, `prisma/schema.prisma`); aquí solo va la regla.
 
@@ -36,7 +36,7 @@ Software · alcance `complex` · los cambios van directo a `main`.
 7. Tipos `strict` (`tsconfig.json`). `npx tsc --noEmit` no puede subir de la línea base
    (**52 errores** el 2026-12-02; eran 66 el 2026-11-06) y ningún archivo tocado puede ganar errores nuevos.
 8. Lint: `npx eslint app src auth.ts auth.config.ts middleware.ts` no puede subir de la línea
-   base (**572 errores** el 2026-11-06). Los archivos tocados no ganan errores nuevos.
+   base (**621 errores** el 2026-12-18; la de 572 del 2026-11-06 estaba desfasada). Los archivos tocados no ganan errores nuevos.
 9. `npm run build` termina sin errores antes de dar por cerrado cualquier cambio.
 
 ## 3. Conventions
@@ -90,7 +90,7 @@ Software · alcance `complex` · los cambios van directo a `main`.
 - [ ] `npm test`: 0 fallos (P5).
 - [ ] Hay tests nuevos para la lógica nueva o el bug corregido (P6).
 - [ ] `npx tsc --noEmit` ≤ 52 errores y ninguno nuevo en archivos tocados (P7).
-- [ ] eslint ≤ 572 errores y ninguno nuevo en archivos tocados (P8).
+- [ ] eslint ≤ 621 errores y ninguno nuevo en archivos tocados (P8).
 - [ ] `npm run build` pasa (P9).
 - [ ] Las rutas privadas tocadas exigen sesión; las públicas solo exponen lo necesario (P11, P18).
 - [ ] Ningún secreto en el diff (P17).
@@ -105,3 +105,4 @@ Software · alcance `complex` · los cambios van directo a `main`.
 | 2026-11-06 | v1.0.0-rc | Principios 1–24 y DoD redactados a partir del repo y de 3 decisiones del dueño (gitmoji, sin fallos nuevos, revisión humana en auth y rutas públicas). | Completar el borrador; pendiente de ratificación explícita. |
 | 2026-11-06 | v1.0.0 | Ratificada por el dueño sin cambios sobre v1.0.0-rc. | Ratificación explícita ("Ratifico"). |
 | 2026-12-02 | v1.0.1 | Líneas base actualizadas a lo medido: P5 de «4 fallos conocidos» a 0 fallos (703 tests); P7 de 66 a 52 errores de tipos; Definition of Done ajustada. La línea base de eslint (572) no se midió y se mantiene. | El análisis del Social Hub encontró que las líneas base escritas el 2026-11-06 ya no coincidían con el repo y dejaban pasar regresiones. Aprobado por la dueña. |
+| 2026-12-18 | v1.0.2 | Línea base de eslint (P8 y Definition of Done) de 572 a 621 errores, medida el 2026-12-18 con el comando de P8 (744 problemas: 621 errores y 123 avisos). | La de 572 nunca se midió y estaba desfasada: el commit anterior a «Hoy» (a056c8c) ya daba 621 y esa rama no añadió ninguno. Dejarla en 572 hacía que el control fallara siempre sin detectar regresiones reales. Aprobado por la dueña (cola de decisiones de inicio-hoy, Q2). |
