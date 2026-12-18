@@ -7,12 +7,12 @@ timestamp: 2026-12-18T18:00:00Z
 topic: sdd
 slug: inicio-hoy
 branch: inicio-hoy
-status: draft
+status: approved
 ---
 
 # Plan — Inicio guía: franja «Hoy»
 
-> Spec: [../specs/inicio-hoy.md](../specs/inicio-hoy.md) · Constitution: [../constitution.md](../constitution.md) · Status: draft
+> Spec: [../specs/inicio-hoy.md](../specs/inicio-hoy.md) · Constitution: [../constitution.md](../constitution.md) · Status: approved (por la dueña, 2026-12-18: «Aprobado, implementa»)
 > Last updated: 2026-12-18 (corregido tras analyze: F2–F18) · Rama/worktree: `inicio-hoy` (`.worktrees/inicio-hoy`)
 
 ## 0. Global Constraints

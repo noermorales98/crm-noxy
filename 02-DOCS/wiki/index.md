@@ -16,7 +16,7 @@
 | Spec — Métricas de Instagram y Facebook guardadas en el CRM (borrador; entrega 1 de 6 de «Contenido conectado») | `02-DOCS/wiki/sdd/specs/contenido-metricas-meta.md` |
 | Spec — Social Hub, fase 2: formatos, reintentos, renovación de acceso y vínculo con el calendario (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-2.md` |
 | Spec — Inicio guía: franja «Hoy» y cifras en franja (aprobada) | `02-DOCS/wiki/sdd/specs/inicio-hoy.md` |
-| Plan — Inicio guía: franja «Hoy» (borrador) | `02-DOCS/wiki/sdd/plans/inicio-hoy.md` |
+| Plan — Inicio guía: franja «Hoy» (aprobado, tareas T001–T010) | `02-DOCS/wiki/sdd/plans/inicio-hoy.md` |
 | Análisis — Inicio guía: franja «Hoy» (PASS tras correcciones) | `02-DOCS/wiki/sdd/analysis/inicio-hoy.md` |
 | Plan — Social Hub, fase 2 (aprobado, con tareas T101–T119) | `02-DOCS/wiki/sdd/plans/social-hub-fase-2.md` |
 | Análisis — Social Hub, fase 2 (PASS) | `02-DOCS/wiki/sdd/analysis/social-hub-fase-2.md` |
