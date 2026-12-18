@@ -21,6 +21,11 @@ type PageHeaderProps = {
    * información que no está en otro sitio (pendientes, avisos, datos de la ficha, saludo) lo mantienen con esto.
    */
   subtitleOnMobile?: boolean;
+  /**
+   * En el móvil el subtítulo se recorta a dos líneas. Si trae varias frases (el saludo de Inicio: fecha y pendientes),
+   * el recorte partía la segunda a la mitad; con esto se muestra entero.
+   */
+  fullSubtitleOnMobile?: boolean;
 };
 
 /** Cuerpo del encabezado: lleva también volver, insignia y controles que la pantalla declara en HeaderContext. */
@@ -33,7 +38,7 @@ function Controls({ actions }: { actions?: ReactNode }) {
   );
 }
 
-export function PageHeader({ title, mobileTitle, subtitle, actions, leading, denseOnMobile = false, subtitleOnMobile = false }: PageHeaderProps) {
+export function PageHeader({ title, mobileTitle, subtitle, actions, leading, denseOnMobile = false, subtitleOnMobile = false, fullSubtitleOnMobile = false }: PageHeaderProps) {
   const header = useOptionalHeader();
   const badge = header?.config.titleBadge;
   const hasBadge = badge || badge === 0;
@@ -62,7 +67,9 @@ export function PageHeader({ title, mobileTitle, subtitle, actions, leading, den
               <span className={`shrink-0 rounded-full bg-surface-elevated px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary ${typeof badge === "string" ? "max-sm:hidden" : ""}`}>{badge}</span>
             )}
           </div>
-          {subtitle && <p className={`mt-0.5 text-sm text-text-secondary max-sm:line-clamp-2 ${subtitleOnMobile ? "" : "max-sm:hidden"}`}>{subtitle}</p>}
+          {subtitle && (
+            <p className={`mt-0.5 text-sm text-text-secondary ${fullSubtitleOnMobile ? "" : "max-sm:line-clamp-2"} ${subtitleOnMobile || fullSubtitleOnMobile ? "" : "max-sm:hidden"}`}>{subtitle}</p>
+          )}
         </div>
       </div>
       {(actions || hasControls) && (
