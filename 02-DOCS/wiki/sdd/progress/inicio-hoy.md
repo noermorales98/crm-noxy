@@ -20,6 +20,7 @@ slug: inicio-hoy
 ## Decision queue
 - [review-after] Q1 — Etiquetas heredadas ambiguas en la franja sin icono («Activas», «En progreso», «Pendientes», «Clientes activos»); se mantuvieron porque AC14 pide la misma etiqueta; renombrar es decisión de la dueña (tanda de textos/clarify), ledger L4, T008
 - [review-after] Q2 — La línea base de eslint de la constitución (572, del 2026-11-06, nunca re-medida) está desfasada: el commit base a056c8c ya da 744 problemas (621 errores) y esta rama no añade ninguno; actualizar la línea base es decisión de la dueña (constitución P8), verifications/inicio-hoy-2026-12-18.md, T010
+- [review-after] Q3 — `sidebar/summary` y la pantalla de Tareas muestran las tareas de solo fecha un día antes en America/Cancun (mismo desfase corregido en «Hoy», L29); arreglo fuera de esta rama, reviews/inicio-hoy.md, closing
 
 ## T001–T002 — 2026-12-18
 - status: complete
@@ -103,3 +104,10 @@ slug: inicio-hoy
 - critique: 27/40 (antes 22/40); F1, F2, F3 fixed; quedan 14 P2 y 9 P3 para polish/FTD
 - decision: Q2 review-after (línea base eslint desfasada)
 - datos de prueba borrados de la BD local
+
+## Cierre — 2026-12-18
+- status: complete
+- main fusionado: e6bbeb4 (solo docs)
+- revisión de cierre: reviews/inicio-hoy.md — ronda 1: L29, L30 fixed (96cfaa6), L31 parked (Q1); ronda 2: pass
+- controls: tests 1558/0 ✅ tsc 0 ✅ eslint = base ✅ build ✅
+- risk: tier 1 — sin aprobación humana obligatoria; sin push (main despliega en Vercel)
