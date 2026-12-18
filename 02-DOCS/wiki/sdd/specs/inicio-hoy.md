@@ -71,8 +71,9 @@ que vuelve a Inicio a mitad del día para ver qué queda.
 - Puede abrir cualquier fila de la franja y llegar al elemento concreto en su pantalla.
 - Puede marcar como hecha una tarea suya o un seguimiento de deal desde la fila, y deshacerlo justo
   después.
-- No puede quitar, mover ni ocultar la franja «Hoy» ni la franja de cifras; sí puede seguir
-  personalizando los widgets que van debajo.
+- No puede quitar, mover ni ocultar la franja «Hoy». La franja de cifras tiene sitio fijo, pero su
+  contenido lo elige cada persona: son sus widgets de cifra, que sigue añadiendo, quitando y
+  ordenando como hoy. Los demás widgets van debajo y se personalizan igual que ahora.
 - Quien no tenga permiso para un módulo (por ejemplo Contenido) no ve filas de ese módulo.
 
 ## What result they get
@@ -140,8 +141,16 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
     filas ocultas.
   - Tareas y seguimientos llevan «Marcar hecho». Al pulsarlo, la fila sale de la lista, aparece un
     aviso con «Deshacer» y el cambio queda guardado.
-  - Debajo de «Hoy», las cifras clave en una sola franja dividida, con su etiqueta completa; debajo,
-    los widgets personalizables.
+  - En una tarea, «hecho» la deja completada. En un seguimiento, «hecho» deja el deal sin
+    seguimiento pendiente y añade a su historial una actividad «Seguimiento hecho». «Deshacer»
+    devuelve el seguimiento a su fecha anterior y retira esa actividad.
+  - Debajo de «Hoy», la franja de cifras: los widgets de cifra que la persona tiene elegidos, en su
+    orden, juntos en un solo bloque dividido y con la etiqueta completa. Debajo, el resto de widgets.
+- Edge cases (cifras):
+  - Persona sin ningún widget de cifra: la franja de cifras no se muestra y lo dice el modo
+    «Personalizar».
+  - Más cifras de las que caben en una fila: la franja continúa en otra fila del mismo bloque, sin
+    convertirse en tarjetas sueltas.
 - Edge cases:
   - Nada pendiente: «Hoy» muestra una sola línea «Estás al día» y, si la hay, la próxima cita.
   - Sin permiso para un módulo: sus filas no aparecen y no cuentan en «Ver N más».
@@ -155,8 +164,8 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
   - Sin base de datos: se mantiene el aviso de modo degradado actual y «Hoy» no inventa datos.
 
 ## Acceptance criteria
-- Given una persona con 2 tareas vencidas, 1 pieza de contenido atrasada y 1 cita a las 12:00 de hoy,
-  When abre Inicio a las 9:00, Then la franja «Hoy» aparece sobre las cifras y los widgets, sin
+- Given una persona con 2 tareas vencidas hace 3 y 2 días, 1 pieza de contenido atrasada 1 día y
+  1 cita a las 12:00 de hoy, When abre Inicio a las 9:00, Then la franja «Hoy» aparece sobre las cifras y los widgets, sin
   desplazarse, a 1440×900 y a 375×812, y lista las 2 tareas, después el contenido, después la cita.
 - Given que el saludo antes decía una frase de estado, When se abre Inicio, Then esa frase ya no
   aparece y el titular y la fecha del saludo siguen visibles.
@@ -169,24 +178,31 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
 - Given que acabo de marcar hecha una tarea, When pulso «Deshacer», Then la fila vuelve y la tarea
   vuelve a estar pendiente en Tareas.
 - Given un seguimiento de deal en «Hoy», When pulso «Marcar hecho», Then deja de figurar como
-  seguimiento vencido en Pipeline.
+  seguimiento vencido en Pipeline y el historial del deal muestra «Seguimiento hecho».
+- Given que acabo de marcar hecho un seguimiento, When pulso «Deshacer», Then vuelve a figurar en
+  Pipeline con su fecha anterior y el historial ya no muestra esa actividad.
+- Given un rol que puede ver Pipeline pero no editarlo, When abre Inicio, Then ve las filas de
+  seguimiento sin «Marcar hecho».
 - Given que no hay nada pendiente, When abro Inicio, Then «Hoy» muestra solo «Estás al día» (y la
   próxima cita si existe).
 - Given que una fuente falla, When abro Inicio, Then el resto de filas se muestra y una línea dice
   qué no se pudo cargar.
 - Given solo teclado, When recorro Inicio con Tab, Then llego a cada fila de «Hoy» y a su
   «Marcar hecho» con foco visible, antes que a las cifras.
-- Given la franja de cifras, When se inspecciona a 1440×900, Then es un único bloque con divisores,
-  sin tarjetas separadas, y no tiene control para quitarla.
-- Given mi personalización de widgets actual, When se despliega esto, Then mis widgets siguen en el
-  mismo orden debajo de las zonas fijas.
+- Given una persona con 4 widgets de cifra elegidos, When se inspecciona Inicio a 1440×900, Then
+  esas 4 cifras están en un único bloque con divisores, sin tarjetas separadas, en el orden que
+  ella eligió.
+- Given mi personalización de widgets actual, When se despliega esto, Then mis widgets de cifra
+  están en la franja de cifras y el resto sigue en el mismo orden debajo; no he perdido ninguno.
+- Given una persona sin widgets de cifra, When abre Inicio, Then no ve franja de cifras vacía.
 
 ## Points to clarify
-- **pregunta abierta** — ¿qué significa «hecho» en un seguimiento de deal: que deja de tener fecha
-  de seguimiento, o que se registra además una actividad en el deal? Cambia qué ve después el
-  Pipeline.
-- **pregunta abierta** — ¿qué cifras van en la franja de cifras por defecto, y pueden seguir
-  eligiéndose como hoy (KPI como widgets) o pasan a ser fijas?
+- **suposición tomada** — «hecho» en un seguimiento = sin seguimiento pendiente + actividad
+  «Seguimiento hecho» en el historial; «Deshacer» revierte ambas. *Base:* decisión de la dueña,
+  2026-12-18. *Riesgo:* si el equipo quiere fijar ya el próximo seguimiento, falta ese paso.
+- **suposición tomada** — la franja de cifras se compone de los widgets de cifra de cada persona,
+  elegidos como hoy. *Base:* decisión de la dueña, 2026-12-18; nadie pierde su personalización.
+  *Riesgo:* quien tenga muchas cifras obtiene una franja larga.
 - **suposición tomada** — máximo cinco filas visibles. *Base:* cabe sin desplazarse a 375×812 bajo
   el saludo y deja ver el inicio de las cifras. *Riesgo:* si el equipo suele tener más de cinco
   vencidas, «Ver N más» se convierte en el camino principal.
@@ -199,6 +215,10 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
 - **suposición tomada** — las piezas de contenido y las citas se muestran de toda la organización
   porque no tienen responsable (decisión de la dueña, 2026-12-18). *Riesgo:* en un equipo grande la
   franja se llena de lo ajeno; entonces toca la spec de responsables.
+- **suposición tomada** — «Marcar hecho» solo aparece si el rol puede editar ese módulo, y
+  cualquiera del equipo puede completar un seguimiento de la organización. *Base:* los deals no
+  tienen responsable y los permisos del CRM son por módulo. *Riesgo:* alguien cierra el seguimiento
+  de un deal que lleva otra persona.
 - **decisión diferida** — responsable para deals, contenido y citas.
 - **decisión diferida** — Inicio por rol.
 - **área no formulable** — qué pasa con el bloque «Agenda» de la sidebar cuando «Hoy» ya muestra las
@@ -207,3 +227,6 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
 ## Revisions
 - 2026-12-18 — borrador inicial tras critique y audit de Inicio; alcance elegido por la dueña:
   cuatro fuentes, tareas propias y resto de la organización, ir + marcar hecho, parar en cada fase.
+- 2026-12-18 — revisión con ojos frescos: orden del primer criterio fijado con fechas; añadidos
+  deshacer de seguimiento y permiso de edición. Respuestas de la dueña: seguimiento hecho = quitar
+  fecha + actividad; la franja de cifras son los KPI de cada persona.
