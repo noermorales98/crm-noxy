@@ -205,7 +205,8 @@ test("the modes are icon tabs in a track; only the active white chip says its na
   assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "no visible mode text");
   assert.doesNotMatch(sidebar, /MODE_SHORT_LABELS/, "no name under the icons (retirado el 2026-12-16 a petición de la dueña)");
   assert.match(sidebar, /modeTipProps\(`\$\{mode\.label\} · ⌥\$\{modes\.indexOf\(mode\) \+ 1\}`\)/, "the full name and its ⌥ shortcut show in a floating label on hover or keyboard focus");
-  assert.doesNotMatch(sidebar, /router\.push\(target\)/, "picking a mode shows its list without navigating (crítica 2026-12-18, F15)");
+  // Decisión de la dueña (2026-12-17): elegir un modo abre su primera pantalla, salvo si ya estás en ese modo.
+  assert.match(sidebar, /if \(mode === routeMode\) return;[\s\S]{0,200}modeHome\(def\)[\s\S]{0,120}router\.push\(home\)/, "picking a mode opens its first screen");
   assert.match(sidebar, /role="tooltip"/, "the floating label is a tooltip");
   assert.doesNotMatch(sidebar, /aria-label="Ajustes"/, "no Ajustes row in the sidebar");
   assert.match(raw("src/components/AccountMenu.tsx"), /href="\/settings"/, "Ajustes is in the account menu");

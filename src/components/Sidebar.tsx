@@ -58,6 +58,7 @@ import {
   isCollapseShortcut,
   isSettingsRoute,
   modeForPath,
+  modeHome,
   modeShortcutIndex,
   resolveMode,
   visibleModes,
@@ -233,11 +234,18 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const wanted = picked && picked.path === pathname ? picked.mode : resolveMode(pathname, stored);
   const activeMode = modes.find((mode) => mode.key === wanted)?.key ?? modes[0]?.key ?? null;
   const groups = modes.find((mode) => mode.key === activeMode)?.groups ?? [];
-  // Elegir un modo solo muestra su lista: no navega, así puedes mirar Ventas sin salir de la ficha y el foco se queda
-  // en la pestaña (crítica 2026-12-18, F15/F16). Navegar es elegir un destino; la ruta nueva confirma el modo.
+  // Elegir un modo abre su primera pantalla (Trabajo → Inicio, Ventas → Pipeline…), decisión de la dueña 2026-12-17.
+  // Si ya estás en una pantalla de ese modo, solo vuelve a su lista: no te saca de donde estás.
   const pickMode = (mode: NavMode) => {
     setPicked({ mode, path: pathname });
     writeStorage(MODE_STORAGE_KEY, mode);
+    if (mode === routeMode) return;
+    const def = modes.find((item) => item.key === mode);
+    const home = def ? modeHome(def) : null;
+    if (!home || home === pathname) return;
+    router.push(home);
+    setTip(null);
+    onNavigate?.();
   };
 
   // El destino más específico de todos los modos marca la fila activa.
@@ -290,7 +298,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     return () => window.removeEventListener("keydown", onKey);
   }, [canCollapse, toggleCollapsed]);
 
-  // ⌥1…⌥5 muestran la lista de cada modo (sin navegar).
+  // ⌥1…⌥5 abren cada modo (su primera pantalla), igual que hacer clic en él.
   useEffect(() => {
     if (!canCollapse) return;
     const onKey = (event: KeyboardEvent) => {
@@ -361,7 +369,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     return () => container.removeEventListener("click", handleClick);
   }, []);
 
-  // ── Selector de modos: como elegir ya no navega, las flechas eligen al pasar (activación automática) ──
+  // ── Selector de modos: elegir navega, así que las flechas solo mueven el foco; Intro o Espacio eligen (activación manual) ──
   const onTabsKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) || modes.length === 0) return;
     event.preventDefault();
@@ -371,7 +379,6 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
     const next = event.key === "Home" ? 0 : event.key === "End" ? modes.length - 1 : (index + (forward ? 1 : -1) + modes.length) % modes.length;
     tabs[next]?.focus();
-    if (modes[next]) pickMode(modes[next].key);
   };
 
   // Lo pendiente de cada modo, aunque no esté abierto (vencidos en Ventas, correos sin leer, contenido de hoy…).

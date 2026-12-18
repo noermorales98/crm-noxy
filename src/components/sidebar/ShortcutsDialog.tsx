@@ -15,8 +15,8 @@ export const SIDEBAR_SHORTCUTS: ReadonlyArray<{ keys: string[]; label: string }>
   { keys: ["⌘", "K"], label: "Buscar en todo el CRM" },
   { keys: ["⌘", "B"], label: "Contraer o expandir la barra lateral" },
   { keys: ["⌘", "J"], label: "Abrir el Asistente" },
-  { keys: ["⌥", "1…5"], label: "Ver la lista de cada modo (Trabajo, Ventas, Correo, Biblioteca, Contenido)" },
-  { keys: ["←", "→"], label: "Con el foco en los modos, pasar de uno a otro" },
+  { keys: ["⌥", "1…5"], label: "Abrir cada modo en su primera pantalla (Trabajo, Ventas, Correo, Biblioteca, Contenido)" },
+  { keys: ["←", "→"], label: "Con el foco en los modos, moverse entre ellos (Intro abre el modo)" },
   { keys: ["?"], label: "Ver estos atajos" },
 ];
 
