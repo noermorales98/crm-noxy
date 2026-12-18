@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
 import bcrypt from "bcryptjs";
+import { parseUserAvatar } from "@/src/lib/user-avatar";
 
 // GET: Return current user's public info
 export async function GET() {
@@ -12,7 +13,7 @@ export async function GET() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, name: true, email: true, createdAt: true },
+    select: { id: true, name: true, email: true, createdAt: true, avatar: true },
   });
 
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -28,6 +29,14 @@ export async function PATCH(req: Request) {
 
   const body = await req.json();
   const { name, email, currentPassword, newPassword } = body;
+
+  // El avatar es opcional: un id de la lista cerrada, o null para quitarlo.
+  let avatar: string | null | undefined;
+  if ("avatar" in body) {
+    const parsed = parseUserAvatar(body.avatar);
+    if (!parsed.ok) return NextResponse.json({ error: "Ese avatar no existe." }, { status: 400 });
+    avatar = parsed.avatar;
+  }
 
   // If changing password, verify current password first
   if (newPassword) {
@@ -58,12 +67,13 @@ export async function PATCH(req: Request) {
   const updateData: Record<string, any> = {};
   if (name !== undefined) updateData.name = name;
   if (email !== undefined) updateData.email = email;
+  if (avatar !== undefined) updateData.avatar = avatar;
   if (newPassword) updateData.passwordHash = await bcrypt.hash(newPassword, 12);
 
   const updated = await prisma.user.update({
     where: { id: session.user.id },
     data: updateData,
-    select: { id: true, name: true, email: true },
+    select: { id: true, name: true, email: true, avatar: true },
   });
 
   return NextResponse.json(updated);

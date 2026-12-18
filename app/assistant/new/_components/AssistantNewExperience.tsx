@@ -5,10 +5,10 @@ import { useSession } from "next-auth/react";
 import AnimatedSendButton from "./AnimatedSendButton";
 import SkillMenu from "@/src/components/ai/SkillMenu";
 import CapabilityChips from "@/src/components/ai/CapabilityChips";
+import AgentTeam from "@/src/components/ai/AgentTeam";
+import { agentById, type AgentId } from "@/src/lib/ai-agents";
 import { ASSISTANT_NEW_COPY, pickAssistantGreeting } from "./assistant-new-copy";
 import styles from "../assistant-new.module.css";
-
-const TYPEWRITER_PHRASES = ASSISTANT_NEW_COPY.prompts;
 
 interface AssistantNewExperienceProps {
   /** Criatura del chat, encima del saludo. */
@@ -19,6 +19,9 @@ interface AssistantNewExperienceProps {
   disabled: boolean;
   model: string;
   onModelChange: (id: string) => void;
+  /** Agente del equipo con el que se habla (null = asistente general). */
+  agent: AgentId | null;
+  onAgentChange: (id: AgentId | null) => void;
 }
 
 export default function AssistantNewExperience({
@@ -28,7 +31,11 @@ export default function AssistantNewExperience({
   disabled,
   model,
   onModelChange,
+  agent,
+  onAgentChange,
 }: AssistantNewExperienceProps) {
+  // Con un agente elegido, la máquina de escribir sugiere preguntas de su área.
+  const TYPEWRITER_PHRASES: readonly string[] = agentById(agent)?.ejemplos ?? ASSISTANT_NEW_COPY.prompts;
   const { data: session, status } = useSession();
   const [greeting, setGreeting] = useState<string | null>(null);
   const [value, setValue] = useState("");
@@ -46,6 +53,12 @@ export default function AssistantNewExperience({
     greetingPickedRef.current = true;
     setGreeting(pickAssistantGreeting(session?.user?.name, new Date()));
   }, [session?.user?.name, status]);
+
+  useEffect(() => {
+    phraseIndexRef.current = 0;
+    characterIndexRef.current = 0;
+    deletingRef.current = false;
+  }, [agent]);
 
   useEffect(() => {
     const clearTypewriterTimeout = () => {
@@ -100,7 +113,8 @@ export default function AssistantNewExperience({
       motionQuery.removeEventListener("change", updateMotionPreference);
       clearTypewriterTimeout();
     };
-  }, [promptFocused, value]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [promptFocused, value, agent]);
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -137,6 +151,10 @@ export default function AssistantNewExperience({
           {greeting}
         </h1>
         <p className={styles.subtitle}>{ASSISTANT_NEW_COPY.subtitle}</p>
+
+        <div style={{ width: "100%", maxWidth: 640, margin: "0 auto 16px" }}>
+          <AgentTeam value={agent} onChange={onAgentChange} disabled={disabled} />
+        </div>
 
         <div className={styles.promptOuter} style={{ position: "relative" }}>
           <SkillMenu value={value} onPick={(command) => { setValue(`/${command} `); textareaRef.current?.focus(); }} />

@@ -10,6 +10,7 @@ import {
   type RoleName,
 } from "@/src/lib/permissions";
 import { parseSexo } from "@/src/lib/user-sexo";
+import { parseUserAvatar } from "@/src/lib/user-avatar";
 
 export const authConfig = {
   secret: process.env.AUTH_SECRET,
@@ -64,10 +65,16 @@ export const authConfig = {
         token.role = user.role;
         token.permissions = user.permissions;
         token.sexo = parseSexo(user.sexo);
+        token.avatar = parseUserAvatar(user.avatar ?? null).ok ? (user.avatar ?? null) : null;
       }
       if (trigger === "update" && session) {
         // Organización, rol y permisos NO se aceptan del cliente: los fija auth.ts tras validar la membresía en la base.
         if (session.user?.sexo) token.sexo = parseSexo(session.user.sexo);
+        // El avatar solo se acepta si es de la lista cerrada; null lo quita.
+        if (session.user && "avatar" in session.user) {
+          const a = parseUserAvatar(session.user.avatar);
+          if (a.ok) token.avatar = a.avatar;
+        }
       }
       return token;
     },
@@ -78,6 +85,7 @@ export const authConfig = {
         session.role = (token.role as RoleName | null | undefined) ?? null;
         session.permissions = token.permissions as ModulePermissions | undefined;
         session.user.sexo = parseSexo(token.sexo);
+        session.user.avatar = (token.avatar as string | null | undefined) ?? null;
       }
       return session;
     },

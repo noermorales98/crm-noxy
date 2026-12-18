@@ -23,6 +23,7 @@ import {
 import OrgMark from "@/src/components/org/OrgMark";
 import { canManageTeam, hasPermission, type ModulePermissions, type RoleName } from "@/src/lib/permissions";
 import { userAvatarSrc } from "@/src/lib/user-sexo";
+import { UserAvatar } from "@/src/components/ui/UserAvatar";
 import { useCrmTheme } from "@/src/context/CrmThemeContext";
 
 const ROLE_LABEL: Record<RoleName, string> = {
@@ -42,9 +43,10 @@ export function initialsFor(name: string | null | undefined): string {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-export function AccountAvatar({ size, name, src }: { size: 20 | 28 | 32 | 40; name: string; src: string | null }) {
+export function AccountAvatar({ size, name, src, avatar }: { size: 20 | 28 | 32 | 40; name: string; src: string | null; avatar?: string | null }) {
   const [failed, setFailed] = useState(false);
   const box = size === 20 ? "size-5" : size === 28 ? "size-7" : size === 32 ? "size-8" : "size-10";
+  if (avatar) return <UserAvatar id={avatar} className={box} />;
   if (!src || failed) {
     return (
       <span
@@ -248,7 +250,7 @@ export default function AccountMenu({
           <OrgMark brandColor={brand.brandColor} brandIcon={brand.brandIcon} name={brand.name} size={24} />
           {!loading && (
             <span className="absolute bottom-0 right-0 rounded-full ring-2 ring-[var(--color-surface-sidebar)]">
-              <AccountAvatar size={20} name={name} src={avatarSrc} />
+              <AccountAvatar size={20} name={name} src={avatarSrc} avatar={session?.user?.avatar} />
             </span>
           )}
         </button>
@@ -281,7 +283,7 @@ export default function AccountMenu({
             )}
             {!loading && (
               <span className="absolute -bottom-1 -right-1 rounded-full ring-2 ring-[var(--color-surface-elevated)]">
-                <AccountAvatar size={20} name={name} src={avatarSrc} />
+                <AccountAvatar size={20} name={name} src={avatarSrc} avatar={session?.user?.avatar} />
               </span>
             )}
           </span>
@@ -314,7 +316,7 @@ export default function AccountMenu({
         {loading ? (
           <span aria-hidden="true" className={`${identity === "always" ? "size-8" : "size-7"} shrink-0 rounded-full bg-line`} />
         ) : (
-          <AccountAvatar size={identity === "always" ? 32 : 28} name={name} src={avatarSrc} />
+          <AccountAvatar size={identity === "always" ? 32 : 28} name={name} src={avatarSrc} avatar={session?.user?.avatar} />
         )}
         <span className={`${identityClass} min-w-0 flex-1 flex-col leading-tight`}>
           {loading ? (
@@ -357,7 +359,7 @@ export default function AccountMenu({
             </>
           )}
           <div className="flex items-center gap-3 px-2.5 pb-2.5 pt-2">
-            <AccountAvatar size={40} name={name} src={avatarSrc} />
+            <AccountAvatar size={40} name={name} src={avatarSrc} avatar={session?.user?.avatar} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-text-primary">{name}</p>
               {email && <p className="truncate text-xs text-text-secondary">{email}</p>}

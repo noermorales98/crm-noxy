@@ -8,6 +8,8 @@ import { User02Icon, Mail01Icon, LockIcon, ViewIcon, ViewOffIcon, ShieldUserIcon
 import { input as inputClsBase } from "@/src/lib/crm-ui";
 import { useHeader } from "@/src/context/HeaderContext";
 import { Button, PageHeader } from "@/src/components/ui";
+import { AvatarPicker } from "@/src/components/ui/AvatarPicker";
+import { UserAvatar } from "@/src/components/ui/UserAvatar";
 
 export default function ProfilePage() {
   const { setConfig, resetState } = useHeader();
@@ -17,7 +19,7 @@ export default function ProfilePage() {
     return () => setConfig({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const { data: session } = useSession();
+  const { data: session, update: updateSession } = useSession();
   const { addToast } = useToast();
 
   // Profile data
@@ -26,6 +28,9 @@ export default function ProfilePage() {
   const [originalEmail, setOriginalEmail] = useState("");
   const [memberSince, setMemberSince] = useState("");
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [pickingAvatar, setPickingAvatar] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
 
   // Password section
   const [currentPassword, setCurrentPassword] = useState("");
@@ -47,6 +52,7 @@ export default function ProfilePage() {
           setName(data.name || "");
           setEmail(data.email || "");
           setOriginalEmail(data.email || "");
+          setAvatar(data.avatar ?? null);
           setMemberSince(
             new Date(data.createdAt).toLocaleDateString("es-MX", {
               year: "numeric",
@@ -58,6 +64,29 @@ export default function ProfilePage() {
       })
       .finally(() => setLoadingProfile(false));
   }, []);
+
+  /** El avatar se guarda al tocarlo; si falla, vuelve al anterior. */
+  const handlePickAvatar = async (next: string | null) => {
+    const before = avatar;
+    setAvatar(next);
+    setSavingAvatar(true);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatar: next }),
+      });
+      if (!res.ok) throw new Error();
+      await updateSession({ user: { avatar: next } });
+      setPickingAvatar(false);
+      addToast(next ? "Avatar guardado." : "Avatar quitado.", "success");
+    } catch {
+      setAvatar(before);
+      addToast("No se pudo guardar el avatar.", "error");
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
 
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,11 +171,24 @@ export default function ProfilePage() {
 
                 {/* Avatar Card */}
                 <div className="bg-surface-elevated rounded-lg border border-line p-6 flex items-center gap-5">
-                  <div className="w-16 h-16 rounded-full bg-action-primary flex items-center justify-center shrink-0">
-                    <span className="text-2xl font-bold text-white">
-                      {name?.charAt(0)?.toUpperCase() || email?.charAt(0)?.toUpperCase() || "U"}
-                    </span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPickingAvatar((v) => !v)}
+                    aria-expanded={pickingAvatar}
+                    aria-label="Cambiar avatar"
+                    className="group relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    {avatar ? (
+                      <UserAvatar id={avatar} className="size-16" />
+                    ) : (
+                      <span className="w-16 h-16 rounded-full bg-action-primary flex items-center justify-center">
+                        <span className="text-2xl font-bold text-white">
+                          {name?.charAt(0)?.toUpperCase() || email?.charAt(0)?.toUpperCase() || "U"}
+                        </span>
+                      </span>
+                    )}
+                    <span className="absolute -bottom-1 -right-1 rounded-full bg-text-primary px-1.5 py-0.5 text-[10px] font-semibold text-white ring-2 ring-surface-elevated">Editar</span>
+                  </button>
                   <div className="flex-1 min-w-0">
                     <p className="text-lg font-bold text-text-primary truncate">{name || "Sin nombre"}</p>
                     <p className="text-sm text-text-secondary truncate">{originalEmail}</p>
@@ -162,6 +204,14 @@ export default function ProfilePage() {
                     Cerrar sesión
                   </button>
                 </div>
+
+                {pickingAvatar && (
+                  <div className="bg-surface-elevated rounded-lg border border-line p-6">
+                    <h2 className="text-base font-bold text-text-primary">Elige tu avatar</h2>
+                    <p className="mb-4 text-xs text-text-secondary">Se ve en el menú de tu cuenta.</p>
+                    <AvatarPicker value={avatar} onPick={handlePickAvatar} disabled={savingAvatar} />
+                  </div>
+                )}
 
                 {/* Personal Info */}
                 <div className="bg-surface-elevated rounded-lg border border-line p-6">

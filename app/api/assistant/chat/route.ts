@@ -11,6 +11,7 @@ import { buildBrandContext, buildModulesContext, buildSalesDocsContext, buildPag
 import { persistBeforeClosingStream } from "@/src/lib/assistant-stream-lifecycle";
 import { normalizeModelId } from "@/src/lib/ai-models";
 import { assembleSystemPrompt } from "@/src/lib/ai-prompt";
+import { agentPromptSection } from "@/src/lib/ai-agents";
 
 const ACTION_CARDS_PROMPT = `
 === ESTILO ===
@@ -160,6 +161,7 @@ export async function POST(req: Request) {
   let conversationId: string, content: string, model: string, preferKey: "1" | "2";
   let accountId: string | null = null;
   let customTitle = "";
+  let agentId: unknown = null;
   let pageContext: { page: string; id?: string; label?: string; data?: Record<string, unknown> } | null = null;
   try {
     const body = await req.json() as {
@@ -168,6 +170,7 @@ export async function POST(req: Request) {
       model?: string;
       preferKey?: "1" | "2";
       accountId?: string;
+      agent?: string;
       title?: string;
       pageContext?: { page: string; id?: string; label?: string; data?: Record<string, unknown> };
     };
@@ -178,6 +181,7 @@ export async function POST(req: Request) {
     customTitle = typeof body.title === "string" ? body.title.trim().slice(0, 60) : "";
     accountId = typeof body.accountId === "string" && body.accountId ? body.accountId : null;
     pageContext = body.pageContext ?? null;
+    agentId = body.agent;
   } catch {
     return new Response(JSON.stringify({ error: "Invalid JSON" }), { status: 400 });
   }
@@ -220,7 +224,7 @@ export async function POST(req: Request) {
     Promise.all([buildBrandContext(orgId, trimmed).catch(() => ""), buildRelevantContext(orgId, trimmed).catch(() => "")]).then(([brand, found]) => brand + found),
   ]);
   // El registro abierto va primero y no se recorta; el resumen general es lo que cede (ver ai-prompt.ts).
-  const systemPrompt = assembleSystemPrompt({ summary, record, relevant, pageSection: buildPageContextSection(pageContext), actions: ACTION_CARDS_PROMPT });
+  const systemPrompt = assembleSystemPrompt({ summary, record, relevant, pageSection: buildPageContextSection(pageContext), actions: ACTION_CARDS_PROMPT + agentPromptSection(agentId) });
 
   // Si empieza con /comando de una habilidad activa, el modelo recibe sus instrucciones; en el historial queda lo que la persona escribió.
   const matched = matchSkill(trimmed, skills);

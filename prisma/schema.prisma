@@ -14,6 +14,7 @@ model User {
   passwordHash  String
   crmTheme      String               @default("noxy-indigo")
   sexo          Sexo                 @default(MASCULINO)
+  avatar        String?              @db.VarChar(20) // id de src/lib/user-avatar.ts; null = figura por sexo
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
   organizations OrganizationMember[]

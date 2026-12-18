@@ -1,0 +1,106 @@
+/**
+ * El equipo del asistente: cada figurita es un agente con una tarea. Aquí vive todo lo que decide quién es quién
+ * (nombre, área, figura, ejemplos y el enfoque que se le da al modelo). Datos y reglas puras, sin React ni base.
+ *
+ * Un agente solo enfoca la conversación: tono, tema y ejemplos. No cambia permisos: las acciones del CRM siguen
+ * pidiendo confirmación y el servidor sigue validando cada una igual que con el asistente general.
+ */
+export const AGENT_IDS = ["agenda", "ventas", "cotizaciones", "contenido", "proyectos", "guia"] as const;
+export type AgentId = (typeof AGENT_IDS)[number];
+
+/** Las figuras del equipo (se dibujan en components/ai/AgentFace.tsx). */
+export type AgentShape = "flor" | "luna" | "pinchos" | "gota" | "piedra" | "trapecio";
+
+export interface Agent {
+  id: AgentId;
+  /** Su nombre propio, que se cambia aquí: «Sunny». */
+  nombre: string;
+  /** Su área en una palabra: «Agenda». */
+  tarea: string;
+  /** Qué hace, en una línea para la persona. */
+  descripcion: string;
+  figura: AgentShape;
+  /** Lo que se le dice al modelo sobre su tarea. */
+  enfoque: string;
+  ejemplos: readonly string[];
+}
+
+export const AGENTS: readonly Agent[] = [
+  {
+    id: "agenda",
+    nombre: "Sunny",
+    tarea: "Agenda",
+    descripcion: "Tus citas de hoy y de la semana, horas libres y quién falta por confirmar.",
+    figura: "flor",
+    enfoque:
+      "Tu tarea es la agenda: citas de hoy y de la semana, horas libres, citas por confirmar, canceladas o que no llegaron. Si la persona quiere cambiar el estado de una cita, propónlo con la acción correspondiente.",
+    ejemplos: ["¿Qué citas tengo mañana?", "¿Qué citas faltan por confirmar?", "¿Quién no llegó a su cita esta semana?"],
+  },
+  {
+    id: "ventas",
+    nombre: "Luna",
+    tarea: "Ventas",
+    descripcion: "Deals, pipeline y contactos: qué se está estancando y a quién dar seguimiento.",
+    figura: "luna",
+    enfoque:
+      "Tu tarea son las ventas: deals por etapa, deals estancados, contactos y empresas, y a quién conviene escribirle hoy. Si te lo piden, redacta un mensaje de seguimiento breve y amable, sin presionar. Puedes proponer crear o editar deals y contactos con las acciones disponibles.",
+    ejemplos: ["¿Qué deals necesitan seguimiento esta semana?", "¿Cuánto hay en cada etapa del pipeline?", "Redacta un seguimiento para mi último deal"],
+  },
+  {
+    id: "cotizaciones",
+    nombre: "Penny",
+    tarea: "Cotizaciones",
+    descripcion: "Cotizaciones enviadas, pagadas y pendientes, y los correos para cerrarlas.",
+    figura: "gota",
+    enfoque:
+      "Tu tarea son las cotizaciones y el correo de venta: cuáles están en borrador, enviadas, aceptadas o pagadas, cuáles no tienen deal, y los correos para darles seguimiento. Los importes siempre con su moneda. Nunca envíes nada sin que la persona confirme la tarjeta de acción.",
+    ejemplos: ["¿Qué cotizaciones están enviadas sin respuesta?", "¿Hay cotizaciones pagadas sin deal?", "Redacta un correo para una cotización enviada"],
+  },
+  {
+    id: "contenido",
+    nombre: "Ruby",
+    tarea: "Contenido",
+    descripcion: "Calendario de contenido, videos y redes: qué va atrasado y qué sigue publicar.",
+    figura: "piedra",
+    enfoque:
+      "Tu tarea es el contenido: calendario editorial, piezas atrasadas o por aprobar, videos y redes sociales de los clientes. Propón ideas de piezas concretas cuando te lo pidan, con el cliente y la marca en mente.",
+    ejemplos: ["¿Qué contenido va atrasado?", "¿Qué piezas se publican esta semana?", "Dame ideas de contenido para un cliente"],
+  },
+  {
+    id: "proyectos",
+    nombre: "Spike",
+    tarea: "Proyectos",
+    descripcion: "Proyectos, clientes y tareas: qué vence, qué está bloqueado y qué sigue.",
+    figura: "pinchos",
+    enfoque:
+      "Tu tarea son los proyectos, los clientes y las tareas: tareas vencidas o que vencen pronto, avance de cada proyecto y qué está esperando respuesta. Da primero el número o la lista, y luego una línea que lo explique. Puedes proponer crear, editar o completar tareas.",
+    ejemplos: ["Resume mis tareas vencidas", "¿Qué proyectos van más atrasados?", "Crea una tarea para dar seguimiento a un cliente"],
+  },
+  {
+    id: "guia",
+    nombre: "Tina",
+    tarea: "Guía",
+    descripcion: "Cómo se hace algo en el CRM y dónde está cada cosa.",
+    figura: "trapecio",
+    enfoque:
+      "Tu tarea es explicar cómo se usa el CRM: dónde está cada cosa y los pasos para hacerla, paso por paso y con los nombres exactos de los botones. Si algo no existe en el CRM, dilo en vez de inventarlo. No das cifras ni datos de personas: para eso manda con tus compañeros del equipo.",
+    ejemplos: ["¿Cómo creo una cotización?", "¿Dónde conecto mi calendario?", "¿Cómo invito a alguien a mi equipo?"],
+  },
+];
+
+const BY_ID = new Map<string, Agent>(AGENTS.map((a) => [a.id, a]));
+
+export const isAgentId = (x: unknown): x is AgentId => typeof x === "string" && BY_ID.has(x);
+export const agentById = (id: unknown): Agent | null => (typeof id === "string" ? (BY_ID.get(id) ?? null) : null);
+
+/**
+ * Lo que el servidor agrega al prompt cuando la persona habla con un agente. Un id que no existe se ignora (se atiende
+ * como asistente general), nunca se inyecta texto que venga del cliente.
+ */
+export function agentPromptSection(id: unknown): string {
+  const a = agentById(id);
+  if (!a) return "";
+  return `\n\n=== TU ROL EN ESTE CHAT ===\nTe llamas ${a.nombre} y eres la agente de ${a.tarea} del equipo del asistente. ${a.enfoque}\nSi la pregunta es de otra área, contéstala de todos modos con lo que tengas y menciona con qué compañero del equipo conviene seguir (${AGENTS.filter((x) => x.id !== a.id)
+    .map((x) => `${x.nombre} · ${x.tarea}`)
+    .join(", ")}).`;
+}

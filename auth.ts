@@ -77,6 +77,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             role,
             permissions: normalizePermissions(membership?.permissions, role),
             sexo: user.sexo,
+            avatar: user.avatar,
           };
         } catch (error) {
           // Avoid opaque 500s when Hostinger hits max_connections_per_hour

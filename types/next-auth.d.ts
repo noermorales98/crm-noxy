@@ -10,6 +10,7 @@ declare module "next-auth" {
     user: {
       id: string;
       sexo?: Sexo;
+      avatar?: string | null;
     } & DefaultSession["user"]
   }
 
@@ -18,6 +19,7 @@ declare module "next-auth" {
     role?: RoleName | null;
     permissions?: ModulePermissions;
     sexo?: Sexo;
+    avatar?: string | null;
   }
 }
 
@@ -28,5 +30,6 @@ declare module "next-auth/jwt" {
     role?: RoleName | null;
     permissions?: ModulePermissions;
     sexo?: Sexo;
+    avatar?: string | null;
   }
 }
