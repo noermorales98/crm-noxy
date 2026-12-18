@@ -21,15 +21,15 @@ import {
   ensureConversationTransition,
 } from "@/src/lib/assistant-stream-lifecycle";
 
-function AssistantNewExperienceFallback() {
+function AgentHomeFallback() {
   return <div className="h-full w-full bg-[#EEF1F7]" aria-hidden="true" />;
 }
 
-const AssistantNewExperience = dynamic(
-  () => import("@/app/assistant/new/_components/AssistantNewExperience"),
+const AgentHome = dynamic(
+  () => import("@/app/assistant/new/_components/AgentHome"),
   {
     ssr: false,
-    loading: AssistantNewExperienceFallback,
+    loading: AgentHomeFallback,
   },
 );
 
@@ -418,13 +418,10 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
   if (isEmpty && emptyExperience === "references") {
     return (
       <div style={{ display: "contents", ...chatVars }}>
-      <AssistantNewExperience
-        mascot={identityPicker(104)}
+      <AgentHome
         corner={<ChatSettings />}
         onSend={sendMessage}
         disabled={streaming}
-        model={model}
-        onModelChange={switchModel}
         agent={agent}
         onAgentChange={changeAgent}
       />
