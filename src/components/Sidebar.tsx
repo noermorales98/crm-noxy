@@ -34,6 +34,7 @@ import NotificationsMenu from "@/src/components/NotificationsMenu";
 import { AssistantNav } from "@/src/components/context-navs";
 import { ContextContent } from "@/src/components/ContextContent";
 import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
+import { isContentCalendarPath } from "@/src/lib/content-month";
 import SettingsSidebar from "@/src/components/SettingsSidebar";
 import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
@@ -628,8 +629,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           )}
         </nav>
 
-        {/* Mini calendario del mes: fijo abajo, fuera del desplazamiento de la lista. */}
-        {!collapsed && pathname.startsWith("/contenido") && (
+        {/* Mini calendario del mes: solo en los calendarios de Contenido (general o de un cliente), fijo abajo. */}
+        {!collapsed && isContentCalendarPath(pathname) && (
           <Suspense fallback={null}>
             <ContentMiniMonth />
           </Suspense>

@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { formatMesParam, isCurrentMonth, parseMesParam, shiftMonth } from "@/src/lib/content-month";
+import { formatMesParam, isContentCalendarPath, isCurrentMonth, parseMesParam, shiftMonth } from "@/src/lib/content-month";
 
 const WEEKDAYS = ["L", "M", "M", "J", "V", "S", "D"];
 
 function calendarPath(pathname: string): string {
-  if (pathname === "/contenido/general" || /^\/contenido\/[^/]+$/.test(pathname)) return pathname;
+  if (isContentCalendarPath(pathname)) return pathname;
   return "/contenido/general";
 }
 

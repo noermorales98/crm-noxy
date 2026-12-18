@@ -26,3 +26,15 @@ export function shiftMonth(year: number, month: number, delta: number): { year: 
 export function isCurrentMonth(year: number, month: number, date = new Date()): boolean {
   return year === date.getFullYear() && month === date.getMonth();
 }
+
+// Pantallas de Contenido que no son un calendario (el segmento suelto /contenido/<id> es el calendario de un cliente).
+const CONTENT_NON_CALENDAR_SEGMENTS = new Set(["clientes", "social", "videos", "recordatorios"]);
+
+/**
+ * ¿La ruta es un calendario de contenido? El general (/contenido/general) o el de un cliente (/contenido/<id>).
+ * Solo ahí se muestra el mini calendario del sidebar.
+ */
+export function isContentCalendarPath(pathname: string): boolean {
+  const match = /^\/contenido\/([^/]+)\/?$/.exec(pathname);
+  return !!match && !CONTENT_NON_CALENDAR_SEGMENTS.has(match[1]);
+}
