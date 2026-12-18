@@ -398,7 +398,7 @@ export default function VideosPage() {
   const dateCls = "h-9 rounded-control border border-line bg-surface-elevated px-2.5 text-sm tabular-nums text-text-primary outline-none focus:border-action-primary";
 
   return <main className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
-    <PageHeader title="Publicaciones y viralidad" subtitle="Qué publicaciones funcionan (videos, fotos, carruseles, historias), dónde y por qué."
+    <PageHeader title="Rendimiento" subtitle="Qué publicaciones funcionan (videos, fotos, carruseles, historias), dónde y por qué."
       actions={<ActionsMenu sections={[
         { title: "Agregar publicaciones", items: [
           { key: "manual", label: "Agregar un video", hint: "Rellenar sus datos a mano", icon: PencilEdit02Icon, onSelect: () => openForm(null) },

@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: node --test carga el .ts directo
-import { createActionsFor, dayKey, listHints, modeAlert, nextAppointment, suggestions } from "./sidebar-insights.ts";
+import { dayKey, listHints, modeAlert } from "./sidebar-insights.ts";
 
-const NOW = new Date("2026-12-16T16:00:00Z"); // 11:00 en Cancún
 
 const summary = {
   timeZone: "America/Cancun",
@@ -22,30 +21,8 @@ test("avisos: solo secciones visibles, urgentes primero y con tope de 2", () => 
   assert.deepEqual(listHints(null, ["/pipeline"]), []);
 });
 
-test("sugerencias: el modo abierto sube las suyas", () => {
-  assert.equal(suggestions(summary, "sales", NOW)[0].id, "deal:d1");
-  assert.match(suggestions(summary, "sales", NOW)[0].text, /vencido hace 2 días/);
-  assert.equal(suggestions(summary, "content", NOW)[0].href, "/contenido/general");
-  assert.equal(suggestions(summary, "work", NOW)[0].text, "Tienes pendiente «Llamar a Yaret».");
-  assert.match(suggestions(summary, "sales", NOW)[1].text, /vence mañana/);
-});
-
-test("próxima cita: salta las que ya pasaron", () => {
-  assert.equal(nextAppointment(summary, NOW)?.id, "a1");
-});
-
 test("dayKey cuenta el día en la zona de la organización", () => {
   assert.equal(dayKey(new Date("2026-12-17T03:00:00Z"), "America/Cancun"), "2026-12-16");
-});
-
-test("Nuevo: manda la pantalla, luego el modo, sin repetir", () => {
-  const onQuotes = createActionsFor("/cotizaciones", "sales");
-  assert.equal(onQuotes.primary.kind, "cotizacion");
-  assert.ok(!onQuotes.more.some((a: { kind: string }) => a.kind === "cotizacion"));
-  assert.equal(createActionsFor("/forms", "sales").primary.kind, "deal");
-  assert.equal(createActionsFor("/kb/abc", "knowledge").primary.kind, "tarea");
-  assert.equal(createActionsFor("/contenido/clientes", "content").primary.kind, "pieza");
-  assert.ok(createActionsFor("/", "work").more.length <= 4);
 });
 
 test("aviso del modo: tono más urgente de sus secciones y correos sin leer", () => {

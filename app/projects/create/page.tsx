@@ -86,7 +86,7 @@ export default function CreateProjectPage() {
 
             <div className="bg-white border border-border-subtle rounded-lg p-8">
               <div className="mb-8">
-                <h1 className="text-2xl font-bold tracking-tight text-text-primary">Crear nuevo proyecto</h1>
+                <h1 className="text-2xl font-bold tracking-tight text-text-primary">Nueva entrega</h1>
                 <p className="text-text-secondary mt-1">Organiza tareas, correo y documentación alrededor de un cliente, empresa o contacto.</p>
               </div>
 
@@ -98,7 +98,7 @@ export default function CreateProjectPage() {
 
               <form onSubmit={handleSubmit} className="flex flex-col gap-6">
                 <div className="flex flex-col gap-2">
-                  <label htmlFor="name" className="text-sm font-semibold text-text-primary">Nombre del proyecto <span className="text-red-500">*</span></label>
+                  <label htmlFor="name" className="text-sm font-semibold text-text-primary">Nombre de la entrega <span className="text-red-500">*</span></label>
                   <input
                     id="name"
                     type="text"
@@ -116,7 +116,7 @@ export default function CreateProjectPage() {
                     id="description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="¿Cuál es el objetivo de este proyecto?"
+                    placeholder="¿Cuál es el objetivo de esta entrega?"
                     rows={4}
                     className="w-full px-4 py-3 rounded-lg border border-border-subtle bg-surface-sidebar focus:bg-white focus:outline-none focus:ring-2 focus:ring-gray-900/10 transition-colors resize-y"
                   />
@@ -219,7 +219,7 @@ export default function CreateProjectPage() {
                     disabled={!name.trim()}
                     loading={isLoading}
                   >
-                    {isLoading ? "Creando..." : "Crear proyecto"}
+                    {isLoading ? "Creando..." : "Crear entrega"}
                   </Button>
                 </div>
               </form>

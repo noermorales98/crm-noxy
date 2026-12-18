@@ -188,8 +188,8 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
                     <button
                       type="button"
                       onClick={() => emailCtx.onOpenConfig(company)}
-                      aria-label={`Configurar SMTP / IMAP de ${company.name}`}
-                      title="Configurar SMTP / IMAP"
+                      aria-label={`Configurar la cuenta de correo de ${company.name}`}
+                      title="Configurar la cuenta de correo"
                       className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary-strong opacity-0 transition-opacity duration-150 hover:text-text-primary focus-visible:opacity-100 group-hover:opacity-100 motion-reduce:transition-none"
                     >
                       <HugeiconsIcon icon={Settings01Icon} size={14} aria-hidden="true" />

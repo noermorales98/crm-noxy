@@ -49,7 +49,7 @@ export function PublishToSocialButton({ clientId, item, onPublished }: Props) {
       {message && <p role="status" className="w-full text-xs text-success">{message}</p>}
       {none && open && (
         <p role="alert" className="w-full text-xs text-text-secondary-strong">
-          Este cliente no tiene cuentas con acceso vigente. <Link href={`/contenido/social?cliente=${encodeURIComponent(clientId)}`} className="font-medium text-action-ink underline">Conéctalas en Social Hub</Link>.
+          Este cliente no tiene cuentas con acceso vigente. <Link href={`/contenido/social?cliente=${encodeURIComponent(clientId)}`} className="font-medium text-action-ink underline">Conéctalas en Redes sociales</Link>.
         </p>
       )}
       {error && <div className="w-full"><SocialErrorNotice error={error} /></div>}

@@ -37,7 +37,7 @@ export function SocialAccountStatus({ clientId, refreshKey = 0 }: { clientId: st
             <li key={a.id} className="flex flex-wrap items-center gap-x-2">
               <Chip>{NETWORK_LABEL[a.network] ?? a.network}</Chip><span className="font-medium text-text-primary">{a.name}</span><span>{a.text}</span>
               {reconnect && <a href={reconnect} className="font-semibold text-action-primary underline-offset-2 hover:underline">Reconectar</a>}
-              {reconnect && <Link href={`/contenido/social?cliente=${encodeURIComponent(clientId)}`} className="font-semibold text-action-primary underline-offset-2 hover:underline">Ir a Social Hub</Link>}
+              {reconnect && <Link href={`/contenido/social?cliente=${encodeURIComponent(clientId)}`} className="font-semibold text-action-primary underline-offset-2 hover:underline">Ir a Redes sociales</Link>}
             </li>
           );
         })}

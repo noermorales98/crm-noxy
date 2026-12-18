@@ -18,6 +18,7 @@ import {
   PINNED_ITEMS,
   visiblePinned,
   isAssistantShortcut,
+  modeShortcutIndex,
   contextPanelFor,
   modeForPath,
   modeGroups,
@@ -50,7 +51,7 @@ test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido) with their sho
   assert.deepEqual(shape(mode("spaces").groups), [["Correo", [["Correo", "/emails"]]]]);
   assert.deepEqual(shape(mode("knowledge").groups), [["Biblioteca", [["Docs", "/kb"], ["Bóveda", "/boveda"]]]]);
   assert.deepEqual(shape(mode("content").groups), [
-    ["Contenido", [["Resumen", "/contenido"], ["Clientes", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Social Hub", "/contenido/social"], ["Publicaciones y viralidad", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"]]],
+    ["Contenido", [["Resumen", "/contenido"], ["Clientes", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Redes sociales", "/contenido/social"], ["Rendimiento", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"]]],
   ]);
 });
 
@@ -207,4 +208,15 @@ test("the mobile bar: Inicio and Más are fixed, three slots are yours, stored a
   assert.deepEqual(noContent.map((t) => t.href), ["/", "/forms"], "a section you cannot open is skipped");
   assert.deepEqual(mobilePickableHrefs("OWNER", ALL_PERMISSIONS).includes("/"), false, "Inicio is never pickable");
   assert.ok(mobilePickableHrefs("OWNER", ALL_PERMISSIONS).includes("/emails"));
+});
+
+test("⌥1…⌥5 eligen el modo por posición; no con otras teclas ni escribiendo", () => {
+  const ev = (code: string, extra: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; editable: boolean }> = {}) =>
+    modeShortcutIndex({ code, metaKey: false, ctrlKey: false, altKey: true, shiftKey: false, editable: false, ...extra });
+  assert.equal(ev("Digit1"), 0);
+  assert.equal(ev("Digit5"), 4);
+  assert.equal(ev("Digit6"), null);
+  assert.equal(ev("Digit1", { altKey: false }), null);
+  assert.equal(ev("Digit1", { metaKey: true }), null);
+  assert.equal(ev("Digit2", { editable: true }), null);
 });
