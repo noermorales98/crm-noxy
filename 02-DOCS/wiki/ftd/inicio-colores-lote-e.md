@@ -37,4 +37,4 @@ Fuera, con motivo: el color de las citas (`appointmentType.color`, dato del usua
 - Cambio visible asumido: los iconos pasan a tintas algo más oscuras (naranja `#D9730D`→`#C2410C`, verde `#448361`→`#3A7655`…) para llegar a ≥3:1 sobre su fondo.
 
 ## Next
-Fusionar la rama `inicio-colores` en main. Siguiente: Lote F (móvil y capas).
+Fusionado en main (b71fb4f). Siguiente: Lote F (móvil y capas).
