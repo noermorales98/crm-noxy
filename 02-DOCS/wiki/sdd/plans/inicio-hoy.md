@@ -66,7 +66,7 @@ app/page.tsx (servidor)
 - **`dashboard-layout.ts`** (interno, puro) — separa los widgets en cifras y resto conservando el orden, y vuelve a unirlos tras reordenar.
 - **`StatStrip`** (existente) — gana `href` opcional por cifra y nombre accesible legible.
 
-**Decisión principal:** «Hoy» se carga **fuera** de `fetchDashboardData` y de su caché, con su propia clave por persona (`today:<organizationId>:<userId>`). Motivo: la caché actual es por organización; meter mis tareas ahí mostraría a cada persona las tareas de quien cargó primero. Alternativa descartada: añadir `userId` a la clave de toda la caché del panel, que rompería el reparto de caché entre personas sin necesidad.
+**Decisión principal:** «Hoy» se carga **fuera** de `fetchDashboardData` y **sin ninguna caché** (ni `withDbFallback` ni copia de reserva). Motivo: la caché del panel es por organización (mostraría tareas ajenas) y su copia de reserva sirve datos de hasta 1 h cuando la BD cae, con acciones que ya no valdrían. «Hoy» siempre es fresco o no se muestra. Alternativas descartadas: una clave por persona en `withDbFallback` (sigue sirviendo copias viejas con «Marcar hecho» activo) y añadir `userId` a la clave de todo el panel.
 
 ## 3. Interfaces & contracts
 
@@ -102,8 +102,8 @@ loadToday(ctx: { organizationId, userId, role, permissions, now }) -> TodayModel
   - fuentes sin permiso no se consultan (content requiere "content")
   - cada consulta: findMany take 6 (orden de urgencia) + count; ninguna trae todas las filas
   - una consulta que falla → su fuente en `failed`; las demás siguen
-  - si fallan las cuatro por base de datos caída → lanza `DbUnavailable` y `app/page.tsx` marca `dbDegraded`;
-    «Hoy» se pinta entonces como «No se pudo cargar Hoy» y **sin** filas ni acciones (nunca se sirve una copia en caché de «Hoy»)
+  - si **todas las consultas lanzadas** fallan con error de BD no disponible (`isDbUnavailableError`) → lanza; `app/page.tsx` lo captura sin `withDbFallback`,
+    marca `dbDegraded` y pasa `today = null`; «Hoy» se pinta como «No se pudo cargar Hoy» **sin** filas ni acciones
 
 POST /api/deals/[id]/follow-up  body (zod, unión por `action`): { action: "complete" }
   -> 200 { previousFollowUpAt: string|null, activityId: string }
@@ -118,8 +118,7 @@ POST /api/deals/[id]/follow-up  body: { action: "undo", previousFollowUpAt, acti
 
 PATCH /api/tasks { id, isCompleted: true|false }   (existente, sin cambios)
 
-splitWidgets(ids: string[], defs) -> { stats: string[], others: string[] }   // orden relativo intacto
-mergeWidgets(stats, others) -> string[]                                       // [...stats, ...others]
+mergeWidgets(stats: string[], others: string[]) -> string[]                   // [...stats, ...others]
 WidgetDefinition += kind?: "stat", stat?: (data) => StatItem
   // los 22 widgets que hoy pintan KpiWidget: appointments_upcoming campaigns_active client_mrr
   // client_payments_pending closing_rate companies_total contacts_new contacts_total
@@ -128,7 +127,7 @@ WidgetDefinition += kind?: "stat", stat?: (data) => StatItem
   // sales_lost_month sales_won_month tasks_pending vault_clients
 StatItem += href?: string        // la celda es un enlace con nombre «<etiqueta>: <valor>»
 StatStrip: la etiqueta se ve completa (salta de línea, sin `truncate`)
-splitWidgets(ids: string[], map: Record<string, WidgetDefinition>) -> { stats: string[], others: string[] }
+splitWidgets(ids: string[], map: Record<string, WidgetDefinition>) -> { stats: string[], others: string[] }   // orden relativo intacto
 ```
 
 ## 4. Data model & flow
@@ -142,10 +141,10 @@ splitWidgets(ids: string[], map: Record<string, WidgetDefinition>) -> { stats: s
 - cita → `/appointments/<id>`
 
 **Flujo principal (spec §Acceptance 1):**
-1. `app/page.tsx` resuelve sesión, permisos y `now`; en paralelo lanza `loadToday` (con `withDbFallback` y clave por persona) y `fetchDashboardData`.
+1. `app/page.tsx` resuelve sesión, permisos y `now`; en paralelo lanza `loadToday` (sin caché; error de BD → `today = null` + `dbDegraded`) y `fetchDashboardData` (como hoy).
 2. `loadToday` lee la zona horaria de la organización, calcula «fin de hoy» y «inicio de hoy», hace las consultas acotadas y llama a `buildToday`.
 3. `DashboardCustomizer` recibe `today` y lo pasa a `TodayStrip`, debajo de `PageHeader`; el saludo ya no pinta `status`.
-4. «Marcar hecho» en una tarea: la fila sale (optimista) → `PATCH /api/tasks` → la región propia de «Hoy» con `role="status"` muestra «Tarea hecha» y un botón «Deshacer» alcanzable con teclado durante 6 s (además del aviso visual de `useToast`). **Esta región es la que cumple AC6.** Error → la fila vuelve y la región dice «No se guardó».
+4. «Marcar hecho» en una tarea: la fila sale (optimista) → `PATCH /api/tasks` → la región propia de «Hoy» con `role="status"` muestra «Tarea hecha» y un botón «Deshacer» alcanzable con teclado durante 6 s (el aviso visual de `useToast` sale **sin** acción, para no duplicar «Deshacer» ni el anuncio). **Esta región es la que cumple AC6.** Error → la fila vuelve y la región dice «No se guardó».
 5. «Deshacer» → `PATCH /api/tasks { isCompleted: false }` (o `follow-up undo`) → la fila vuelve a su sitio.
 
 - Consistencia: completar/deshacer un seguimiento es una transacción. Completar una tarea usa la misma ruta que la pantalla de Tareas (mismo estado final, criterio «deja el elemento en el mismo estado»).
@@ -174,7 +173,7 @@ splitWidgets(ids: string[], map: Record<string, WidgetDefinition>) -> { stats: s
 ## 6. Sequencing & dependencies
 
 1. Modelo puro `buildToday` + tests — depende de: nada — paralelo con 3 y 5.
-2. `loadToday` (consultas acotadas, permisos, fallo parcial, caché por persona) + tests de filtros — depende de: 1.
+2. `loadToday` (consultas acotadas, permisos, fallo parcial, sin caché) + tests de filtros — depende de: 1.
 3. Ruta `POST /api/deals/[id]/follow-up` (complete/undo) con lógica pura testeada — depende de: nada — paralelo.
 4. `TodayStrip` + integración en `DashboardCustomizer` y `app/page.tsx` (quita la frase de estado y las claves obligatorias del saludo) — depende de: 1, 2, 3.
 5. Enlace directo `/tasks?task=<id>` (resaltar y desplazar) — depende de: nada — paralelo.
@@ -186,7 +185,7 @@ splitWidgets(ids: string[], map: Record<string, WidgetDefinition>) -> { stats: s
 
 ## 7. Risks & open decisions
 
-1. **Caché compartida (alto).** *Disparo:* meter «Hoy» en `fetchDashboardData`. *Impacto:* una persona ve tareas de otra. *Mitigación:* carga separada con clave `today:<org>:<user>`; test que comprueba que la clave incluye `userId`.
+1. **Caché compartida (alto).** *Disparo:* meter «Hoy» en `fetchDashboardData`. *Impacto:* una persona ve tareas de otra. *Mitigación:* carga separada y sin caché; test que comprueba que `loadToday` no pasa por `withDbFallback` y que el filtro de tareas lleva `userId`.
 2. **Accesibilidad del aviso (medio).** *Disparo:* el aviso de `sileo` no expone `role="status"` o su botón no es alcanzable con teclado. *Mitigación:* decidido: «Deshacer» vive siempre en la región propia `role="status"` de «Hoy»; el toast es solo refuerzo visual. Se recorre con teclado en T010.
 3. **Deshacer tras recargar (bajo).** Deshacer vive en memoria del navegador; si se recarga en esos 6 s se pierde. Aceptado: es el mismo patrón que el resto del CRM.
 4. **Tarea de proyecto (bajo).** Completar crea una `ProjectActivity`; deshacer no la borra, igual que en la pantalla de Tareas. Se respeta el criterio «mismo estado que en su pantalla».
@@ -202,7 +201,7 @@ Revertir el merge de la rama `inicio-hoy`. No hay migraciones ni datos nuevos m�
 ## Tasks
 <!-- generated by tasks on 2026-12-18; IDs are stable, do not renumber -->
 
-Numeración de criterios (spec §Acceptance, en orden): AC1 orden y posición · AC2 saludo sin frase · AC3 tarea ajena fuera · AC4 sin permiso de contenido · AC5 tope 5 y «Ver N más» · AC6 tarea hecha · AC7 deshacer tarea · AC8 seguimiento hecho · AC9 deshacer seguimiento · AC10 *(retirado tras analyze, F1)* · AC11 vacío · AC12 fallo parcial · AC13 teclado · AC14 cifras en un bloque · AC15 personalización conservada · AC16 sin franja de cifras vacía.
+Numeración de criterios (IDs estables; la spec retiró uno, así que AC11–AC16 son sus criterios 10.º–15.º): AC1 orden y posición · AC2 saludo sin frase · AC3 tarea ajena fuera · AC4 sin permiso de contenido · AC5 tope 5 y «Ver N más» · AC6 tarea hecha · AC7 deshacer tarea · AC8 seguimiento hecho · AC9 deshacer seguimiento · AC10 *(retirado tras analyze, F1)* · AC11 vacío · AC12 fallo parcial · AC13 teclado · AC14 cifras en un bloque · AC15 personalización conservada · AC16 sin franja de cifras vacía.
 
 | ID | [P] | Task | Done-check | Depends-on | Trace | Risk |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -223,7 +222,7 @@ Numeración de criterios (spec §Acceptance, en orden): AC1 orden y posición ·
 
 **T003 — Interfaces**
 - Consumes: `buildToday` (T002); `hasPermission(role, permissions, "content")` de `src/lib/permissions.ts`; zona horaria de `Organization.timezone` (por defecto `America/Cancun`).
-- Produces: `loadToday({ organizationId, userId, role, permissions, now }, queries: TodayQueries = prismaTodayQueries) -> Promise<TodayModel>`, con `TodayQueries = { timeZone(org) ; tasks(...) ; followUps(...) ; content(...) ; appointments(...) ; nextAppointment(...) }`, cada una devolviendo `{ rows, total }`; `todayCacheKey(organizationId, userId) = "today:<organizationId>:<userId>"`.
+- Produces: `loadToday({ organizationId, userId, role, permissions, now }, queries: TodayQueries = prismaTodayQueries) -> Promise<TodayModel>`, con `TodayQueries = { timeZone(org) ; tasks(...) ; followUps(...) ; content(...) ; appointments(...) ; nextAppointment(...) }`, cada una devolviendo `{ rows, total }`; sin caché: no usa `withDbFallback`.
 
 **T004 — Interfaces**
 - Produces: `POST /api/deals/[id]/follow-up` `{ action: "complete" }` → `200 { previousFollowUpAt: string|null, activityId: string }` | 401 | 403 | 404 | 409; `{ action: "undo", previousFollowUpAt, activityId }` → `200 {}` | 404. Transacción en ambos.
@@ -232,7 +231,7 @@ Numeración de criterios (spec §Acceptance, en orden): AC1 orden y posición ·
 - Produces: `/tasks?task=<id>` → la pantalla de Tareas desplaza a la tarea con ese id y la resalta; id desconocido → se ignora. Lo consume `buildToday` (href de tarea).
 
 **T006 — Interfaces**
-- Consumes: `TodayModel` (T002) vía prop `today` desde `app/page.tsx`; `PATCH /api/tasks { id, isCompleted }` (existente); ruta de T004; `useToast().addToast(msg, type, { label: "Deshacer", onClick })`.
+- Consumes: `TodayModel` (T002) vía prop `today` desde `app/page.tsx`; `PATCH /api/tasks { id, isCompleted }` (existente); ruta de T004; `useToast().addToast(msg, type)` **sin** acción; «Deshacer» solo en la región `role="status"` de «Hoy».
 
 **T008 — Interfaces**
 - Produces: `WidgetDefinition.kind?: "stat"` y `stat?: (data: DashboardData) => StatItem`; `StatItem.href?: string`; `splitWidgets(ids: string[], map: Record<string, WidgetDefinition>) -> { stats: string[], others: string[] }`, `mergeWidgets(stats: string[], others: string[]) -> string[]`.
