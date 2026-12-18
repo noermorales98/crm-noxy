@@ -11,6 +11,7 @@
 | FTD — Inicio, controles Lote B del audit | `02-DOCS/wiki/ftd/inicio-controles-lote-b.md` |
 | FTD — Inicio, rendimiento Lote C del audit | `02-DOCS/wiki/ftd/inicio-rendimiento-lote-c.md` |
 | FTD — Inicio, monedas Lote D del audit | `02-DOCS/wiki/ftd/inicio-monedas-lote-d.md` |
+| FTD — Inicio, colores Lote E del audit | `02-DOCS/wiki/ftd/inicio-colores-lote-e.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |

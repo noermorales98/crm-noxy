@@ -54,6 +54,25 @@ function shortDate(date: Date) {
   return format(date, "dd MMM", { locale: es });
 }
 
+/** Colores de dato de Inicio: tonos con nombre (siguen el tema claro/oscuro desde globals.css), nunca hex escritos a mano. */
+const tone = (name: string) => ({ iconBg: `var(--color-tone-${name}-soft)`, iconColor: `var(--color-tone-${name})` });
+const KPI_TONE = {
+  indigo: tone("indigo"),
+  violet: tone("violet"),
+  orange: tone("orange"),
+  red: tone("red"),
+  green: tone("green"),
+  neutral: { iconBg: "var(--color-surface-sidebar)", iconColor: "var(--color-text-secondary)" },
+};
+const DOT = {
+  green: "var(--color-dot-green)",
+  orange: "var(--color-dot-orange)",
+  amber: "var(--color-dot-amber)",
+  red: "var(--color-dot-red)",
+  blue: "var(--color-dot-blue)",
+  neutral: "var(--color-text-secondary)",
+};
+
 const longDate = (date: Date) => format(date, "EEEE d 'de' MMMM yyyy", { locale: es });
 const longDateTime = (date: Date) => format(date, "EEEE d 'de' MMMM, h:mm a", { locale: es });
 const fullName = (c: { firstName: string; lastName?: string | null }) => `${c.firstName} ${c.lastName ?? ""}`.trim();
@@ -160,7 +179,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Contactos registrados", value: String(d.contactsCount ?? 0), href: "/contacts" }),
     render: (d) => (
-      <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.contactsCount ?? 0)} label="Contactos registrados" href="/contacts" />
+      <KpiWidget icon={UserMultipleIcon} {...KPI_TONE.indigo} value={String(d.contactsCount ?? 0)} label="Contactos registrados" href="/contacts" />
     ),
   },
   {
@@ -173,7 +192,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Contactos nuevos (mes)", value: String(d.newContactsCount ?? 0), href: "/contacts" }),
     render: (d) => (
-      <KpiWidget icon={UserMultipleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.newContactsCount ?? 0)} label="Contactos nuevos (mes)" href="/contacts" />
+      <KpiWidget icon={UserMultipleIcon} {...KPI_TONE.indigo} value={String(d.newContactsCount ?? 0)} label="Contactos nuevos (mes)" href="/contacts" />
     ),
   },
   {
@@ -186,7 +205,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Próximas citas", value: String(d.upcomingAppointmentsCount ?? 0), href: "/appointments" }),
     render: (d) => (
-      <KpiWidget icon={CalendarCheckIn01Icon} iconBg="#F0E6F9" iconColor="#9065B0" value={String(d.upcomingAppointmentsCount ?? 0)} label="Próximas citas" href="/appointments" />
+      <KpiWidget icon={CalendarCheckIn01Icon} {...KPI_TONE.violet} value={String(d.upcomingAppointmentsCount ?? 0)} label="Próximas citas" href="/appointments" />
     ),
   },
   {
@@ -199,7 +218,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Tareas pendientes", value: String(d.pendingTasksCount ?? 0), href: "/tasks" }),
     render: (d) => (
-      <KpiWidget icon={Task01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.pendingTasksCount ?? 0)} label="Tareas pendientes" href="/tasks" />
+      <KpiWidget icon={Task01Icon} {...KPI_TONE.orange} value={String(d.pendingTasksCount ?? 0)} label="Tareas pendientes" href="/tasks" />
     ),
   },
   {
@@ -212,7 +231,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Campañas activas", value: String(d.campaignsCount ?? 0), href: "/campaigns" }),
     render: (d) => (
-      <KpiWidget icon={Mail01Icon} iconBg="#FFE2E2" iconColor="#D44020" value={String(d.campaignsCount ?? 0)} label="Campañas activas" href="/campaigns" />
+      <KpiWidget icon={Mail01Icon} {...KPI_TONE.red} value={String(d.campaignsCount ?? 0)} label="Campañas activas" href="/campaigns" />
     ),
   },
   {
@@ -225,7 +244,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Proyectos en curso", value: String(d.projectsCount ?? 0), href: "/projects" }),
     render: (d) => (
-      <KpiWidget icon={FolderKanbanIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.projectsCount ?? 0)} label="Proyectos en curso" href="/projects" />
+      <KpiWidget icon={FolderKanbanIcon} {...KPI_TONE.green} value={String(d.projectsCount ?? 0)} label="Proyectos en curso" href="/projects" />
     ),
   },
   {
@@ -238,7 +257,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Pipeline activo", value: formatMoneyMap(d.pipelineByCurrency), href: "/pipeline" }),
     render: (d) => (
-      <KpiWidget icon={DollarCircleIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={formatMoneyMap(d.pipelineByCurrency)} label="Pipeline activo" href="/pipeline" />
+      <KpiWidget icon={DollarCircleIcon} {...KPI_TONE.indigo} value={formatMoneyMap(d.pipelineByCurrency)} label="Pipeline activo" href="/pipeline" />
     ),
   },
   {
@@ -251,7 +270,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Tasa de cierre (mes)", value: d.monthSales?.closingRate == null ? "—" : `${d.monthSales.closingRate}%`, href: "/pipeline/historial" }),
     render: (d) => (
-      <KpiWidget icon={Analytics01Icon} iconBg="#E2F6E9" iconColor="#448361" value={d.monthSales?.closingRate == null ? "—" : `${d.monthSales.closingRate}%`} label="Tasa de cierre (mes)" href="/pipeline/historial" />
+      <KpiWidget icon={Analytics01Icon} {...KPI_TONE.green} value={d.monthSales?.closingRate == null ? "—" : `${d.monthSales.closingRate}%`} label="Tasa de cierre (mes)" href="/pipeline/historial" />
     ),
   },
   {
@@ -264,7 +283,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Cobros recibidos (mes)", value: formatMoneyMap(d.monthSales?.paymentsReceived), href: "/pipeline/historial" }),
     render: (d) => (
-      <KpiWidget icon={DollarCircleIcon} iconBg="#F0E6F9" iconColor="#9065B0" value={formatMoneyMap(d.monthSales?.paymentsReceived)} label="Cobros recibidos (mes)" href="/pipeline/historial" />
+      <KpiWidget icon={DollarCircleIcon} {...KPI_TONE.violet} value={formatMoneyMap(d.monthSales?.paymentsReceived)} label="Cobros recibidos (mes)" href="/pipeline/historial" />
     ),
   },
   {
@@ -277,7 +296,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Pagos por cobrar", value: formatMoneyMap(d.pendingPaymentsValue), href: "/pipeline" }),
     render: (d) => (
-      <KpiWidget icon={Money02Icon} iconBg="#FFECD2" iconColor="#D9730D" value={formatMoneyMap(d.pendingPaymentsValue)} label="Pagos por cobrar" href="/pipeline" />
+      <KpiWidget icon={Money02Icon} {...KPI_TONE.orange} value={formatMoneyMap(d.pendingPaymentsValue)} label="Pagos por cobrar" href="/pipeline" />
     ),
   },
   {
@@ -297,8 +316,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <KpiWidget
           icon={CalendarCheckIn01Icon}
-          iconBg={count > 0 ? "#FFE2E2" : "#F7F7F5"}
-          iconColor={count > 0 ? "#D44020" : "#6B7184"}
+          iconBg={(count > 0 ? KPI_TONE.red : KPI_TONE.neutral).iconBg}
+          iconColor={(count > 0 ? KPI_TONE.red : KPI_TONE.neutral).iconColor}
           value={String(count)}
           label="Seguimientos vencidos"
           href="/pipeline"
@@ -317,7 +336,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Clientes en Bóveda", value: String(d.vaultClientsCount ?? 0), href: "/boveda" }),
     render: (d) => (
-      <KpiWidget icon={LockIcon} iconBg="#E2F6E9" iconColor="#448361" value={String(d.vaultClientsCount ?? 0)} label="Clientes en Bóveda" href="/boveda" />
+      <KpiWidget icon={LockIcon} {...KPI_TONE.green} value={String(d.vaultClientsCount ?? 0)} label="Clientes en Bóveda" href="/boveda" />
     ),
   },
   {
@@ -331,7 +350,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const contacts = d.latestContacts ?? [];
       return (
         <WidgetCard title="Últimos contactos" href="/contacts">
-          <DataList rows={contacts} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor="#4ade80" title={`${c.firstName} ${c.lastName ?? ""}`} subtitle={c.email ?? "Sin email"} right={shortDate(new Date(c.createdAt))} detail={{ title: fullName(c), subtitle: c.email ?? undefined, fields: [{ label: "Correo", value: c.email }, { label: "Teléfono", value: c.phone }, { label: "Origen", value: c.source }, { label: "Registrado", value: longDate(new Date(c.createdAt)) }], href: `/contacts/${c.id}`, hrefLabel: "Abrir contacto" }} />} empty={<EmptyState title="No hay contactos registrados" />} />
+          <DataList rows={contacts} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor={DOT.green} title={`${c.firstName} ${c.lastName ?? ""}`} subtitle={c.email ?? "Sin email"} right={shortDate(new Date(c.createdAt))} detail={{ title: fullName(c), subtitle: c.email ?? undefined, fields: [{ label: "Correo", value: c.email }, { label: "Teléfono", value: c.phone }, { label: "Origen", value: c.source }, { label: "Registrado", value: longDate(new Date(c.createdAt)) }], href: `/contacts/${c.id}`, hrefLabel: "Abrir contacto" }} />} empty={<EmptyState title="No hay contactos registrados" />} />
         </WidgetCard>
       );
     },
@@ -347,7 +366,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const appts = d.upcomingAppointments ?? [];
       return (
         <WidgetCard title="Próximas citas" href="/appointments">
-          <DataList rows={appts} getKey={(a) => a.id} renderRow={(a) => <ListRow dotColor={a.appointmentType?.color ?? "#6B7184"} title={a.guestName} subtitle={a.title?.trim() || a.appointmentType?.name || "Cita"} right={shortDate(new Date(a.startTime))} detail={{ title: a.title?.trim() || a.appointmentType?.name || "Cita", subtitle: a.guestName, fields: [{ label: "Cuándo", value: `${longDateTime(new Date(a.startTime))} – ${format(new Date(a.endTime), "h:mm a", { locale: es })}` }, { label: "Tipo de cita", value: a.appointmentType?.name }, { label: "Correo", value: a.guestEmail }, { label: "Teléfono", value: a.guestPhone }, { label: "Estado", value: appointmentStatusLabel(a.status) }, { label: "Notas", value: a.notes }], href: `/appointments/${a.id}`, hrefLabel: "Abrir cita" }} />} empty={<EmptyState title="No hay citas próximas" />} />
+          <DataList rows={appts} getKey={(a) => a.id} renderRow={(a) => <ListRow dotColor={a.appointmentType?.color ?? DOT.neutral} title={a.guestName} subtitle={a.title?.trim() || a.appointmentType?.name || "Cita"} right={shortDate(new Date(a.startTime))} detail={{ title: a.title?.trim() || a.appointmentType?.name || "Cita", subtitle: a.guestName, fields: [{ label: "Cuándo", value: `${longDateTime(new Date(a.startTime))} – ${format(new Date(a.endTime), "h:mm a", { locale: es })}` }, { label: "Tipo de cita", value: a.appointmentType?.name }, { label: "Correo", value: a.guestEmail }, { label: "Teléfono", value: a.guestPhone }, { label: "Estado", value: appointmentStatusLabel(a.status) }, { label: "Notas", value: a.notes }], href: `/appointments/${a.id}`, hrefLabel: "Abrir cita" }} />} empty={<EmptyState title="No hay citas próximas" />} />
         </WidgetCard>
       );
     },
@@ -364,7 +383,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <WidgetCard title="Tareas pendientes" href="/tasks">
           <DataList rows={tasks} getKey={(t) => t.id} renderRow={(t) => <ListRow
-                dotColor="#fb923c"
+                dotColor={DOT.orange}
                 title={t.title}
                 right={t.dueDate ? formatDistanceToNow(new Date(t.dueDate), { addSuffix: true, locale: es }) : "Sin fecha"}
                 detail={{ title: t.title, fields: [{ label: "Fecha límite", value: t.dueDate ? longDate(new Date(t.dueDate)) : "Sin fecha" }, { label: "Asignada a", value: t.assignedTo?.name }, { label: "Descripción", value: t.description }], href: "/tasks", hrefLabel: "Abrir tareas" }}
@@ -418,7 +437,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const campaigns = d.latestCampaigns ?? [];
       return (
         <WidgetCard title="Últimas campañas" href="/campaigns">
-          <DataList rows={campaigns} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor="#f87171" title={c.subject} subtitle={campaignStatusLabel(c.status)} right={shortDate(new Date(c.createdAt))} detail={{ title: c.subject, fields: [{ label: "Estado", value: campaignStatusLabel(c.status) }, { label: "Creada", value: longDate(new Date(c.createdAt)) }], href: "/campaigns", hrefLabel: "Abrir campañas" }} />} empty={<EmptyState title="No hay campañas creadas" />} />
+          <DataList rows={campaigns} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor={DOT.red} title={c.subject} subtitle={campaignStatusLabel(c.status)} right={shortDate(new Date(c.createdAt))} detail={{ title: c.subject, fields: [{ label: "Estado", value: campaignStatusLabel(c.status) }, { label: "Creada", value: longDate(new Date(c.createdAt)) }], href: "/campaigns", hrefLabel: "Abrir campañas" }} />} empty={<EmptyState title="No hay campañas creadas" />} />
         </WidgetCard>
       );
     },
@@ -434,7 +453,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const projects = d.recentProjects ?? [];
       return (
         <WidgetCard title="Proyectos recientes" href="/projects">
-          <DataList rows={projects} getKey={(p) => p.id} renderRow={(p) => <ListRow dotColor="#34d399" title={p.name} subtitle={p.description ?? undefined} right={shortDate(new Date(p.createdAt))} detail={{ title: p.name, fields: [{ label: "Descripción", value: p.description }, { label: "Creado", value: longDate(new Date(p.createdAt)) }], href: `/projects/${p.id}`, hrefLabel: "Abrir proyecto" }} />} empty={<EmptyState title="No hay proyectos creados" />} />
+          <DataList rows={projects} getKey={(p) => p.id} renderRow={(p) => <ListRow dotColor={DOT.green} title={p.name} subtitle={p.description ?? undefined} right={shortDate(new Date(p.createdAt))} detail={{ title: p.name, fields: [{ label: "Descripción", value: p.description }, { label: "Creado", value: longDate(new Date(p.createdAt)) }], href: `/projects/${p.id}`, hrefLabel: "Abrir proyecto" }} />} empty={<EmptyState title="No hay proyectos creados" />} />
         </WidgetCard>
       );
     },
@@ -451,7 +470,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <WidgetCard title="Pagos recientes" href="/pipeline">
           <DataList rows={payments} getKey={(p) => p.id} renderRow={(p) => <ListRow
-                dotColor={p.status === "RECIBIDO" ? "#4ade80" : p.status === "CANCELADO" ? "#6B7184" : "#fb923c"}
+                dotColor={p.status === "RECIBIDO" ? DOT.green : p.status === "CANCELADO" ? DOT.neutral : DOT.orange}
                 title={p.label}
                 subtitle={paymentStatusLabel(p.status)}
                 right={formatMoney(p.amount, p.currency)}
@@ -473,7 +492,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <WidgetCard title="Seguimientos vencidos" href="/pipeline">
           <DataList rows={deals} getKey={(f) => f.id} renderRow={(f) => <ListRow
-                dotColor="#f87171"
+                dotColor={DOT.red}
                 title={f.title}
                 subtitle={f.contact ? `${f.contact.firstName} ${f.contact.lastName ?? ""}` : undefined}
                 right={new Date(f.followUpAt).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}
@@ -495,7 +514,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <WidgetCard title="Actividad reciente" href="/pipeline">
           <DataList rows={activity} getKey={(a) => a.id} renderRow={(a) => <ListRow
-                dotColor="#60a5fa"
+                dotColor={DOT.blue}
                 title={a.description}
                 subtitle={`${a.deal?.title ?? ""}${a.createdBy?.name ? ` · ${a.createdBy.name}` : ""}`}
                 right={formatDistanceToNow(new Date(a.createdAt), { addSuffix: true, locale: es })}
@@ -515,7 +534,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "MRR clientes", value: formatMoneyMap(d.clientPaymentStats?.mrr), href: "/pipeline/clientes" }),
     render: (d) => (
-      <KpiWidget icon={Money02Icon} iconBg="#E2F6E9" iconColor="#448361" value={formatMoneyMap(d.clientPaymentStats?.mrr)} label="MRR clientes" href="/pipeline/clientes" />
+      <KpiWidget icon={Money02Icon} {...KPI_TONE.green} value={formatMoneyMap(d.clientPaymentStats?.mrr)} label="MRR clientes" href="/pipeline/clientes" />
     ),
   },
   {
@@ -535,8 +554,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <KpiWidget
           icon={Money02Icon}
-          iconBg={count > 0 ? "#FFECD2" : "#F7F7F5"}
-          iconColor={count > 0 ? "#D9730D" : "#6B7184"}
+          iconBg={(count > 0 ? KPI_TONE.orange : KPI_TONE.neutral).iconBg}
+          iconColor={(count > 0 ? KPI_TONE.orange : KPI_TONE.neutral).iconColor}
           value={String(count)}
           label="Clientes con pago pendiente"
           href="/pipeline/clientes"
@@ -557,7 +576,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <WidgetCard title="Pagos de clientes" href="/pipeline/clientes">
           <DataList rows={rows} getKey={(c) => c.id} renderRow={(c) => <ListRow
-                dotColor={c.isPaid ? "#4ade80" : "#fbbf24"}
+                dotColor={c.isPaid ? DOT.green : DOT.amber}
                 title={c.name}
                 subtitle={`Día ${c.billingDay} · ${c.isPaid ? "Pagado" : "Pendiente"}`}
                 right={formatMoney(c.monthlyFee, c.currency)}
@@ -589,7 +608,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
               getKey={(e) => e.id}
               renderRow={(e) => (
                 <ListRow
-                  dotColor="#60a5fa"
+                  dotColor={DOT.blue}
                   title={e.summary}
                   subtitle={e.location ?? undefined}
                   right={`${shortDate(new Date(e.start))} ${format(new Date(e.start), "h:mm a", { locale: es })}`}
@@ -623,7 +642,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Empresas", value: String(d.companiesCount ?? 0), href: "/companies" }),
     render: (d) => (
-      <KpiWidget icon={Building04Icon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.companiesCount ?? 0)} label="Empresas" href="/companies" />
+      <KpiWidget icon={Building04Icon} {...KPI_TONE.indigo} value={String(d.companiesCount ?? 0)} label="Empresas" href="/companies" />
     ),
   },
   {
@@ -636,7 +655,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Cotizaciones abiertas", value: String(d.openQuotesCount ?? 0), href: "/cotizaciones" }),
     render: (d) => (
-      <KpiWidget icon={Invoice01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.openQuotesCount ?? 0)} label="Cotizaciones abiertas" href="/cotizaciones" />
+      <KpiWidget icon={Invoice01Icon} {...KPI_TONE.orange} value={String(d.openQuotesCount ?? 0)} label="Cotizaciones abiertas" href="/cotizaciones" />
     ),
   },
   {
@@ -649,7 +668,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Calendarios activos", value: String(d.contentCalendarsCount ?? 0), href: "/contenido" }),
     render: (d) => (
-      <KpiWidget icon={MegaphoneIcon} iconBg="#EBEDFA" iconColor="#3545D6" value={String(d.contentCalendarsCount ?? 0)} label="Calendarios activos" href="/contenido" />
+      <KpiWidget icon={MegaphoneIcon} {...KPI_TONE.indigo} value={String(d.contentCalendarsCount ?? 0)} label="Calendarios activos" href="/contenido" />
     ),
   },
   {
@@ -662,7 +681,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Piezas de hoy", value: String(d.contentDueTodayCount ?? 0), href: "/contenido/general" }),
     render: (d) => (
-      <KpiWidget icon={Calendar01Icon} iconBg="#F0E6F9" iconColor="#9065B0" value={String(d.contentDueTodayCount ?? 0)} label="Piezas de hoy" href="/contenido/general" />
+      <KpiWidget icon={Calendar01Icon} {...KPI_TONE.violet} value={String(d.contentDueTodayCount ?? 0)} label="Piezas de hoy" href="/contenido/general" />
     ),
   },
   {
@@ -675,7 +694,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Pendientes del mes", value: String(d.contentPendingMonthCount ?? 0), href: "/contenido/general" }),
     render: (d) => (
-      <KpiWidget icon={CalendarCheckIn01Icon} iconBg="#FFECD2" iconColor="#D9730D" value={String(d.contentPendingMonthCount ?? 0)} label="Pendientes del mes" href="/contenido/general" />
+      <KpiWidget icon={CalendarCheckIn01Icon} {...KPI_TONE.orange} value={String(d.contentPendingMonthCount ?? 0)} label="Pendientes del mes" href="/contenido/general" />
     ),
   },
   {
@@ -726,8 +745,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <KpiWidget
           icon={CheckmarkCircle01Icon}
-          iconBg="#E2F6E9"
-          iconColor="#448361"
+          {...KPI_TONE.green}
           value={String(sales?.won.count ?? 0)}
           label={inProgress > 0 ? `Ventas ganadas (${inProgress} a mitad de proceso)` : "Ventas ganadas (mes)"}
           href="/pipeline/historial"
@@ -745,7 +763,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     kind: "stat",
     stat: (d) => ({ label: "Perdidos (mes)", value: String(d.monthSales?.lost.count ?? 0), href: "/pipeline/historial" }),
     render: (d) => (
-      <KpiWidget icon={Cancel01Icon} iconBg="#FFE2E2" iconColor="#D44020" value={String(d.monthSales?.lost.count ?? 0)} label="Perdidos (mes)" href="/pipeline/historial" />
+      <KpiWidget icon={Cancel01Icon} {...KPI_TONE.red} value={String(d.monthSales?.lost.count ?? 0)} label="Perdidos (mes)" href="/pipeline/historial" />
     ),
   },
   {
@@ -801,7 +819,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
             getKey={(deal) => deal.id}
             renderRow={(deal) => (
               <ListRow
-                dotColor="#fbbf24"
+                dotColor={DOT.amber}
                 title={deal.title}
                 subtitle={deal.reason}
                 right={formatMoney(deal.amount, deal.currency)}
@@ -828,7 +846,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           getKey={(deal) => deal.id}
           renderRow={(deal) => (
             <ListRow
-              dotColor="#f87171"
+              dotColor={DOT.red}
               title={deal.title}
               subtitle={deal.lostReason ?? "Sin motivo guardado"}
               right={deal.lostAt ? shortDate(new Date(deal.lostAt)) : undefined}
@@ -857,8 +875,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <KpiWidget
           icon={File01Icon}
-          iconBg={count > 0 ? "#FFECD2" : "#E2F6E9"}
-          iconColor={count > 0 ? "#D9730D" : "#448361"}
+          iconBg={(count > 0 ? KPI_TONE.orange : KPI_TONE.green).iconBg}
+          iconColor={(count > 0 ? KPI_TONE.orange : KPI_TONE.green).iconColor}
           value={String(count)}
           label="Pagadas sin deal (no salen en el historial)"
           href="/cotizaciones"
@@ -879,7 +897,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
         <DataList
           rows={d.unlinkedPaidQuotes?.rows ?? []}
           getKey={(q) => q.id}
-          renderRow={(q) => <ListRow dotColor="#fb923c" title={q.folio} subtitle={`${q.clientName} · conéctala a un deal`} right={formatMoney(q.total, q.currency)} detail={quoteDetail(q)} />}
+          renderRow={(q) => <ListRow dotColor={DOT.orange} title={q.folio} subtitle={`${q.clientName} · conéctala a un deal`} right={formatMoney(q.total, q.currency)} detail={quoteDetail(q)} />}
           empty={<EmptyState title="Todas las cotizaciones pagadas ya tienen deal" />}
         />
       </WidgetCard>
@@ -899,7 +917,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           getKey={(q) => q.id}
           renderRow={(q) => (
             <ListRow
-              dotColor="#fbbf24"
+              dotColor={DOT.amber}
               title={q.folio}
               subtitle={`${q.clientName} · anticipo pagado`}
               right={q.balance != null ? formatMoney(q.balance, q.currency) : formatMoney(q.total, q.currency)}
@@ -925,7 +943,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           getKey={(q) => q.id}
           renderRow={(q) => (
             <ListRow
-              dotColor="#60a5fa"
+              dotColor={DOT.blue}
               title={q.folio}
               subtitle={`${q.clientName} · ${QUOTE_STATUS_LABEL[q.status] ?? q.status}`}
               right={formatMoney(q.total, q.currency)}
