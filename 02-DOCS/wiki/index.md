@@ -18,6 +18,8 @@
 | Spec — Inicio guía: franja «Hoy» y cifras en franja (aprobada) | `02-DOCS/wiki/sdd/specs/inicio-hoy.md` |
 | Plan — Inicio guía: franja «Hoy» (aprobado, tareas T001–T010) | `02-DOCS/wiki/sdd/plans/inicio-hoy.md` |
 | Análisis — Inicio guía: franja «Hoy» (PASS tras correcciones) | `02-DOCS/wiki/sdd/analysis/inicio-hoy.md` |
+| Verificación — Inicio «Hoy» (pass, 2026-12-18) | `02-DOCS/wiki/sdd/verifications/inicio-hoy-2026-12-18.md` |
+| Revisión de cierre — Inicio «Hoy» (pass) | `02-DOCS/wiki/sdd/reviews/inicio-hoy.md` |
 | Plan — Social Hub, fase 2 (aprobado, con tareas T101–T119) | `02-DOCS/wiki/sdd/plans/social-hub-fase-2.md` |
 | Análisis — Social Hub, fase 2 (PASS) | `02-DOCS/wiki/sdd/analysis/social-hub-fase-2.md` |
 | Progreso — Social Hub, fase 2 (tandas A, B y C hechas en local) | `02-DOCS/wiki/sdd/progress/social-hub-fase-2.md` |
