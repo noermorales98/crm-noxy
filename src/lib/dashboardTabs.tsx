@@ -59,9 +59,9 @@ function TableHeader({ columns }: { columns: { label: string; span: number }[] }
 
 function Badge({ text, color }: { text: string; color: "green" | "blue" | "orange" | "gray" }) {
   const colors = {
-    green: "bg-green-50 text-green-700 border-green-100",
-    blue: "bg-blue-50 text-blue-700 border-blue-100",
-    orange: "bg-orange-50 text-orange-700 border-orange-100",
+    green: "bg-success-soft text-success border-success/20",
+    blue: "bg-tone-blue-soft text-tone-blue border-tone-blue/20",
+    orange: "bg-warning-soft text-warning border-warning/20",
     gray: "bg-surface-sidebar text-text-secondary border-line",
   };
   return (
@@ -88,7 +88,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
             contacts.map((contact, i) => (
               <div key={contact.id} className={`grid grid-cols-12 px-4 sm:px-6 py-3.5 items-center hover:bg-surface-sidebar/50 transition-colors ${i < contacts.length - 1 ? "border-b border-line" : ""}`}>
                 <div className="col-span-2 flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-green-400 shrink-0" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-tone-green shrink-0" />
                   <span className="text-xs text-text-secondary tabular-nums">{formatShortDate(new Date(contact.createdAt))}</span>
                 </div>
                 <span className="col-span-3 text-sm font-medium text-text-primary truncate pr-3">{contact.firstName} {contact.lastName || ""}</span>
@@ -119,9 +119,9 @@ export const TAB_REGISTRY: TabDefinition[] = [
             appointments.map((appt, i) => (
               <div key={appt.id} className={`grid grid-cols-12 px-4 sm:px-6 py-3.5 items-center hover:bg-surface-sidebar/50 transition-colors ${i < appointments.length - 1 ? "border-b border-line" : ""}`}>
                 <div className="col-span-3 flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: appt.appointmentType?.color ?? "#6B7184" }} />
+                  <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: appt.appointmentType?.color ?? "var(--color-text-secondary)" }} />
                   <span className="text-xs text-text-secondary tabular-nums flex items-center gap-1">
-                    <HugeiconsIcon icon={Clock01Icon} size={11} color="#9ca3af" />
+                    <HugeiconsIcon icon={Clock01Icon} size={11} color="var(--color-text-secondary)" />
                     {formatDate(new Date(appt.startTime))}
                   </span>
                 </div>
@@ -153,7 +153,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
             tasks.map((task, i) => (
               <div key={task.id} className={`grid grid-cols-12 px-4 sm:px-6 py-3.5 items-center hover:bg-surface-sidebar/50 transition-colors ${i < tasks.length - 1 ? "border-b border-line" : ""}`}>
                 <div className="col-span-7 flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-orange-400 shrink-0" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-tone-orange shrink-0" />
                   <span className="text-sm font-medium text-text-primary line-clamp-1 pr-3">{task.title}</span>
                 </div>
                 <span className="col-span-3 text-xs text-text-secondary">
@@ -216,7 +216,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
             payments.map((p, i) => (
               <div key={p.id} className={`grid grid-cols-12 px-4 sm:px-6 py-3.5 items-center hover:bg-surface-sidebar/50 transition-colors ${i < payments.length - 1 ? "border-b border-line" : ""}`}>
                 <div className="col-span-2 flex items-center gap-2">
-                  <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.status === "RECIBIDO" ? "bg-green-400" : p.status === "CANCELADO" ? "bg-text-secondary" : "bg-orange-400"}`} />
+                  <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.status === "RECIBIDO" ? "bg-tone-green" : p.status === "CANCELADO" ? "bg-text-secondary" : "bg-tone-orange"}`} />
                   <span className="text-xs text-text-secondary tabular-nums">{formatShortDate(new Date(p.createdAt))}</span>
                 </div>
                 <span className="col-span-5 text-sm font-medium text-text-primary truncate pr-3">{p.label}</span>
@@ -249,7 +249,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
             projects.map((project, i) => (
               <div key={project.id} className={`grid grid-cols-12 px-4 sm:px-6 py-3.5 items-center hover:bg-surface-sidebar/50 transition-colors ${i < projects.length - 1 ? "border-b border-line" : ""}`}>
                 <div className="col-span-2 flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-tone-green shrink-0" />
                   <span className="text-xs text-text-secondary tabular-nums">{formatShortDate(new Date(project.createdAt))}</span>
                 </div>
                 <span className="col-span-5 text-sm font-medium text-text-primary truncate pr-3">{project.name}</span>
