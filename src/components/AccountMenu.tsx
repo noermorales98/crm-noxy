@@ -12,6 +12,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowDown01Icon,
   ArrowUp01Icon,
+  KeyboardIcon,
   Logout01Icon,
   PaintBoardIcon,
   Settings01Icon,
@@ -445,6 +446,21 @@ export default function AccountMenu({
               })}
             </div>
           )}
+
+          {/* Los atajos viven en una ventana propia; el sidebar la monta (también se abre con «?»). */}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              window.dispatchEvent(new Event("noxy:open-shortcuts"));
+            }}
+            className={ITEM}
+          >
+            <HugeiconsIcon icon={KeyboardIcon} size={16} aria-hidden="true" className="text-text-secondary" />
+            <span className="flex-1">Atajos de teclado</span>
+            <kbd aria-hidden="true" className="rounded border border-line px-1.5 font-sans text-xs text-text-secondary">?</kbd>
+          </button>
 
           <div className="my-1 h-px bg-line" role="separator" />
           <button

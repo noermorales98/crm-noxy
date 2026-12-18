@@ -7,8 +7,10 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
@@ -36,9 +38,10 @@ import SettingsSidebar from "@/src/components/SettingsSidebar";
 import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
 import SidebarBrandList from "@/src/components/sidebar/SidebarBrandList";
+import ShortcutsDialog from "@/src/components/sidebar/ShortcutsDialog";
 import SidebarSwitchNotice from "@/src/components/sidebar/SidebarSwitchNotice";
 import { useHeader } from "@/src/context/HeaderContext";
-import { RECENT_VISITS_KEY, parseRecents, pushRecent, recentRootFor, type RecentVisit } from "@/src/lib/recent-visits";
+import { RECENT_VISITS_KEY, parseRecents, pushRecent, recentRootFor, visibleRecents, type RecentVisit } from "@/src/lib/recent-visits";
 import { useThemeBoot } from "@/src/context/CrmThemeContext";
 import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
 import { listHints, modeAlert, type Tone } from "@/src/lib/sidebar-insights";
@@ -108,12 +111,39 @@ function readStorage(key: string): string | null {
   }
 }
 
+// Sin almacenamiento, la preferencia dura lo que la pestaña (se guarda aquí).
+const memoryStorage = new Map<string, string>();
+const STORAGE_EVENT = "noxy:sidebar-storage";
+
 function writeStorage(key: string, value: string) {
+  memoryStorage.set(key, value);
   try {
     window.localStorage.setItem(key, value);
   } catch {
     // Sin almacenamiento la preferencia dura la sesión.
   }
+  window.dispatchEvent(new Event(STORAGE_EVENT));
+}
+
+function subscribeStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(STORAGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(STORAGE_EVENT, onChange);
+  };
+}
+
+/**
+ * Lee una preferencia guardada como estado externo (useSyncExternalStore): en el servidor y en la primera pintura
+ * es `null`, así el HTML coincide; luego vale lo guardado y se actualiza al escribirla (aquí o en otra pestaña).
+ */
+function useStoredValue(key: string): string | null {
+  return useSyncExternalStore(
+    subscribeStorage,
+    () => readStorage(key) ?? memoryStorage.get(key) ?? null,
+    () => null,
+  );
 }
 
 /** Nombre de la ficha abierta: el título que puso la pantalla o, si no puso ninguno, su encabezado principal. */
@@ -122,27 +152,29 @@ function pageHeading(): string {
   return heading?.textContent?.replace(/\s+/g, " ").trim().slice(0, 80) ?? "";
 }
 
-/** Guarda la ficha abierta y devuelve las últimas visitas (Recientes). */
-function useRecentVisits(pathname: string): RecentVisit[] {
+/**
+ * Guarda la ficha o la pantalla del menú abierta y devuelve las últimas visitas (Recientes).
+ * `screenLabel`: nombre en el menú de la pantalla abierta, si la ruta es justo un destino (Pipeline, Contactos…).
+ */
+function useRecentVisits(pathname: string, screenLabel: string | null): RecentVisit[] {
   const { config } = useHeader();
-  const [recents, setRecents] = useState<RecentVisit[]>([]);
-  useEffect(() => {
-    // Se lee tras montar para que el HTML del servidor y el del cliente coincidan.
-    setRecents(parseRecents(readStorage(RECENT_VISITS_KEY)));
-  }, []);
+  const raw = useStoredValue(RECENT_VISITS_KEY);
+  const recents = useMemo(() => parseRecents(raw), [raw]);
   const headerTitle = typeof config.title === "string" ? config.title.trim() : "";
   useEffect(() => {
+    const save = (label: string, root: string) => {
+      const list = parseRecents(readStorage(RECENT_VISITS_KEY) ?? memoryStorage.get(RECENT_VISITS_KEY) ?? null);
+      if (list[0]?.href === pathname && list[0]?.label === label) return;
+      writeStorage(RECENT_VISITS_KEY, JSON.stringify(pushRecent(list, { href: pathname, label, root })));
+    };
+    if (screenLabel) {
+      save(screenLabel, pathname);
+      return;
+    }
     const root = recentRootFor(pathname);
     if (!root) return;
-    const save = (label: string) =>
-      setRecents((list) => {
-        if (list[0]?.href === pathname && list[0]?.label === label) return list;
-        const next = pushRecent(list, { href: pathname, label, root });
-        writeStorage(RECENT_VISITS_KEY, JSON.stringify(next));
-        return next;
-      });
     if (headerTitle) {
-      save(headerTitle);
+      save(headerTitle, root);
       return;
     }
     // La ficha carga sus datos después de la ruta: se espera a su encabezado (como mucho ~4 s).
@@ -151,11 +183,11 @@ function useRecentVisits(pathname: string): RecentVisit[] {
       const label = pageHeading();
       if (label || ++tries > 16) {
         window.clearInterval(timer);
-        if (label) save(label);
+        if (label) save(label, root);
       }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [pathname, headerTitle]);
+  }, [pathname, headerTitle, screenLabel]);
   return recents;
 }
 
@@ -180,34 +212,30 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
 
   const { summary, failed: summaryFailed, retry: retrySummary } = useSidebarSummary(pathname);
-  const recents = useRecentVisits(pathname);
   const unreadEmailCount = notifications.filter((n) => n.type === "NEW_EMAIL" && !n.isRead).length;
   const role = session?.role as RoleName | undefined;
   const permissions = session?.permissions as ModulePermissions | undefined;
   const modes = visibleModes(role, permissions);
+  // Si la ruta es justo un destino del menú, «Recientes» la guarda con su nombre del menú.
+  const screenLabel = modes.flatMap((mode) => mode.groups.flatMap((group) => group.items)).find((item) => item.href === pathname)?.label ?? null;
+  const recents = useRecentVisits(pathname, screenLabel);
 
   // ── Modo: lo manda la ruta; en rutas sin modo (Ajustes, Perfil), el último elegido ──
-  const [stored, setStored] = useState<string | null>(null);
+  // Lo guardado es el modo de la última pantalla con modo (o el último elegido): en rutas sin modo se queda ese.
+  const stored = useStoredValue(MODE_STORAGE_KEY);
   // La elección manual vale solo para la ruta en que se hizo; al navegar manda de nuevo la ruta.
   const [picked, setPicked] = useState<{ mode: NavMode; path: string } | null>(null);
-  useEffect(() => {
-    setStored(readStorage(MODE_STORAGE_KEY));
-  }, []);
-  // En rutas sin modo (Ajustes, Perfil) se queda el modo de la pantalla anterior, no el guardado hace días.
   const routeMode = modeForPath(pathname);
-  const [lastRouteMode, setLastRouteMode] = useState<NavMode | null>(null);
-  if (routeMode && routeMode !== lastRouteMode) setLastRouteMode(routeMode);
   useEffect(() => {
     if (routeMode) writeStorage(MODE_STORAGE_KEY, routeMode);
   }, [routeMode]);
-  const wanted = picked && picked.path === pathname ? picked.mode : resolveMode(pathname, lastRouteMode ?? stored);
+  const wanted = picked && picked.path === pathname ? picked.mode : resolveMode(pathname, stored);
   const activeMode = modes.find((mode) => mode.key === wanted)?.key ?? modes[0]?.key ?? null;
   const groups = modes.find((mode) => mode.key === activeMode)?.groups ?? [];
   // Elegir un modo solo muestra su lista: no navega, así puedes mirar Ventas sin salir de la ficha y el foco se queda
   // en la pestaña (crítica 2026-12-18, F15/F16). Navegar es elegir un destino; la ruta nueva confirma el modo.
   const pickMode = (mode: NavMode) => {
     setPicked({ mode, path: pathname });
-    setStored(mode);
     writeStorage(MODE_STORAGE_KEY, mode);
   };
 
@@ -230,18 +258,12 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
 
   // ── Riel (solo la sidebar acoplada de escritorio) ─────────────────────────────
   const canCollapse = variant === "docked";
-  const [collapsedPref, setCollapsedPref] = useState(false);
+  const collapsedPref = useStoredValue(SIDEBAR_COLLAPSED_STORAGE_KEY) === "1";
   const collapsed = canCollapse && collapsedPref;
 
-  useEffect(() => {
-    if (canCollapse) setCollapsedPref(readStorage(SIDEBAR_COLLAPSED_STORAGE_KEY) === "1");
-  }, [canCollapse]);
-
   const toggleCollapsed = useCallback(() => {
-    setCollapsedPref((value) => {
-      writeStorage(SIDEBAR_COLLAPSED_STORAGE_KEY, value ? "0" : "1");
-      return !value;
-    });
+    const wasCollapsed = (readStorage(SIDEBAR_COLLAPSED_STORAGE_KEY) ?? memoryStorage.get(SIDEBAR_COLLAPSED_STORAGE_KEY)) === "1";
+    writeStorage(SIDEBAR_COLLAPSED_STORAGE_KEY, wasCollapsed ? "0" : "1");
     setTip(null);
     setNotifOpen(false);
   }, []);
@@ -368,6 +390,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
 
   // Avisos (como mucho 2, los urgentes primero) solo de las secciones del modo abierto.
   const hints = listHints(summary, groups.flatMap((group) => group.items.map((item) => item.href)));
+  const shownRecents = visibleRecents(recents, pathname, groups.flatMap((group) => group.items.map((item) => item.href)));
   const hintFor = (href: string) => hints.find((hint) => hint.href === href);
   const badgeFor = (item: NavEntry) => (item.kind !== "area" && item.badge === "unread-mail" ? unreadEmailCount : 0);
 
@@ -460,6 +483,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
 
   return (
     <>
+      {/* Una sola ventana de atajos: la monta la barra acoplada (escritorio). */}
+      {canCollapse && <ShortcutsDialog />}
       <aside ref={asideRef} aria-label="Barra lateral principal" data-sidebar-collapsed={collapsed || undefined} className={shellClass}>
         {/* ── Cabecera: contraer siempre en la misma esquina (arriba a la izquierda) y los avisos ── */}
         {collapsed ? (
@@ -592,14 +617,11 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             )}
           </div>
 
-          {/* Recientes: las últimas fichas abiertas, de cualquier modo. */}
-          {!collapsed && recents.some((visit) => visit.href !== pathname) && (
+          {/* Recientes: fichas y pantallas abiertas hace poco que no están en la lista del modo abierto. */}
+          {!collapsed && shownRecents.length > 0 && (
             <div>
               <h3 className={groupLabelClass}>Recientes</h3>
-              {recents
-                .filter((visit) => visit.href !== pathname)
-                .slice(0, 4)
-                .map((visit) => (
+              {shownRecents.map((visit) => (
                   <NavLeaf key={visit.href} href={visit.href} label={visit.label} icon={NAV_ICONS[visit.root] ?? Clock01Icon} isActive={false} onChoose={chooseDestination} />
                 ))}
             </div>

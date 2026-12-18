@@ -1,10 +1,10 @@
-// «Recientes» de la sidebar: las fichas que abriste hace poco (un deal, un contacto, un formulario…).
-// Solo se guardan rutas de detalle; las listas ya están en la navegación.
+// «Recientes» de la sidebar: las fichas que abriste hace poco (un deal, un contacto, un formulario…) y las pantallas
+// del menú (Pipeline, Contactos, Asistente…). Así lo de otro modo queda a un clic sin cambiar de modo.
 
 export type RecentVisit = { href: string; label: string; root: string };
 
 export const RECENT_VISITS_KEY = "noxy.recent-visits";
-export const RECENT_VISITS_MAX = 5;
+export const RECENT_VISITS_MAX = 8;
 
 const ROOTS = ["/pipeline", "/contacts", "/companies", "/forms", "/projects", "/cotizaciones", "/kb", "/clientes", "/contenido/clientes", "/campaigns"];
 /** Subpáginas fijas que parecen un detalle pero son listas o pantallas de creación. */
@@ -34,4 +34,13 @@ export function parseRecents(raw: string | null): RecentVisit[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Lo que se enseña en «Recientes»: sin la pantalla abierta ni lo que ya está en la lista del modo abierto
+ * (sería una fila repetida), como mucho `count`.
+ */
+export function visibleRecents(list: readonly RecentVisit[], pathname: string, modeHrefs: readonly string[], count = 4): RecentVisit[] {
+  const inMode = new Set(modeHrefs);
+  return list.filter((visit) => visit.href !== pathname && !inMode.has(visit.href)).slice(0, count);
 }

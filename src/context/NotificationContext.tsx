@@ -93,7 +93,10 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     await fetch(`/api/notifications/${id}`, { method: "PATCH" }).catch(() => {});
   }, []);
 
-  markAsReadRef.current = markAsRead;
+  // La ref se actualiza después de pintar (no durante el render); la leen los avisos emergentes al pulsarlos.
+  useEffect(() => {
+    markAsReadRef.current = markAsRead;
+  }, [markAsRead]);
 
   const fetchNotifications = useCallback(
     async (detectNew = false) => {
@@ -166,7 +169,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!session?.user) return;
-    fetchNotifications(false);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de red: el estado cambia al llegar la respuesta, no durante el efecto.
+    void fetchNotifications(false);
   }, [session, fetchNotifications]);
 
   useEffect(() => {
