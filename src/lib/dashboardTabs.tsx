@@ -13,6 +13,7 @@ import {
 import { EmptyState } from "@/src/components/ui";
 import { formatCurrency } from "@/src/lib/format";
 import type { DashboardData, DataKey } from "@/src/lib/dashboardData";
+import { paymentStatusLabel } from "@/src/lib/status-labels";
 
 export interface TabDefinition {
   id: string;
@@ -215,13 +216,13 @@ export const TAB_REGISTRY: TabDefinition[] = [
             payments.map((p, i) => (
               <div key={p.id} className={`grid grid-cols-12 px-4 sm:px-6 py-3.5 items-center hover:bg-surface-sidebar/50 transition-colors ${i < payments.length - 1 ? "border-b border-line" : ""}`}>
                 <div className="col-span-2 flex items-center gap-2">
-                  <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.status === "RECIBIDO" ? "bg-green-400" : "bg-orange-400"}`} />
+                  <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.status === "RECIBIDO" ? "bg-green-400" : p.status === "CANCELADO" ? "bg-text-secondary" : "bg-orange-400"}`} />
                   <span className="text-xs text-text-secondary tabular-nums">{formatShortDate(new Date(p.createdAt))}</span>
                 </div>
                 <span className="col-span-5 text-sm font-medium text-text-primary truncate pr-3">{p.label}</span>
                 <span className="col-span-3 text-sm font-semibold text-text-primary tabular-nums">{formatCurrency(p.amount)}</span>
                 <span className="col-span-2">
-                  <Badge text={p.status} color={p.status === "RECIBIDO" ? "green" : p.status === "PENDIENTE" ? "orange" : "gray"} />
+                  <Badge text={paymentStatusLabel(p.status)} color={p.status === "RECIBIDO" ? "green" : p.status === "PENDIENTE" ? "orange" : "gray"} />
                 </span>
               </div>
             ))

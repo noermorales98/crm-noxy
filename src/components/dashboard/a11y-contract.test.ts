@@ -9,6 +9,11 @@ const picker = read("./WidgetPicker.tsx");
 const grid = read("./DashboardGrid.tsx");
 const shell = read("../DashboardShell.tsx");
 const customizer = read("./DashboardCustomizer.tsx");
+const tabsTable = read("../DashboardWidgets.tsx");
+const block = read("../ui/Block.tsx");
+const widgetCard = read("./WidgetCard.tsx");
+const widgetsLib = read("../../lib/dashboardWidgets.tsx");
+const tabsLib = read("../../lib/dashboardTabs.tsx");
 
 test("#1 el panel «Agregar al dashboard» es un diálogo modal con foco y Escape", () => {
   assert.match(picker, /useDialog\(dialogRef, true, onClose\)/);
@@ -42,4 +47,46 @@ test("#4 el marco tiene un enlace «Saltar al contenido» con destino", () => {
   assert.match(shell, /id="contenido-principal" tabIndex=\{-1\}/);
   // Primera parada de Tab: el enlace va antes que la barra lateral.
   assert.ok(shell.indexOf("#contenido-principal") < shell.indexOf("<Sidebar />"), "el enlace debe ir antes de <Sidebar />");
+});
+
+test("#14 las pestañas de la tabla siguen el patrón de pestañas: tablist, tab, tabpanel y teclado", () => {
+  assert.match(tabsTable, /role="tablist"/);
+  assert.match(tabsTable, /role="tab"/);
+  assert.match(tabsTable, /aria-selected=\{activeTabData\.id === tab\.id\}/);
+  assert.match(tabsTable, /nextTabIndex\(event\.key, index, tabs\.length\)/);
+  // Una sola parada de Tab: solo la pestaña activa es tabulable (condición exacta, no invertida).
+  assert.match(tabsTable, /tabIndex=\{activeTabData\.id === tab\.id \? 0 : -1\}/);
+  // El foco sigue a la flecha y la tecla de pestañas no se propaga.
+  assert.match(tabsTable, /event\.preventDefault\(\);\s*setActiveTab\(tabs\[next\]\.id\);\s*tabRefs\.current\[next\]\?\.focus\(\)/);
+});
+
+test("#14 los ids de pestaña y panel se enlazan entre sí y no son globales (useId)", () => {
+  assert.match(tabsTable, /useId\(\)/);
+  assert.match(tabsTable, /id=\{`\$\{uid\}-tab-\$\{tab\.id\}`\}/);
+  assert.match(tabsTable, /aria-controls=\{panelId\}/);
+  assert.match(tabsTable, /role="tabpanel" id=\{panelId\} aria-labelledby=\{`\$\{uid\}-tab-\$\{activeTabData\.id\}`\}/);
+});
+
+test("#16 «Ver todo» lleva el nombre del widget para lectores de pantalla", () => {
+  assert.match(block, /context\?: string/);
+  assert.match(block, /sr-only[^>]*>[^<]*\{item\.context\}/);
+  assert.match(widgetCard, /context: `de \$\{title\}`/);
+  assert.match(tabsTable, /sr-only[^>]*>\s*de \{activeTabData\.label\}/);
+});
+
+test("#17 los estados de pago y de campaña no salen como código", () => {
+  for (const src of [widgetsLib, tabsLib]) {
+    assert.doesNotMatch(src, /subtitle=\{p\.status\}/);
+    assert.doesNotMatch(src, /<Badge text=\{p\.status\}/);
+    assert.doesNotMatch(src, /subtitle=\{c\.status\}/);
+    assert.doesNotMatch(src, /value: c\.status/);
+  }
+  assert.doesNotMatch(widgetsLib, /a\.status === "CONFIRMED" \? "Confirmada" : a\.status/);
+  assert.match(widgetsLib, /appointmentStatusLabel\(/);
+  // Un pago cancelado no se pinta como pendiente (naranja).
+  assert.match(widgetsLib, /p\.status === "CANCELADO"/);
+  assert.match(tabsLib, /p\.status === "CANCELADO"/);
+  assert.match(widgetsLib, /paymentStatusLabel\(/);
+  assert.match(widgetsLib, /campaignStatusLabel\(/);
+  assert.match(tabsLib, /paymentStatusLabel\(/);
 });

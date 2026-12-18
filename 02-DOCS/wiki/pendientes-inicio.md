@@ -14,7 +14,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] **#11** PATCH en cada carga: cerrado por «Hoy» (T009), verificado con 0 PATCH.
 - [x] **Lote A · Accesibilidad de Inicio** (hecho 2026-12-18, verificado con teclado; detalle en [ftd/inicio-a11y-lote-a](ftd/inicio-a11y-lote-a.md)) (#1 panel «Agregar al dashboard» como diálogo con Escape y foco, #2 vista previa fuera del orden de Tab, #3 instrucciones de arrastre en español, #4 enlace «Saltar al contenido»).
 - [x] **#15** botón de quitar dentro del tirador: ya no aplica; tras la reescritura del modo edición (T009) «Mover» y «Quitar» son hermanos en `DashboardGrid.tsx`.
-- [ ] **Lote B · Controles** (#14 pestañas con semántica de tablist, #16 tres «Ver todo» con el mismo nombre, #17 revisar texto de estados de pago; el badge «ACTIVO» ya no está en el código).
+- [x] **Lote B · Controles** (#14 pestañas con semántica de tablist, #16 tres «Ver todo» con el mismo nombre, #17 revisar texto de estados de pago; el badge «ACTIVO» ya no está en el código). (hecho 2026-12-18; [ftd/inicio-controles-lote-b](ftd/inicio-controles-lote-b.md))
 - [ ] **Lote C · Rendimiento** (#5 consultas sin límite en `dashboardData.ts`, #9 Google Calendar bloquea la carga, #10 consultas repetidas por carga, #12 /api/kb y sync de correo).
 - [ ] **Lote D · Monedas** (#6 MRR, ingresos y pagos suman monedas distintas). Necesita decidir cómo se muestra.
 - [ ] **Lote E · Colores** (#13 colores fijos que no siguen el tema, ~90 en `dashboardWidgets`).

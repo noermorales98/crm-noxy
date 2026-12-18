@@ -4,7 +4,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
-type BlockAction = { label: string; href?: string; onClick?: () => void };
+/** `context` se suma al nombre accesible sin verse («Ver todo» + «de Pagos recientes»): evita enlaces que suenan iguales. */
+type BlockAction = { label: string; href?: string; onClick?: () => void; context?: string };
 
 type BlockProps = {
   title: string;
@@ -26,6 +27,7 @@ export function Block({ title, action, children, className }: BlockProps) {
               className="-mr-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-action-ink hover:underline"
             >
               {item.label}
+              {item.context && <span className="sr-only"> {item.context}</span>}
             </Link>
           ) : (
             <button
@@ -35,6 +37,7 @@ export function Block({ title, action, children, className }: BlockProps) {
               className="-mr-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-action-ink hover:underline"
             >
               {item.label}
+              {item.context && <span className="sr-only"> {item.context}</span>}
             </button>
           ),
         )}

@@ -31,6 +31,7 @@ import { contentTypeLabel } from "@/src/lib/content-client-colors";
 import { publishStatusColor, publishStatusLabel } from "@/src/lib/content-publish";
 import type { ContentPieceRow, DashboardData, DataKey, LostDealRow, QuoteRow } from "@/src/lib/dashboardData";
 import type { Money } from "@/src/lib/deal-sales";
+import { appointmentStatusLabel, campaignStatusLabel, paymentStatusLabel } from "@/src/lib/status-labels";
 
 export type WidgetSize = "sm" | "md" | "lg";
 
@@ -354,7 +355,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const appts = d.upcomingAppointments ?? [];
       return (
         <WidgetCard title="Próximas citas" href="/appointments">
-          <DataList rows={appts} getKey={(a) => a.id} renderRow={(a) => <ListRow dotColor={a.appointmentType?.color ?? "#6B7184"} title={a.guestName} subtitle={a.title?.trim() || a.appointmentType?.name || "Cita"} right={shortDate(new Date(a.startTime))} detail={{ title: a.title?.trim() || a.appointmentType?.name || "Cita", subtitle: a.guestName, fields: [{ label: "Cuándo", value: `${longDateTime(new Date(a.startTime))} – ${format(new Date(a.endTime), "h:mm a", { locale: es })}` }, { label: "Tipo de cita", value: a.appointmentType?.name }, { label: "Correo", value: a.guestEmail }, { label: "Teléfono", value: a.guestPhone }, { label: "Estado", value: a.status === "CONFIRMED" ? "Confirmada" : a.status }, { label: "Notas", value: a.notes }], href: `/appointments/${a.id}`, hrefLabel: "Abrir cita" }} />} empty={<EmptyState title="No hay citas próximas" />} />
+          <DataList rows={appts} getKey={(a) => a.id} renderRow={(a) => <ListRow dotColor={a.appointmentType?.color ?? "#6B7184"} title={a.guestName} subtitle={a.title?.trim() || a.appointmentType?.name || "Cita"} right={shortDate(new Date(a.startTime))} detail={{ title: a.title?.trim() || a.appointmentType?.name || "Cita", subtitle: a.guestName, fields: [{ label: "Cuándo", value: `${longDateTime(new Date(a.startTime))} – ${format(new Date(a.endTime), "h:mm a", { locale: es })}` }, { label: "Tipo de cita", value: a.appointmentType?.name }, { label: "Correo", value: a.guestEmail }, { label: "Teléfono", value: a.guestPhone }, { label: "Estado", value: appointmentStatusLabel(a.status) }, { label: "Notas", value: a.notes }], href: `/appointments/${a.id}`, hrefLabel: "Abrir cita" }} />} empty={<EmptyState title="No hay citas próximas" />} />
         </WidgetCard>
       );
     },
@@ -425,7 +426,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const campaigns = d.latestCampaigns ?? [];
       return (
         <WidgetCard title="Últimas campañas" href="/campaigns">
-          <DataList rows={campaigns} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor="#f87171" title={c.subject} subtitle={c.status} right={shortDate(new Date(c.createdAt))} detail={{ title: c.subject, fields: [{ label: "Estado", value: c.status }, { label: "Creada", value: longDate(new Date(c.createdAt)) }], href: "/campaigns", hrefLabel: "Abrir campañas" }} />} empty={<EmptyState title="No hay campañas creadas" />} />
+          <DataList rows={campaigns} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor="#f87171" title={c.subject} subtitle={campaignStatusLabel(c.status)} right={shortDate(new Date(c.createdAt))} detail={{ title: c.subject, fields: [{ label: "Estado", value: campaignStatusLabel(c.status) }, { label: "Creada", value: longDate(new Date(c.createdAt)) }], href: "/campaigns", hrefLabel: "Abrir campañas" }} />} empty={<EmptyState title="No hay campañas creadas" />} />
         </WidgetCard>
       );
     },
@@ -458,11 +459,11 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <WidgetCard title="Pagos recientes" href="/pipeline">
           <DataList rows={payments} getKey={(p) => p.id} renderRow={(p) => <ListRow
-                dotColor={p.status === "RECIBIDO" ? "#4ade80" : "#fb923c"}
+                dotColor={p.status === "RECIBIDO" ? "#4ade80" : p.status === "CANCELADO" ? "#6B7184" : "#fb923c"}
                 title={p.label}
-                subtitle={p.status}
+                subtitle={paymentStatusLabel(p.status)}
                 right={fmtMoney(p.amount, p.currency)}
-                detail={{ title: p.label, subtitle: p.source === "client" ? "Cliente recurrente" : "Pago de un deal", fields: [{ label: "Monto", value: fmtMoney(p.amount, p.currency) }, { label: "Estado", value: p.status === "RECIBIDO" ? "Recibido" : "Pendiente" }, { label: "Registrado", value: longDate(new Date(p.createdAt)) }, { label: "Recibido", value: p.receivedAt ? longDate(new Date(p.receivedAt)) : null }], href: p.source === "client" ? "/pipeline/clientes" : "/pipeline", hrefLabel: "Abrir pipeline" }}
+                detail={{ title: p.label, subtitle: p.source === "client" ? "Cliente recurrente" : "Pago de un deal", fields: [{ label: "Monto", value: fmtMoney(p.amount, p.currency) }, { label: "Estado", value: paymentStatusLabel(p.status) }, { label: "Registrado", value: longDate(new Date(p.createdAt)) }, { label: "Recibido", value: p.receivedAt ? longDate(new Date(p.receivedAt)) : null }], href: p.source === "client" ? "/pipeline/clientes" : "/pipeline", hrefLabel: "Abrir pipeline" }}
               />} empty={<EmptyState title="No hay pagos registrados" />} />
         </WidgetCard>
       );
