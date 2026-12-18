@@ -6,22 +6,25 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle01Icon, PencilEdit01Icon, Add01Icon } from "@hugeicons/core-free-icons";
 import { useHeader } from "@/src/context/HeaderContext";
 import { userAvatarSrc } from "@/src/lib/user-sexo";
-import { greetingFor, summarizeWork } from "@/src/lib/dashboard-greeting";
+import { greetingFor } from "@/src/lib/dashboard-greeting";
 import { Button, Enter, PageHeader } from "@/src/components/ui";
 import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
+import { TodayStrip } from "@/src/components/dashboard/TodayStrip";
 import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
 import { DashboardTabsTable } from "@/src/components/DashboardWidgets";
 import type { DashboardData } from "@/src/lib/dashboardData";
+import type { TodayModel } from "@/src/lib/today";
 
 interface DashboardCustomizerProps {
   initialWidgets: string[];
   initialTabs: string[];
   data: DashboardData;
+  today: TodayModel | null;
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
-export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData }: DashboardCustomizerProps) {
+export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today }: DashboardCustomizerProps) {
   // Al agregar un widget nuevo se piden sus datos; aquí se guardan para que salga con información sin recargar.
   const [data, setData] = useState(initialData);
   useEffect(() => setData(initialData), [initialData]);
@@ -46,18 +49,11 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         now,
         name,
         sexo,
-        overdueContent: data.greetingSummary?.overdueContent ?? 0,
-        ...summarizeWork({
-          now,
-          // Todas las tareas abiertas (no solo las 5 del widget) para que el saludo no diga «al día» por error.
-          tasks: data.greetingSummary
-            ? data.greetingSummary.taskDueDates.map((dueDate) => ({ dueDate, isCompleted: false }))
-            : (data.pendingTasks ?? []).map((task) => ({ dueDate: task.dueDate, isCompleted: task.isCompleted })),
-          appointments: (data.upcomingAppointments ?? []).map((appointment) => ({
-            startTime: appointment.startTime,
-            title: appointment.title?.trim() || appointment.appointmentType?.name || "Cita",
-          })),
-        }),
+        // El titular no depende del estado del trabajo: «Hoy» lo cuenta; aquí solo se usa el saludo y la fecha.
+        overdueTasks: 0,
+        pendingToday: 0,
+        totalPending: 0,
+        nextAppointment: null,
       })
     : null;
 
@@ -135,9 +131,8 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
             />
           }
           subtitle={
-            <span className="block min-h-[2.75em]">
+            <span className="block min-h-[1.25em]">
               <span className="block text-xs font-medium text-text-secondary">{greeting?.kicker ?? ""}</span>
-              <span className="block text-sm text-text-primary">{greeting?.status ?? ""}</span>
             </span>
           }
           actions={
@@ -161,6 +156,9 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         </p>
       )}
       <Enter index={1}>
+        <TodayStrip model={today} />
+      </Enter>
+      <Enter index={2}>
         <DashboardGrid
           widgetIds={widgets}
           data={data}
@@ -169,7 +167,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           onRemove={handleRemoveWidget}
         />
       </Enter>
-      <Enter index={2}>
+      <Enter index={3}>
         <DashboardTabsTable tabIds={tabs} data={data} editMode={editMode} onReorder={setTabs} onRemove={handleRemoveTab} />
       </Enter>
       {editMode && pickerOpen && (
