@@ -31,6 +31,8 @@ Además del CRM interno, hay superficies que ven personas ajenas al equipo y que
 - **Deal:** la ficha del pipeline de ventas. Siempre «deal» en la interfaz (antes convivían «lead» y «trato»). «Historial de deals», «Título del deal», «Deals del contacto».
 - **Lead:** solo en su sentido de marketing (la persona que llega por un formulario o un video: «capturar leads», «Leads generados») y como nombre de la primera etapa del pipeline.
 - **Contacto:** la persona guardada en el CRM. Los indicadores que cuentan contactos dicen «contactos», no «leads».
+- **Marca:** cada organización o sub-cuenta del CRM (la que cambias en el menú de cuenta y la lista de `/clientes`). «Tus marcas», «Nueva marca».
+- **Cliente (de contenido):** la cuenta para la que se produce contenido en el modo Contenido (`/contenido/clientes`). No se llama «marca» aunque sea una marca propia.
 
 ## Brand Personality
 

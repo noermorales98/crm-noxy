@@ -50,11 +50,14 @@ import {
   activeNavHref,
   CONTEXT_OWNER_HREF,
   contextPanelFor,
+  isAssistantShortcut,
   isCollapseShortcut,
   isSettingsRoute,
+  modeForPath,
   modeHome,
   resolveMode,
   visibleModes,
+  visiblePinned,
   type NavEntry,
   type NavMode,
 } from "@/src/lib/crm-navigation";
@@ -183,6 +186,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const role = session?.role as RoleName | undefined;
   const permissions = session?.permissions as ModulePermissions | undefined;
   const modes = visibleModes(role, permissions);
+  // Zona fija (Inicio, Tareas, Contactos, Asistente): igual en todos los modos y no cambia el modo.
+  const pinned = visiblePinned(role, permissions);
 
   // ── Modo: lo manda la ruta; en rutas sin modo (Ajustes, Perfil), el último elegido ──
   const [stored, setStored] = useState<string | null>(null);
@@ -191,7 +196,14 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   useEffect(() => {
     setStored(readStorage(MODE_STORAGE_KEY));
   }, []);
-  const wanted = picked && picked.path === pathname ? picked.mode : resolveMode(pathname, stored);
+  // En la zona fija (Inicio, Tareas, Contactos, Asistente) se queda el modo de la pantalla anterior, no el guardado hace días.
+  const routeMode = modeForPath(pathname);
+  const [lastRouteMode, setLastRouteMode] = useState<NavMode | null>(null);
+  if (routeMode && routeMode !== lastRouteMode) setLastRouteMode(routeMode);
+  useEffect(() => {
+    if (routeMode) writeStorage(MODE_STORAGE_KEY, routeMode);
+  }, [routeMode]);
+  const wanted = picked && picked.path === pathname ? picked.mode : resolveMode(pathname, lastRouteMode ?? stored);
   const activeMode = modes.find((mode) => mode.key === wanted)?.key ?? modes[0]?.key ?? null;
   const groups = modes.find((mode) => mode.key === activeMode)?.groups ?? [];
   // Elegir un modo abre su primera pantalla; la ruta nueva confirma el modo.
@@ -203,8 +215,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     if (target && target !== pathname) router.push(target);
   };
 
-  // El destino más específico de todos los modos marca la fila activa.
-  const allHrefs = modes.flatMap((mode) => mode.groups.flatMap((group) => group.items.map((item) => item.href)));
+  // El destino más específico de todos los modos (y de la zona fija) marca la fila activa.
+  const allHrefs = [...pinned.map((item) => item.href), ...modes.flatMap((mode) => mode.groups.flatMap((group) => group.items.map((item) => item.href)))];
   // Rutas de un espacio que no cuelgan de su href (campañas, clientes de contenido) marcan su destino.
   const spaceFallback = contextPanelFor(pathname) === "mail" ? "/emails" : null;
   const rawLeaf = activeNavHref(pathname, allHrefs);
@@ -253,6 +265,20 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [canCollapse, toggleCollapsed]);
+
+  // ⌘J abre el Asistente desde cualquier pantalla (una sola escucha: la de la barra acoplada).
+  const canAssist = pinned.some((item) => item.href === "/assistant");
+  useEffect(() => {
+    if (!canCollapse || !canAssist) return;
+    const onKey = (event: KeyboardEvent) => {
+      const editable = isEditableTarget(event.target);
+      if (!isAssistantShortcut({ key: event.key, metaKey: event.metaKey, ctrlKey: event.ctrlKey, altKey: event.altKey, shiftKey: event.shiftKey, editable })) return;
+      event.preventDefault();
+      router.push("/assistant");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canCollapse, canAssist, router]);
 
   // ── Tooltip del riel (a la derecha) y de las pestañas de sección con la barra abierta (debajo) ─────────
   const showTip = (label: string, el: HTMLElement) => {
@@ -317,7 +343,6 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
       mode.groups.flatMap((group) => group.items.map((item) => item.href)),
       mode.key === "spaces" ? unreadEmailCount : 0,
     );
-  const activeModeDef = modes.find((mode) => mode.key === activeMode) ?? null;
 
   const shellClass =
     variant === "floating"
@@ -327,7 +352,10 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         : `crm-sidebar-width flex h-full shrink-0 flex-col border-r border-line bg-surface-sidebar ${collapsed ? "w-16" : "w-[272px]"}`;
 
   // Avisos (como mucho 2, los urgentes primero) solo de las secciones del modo abierto.
-  const hints = listHints(summary, groups.flatMap((group) => group.items.map((item) => item.href)));
+  const hints = [
+    ...listHints(summary, pinned.map((item) => item.href)),
+    ...listHints(summary, groups.flatMap((group) => group.items.map((item) => item.href))),
+  ];
   const hintFor = (href: string) => hints.find((hint) => hint.href === href);
   const badgeFor = (item: NavEntry) => (item.kind !== "area" && item.badge === "unread-mail" ? unreadEmailCount : 0);
 
@@ -337,7 +365,6 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
       onClick={toggleCollapsed}
       aria-label={collapsed ? "Expandir barra lateral" : "Contraer barra lateral"}
       aria-expanded={!collapsed}
-      title={collapsed ? "Expandir · ⌘B" : "Contraer · ⌘B"}
       {...tipProps("Expandir · ⌘B")}
       className={ICON_BUTTON}
     >
@@ -346,7 +373,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   ) : null;
 
   const searchButton = (
-    <button type="button" onClick={() => { onNavigate?.(); openSearch(); }} aria-label="Buscar" title="Buscar · ⌘K" data-sidebar-search {...tipProps("Buscar · ⌘K")} className={ICON_BUTTON}>
+    <button type="button" onClick={() => { onNavigate?.(); openSearch(); }} aria-label="Buscar" data-sidebar-search {...tipProps("Buscar · ⌘K")} className={ICON_BUTTON}>
       <HugeiconsIcon icon={Search01Icon} size={18} aria-hidden="true" />
     </button>
   );
@@ -354,7 +381,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   // Debajo de la lista del modo, integrada en la misma sidebar (no hay segunda columna).
   const section = contextPanelFor(pathname);
   const onAssistant = pathname === "/assistant" || pathname.startsWith("/assistant/");
-  const ownsSection = (href: string) => (onAssistant ? href === "/assistant" : section !== null && href === CONTEXT_OWNER_HREF[section]);
+  const ownsSection = (href: string) => !onAssistant && section !== null && href === CONTEXT_OWNER_HREF[section];
 
   // Lista de los destinos del modo, o su icono en el riel.
   const itemRow = (item: NavEntry) => {
@@ -367,16 +394,17 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           key={item.href}
           href={item.href}
           onClick={chooseDestination}
-          aria-label={badge > 0 ? `${item.label}, ${badge} sin leer` : item.label}
+          // El aviso del punto va en el nombre del enlace: un aria-label en el punto no se anunciaría.
+          aria-label={badge > 0 ? `${item.label}, ${badge} sin leer` : hintFor(item.href) ? `${item.label}, ${hintFor(item.href)!.aria}` : item.label}
           aria-current={isActive ? "page" : undefined}
-          {...tipProps(item.label)}
+          {...tipProps(item.href === "/assistant" ? `${item.label} · ⌘J` : item.label)}
           className={`relative flex size-11 items-center justify-center rounded-control outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9 lg:!min-h-9 lg:!min-w-9 ${
             isActive ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
           }`}
         >
           <HugeiconsIcon icon={icon} size={18} aria-hidden="true" />
           {badge === 0 && hintFor(item.href) && (
-            <span aria-label={hintFor(item.href)!.aria} className={`crm-pop absolute right-1.5 top-1.5 size-2 rounded-full ${hintFor(item.href)!.tone === "info" ? "bg-action-primary" : hintFor(item.href)!.tone === "danger" ? "bg-danger" : "bg-warning"}`} />
+            <span aria-hidden="true" className={`crm-pop absolute right-1.5 top-1.5 size-2 rounded-full ${hintFor(item.href)!.tone === "info" ? "bg-action-primary" : hintFor(item.href)!.tone === "danger" ? "bg-danger" : "bg-warning"}`} />
           )}
           {badge > 0 && (
             <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-action-primary px-1 text-xs font-semibold leading-none tabular-nums text-action-primary-foreground">
@@ -413,7 +441,10 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     );
   };
 
-  const lowerSection = onAssistant ? <AssistantNav /> : section ? <ContextContent section={section} onNavigate={onNavigate} /> : null;
+  const lowerSection = section && !onAssistant ? <ContextContent section={section} onNavigate={onNavigate} /> : null;
+  // Un modo de un solo destino (Correo) no repite su nombre en una fila: con su lista abierta, se muestra la lista y ya.
+  const singleDestination = groups.length === 1 && groups[0].items.length === 1 ? groups[0].items[0].href : null;
+  const singleList = singleDestination && lowerSection && ownsSection(singleDestination) ? singleDestination : null;
 
   return (
     <>
@@ -449,7 +480,29 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </>
         )}
 
-        {/* ── Franja de modos (igual abierta o en el riel): ficha blanca para el activo y un punto si hay algo pendiente ── */}
+        {/* ── Zona fija: lo que se usa desde cualquier modo; abrirlo no cambia el modo ── */}
+        {pinned.length > 0 && (
+          <nav aria-label="Accesos fijos" className={`shrink-0 ${collapsed ? "mb-2 flex flex-col items-center gap-0.5 px-2" : "mb-3 px-[var(--sb-pad)]"}`}>
+            {pinned.map((item) =>
+              collapsed ? (
+                itemRow(item)
+              ) : (
+                <Fragment key={item.href}>
+                  {item.href === "/assistant" ? (
+                    <div className="group/assist relative">
+                      {itemRow(item)}
+                      <kbd aria-hidden="true" className="pointer-events-none absolute right-[var(--sb-inset)] top-1/2 -translate-y-1/2 rounded border border-line px-1.5 font-sans text-xs text-text-secondary">⌘J</kbd>
+                    </div>
+                  ) : (
+                    itemRow(item)
+                  )}
+                </Fragment>
+              ),
+            )}
+          </nav>
+        )}
+
+        {/* ── Franja de modos (igual abierta o en el riel): ficha blanca con su nombre para el activo y un punto si hay algo pendiente ── */}
         {modes.length > 1 && (
           <div
             role="tablist"
@@ -457,7 +510,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
             className={`shrink-0 gap-0.5 rounded-[12px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-[3px] ${
-              collapsed ? "mx-auto mb-2 flex w-[42px] flex-col" : "mx-[var(--sb-pad)] mb-3 grid grid-cols-5"
+              collapsed ? "mx-auto mb-2 flex w-[42px] flex-col" : "mx-[var(--sb-pad)] mb-3 flex"
             }`}
           >
             {modes.map((mode) => {
@@ -474,12 +527,14 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   aria-label={alert ? `${mode.label}, ${alert.aria}` : mode.label}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => { hideTip(); pickMode(mode.key); }}
-                  {...modeTipProps(mode.label)}
-                  className={`relative flex h-11 w-full items-center justify-center rounded-[9px] outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-w-0 ${
+                  {...(selected && !collapsed ? {} : modeTipProps(mode.label))}
+                  className={`relative flex h-11 items-center justify-center gap-1.5 rounded-[9px] ${collapsed ? "w-full" : selected ? "min-w-0 flex-1 px-2" : "w-11 shrink-0 lg:w-9"} outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-w-0 ${
                     collapsed ? "lg:h-9 lg:!min-h-9" : "lg:h-[30px] lg:!min-h-[30px]"
                   } ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)]" : "text-text-secondary-strong hover:text-text-primary"}`}
                 >
                   <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} strokeWidth={selected ? 1.9 : 1.6} aria-hidden="true" className="shrink-0" />
+                  {/* El modo abierto dice su nombre: los iconos solos no orientan (crítica 2026-12-18, F2). */}
+                  {selected && !collapsed && <span aria-hidden="true" className="truncate text-xs font-semibold">{mode.label}</span>}
                   {alert && (
                     <span
                       aria-hidden="true"
@@ -504,10 +559,11 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             aria-labelledby={activeMode ? `sidebar-tab-${activeMode}` : undefined}
             className={collapsed ? "flex flex-col items-center gap-0.5" : undefined}
           >
-            {!collapsed && activeModeDef && (
-              <h2 className="flex h-6 items-center pl-[calc(var(--sb-inset)+1px)] pr-[var(--sb-inset)] text-xs font-semibold text-text-primary">
-                {activeModeDef.label}
-              </h2>
+            {!collapsed && onAssistant && (
+              <div className="mb-2 border-b border-line pb-2">
+                <h2 className={groupLabelClass}>Conversaciones</h2>
+                <AssistantNav />
+              </div>
             )}
             {groups.map((group, index) =>
               collapsed ? (
@@ -519,7 +575,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   {index > 0 && <p className={groupLabelClass}>{group.label}</p>}
                   {group.items.map((item) => (
                     <Fragment key={item.href}>
-                      {item.href === "/kb" ? (
+                      {singleList === item.href ? (
+                        lowerSection
+                      ) : item.href === "/kb" ? (
                         <div className="group/kb relative">
                           {itemRow(item)}
                           <div className="absolute right-1 top-1/2 z-20 -translate-y-1/2">
@@ -530,7 +588,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                         itemRow(item)
                       )}
                       {/* La lista propia se abre justo debajo de su elemento y se va al cambiar de sección. */}
-                      {lowerSection && ownsSection(item.href) && (
+                      {lowerSection && ownsSection(item.href) && singleList !== item.href && (
                         <div className="my-1 border-y border-line py-1">{lowerSection}</div>
                       )}
                     </Fragment>

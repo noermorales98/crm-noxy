@@ -244,7 +244,7 @@ export type NavMode = "work" | "sales" | "spaces" | "knowledge" | "content";
 export type NavModeDef = { key: NavMode; label: string; groups: NavGroup[] };
 
 const CONTENT_HOME = "/contenido/general";
-// Gestión de contenido y el Asistente viven en el modo «Contenido e IA»; el modo «Correo» se queda solo con Correo.
+// Gestión de contenido vive en el modo «Contenido»; el Asistente, en la zona fija; el modo «Correo» se queda solo con Correo.
 const ASSISTANT_HOME = "/assistant";
 const espaciosGroupItems = (NAV_GROUPS.find((group) => group.label === "Comunicación y contenido")?.items ?? []) as NavItem[];
 const espaciosModeItems = espaciosGroupItems.filter((item) => item.href !== CONTENT_HOME && item.href !== ASSISTANT_HOME);
@@ -254,17 +254,37 @@ const conocimientoModeItems = (NAV_GROUPS.find((group) => group.label === "Bibli
 /** Pantallas del modo Contenido: resumen, clientes, calendario y recordatorios. */
 const contentItems: NavItem[] = [
   { href: "/contenido", label: "Resumen", permission: "content" },
-  { href: "/contenido/clientes", label: "Marcas", permission: "content" },
+  { href: "/contenido/clientes", label: "Clientes", permission: "content" },
   { href: CONTENT_HOME, label: "Calendario", permission: "content" },
   { href: "/contenido/social", label: "Social Hub", permission: "content" },
   { href: "/contenido/videos", label: "Publicaciones y viralidad", permission: "content" },
   { href: "/contenido/recordatorios", label: "Recordatorios", permission: "content" },
-  assistantItem,
 ];
 
 /**
- * Cinco modos, cada uno con listas planas cortas (sin ramas desplegables). Reparten los mismos
- * 18 destinos de siempre; un destino vive en un solo modo.
+ * Zona fija sobre la franja de modos: lo que se usa desde cualquier modo (crítica 2026-12-18, F4/F5).
+ * No cambia al cambiar de modo y abrirla no cambia el modo. El Asistente se abre también con ⌘J.
+ */
+export const PINNED_ITEMS: readonly NavItem[] = [
+  { href: "/", label: "Inicio", permission: "crm" },
+  { href: "/tasks", label: "Tareas", permission: "crm" },
+  AREA_ITEMS.contacts[0],
+  assistantItem,
+];
+
+export function visiblePinned(role: Role, permissions: Permissions): NavItem[] {
+  return PINNED_ITEMS.filter((item) => hasPermission(role, permissions, item.permission));
+}
+
+/** ⌘J / Ctrl+J abre el Asistente, salvo cuando se escribe. */
+export function isAssistantShortcut(event: { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; editable: boolean }): boolean {
+  if (event.editable || event.altKey || event.shiftKey) return false;
+  return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "j";
+}
+
+/**
+ * Cinco modos, cada uno con listas planas cortas (sin ramas desplegables). Junto con la zona fija
+ * (`PINNED_ITEMS`) reparten los destinos de siempre; un destino vive en un solo sitio.
  */
 export const NAV_MODES: readonly NavModeDef[] = [
   {
@@ -274,11 +294,9 @@ export const NAV_MODES: readonly NavModeDef[] = [
       {
         label: "Principal",
         items: [
-          { href: "/", label: "Inicio", permission: "crm" },
-          { href: "/clientes", label: "Clientes", permission: "agency" },
-          { href: "/tasks", label: "Tareas", permission: "crm" },
           { href: "/projects", label: "Entregas", permission: "crm" },
-          ...AREA_ITEMS.contacts,
+          { href: "/companies", label: "Empresas", permission: "crm" },
+          { href: "/clientes", label: "Marcas", permission: "agency" },
         ],
       },
       { label: "Agenda", items: [...AREA_ITEMS.agenda] },
@@ -290,9 +308,9 @@ export const NAV_MODES: readonly NavModeDef[] = [
     label: "Correo",
     groups: [{ label: "Correo", items: espaciosModeItems }],
   },
-  // Docs y Bóveda comparten la sección «Biblioteca»; el Asistente de IA vive en «Contenido e IA».
+  // Docs y Bóveda comparten la sección «Biblioteca».
   { key: "knowledge", label: "Biblioteca", groups: [{ label: "Biblioteca", items: conocimientoModeItems }] },
-  { key: "content", label: "Contenido e IA", groups: [{ label: "Contenido e IA", items: contentItems }] },
+  { key: "content", label: "Contenido", groups: [{ label: "Contenido", items: contentItems }] },
 ];
 
 export const MODE_STORAGE_KEY = "noxy.sidebar.mode";
@@ -315,13 +333,11 @@ export function visibleModes(role: Role, permissions: Permissions): NavModeDef[]
 }
 
 const MODE_BY_SECTION: Partial<Record<ContextualSection, NavMode>> = {
-  contacts: "work",
   agenda: "work",
   sales: "sales",
   mail: "spaces",
   kb: "knowledge",
   vault: "knowledge",
-  assistant: "content",
   content: "content",
 };
 
@@ -368,6 +384,7 @@ export function modeHome(mode: NavModeDef): string | null {
 export function sectionTitleFor(pathname: string): string {
   const titles = new Map<string, string>();
   for (const def of NAV_MODES) for (const group of def.groups) for (const item of group.items) titles.set(item.href, item.label);
+  for (const item of PINNED_ITEMS) titles.set(item.href, item.label);
   for (const item of SETTINGS_ITEMS) titles.set(item.href, item.label);
   titles.set("/profile", "Perfil");
   const best = activeNavHref(pathname, [...titles.keys()]);
@@ -393,7 +410,7 @@ const TAB_SHORT_LABEL: Record<string, string> = {
   "/appointment-types": "Tipos",
   "/availability": "Horarios",
   "/contenido": "Contenido",
-  "/contenido/clientes": "Marcas",
+  "/contenido/clientes": "Clientes",
   "/contenido/general": "Calendario",
   "/contenido/videos": "Videos",
   "/contenido/recordatorios": "Avisos",
@@ -402,9 +419,10 @@ const TAB_SHORT_LABEL: Record<string, string> = {
 
 /** Destinos que se pueden fijar en la barra (todos los visibles menos Inicio). */
 export function mobilePickableHrefs(role: Role, permissions: Permissions): string[] {
-  return visibleModes(role, permissions)
-    .flatMap((mode) => mode.groups.flatMap((group) => group.items.map((item) => item.href)))
-    .filter((href) => href !== "/");
+  return [
+    ...visiblePinned(role, permissions).map((item) => item.href),
+    ...visibleModes(role, permissions).flatMap((mode) => mode.groups.flatMap((group) => group.items.map((item) => item.href))),
+  ].filter((href) => href !== "/");
 }
 
 /** Lee la elección guardada: JSON válido, destinos conocidos, sin Inicio ni repetidos, máximo 3; sin preferencia, la de fábrica. */

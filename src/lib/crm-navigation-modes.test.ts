@@ -15,6 +15,9 @@ import {
   modeHome,
   NAV_DESTINATIONS,
   NAV_MODES,
+  PINNED_ITEMS,
+  visiblePinned,
+  isAssistantShortcut,
   contextPanelFor,
   modeForPath,
   modeGroups,
@@ -32,13 +35,13 @@ const mode = (key: string) => (NAV_MODES as unknown as Array<{ key: string; labe
 
 const ALL_HREFS = ['/', '/tasks', '/projects', '/contacts', '/companies', '/pipeline', '/forms', '/emails', '/kb', '/boveda', '/contenido', '/appointments'];
 
-test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA) with their short flat lists, in order", () => {
+test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido) with their short flat lists, in order", () => {
   assert.deepEqual(
     (NAV_MODES as unknown as Array<{ key: string; label: string }>).map((m) => [m.key, m.label]),
-    [["work", "Trabajo"], ["sales", "Ventas"], ["spaces", "Correo"], ["knowledge", "Biblioteca"], ["content", "Contenido e IA"]],
+    [["work", "Trabajo"], ["sales", "Ventas"], ["spaces", "Correo"], ["knowledge", "Biblioteca"], ["content", "Contenido"]],
   );
   assert.deepEqual(shape(mode("work").groups), [
-    ["Principal", [["Inicio", "/"], ["Clientes", "/clientes"], ["Tareas", "/tasks"], ["Entregas", "/projects"], ["Contactos", "/contacts"], ["Empresas", "/companies"]]],
+    ["Principal", [["Entregas", "/projects"], ["Empresas", "/companies"], ["Marcas", "/clientes"]]],
     ["Agenda", [["Citas agendadas", "/appointments"], ["Tipos de cita", "/appointment-types"], ["Disponibilidad", "/availability"]]],
   ]);
   assert.deepEqual(shape(mode("sales").groups), [
@@ -47,8 +50,22 @@ test("five modes (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA) with thei
   assert.deepEqual(shape(mode("spaces").groups), [["Correo", [["Correo", "/emails"]]]]);
   assert.deepEqual(shape(mode("knowledge").groups), [["Biblioteca", [["Docs", "/kb"], ["Bóveda", "/boveda"]]]]);
   assert.deepEqual(shape(mode("content").groups), [
-    ["Contenido e IA", [["Resumen", "/contenido"], ["Marcas", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Social Hub", "/contenido/social"], ["Publicaciones y viralidad", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"], ["Asistente", "/assistant"]]],
+    ["Contenido", [["Resumen", "/contenido"], ["Clientes", "/contenido/clientes"], ["Calendario", "/contenido/general"], ["Social Hub", "/contenido/social"], ["Publicaciones y viralidad", "/contenido/videos"], ["Recordatorios", "/contenido/recordatorios"]]],
   ]);
+});
+
+test("zona fija: Inicio, Tareas, Contactos y Asistente, por permiso, fuera de los modos; ⌘J abre el Asistente", () => {
+  assert.deepEqual(PINNED_ITEMS.map((i) => [i.label, i.href]), [["Inicio", "/"], ["Tareas", "/tasks"], ["Contactos", "/contacts"], ["Asistente", "/assistant"]]);
+  assert.deepEqual(visiblePinned("OWNER", ALL_PERMISSIONS).length, 4);
+  const noCrm = { ...ALL_PERMISSIONS, crm: false };
+  assert.deepEqual(visiblePinned("MEMBER", noCrm).map((i) => i.href), ["/assistant"]);
+  const key = (k: string, extra: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; editable: boolean }> = {}) =>
+    isAssistantShortcut({ key: k, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, editable: false, ...extra });
+  assert.equal(key("j", { metaKey: true }), true);
+  assert.equal(key("J", { ctrlKey: true }), true);
+  assert.equal(key("j"), false);
+  assert.equal(key("j", { metaKey: true, editable: true }), false, "no se roba ⌘J mientras se escribe");
+  assert.equal(key("j", { metaKey: true, shiftKey: true }), false);
 });
 
 test("no mode has a branch: every entry is a plain link and no mode lists more than 9 entries", () => {
@@ -60,9 +77,9 @@ test("no mode has a branch: every entry is a plain link and no mode lists more t
 });
 
 test("every destination lives in exactly one mode (plus the new Contenido screens), with the same permission as before", () => {
-  const all = (NAV_MODES as unknown as Array<{ groups: Group[] }>).flatMap((m) => m.groups.flatMap((g) => g.items));
+  const all = [...(NAV_MODES as unknown as Array<{ groups: Group[] }>).flatMap((m) => m.groups.flatMap((g) => g.items)), ...(PINNED_ITEMS as unknown as Entry[])];
   const hrefs = all.map((e) => e.href);
-  assert.equal(new Set(hrefs).size, hrefs.length, "no destination in two modes");
+  assert.equal(new Set(hrefs).size, hrefs.length, "no destination in two places (modes + zona fija)");
   const extra = ["/contenido", "/contenido/clientes", "/contenido/recordatorios", "/contenido/social", "/contenido/videos"];
   assert.deepEqual([...hrefs].sort(), [...(NAV_DESTINATIONS as Entry[]).map((d) => d.href), ...extra].sort(), "same destinations as the flat model plus the Contenido screens");
   const byHref = new Map((NAV_DESTINATIONS as Entry[]).map((d) => [d.href, d]));
@@ -85,10 +102,10 @@ test("visibleModes and modeGroups filter by permission and hide a mode with noth
 
 test("modeForPath picks the mode that owns the route (most specific match, sections included)", () => {
   const cases: Array<[string, string | null]> = [
-    ["/", "work"],
-    ["/tasks", "work"],
+    ["/", null],
+    ["/tasks", null],
     ["/projects/42", "work"],
-    ["/contacts/9", "work"],
+    ["/contacts/9", null],
     ["/companies", "work"],
     ["/appointments", "work"],
     ["/appointment-types", "work"],
@@ -102,7 +119,7 @@ test("modeForPath picks the mode that owns the route (most specific match, secti
     ["/emails", "spaces"],
     ["/campaigns", "spaces"],
     ["/kb/page-1", "knowledge"],
-    ["/assistant/new", "content"],
+    ["/assistant/new", null],
     ["/boveda/client-1", "knowledge"],
     ["/contenido", "content"],
     ["/contenido/clientes", "content"],
@@ -158,7 +175,7 @@ test("storage keys are stable and distinct from the old tree keys", () => {
 });
 
 test("modeHome is the first visible screen of a mode (clicking a mode opens it)", () => {
-  assert.equal(modeHome(visibleModes("OWNER", ALL_PERMISSIONS).find((m) => m.key === "work")!), "/");
+  assert.equal(modeHome(visibleModes("OWNER", ALL_PERMISSIONS).find((m) => m.key === "work")!), "/projects", "Inicio vive en la zona fija");
   const sales = visibleModes("OWNER", ALL_PERMISSIONS).find((m) => m.key === "sales")!;
   assert.equal(modeHome(sales), "/pipeline");
   const spaces = visibleModes("OWNER", ALL_PERMISSIONS).find((m) => m.key === "spaces")!;

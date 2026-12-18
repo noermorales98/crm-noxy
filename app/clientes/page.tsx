@@ -41,12 +41,12 @@ export default async function ClientesPage() {
   return (
     <main className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
       <Enter index={0}>
-        <PageHeader title="Clientes" subtitle="Tus sub-cuentas: cada cliente con su propio pipeline, contactos y formularios." actions={<AgencyNewClient />} />
+        <PageHeader title="Marcas" subtitle="Tus marcas: cada una con su propio pipeline, contactos y formularios." actions={<AgencyNewClient />} />
       </Enter>
       <Enter index={1}>
         <StatStrip
           items={[
-            { label: "Clientes", value: cards.length },
+            { label: "Marcas", value: cards.length },
             { label: "Deals abiertos", value: totals.open },
             { label: "Tareas vencidas", value: totals.overdue },
             { label: "Cobros pendientes", value: totals.payments },
@@ -56,7 +56,7 @@ export default async function ClientesPage() {
       <Enter index={2}>
         {cards.length === 0 ? (
           <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
-            <EmptyState title="Aún no tienes clientes" body="Crea el primero con «Nuevo cliente»." />
+            <EmptyState title="Aún no tienes marcas" body="Crea la primera con «Nueva marca»." />
           </section>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
