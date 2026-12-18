@@ -10,7 +10,6 @@ import { useSession, signOut } from "next-auth/react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  AiChatIcon,
   ArrowDown01Icon,
   ArrowUp01Icon,
   Logout01Icon,
@@ -83,6 +82,8 @@ type AccountMenuProps = {
   brand?: { name: string; brandColor: string | null; brandIcon: string | null };
   /** Contenido al principio del menú (p. ej. la lista de marcas). Recibe cómo cerrar el menú. */
   top?: (close: () => void) => ReactNode;
+  /** Con marca, en el riel contraído: solo el isotipo con la foto en su esquina, en el mismo sitio que la tarjeta. */
+  compact?: boolean;
 };
 
 const ITEM =
@@ -96,6 +97,7 @@ export default function AccountMenu({
   className = "",
   brand,
   top,
+  compact = false,
 }: AccountMenuProps) {
   const { data: session, status } = useSession();
   const { themeId, themes, selectTheme, lockedByOrg } = useCrmTheme();
@@ -151,10 +153,22 @@ export default function AccountMenu({
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open, setOpen]);
 
-  const closeAndReturnFocus = () => {
+  const closeAndReturnFocus = useCallback(() => {
     setOpen(false);
     triggerRef.current?.focus();
-  };
+  }, [setOpen]);
+
+  // Esc cierra también cuando el menú se abrió con clic y el foco sigue en el disparador.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeAndReturnFocus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, closeAndReturnFocus]);
 
   const choose = () => {
     setOpen(false);
@@ -212,7 +226,33 @@ export default function AccountMenu({
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
-      {brand ? (
+      {brand && compact ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? menuId : undefined}
+          aria-label={`${brand.name} · ${name}${roleText ? `, ${roleText}` : ""}. Cambiar de marca y cuenta`}
+          title={`${brand.name} · ${name}`}
+          onClick={() => {
+            focusFirstRef.current = null;
+            setOpen(!open);
+          }}
+          onKeyDown={onTriggerKeyDown}
+          data-account-trigger
+          className={`relative flex size-11 shrink-0 items-center justify-center rounded-control border outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9 lg:!min-h-9 lg:!min-w-9 ${
+            open ? "border-line bg-nav-active" : "border-transparent hover:bg-nav-hover"
+          }`}
+        >
+          <OrgMark brandColor={brand.brandColor} brandIcon={brand.brandIcon} name={brand.name} size={24} />
+          {!loading && (
+            <span className="absolute bottom-0 right-0 rounded-full ring-2 ring-[var(--color-surface-sidebar)]">
+              <AccountAvatar size={20} name={name} src={avatarSrc} />
+            </span>
+          )}
+        </button>
+      ) : brand ? (
         <button
           ref={triggerRef}
           type="button"
@@ -341,16 +381,10 @@ export default function AccountMenu({
             </Link>
           )}
           {canSeeSettings && (
-            <>
-              <Link href="/settings" role="menuitem" onClick={choose} className={ITEM}>
-                <HugeiconsIcon icon={Settings01Icon} size={16} aria-hidden="true" className="text-text-secondary" />
-                Ajustes
-              </Link>
-              <Link href="/settings/ai-models" role="menuitem" onClick={choose} className={ITEM}>
-                <HugeiconsIcon icon={AiChatIcon} size={16} aria-hidden="true" className="text-text-secondary" />
-                Modelos de IA
-              </Link>
-            </>
+            <Link href="/settings" role="menuitem" onClick={choose} className={ITEM}>
+              <HugeiconsIcon icon={Settings01Icon} size={16} aria-hidden="true" className="text-text-secondary" />
+              Ajustes
+            </Link>
           )}
 
           <button

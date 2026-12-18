@@ -5,17 +5,16 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Home01Icon, Building04Icon, UserMultipleIcon, Task01Icon, InboxIcon, BrowserIcon, Calendar01Icon, Clock01Icon, CalendarCheckIn01Icon, BarChartIcon, FolderKanbanIcon, Book01Icon, Settings01Icon, AiChatIcon, Invoice01Icon, LockPasswordIcon, ClockIcon, DashboardSquare01Icon, UserGroupIcon, Calendar03Icon, Video01Icon, Share08Icon, Notification03Icon, RepeatIcon } from "@hugeicons/core-free-icons";
 import { NAV_ITEM_ACTIVE } from "@/src/lib/crm-navigation";
 
-// ─── Sidebar en árbol (marco claro · escalera de acento) ───────────────────────
-// Ancho: 240px (w-60) desplegada, 64px (w-16) como riel. En 1440px: 240 + 1200 de hoja = 1440;
-// la hoja deja 24px a cada lado (1152px de contenido). Con riel: 64 + 1376 = 1440 (1328px de contenido).
-// Cada fila tiene una caja de 44px (objetivo táctil); la pastilla visible es de 36px, dibujada como
-// pseudo-elemento ::before, para que el ritmo se lea como el de la hoja de estilo.
+// ─── Piezas de la sidebar (marco claro) ─────────────────────────────────────────
+// Ancho: 272px desplegada, 64px como riel. Medidas en tokens --sb-* (globals.css): eje de iconos a 32px,
+// texto a 50px. En táctil cada fila es una caja de 44px con pastilla de 36px; en escritorio, filas de 36px que se tocan.
 
 export const ICON_SIZE = 16;
 
-/** Fila del árbol: caja de 44px, pastilla visible de 36px en ::before (fondo de reposo, hover y activo). */
+/** Fila del árbol: en táctil, caja de 44px con pastilla de 36px; en escritorio, fila de --sb-row (36px) que toca a la
+ *  siguiente, así las pastillas se apilan en una columna continua. El icono cae en el eje (--sb-spine). */
 export const ROW =
-  "group/row relative isolate flex min-h-11 w-full items-center gap-2.5 px-3 text-left text-sm outline-none transition-colors duration-150 motion-reduce:transition-none before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-control before:border before:border-transparent before:transition-colors before:duration-150 focus-visible:before:ring-2 focus-visible:before:ring-focus motion-reduce:before:transition-none";
+  "group/row relative isolate flex min-h-11 w-full items-center gap-[var(--sb-gap)] px-[var(--sb-inset)] text-left text-sm outline-none transition-colors duration-150 motion-reduce:transition-none lg:min-h-[var(--sb-row)] before:absolute before:inset-x-0 before:inset-y-1 lg:before:inset-y-0 before:-z-10 before:rounded-control before:border before:border-transparent before:transition-colors before:duration-150 focus-visible:before:ring-2 focus-visible:before:ring-focus motion-reduce:before:transition-none";
 export const ROW_IDLE = "text-text-primary hover:before:bg-nav-hover";
 export const ICON_IDLE = "shrink-0 text-text-secondary-strong";
 
@@ -28,8 +27,9 @@ export function navItemClass(isActive: boolean, extra = "") {
   return rowClass(isActive, extra);
 }
 
-export const sectionLabelClass = "px-3 pb-1 pt-4 text-xs font-medium text-text-secondary-strong";
-export const groupLabelClass = "px-3 pb-1 pt-5 text-xs font-medium text-text-secondary-strong";
+// El título de grupo arranca en el borde izquierdo de la columna de iconos (+1px óptico por el sangrado de la letra).
+export const sectionLabelClass = "pl-[calc(var(--sb-inset)+1px)] pr-[var(--sb-inset)] pb-1 pt-4 text-xs font-medium text-text-secondary-strong";
+export const groupLabelClass = "pl-[calc(var(--sb-inset)+1px)] pr-[var(--sb-inset)] pb-1 pt-5 text-xs font-medium text-text-secondary-strong";
 
 /** Botón secundario dentro de una rama (Redactar, Nuevo…): blanco, borde de control. */
 export const branchActionClass =

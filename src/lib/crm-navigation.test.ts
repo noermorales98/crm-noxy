@@ -49,7 +49,7 @@ const EXPECTED_TOP: Array<[string, Array<[string, string, string]>]> = [
 const EXPECTED_AREAS: Record<string, Array<[string, string]>> = {
   contacts: [["Contactos", "/contacts"], ["Empresas", "/companies"]],
   sales: [["Pipeline de ventas", "/pipeline"], ["Suscripciones", "/pipeline/clientes"], ["Historial de deals", "/pipeline/historial"], ["Cotizaciones", "/cotizaciones"], ["Formularios", "/forms"]],
-  agenda: [["Citas Agendadas", "/appointments"], ["Tipos de Cita", "/appointment-types"], ["Disponibilidad", "/availability"]],
+  agenda: [["Citas agendadas", "/appointments"], ["Tipos de cita", "/appointment-types"], ["Disponibilidad", "/availability"]],
 };
 const SPACE_SECTION: Record<string, string> = {
   "/emails": "mail",

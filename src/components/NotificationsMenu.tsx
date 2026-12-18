@@ -78,7 +78,7 @@ export default function NotificationsMenu({ open, onOpenChange, placement = "bel
         aria-expanded={open}
         aria-haspopup="dialog"
         title="Notificaciones"
-        className="relative flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
+        className="relative flex size-11 shrink-0 items-center justify-center rounded-control lg:size-9 lg:!min-h-9 lg:!min-w-9 text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
       >
         <HugeiconsIcon icon={Notification01Icon} size={18} aria-hidden="true" />
         {unreadCount > 0 && (

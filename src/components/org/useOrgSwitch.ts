@@ -5,6 +5,9 @@ import { useSession } from "next-auth/react";
 
 export type OrgRow = { id: string; name: string; role: string; current: boolean; brandColor: string | null; brandIcon: string | null };
 
+/** Marca de la que venías tras un cambio: la lee el aviso «Volver» del sidebar después de recargar. */
+export const ORG_SWITCH_FROM_KEY = "noxy.org-switch.from";
+
 /** Lista de mis organizaciones (se carga al abrir, no en cada pantalla), cambio de cuenta y alta de sub-cuenta. */
 export function useOrgSwitch() {
   const { update } = useSession();
@@ -24,10 +27,18 @@ export function useOrgSwitch() {
   }, []);
 
   const switchTo = useCallback(
-    async (organizationId: string) => {
+    async (organizationId: string, options: { remember?: boolean } = {}) => {
       setBusy(true);
       setError(null);
+      const from = orgs?.find((org) => org.current);
       try {
+        if (options.remember !== false && from && from.id !== organizationId) {
+          try {
+            window.sessionStorage.setItem(ORG_SWITCH_FROM_KEY, JSON.stringify({ id: from.id, name: from.name }));
+          } catch {
+            // Sin almacenamiento no hay aviso para volver; el cambio sigue.
+          }
+        }
         const res = await fetch("/api/organizations/switch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId }) });
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "No se pudo cambiar de cuenta");
         await update({ currentOrganizationId: organizationId });
@@ -37,7 +48,7 @@ export function useOrgSwitch() {
         setBusy(false);
       }
     },
-    [update],
+    [update, orgs],
   );
 
   const create = useCallback(

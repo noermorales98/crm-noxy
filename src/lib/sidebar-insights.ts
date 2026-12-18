@@ -42,6 +42,22 @@ export function listHints(summary: SidebarSummary | null, visibleHrefs: readonly
     .slice(0, max);
 }
 
+/** Aviso resumido de un modo para su pestaña: el tono más urgente de sus secciones y cuántos avisos suma. */
+export type ModeAlert = { tone: Tone; count: number; aria: string };
+
+/**
+ * Resume en la pestaña de cada modo lo que hay en sus secciones, aunque el modo no esté abierto: así lo urgente de
+ * Ventas o Contenido se ve desde Trabajo. `unread` suma los correos sin leer (tono informativo).
+ */
+export function modeAlert(summary: SidebarSummary | null, hrefs: readonly string[], unread = 0): ModeAlert | null {
+  const hints = listHints(summary, hrefs, Infinity);
+  const parts = hints.map((hint) => hint.aria);
+  if (unread > 0) parts.push(plural(unread, "correo sin leer", "correos sin leer"));
+  if (parts.length === 0) return null;
+  const tone = hints[0]?.tone ?? "info";
+  return { tone, count: unread > 0 && hints.length === 0 ? unread : hints.length + (unread > 0 ? 1 : 0), aria: parts.join(", ") };
+}
+
 export type Suggestion = { id: string; text: string; href: string; action: string; tone: Tone };
 
 function daysAgo(iso: string, now: Date): number {

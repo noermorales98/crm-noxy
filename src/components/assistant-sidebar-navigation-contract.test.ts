@@ -62,7 +62,9 @@ test("assistant conversation destinations keep the floating panel open", () => {
 // Los destinos de cuenta viven en AccountMenu (header y pie de la sidebar); siguen cerrando el panel.
 test("account-menu destinations and sign out close the menu and the floating panel", () => {
   assert.match(accountSource, /const choose = \(\) => \{[\s\S]*?setOpen\(false\);[\s\S]*?onNavigate\?\.\(\);[\s\S]*?\};/);
-  for (const href of ["/profile", "/settings", "/settings/ai-models", "/settings/equipo"]) {
+  // «Modelos de IA» salió del menú (crítica 2026-12-18, F9): vive en Ajustes.
+  assert.doesNotMatch(accountSource, /href="\/settings\/ai-models"/);
+  for (const href of ["/profile", "/settings", "/settings/equipo"]) {
     const tag = accountSource.match(new RegExp(`<Link\\b(?=[^>]*href="${href}")[^>]*>`))?.[0];
     assert.ok(tag, `Missing Link for ${href}`);
     assert.match(tag, /onClick=\{choose\}/);

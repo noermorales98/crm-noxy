@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Building04Icon, InboxIcon, Add01Icon, Archive01Icon, SentIcon, SpamIcon, PencilEdit01Icon, Settings01Icon, Delete01Icon, Mail01Icon, PinIcon, PinOffIcon } from "@hugeicons/core-free-icons";
+import { Building04Icon, InboxIcon, Add01Icon, Archive01Icon, SentIcon, SpamIcon, PencilEdit01Icon, Settings01Icon, Delete01Icon, Mail01Icon, PinIcon, PinOffIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useOptionalEmailContext } from "@/src/context/EmailContext";
 import { useAssistantConversations } from "@/src/components/useAssistantConversations";
 import { Blobatar } from "@blobatar/react";
@@ -85,21 +85,18 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
             {f.key === "inbox" && <CountBadge count={unreadCount} label={`${unreadCount} correos sin leer`} />}
           </>
         );
-        return isOnEmail && emailCtx ? (
-          <button
+        // Siempre un enlace real (se puede abrir en otra pestaña o copiar); en Correo, además, cambia la carpeta al momento.
+        return (
+          <Link
             key={f.key}
-            type="button"
+            href={`/emails?box=${f.key}`}
             aria-current={isActive ? "page" : undefined}
-            onClick={() => {
-              emailCtx.setFolder(f.key);
+            onClick={(event) => {
+              if (isOnEmail && emailCtx && !event.metaKey && !event.ctrlKey && !event.shiftKey) emailCtx.setFolder(f.key);
               onNavigate?.();
             }}
             className={cls}
           >
-            {inner}
-          </button>
-        ) : (
-          <Link key={f.key} href={f.key === "inbox" ? "/emails" : `/emails?box=${f.key}`} onClick={onNavigate} className={cls}>
             {inner}
           </Link>
         );
@@ -138,10 +135,12 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
                 emailCtx.setSelectedCompanyId(null);
                 onNavigate?.();
               }}
-              className={navItemClass(selectedCompanyId === null)}
+              aria-pressed={selectedCompanyId === null}
+              className={navItemClass(false)}
             >
               <HugeiconsIcon icon={Building04Icon} size={ICON_SIZE} aria-hidden="true" className={ICON_IDLE} />
-              <span className="truncate">Todas</span>
+              <span className="min-w-0 flex-1 truncate">Todas</span>
+              {selectedCompanyId === null && <HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden="true" className="shrink-0 text-[var(--nav-active-ink)]" />}
             </button>
           ) : null}
           <CappedList
@@ -163,6 +162,7 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
                   {!company.imapHost && (
                     <span className="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-1.5 text-xs font-medium text-warning">Sin IMAP</span>
                   )}
+                  {isSelected && <HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden="true" className="shrink-0 text-[var(--nav-active-ink)]" />}
                 </>
               );
               return (
@@ -174,7 +174,8 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
                         emailCtx.setSelectedCompanyId(company.id);
                         onNavigate?.();
                       }}
-                      className={navItemClass(isSelected, "pr-11")}
+                      aria-pressed={isSelected}
+                      className={navItemClass(false, "pr-11")}
                     >
                       {inner}
                     </button>

@@ -92,6 +92,14 @@
   --radius-control: 10px;
   --radius-surface: 12px;
   --radius-ui: 12px;
+  /* Sidebar (skill sidebar-polish): 5 perillas; el resto se deriva. Con 272px de ancho:
+     eje de iconos = pad + row/2 = 32px; texto = eje + icon/2 + gap = 50px; eje derecho = 271 − 32 = 239px. */
+  --sb-pad: 14px;
+  --sb-icon: 16px;
+  --sb-gap: 10px;
+  --sb-row: 36px;
+  --sb-inset: calc((var(--sb-row) - var(--sb-icon)) / 2);
+  --sb-spine: calc(var(--sb-pad) + var(--sb-row) / 2);
   --duration-state: 180ms;
   --ease-state: cubic-bezier(0.22, 1, 0.36, 1);
   /* Movimiento expresivo (DESIGN.md · Motion): entrada escalonada < 500 ms en total (índices 0-5). */

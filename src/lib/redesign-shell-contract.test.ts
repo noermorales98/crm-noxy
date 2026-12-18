@@ -196,9 +196,11 @@ test("Ajustes and Perfil have their own sidebar and the main one does not render
 
 test("the modes are icon tabs in a track with a white chip for the active one, no visible text (name in a floating label on hover/focus); Ajustes lives in the account menu", () => {
   const tabs = sidebar.slice(sidebar.indexOf('role="tablist"'));
-  assert.match(tabs, /grid-cols-5[^"]*rounded-\[12px\]/, "one track with five equal icon tabs (ficha blanca, elegida el 2026-12-16)");
+  assert.match(tabs, /rounded-\[12px\][\s\S]{0,240}grid-cols-5/, "one track with five equal icon tabs (ficha blanca, elegida el 2026-12-16)");
   assert.match(tabs, /selected \? "bg-surface-elevated/, "the active mode is a white chip");
-  assert.match(tabs, /aria-label=\{mode\.label\}/, "named for assistive tech");
+  assert.match(tabs, /aria-label=\{alert \? `\$\{mode\.label\}, \$\{alert\.aria\}` : mode\.label\}/, "named for assistive tech, with what is pending in that mode");
+  assert.match(tabs, /alertFor\(mode\)/, "a mode that is not open still shows a dot when something is pending (crítica 2026-12-18, F1)");
+  assert.match(sidebar, /role="tabpanel"/, "the destination list is the tab panel");
   assert.doesNotMatch(sidebar, /<span className="truncate">\{mode\.label\}<\/span>/, "no visible mode text");
   assert.doesNotMatch(sidebar, /MODE_SHORT_LABELS/, "no name under the icons (retirado el 2026-12-16 a petición de la dueña)");
   assert.match(sidebar, /modeTipProps\(mode\.label\)/, "the full name shows in a floating label on hover or keyboard focus");

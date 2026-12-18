@@ -14,7 +14,8 @@ import {
 } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  BarChartIcon,
+  ChartIncreaseIcon,
+  Clock01Icon,
   LibraryIcon,
   Briefcase01Icon,
   Mail01Icon,
@@ -28,7 +29,6 @@ import { useNotifications } from "@/src/context/NotificationContext";
 import { useGlobalSearch } from "@/src/context/SearchContext";
 import AccountMenu from "@/src/components/AccountMenu";
 import NotificationsMenu from "@/src/components/NotificationsMenu";
-import OrgSwitcherMenu from "@/src/components/org/OrgSwitcherMenu";
 import { AssistantNav } from "@/src/components/context-navs";
 import { ContextContent } from "@/src/components/ContextContent";
 import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
@@ -36,9 +36,12 @@ import SettingsSidebar from "@/src/components/SettingsSidebar";
 import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
 import SidebarBrandList from "@/src/components/sidebar/SidebarBrandList";
+import SidebarSwitchNotice from "@/src/components/sidebar/SidebarSwitchNotice";
+import { useHeader } from "@/src/context/HeaderContext";
+import { RECENT_VISITS_KEY, parseRecents, pushRecent, recentRootFor, type RecentVisit } from "@/src/lib/recent-visits";
 import { useThemeBoot } from "@/src/context/CrmThemeContext";
 import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
-import { listHints, type Tone } from "@/src/lib/sidebar-insights";
+import { listHints, modeAlert, type Tone } from "@/src/lib/sidebar-insights";
 import { play } from "cuelume";
 import type { ModulePermissions, RoleName } from "@/src/lib/permissions";
 import {
@@ -56,18 +59,25 @@ import {
   type NavMode,
 } from "@/src/lib/crm-navigation";
 
-// ─── Sidebar por modos (marco claro · ronda 3) ─────────────────────────────────
-// Ancho: 240px (w-60) desplegada, 64px (w-16) como riel. Arriba, la marca con la búsqueda (⌘K) y las
-// notificaciones; debajo, un selector de modos (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA) y la lista plana del modo
-// elegido: sin ramas desplegables. Abajo, la cuenta (con Ajustes). Las listas propias de Correo, Docs,
-// Bóveda y Contenido se integran en esta misma sidebar, bajo la lista del modo (sin segunda columna).
+// ─── Sidebar por modos (marco claro) ─────────────────────────────────────────────
+// Ancho: 272px desplegada, 64px como riel (⌘B). Arriba, contraer (siempre en la misma esquina) y los avisos; el
+// buscador ⌘K; la franja de modos (Trabajo, Ventas, Correo, Biblioteca, Contenido e IA), cada uno con un punto si
+// tiene algo pendiente aunque no esté abierto; el nombre del modo y su lista plana; «Recientes». Abajo, la tarjeta de
+// marca y cuenta (en el riel, el isotipo en el mismo sitio). Las listas propias de Correo, Docs, Bóveda y Contenido
+// se abren bajo su fila, en esta misma sidebar. Medidas: tokens --sb-* de globals.css (skill sidebar-polish).
 
 const MODE_ICONS: Record<NavMode, typeof Home01Icon> = {
   work: Briefcase01Icon,
-  sales: BarChartIcon,
+  sales: ChartIncreaseIcon,
   spaces: Mail01Icon, // Correo
   knowledge: LibraryIcon, // Biblioteca (Docs y Bóveda)
   content: Megaphone01Icon,
+};
+
+const DOT_TONE: Record<Tone, string> = {
+  danger: "bg-danger",
+  warning: "bg-warning",
+  info: "bg-action-primary",
 };
 
 const HINT_TONE: Record<Tone, string> = {
@@ -104,6 +114,49 @@ function writeStorage(key: string, value: string) {
   }
 }
 
+/** Nombre de la ficha abierta: el título que puso la pantalla o, si no puso ninguno, su encabezado principal. */
+function pageHeading(): string {
+  const heading = document.querySelector("main h1");
+  return heading?.textContent?.replace(/\s+/g, " ").trim().slice(0, 80) ?? "";
+}
+
+/** Guarda la ficha abierta y devuelve las últimas visitas (Recientes). */
+function useRecentVisits(pathname: string): RecentVisit[] {
+  const { config } = useHeader();
+  const [recents, setRecents] = useState<RecentVisit[]>([]);
+  useEffect(() => {
+    // Se lee tras montar para que el HTML del servidor y el del cliente coincidan.
+    setRecents(parseRecents(readStorage(RECENT_VISITS_KEY)));
+  }, []);
+  const headerTitle = typeof config.title === "string" ? config.title.trim() : "";
+  useEffect(() => {
+    const root = recentRootFor(pathname);
+    if (!root) return;
+    const save = (label: string) =>
+      setRecents((list) => {
+        if (list[0]?.href === pathname && list[0]?.label === label) return list;
+        const next = pushRecent(list, { href: pathname, label, root });
+        writeStorage(RECENT_VISITS_KEY, JSON.stringify(next));
+        return next;
+      });
+    if (headerTitle) {
+      save(headerTitle);
+      return;
+    }
+    // La ficha carga sus datos después de la ruta: se espera a su encabezado (como mucho ~4 s).
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const label = pageHeading();
+      if (label || ++tries > 16) {
+        window.clearInterval(timer);
+        if (label) save(label);
+      }
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [pathname, headerTitle]);
+  return recents;
+}
+
 const ICON_BUTTON =
   "flex size-11 lg:size-9 lg:!min-h-9 lg:!min-w-9 shrink-0 items-center justify-center rounded-control border border-transparent hover:border-line text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none";
 
@@ -125,6 +178,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
 
   const summary = useSidebarSummary(pathname);
+  const recents = useRecentVisits(pathname);
   const unreadEmailCount = notifications.filter((n) => n.type === "NEW_EMAIL" && !n.isRead).length;
   const role = session?.role as RoleName | undefined;
   const permissions = session?.permissions as ModulePermissions | undefined;
@@ -156,7 +210,10 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const rawLeaf = activeNavHref(pathname, allHrefs);
   // Las páginas de un cliente de contenido pertenecen al calendario, no al resumen.
   const contentCalendarRoute = rawLeaf === "/contenido" && pathname.startsWith("/contenido/") && !/^\/contenido\/(clientes|recordatorios)(\/|$)/.test(pathname);
-  const activeLeaf = contentCalendarRoute ? "/contenido/general" : (rawLeaf ?? (spaceFallback && allHrefs.includes(spaceFallback) ? spaceFallback : null));
+  const routeLeaf = contentCalendarRoute ? "/contenido/general" : (rawLeaf ?? (spaceFallback && allHrefs.includes(spaceFallback) ? spaceFallback : null));
+  // Al elegir un modo, su primera pantalla se marca ya, sin esperar a que cargue la ruta.
+  const pendingHome = picked && picked.path === pathname ? modeHome(modes.find((mode) => mode.key === picked.mode) ?? { key: picked.mode, label: "", groups: [] }) : null;
+  const activeLeaf = pendingHome && pendingHome !== pathname ? pendingHome : routeLeaf;
 
   // ── Riel (solo la sidebar acoplada de escritorio) ─────────────────────────────
   const canCollapse = variant === "docked";
@@ -228,46 +285,39 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     onNavigate?.();
   };
 
-  // Sonido al pasar por los enlaces de navegación (solo ratón, solo esta columna).
+  // Sonido al elegir un enlace de navegación (solo esta columna). Antes sonaba en cada paso del cursor y cansaba.
   useEffect(() => {
     const container = asideRef.current;
     if (!container) return;
-    let lastLink: HTMLElement | null = null;
-    function handlePointerOver(e: PointerEvent) {
-      if (e.pointerType !== "mouse") return;
+    function handleClick(e: MouseEvent) {
       const link = (e.target as HTMLElement).closest("a");
-      if (link && link !== lastLink && container!.contains(link)) {
-        lastLink = link;
-        play("tick");
-      } else if (!link) {
-        lastLink = null;
-      }
+      if (link && container!.contains(link)) play("tick");
     }
-    function handlePointerOut(e: PointerEvent) {
-      const link = (e.target as HTMLElement).closest("a");
-      if (link && link === lastLink) {
-        const related = e.relatedTarget as HTMLElement | null;
-        if (!related || !link.contains(related)) lastLink = null;
-      }
-    }
-    container.addEventListener("pointerover", handlePointerOver);
-    container.addEventListener("pointerout", handlePointerOut);
-    return () => {
-      container.removeEventListener("pointerover", handlePointerOver);
-      container.removeEventListener("pointerout", handlePointerOut);
-    };
+    container.addEventListener("click", handleClick);
+    return () => container.removeEventListener("click", handleClick);
   }, []);
 
-  // ── Selector de modos: ← → cambian de modo (tablist con tabindex móvil) ──────
+  // ── Selector de modos: las flechas solo mueven el foco; Intro o Espacio eligen (activación manual) ──
+  // Elegir un modo navega a su primera pantalla, así que el teclado no puede ir cargando páginas al pasar.
   const onTabsKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key) || modes.length === 0) return;
     event.preventDefault();
-    const index = Math.max(0, modes.findIndex((mode) => mode.key === activeMode));
-    const next =
-      event.key === "Home" ? 0 : event.key === "End" ? modes.length - 1 : (index + (event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1) + modes.length) % modes.length;
-    pickMode(modes[next].key);
-    event.currentTarget.querySelectorAll<HTMLElement>("[role=tab]")[next]?.focus();
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[role=tab]"));
+    const current = tabs.indexOf(document.activeElement as HTMLElement);
+    const index = current >= 0 ? current : Math.max(0, modes.findIndex((mode) => mode.key === activeMode));
+    const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
+    const next = event.key === "Home" ? 0 : event.key === "End" ? modes.length - 1 : (index + (forward ? 1 : -1) + modes.length) % modes.length;
+    tabs[next]?.focus();
   };
+
+  // Lo pendiente de cada modo, aunque no esté abierto (vencidos en Ventas, correos sin leer, contenido de hoy…).
+  const alertFor = (mode: (typeof modes)[number]) =>
+    modeAlert(
+      summary,
+      mode.groups.flatMap((group) => group.items.map((item) => item.href)),
+      mode.key === "spaces" ? unreadEmailCount : 0,
+    );
+  const activeModeDef = modes.find((mode) => mode.key === activeMode) ?? null;
 
   const shellClass =
     variant === "floating"
@@ -320,7 +370,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           aria-label={badge > 0 ? `${item.label}, ${badge} sin leer` : item.label}
           aria-current={isActive ? "page" : undefined}
           {...tipProps(item.label)}
-          className={`relative flex size-11 items-center justify-center rounded-control outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
+          className={`relative flex size-11 items-center justify-center rounded-control outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9 lg:!min-h-9 lg:!min-w-9 ${
             isActive ? "border border-line bg-nav-active text-[var(--nav-active-ink)]" : "border border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
           }`}
         >
@@ -368,28 +418,28 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   return (
     <>
       <aside ref={asideRef} aria-label="Barra lateral principal" data-sidebar-collapsed={collapsed || undefined} className={shellClass}>
-        {/* ── Marca, búsqueda y notificaciones ───────────────────────────────── */}
+        {/* ── Cabecera: contraer siempre en la misma esquina (arriba a la izquierda) y los avisos ── */}
         {collapsed ? (
-          <div className="flex shrink-0 flex-col items-center gap-0.5 px-2 pb-1 pt-2">
-            <OrgSwitcherMenu collapsed onNavigate={chooseDestination} tipProps={tipProps("Cuentas")} />
+          <div className="flex shrink-0 flex-col items-center gap-0.5 px-2 pb-2 pt-2.5">
+            {collapseButton}
             {searchButton}
             <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="right" onNavigate={onNavigate} />
           </div>
         ) : (
           <>
-            {/* Contraer a la izquierda; avisos y búsqueda a la derecha. La marca vive en la tarjeta del pie. */}
-            <div className="flex h-14 shrink-0 items-center gap-0.5 px-2.5">
+            <div className="flex h-14 shrink-0 items-center gap-0.5 px-[var(--sb-pad)]">
               {collapseButton}
               <span className="flex-1" />
               <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="below" onNavigate={onNavigate} />
-              {searchButton}
               {headerControl}
             </div>
-            <div className="shrink-0 px-3.5 pb-2">
+            {/* Un solo acceso a la búsqueda cuando la barra está abierta (la lupa queda solo en el riel). */}
+            <div className="shrink-0 px-[var(--sb-pad)] pb-2">
               <button
                 type="button"
                 onClick={() => { onNavigate?.(); openSearch(); }}
-                className="flex h-11 w-full items-center gap-2 rounded-control border border-line bg-transparent [[data-borders=none]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] [[data-borders=soft]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] px-2.5 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:bg-nav-hover [[data-borders=none]_&]:hover:bg-nav-active [[data-borders=soft]_&]:hover:bg-nav-active focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:h-9 lg:!min-h-9"
+                data-sidebar-search
+                className="flex h-11 w-full items-center gap-[var(--sb-gap)] rounded-control border border-line bg-transparent [[data-borders=none]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] [[data-borders=soft]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] pl-[calc(var(--sb-inset)-1px)] pr-2 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:bg-nav-hover [[data-borders=none]_&]:hover:bg-nav-active [[data-borders=soft]_&]:hover:bg-nav-active focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:h-9 lg:!min-h-9"
               >
                 <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" />
                 <span className="flex-1">Buscar</span>
@@ -399,75 +449,108 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </>
         )}
 
-        {/* ── Selector de modos: iconos circulares; el nombre aparece en una etiqueta flotante al pasar el cursor o enfocar ── */}
+        {/* ── Franja de modos (igual abierta o en el riel): ficha blanca para el activo y un punto si hay algo pendiente ── */}
         {modes.length > 1 && (
           <div
             role="tablist"
             aria-label="Secciones"
             aria-orientation={collapsed ? "vertical" : "horizontal"}
             onKeyDown={onTabsKeyDown}
-            // Expandida: una franja gris con 5 iconos iguales; el modo activo es una ficha blanca con sombra suave.
-            // El nombre sale al pasar el cursor.
-            className={collapsed ? "flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-1" : "mx-3.5 mb-4 grid shrink-0 grid-cols-5 gap-0.5 rounded-[12px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-[3px]"}
+            className={`shrink-0 gap-0.5 rounded-[12px] bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] p-[3px] ${
+              collapsed ? "mx-auto mb-2 flex w-[42px] flex-col" : "mx-[var(--sb-pad)] mb-3 grid grid-cols-5"
+            }`}
           >
             {modes.map((mode) => {
               const selected = mode.key === activeMode;
+              const alert = selected ? null : alertFor(mode);
               return (
                 <button
                   key={mode.key}
                   type="button"
                   role="tab"
+                  id={`sidebar-tab-${mode.key}`}
                   aria-selected={selected}
-                  aria-label={mode.label}
+                  aria-controls={selected ? "sidebar-destinos" : undefined}
+                  aria-label={alert ? `${mode.label}, ${alert.aria}` : mode.label}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => { hideTip(); pickMode(mode.key); }}
                   {...modeTipProps(mode.label)}
-                  className={`flex items-center justify-center outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none ${
-                    collapsed
-                      ? `size-11 shrink-0 rounded-control border lg:size-9 ${selected ? "border-line bg-nav-active text-[var(--nav-active-ink)]" : "border-transparent text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"}`
-                      : `h-11 w-full rounded-[9px] lg:h-[30px] lg:!min-h-[30px] lg:!min-w-0 ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)]" : "text-text-secondary-strong hover:text-text-primary"}`
-                  }`}
+                  className={`relative flex h-11 w-full items-center justify-center rounded-[9px] outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-w-0 ${
+                    collapsed ? "lg:h-9 lg:!min-h-9" : "lg:h-[30px] lg:!min-h-[30px]"
+                  } ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)]" : "text-text-secondary-strong hover:text-text-primary"}`}
                 >
                   <HugeiconsIcon icon={MODE_ICONS[mode.key]} size={18} strokeWidth={selected ? 1.9 : 1.6} aria-hidden="true" className="shrink-0" />
+                  {alert && (
+                    <span
+                      aria-hidden="true"
+                      data-mode-alert={alert.tone}
+                      className={`crm-pop absolute right-[calc(50%-13px)] top-[calc(50%-11px)] size-[7px] rounded-full ring-2 ring-[color-mix(in_oklab,var(--color-nav-active)_70%,var(--color-surface-sidebar))] ${DOT_TONE[alert.tone]}`}
+                    />
+                  )}
                 </button>
               );
             })}
           </div>
         )}
 
-        {/* ── Lista plana del modo ──────────────────────────────────────────── */}
+        {/* ── Lista del modo: su nombre arriba (los iconos solos no orientan) y la lista plana ── */}
         <nav
           aria-label="Destinos"
-          className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3 ${collapsed ? "flex flex-col items-center gap-0.5 px-2 pt-2" : "px-3.5"}`}
+          className={`min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3 ${collapsed ? "border-t border-line px-2 pt-2 [scrollbar-gutter:stable_both-edges]" : "px-[var(--sb-pad)]"}`}
         >
-          {groups.map((group, index) =>
-            collapsed ? (
-              <div key={group.label} className={`flex flex-col items-center gap-0.5 ${index > 0 ? "mt-3 border-t border-line pt-3" : ""}`}>
-                {group.items.map(itemRow)}
-              </div>
-            ) : (
-              <div key={group.label}>
-                {index > 0 && <p className={groupLabelClass}>{group.label}</p>}
-                {group.items.map((item) => (
-                  <Fragment key={item.href}>
-                    {item.href === "/kb" && !collapsed ? (
-                      <div className="group/kb relative">
-                        {itemRow(item)}
-                        <div className="absolute right-1.5 top-1/2 z-20 -translate-y-1/2">
-                          <KbRootActions onNavigate={onNavigate} />
+          <div
+            role="tabpanel"
+            id="sidebar-destinos"
+            aria-labelledby={activeMode ? `sidebar-tab-${activeMode}` : undefined}
+            className={collapsed ? "flex flex-col items-center gap-0.5" : undefined}
+          >
+            {!collapsed && activeModeDef && (
+              <h2 className="flex h-6 items-center pl-[calc(var(--sb-inset)+1px)] pr-[var(--sb-inset)] text-xs font-semibold text-text-primary">
+                {activeModeDef.label}
+              </h2>
+            )}
+            {groups.map((group, index) =>
+              collapsed ? (
+                <div key={group.label} className={`flex flex-col items-center gap-0.5 ${index > 0 ? "mt-3 border-t border-line pt-3" : ""}`}>
+                  {group.items.map(itemRow)}
+                </div>
+              ) : (
+                <div key={group.label}>
+                  {index > 0 && <p className={groupLabelClass}>{group.label}</p>}
+                  {group.items.map((item) => (
+                    <Fragment key={item.href}>
+                      {item.href === "/kb" ? (
+                        <div className="group/kb relative">
+                          {itemRow(item)}
+                          <div className="absolute right-1 top-1/2 z-20 -translate-y-1/2">
+                            <KbRootActions onNavigate={onNavigate} />
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      itemRow(item)
-                    )}
-                    {/* La lista propia se abre justo debajo de su elemento y se va al cambiar de sección. */}
-                    {lowerSection && ownsSection(item.href) && (
-                      <div className="my-1 border-y border-line py-1">{lowerSection}</div>
-                    )}
-                  </Fragment>
+                      ) : (
+                        itemRow(item)
+                      )}
+                      {/* La lista propia se abre justo debajo de su elemento y se va al cambiar de sección. */}
+                      {lowerSection && ownsSection(item.href) && (
+                        <div className="my-1 border-y border-line py-1">{lowerSection}</div>
+                      )}
+                    </Fragment>
+                  ))}
+                </div>
+              ),
+            )}
+          </div>
+
+          {/* Recientes: las últimas fichas abiertas, de cualquier modo. */}
+          {!collapsed && recents.some((visit) => visit.href !== pathname) && (
+            <div>
+              <p className={groupLabelClass}>Recientes</p>
+              {recents
+                .filter((visit) => visit.href !== pathname)
+                .slice(0, 4)
+                .map((visit) => (
+                  <NavLeaf key={visit.href} href={visit.href} label={visit.label} icon={NAV_ICONS[visit.root] ?? Clock01Icon} isActive={false} onChoose={chooseDestination} />
                 ))}
-              </div>
-            ),
+            </div>
           )}
         </nav>
 
@@ -478,15 +561,21 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </Suspense>
         )}
 
-
-        {/* ── Pie: tarjeta de marca y cuenta. Su menú trae las marcas, Perfil, Ajustes, Tema y Cerrar sesión ── */}
+        {/* ── Pie: marca y cuenta, abajo en los dos estados. Su menú trae las marcas, Perfil, Equipo, Ajustes, Tema y Cerrar sesión ── */}
         {collapsed ? (
-          <div className="flex shrink-0 flex-col items-center gap-0.5 border-t border-line px-2 py-2">
-            <AccountMenu placement="up" identity="never" onNavigate={onNavigate} onOpenChange={(open) => open && setNotifOpen(false)} />
-            {collapseButton}
+          <div className="flex shrink-0 flex-col items-center border-t border-line px-2 py-2">
+            <AccountMenu
+              placement="up"
+              compact
+              onNavigate={onNavigate}
+              onOpenChange={(open) => open && setNotifOpen(false)}
+              brand={{ name: boot.org?.name ?? "Noxy", brandColor: boot.org?.brandColor ?? null, brandIcon: boot.org?.brandIcon ?? null }}
+              top={(close) => <SidebarBrandList onDone={() => { close(); chooseDestination(); }} />}
+            />
           </div>
         ) : (
-          <div className="shrink-0 px-3.5 pb-3.5 pt-2">
+          <div className="shrink-0 px-[var(--sb-pad)] pb-[var(--sb-pad)] pt-2">
+            <SidebarSwitchNotice current={boot.org?.name ?? "Noxy"} />
             <AccountMenu
               placement="up"
               onNavigate={onNavigate}

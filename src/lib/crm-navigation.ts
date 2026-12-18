@@ -36,8 +36,8 @@ export const AREA_ITEMS: Readonly<Record<AreaSection, readonly NavItem[]>> = {
     { href: "/forms", label: "Formularios", permission: "crm" },
   ],
   agenda: [
-    { href: "/appointments", label: "Citas Agendadas", permission: "crm" },
-    { href: "/appointment-types", label: "Tipos de Cita", permission: "crm" },
+    { href: "/appointments", label: "Citas agendadas", permission: "crm" },
+    { href: "/appointment-types", label: "Tipos de cita", permission: "crm" },
     { href: "/availability", label: "Disponibilidad", permission: "crm" },
   ],
 };
@@ -254,7 +254,7 @@ const conocimientoModeItems = (NAV_GROUPS.find((group) => group.label === "Bibli
 /** Pantallas del modo Contenido: resumen, clientes, calendario y recordatorios. */
 const contentItems: NavItem[] = [
   { href: "/contenido", label: "Resumen", permission: "content" },
-  { href: "/contenido/clientes", label: "Clientes", permission: "content" },
+  { href: "/contenido/clientes", label: "Marcas", permission: "content" },
   { href: CONTENT_HOME, label: "Calendario", permission: "content" },
   { href: "/contenido/social", label: "Social Hub", permission: "content" },
   { href: "/contenido/videos", label: "Publicaciones y viralidad", permission: "content" },

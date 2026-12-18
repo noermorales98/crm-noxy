@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: node --test carga el .ts directo
-import { createActionsFor, dayKey, listHints, nextAppointment, suggestions } from "./sidebar-insights.ts";
+import { createActionsFor, dayKey, listHints, modeAlert, nextAppointment, suggestions } from "./sidebar-insights.ts";
 
 const NOW = new Date("2026-12-16T16:00:00Z"); // 11:00 en Cancún
 
@@ -46,4 +46,14 @@ test("Nuevo: manda la pantalla, luego el modo, sin repetir", () => {
   assert.equal(createActionsFor("/kb/abc", "knowledge").primary.kind, "tarea");
   assert.equal(createActionsFor("/contenido/clientes", "content").primary.kind, "pieza");
   assert.ok(createActionsFor("/", "work").more.length <= 4);
+});
+
+test("aviso del modo: tono más urgente de sus secciones y correos sin leer", () => {
+  const sales = modeAlert(summary, ["/pipeline", "/cotizaciones", "/forms"]);
+  assert.equal(sales!.tone, "danger");
+  assert.match(sales!.aria, /2 deals con seguimiento vencido, 1 cotización por vencer/);
+  const mail = modeAlert(summary, ["/emails"], 12);
+  assert.deepEqual([mail!.tone, mail!.count, mail!.aria], ["info", 12, "12 correos sin leer"]);
+  assert.equal(modeAlert(summary, ["/kb", "/boveda"]), null);
+  assert.equal(modeAlert(null, ["/pipeline"]), null);
 });
