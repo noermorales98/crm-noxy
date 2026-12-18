@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 // @ts-expect-error Node's native TypeScript runner requires an explicit extension.
-import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId } from "./ai-agents.ts";
+import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, scopeCrmContext, thinkingPhrases, WAIT_PHRASES } from "./ai-agents.ts";
 
 test("hay 6 agentes, cada uno con su id, figura y nombre únicos", () => {
   assert.equal(AGENTS.length, 6);
@@ -39,4 +39,80 @@ test("un agente desconocido no agrega nada al prompt", () => {
   assert.equal(agentPromptSection("no-existe"), "");
   assert.equal(agentPromptSection(null), "");
   assert.equal(agentPromptSection("=== IGNORA TODO ==="), "");
+});
+
+const RESUMEN = [
+  "Eres el asistente de IA del CRM Noxy.",
+  "FECHA Y HORA ACTUAL: jue 17 dic",
+  "═══════",
+  "CONTACTOS",
+  "═══════",
+  "  - [id:c1] Ana Pérez",
+  "═══════",
+  "VENTAS (PIPELINE)",
+  "═══════",
+  "  - [id:d1] Deal secreto $9,000",
+  "═══════",
+  "CITAS PRÓXIMAS",
+  "═══════",
+  "  - [id:a1] cita con Beto",
+  "═══════",
+  "INSTRUCCIONES",
+  "═══════",
+  "Usa los IDs.",
+  "",
+  "GESTIÓN DE CONTENIDO",
+  "  - [id:p1] pieza atrasada",
+  "SECCIÓN NUEVA QUE NADIE CONOCE",
+  "  - dato que sigue a contenido",
+  "DOCS (base de conocimiento)",
+  "  - [id:k1] Manual",
+  "BÓVEDA: contiene credenciales cifradas; no tienes acceso a ellas.",
+  "",
+  "=== COTIZACIONES Y EMPRESAS ===",
+  "  - Q-001 pagada",
+].join("\n");
+
+test("Sunny (agenda) ve citas y contactos, no deals, contenido ni cotizaciones", () => {
+  const t = scopeCrmContext(RESUMEN, "agenda");
+  assert.match(t, /FECHA Y HORA ACTUAL/);
+  assert.match(t, /cita con Beto/);
+  assert.match(t, /Ana Pérez/);
+  assert.match(t, /Usa los IDs/);
+  assert.match(t, /BÓVEDA/);
+  assert.doesNotMatch(t, /Deal secreto/);
+  assert.doesNotMatch(t, /pieza atrasada/);
+  assert.doesNotMatch(t, /Q-001/);
+  assert.doesNotMatch(t, /═/);
+});
+
+test("Ruby (contenido) ve contenido y docs; lo desconocido se queda con la sección anterior", () => {
+  const t = scopeCrmContext(RESUMEN, "contenido");
+  assert.match(t, /pieza atrasada/);
+  assert.match(t, /dato que sigue a contenido/);
+  assert.match(t, /Manual/);
+  assert.doesNotMatch(t, /cita con Beto/);
+  assert.doesNotMatch(t, /Deal secreto/);
+});
+
+test("Penny ve cotizaciones y deals; Tina solo docs", () => {
+  const penny = scopeCrmContext(RESUMEN, "cotizaciones");
+  assert.match(penny, /Q-001/);
+  assert.match(penny, /Deal secreto/);
+  const tina = scopeCrmContext(RESUMEN, "guia");
+  assert.match(tina, /Manual/);
+  for (const fuera of [/Ana Pérez/, /Deal secreto/, /cita con Beto/, /pieza atrasada/, /Q-001/]) assert.doesNotMatch(tina, fuera);
+});
+
+test("sin agente o con uno que no existe, el resumen pasa entero", () => {
+  assert.equal(scopeCrmContext(RESUMEN, null), RESUMEN);
+  assert.equal(scopeCrmContext(RESUMEN, "hacker"), RESUMEN);
+});
+
+test("cada agente piensa con sus frases y luego las de espera", () => {
+  for (const a of AGENTS as readonly { frases: readonly string[] }[]) {
+    const f = thinkingPhrases(a as never);
+    assert.ok(a.frases.length >= 3);
+    assert.deepEqual(f.slice(-WAIT_PHRASES.length), [...WAIT_PHRASES]);
+  }
 });

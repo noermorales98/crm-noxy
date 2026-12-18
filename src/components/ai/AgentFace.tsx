@@ -1,3 +1,4 @@
+import "@/src/styles/agents.css";
 import type { AgentShape } from "@/src/lib/ai-agents";
 
 const TINTA = "#0B0B18";
@@ -7,7 +8,7 @@ const r2 = (n: number) => +n.toFixed(2);
 export const AGENT_COLOR: Record<AgentShape, string> = {
   flor: "#C8FE37",
   luna: "#DDE3FE",
-  pinchos: "#5363EE",
+  pinchos: "#7F96F9",
   gota: "#CFF1DD",
   piedra: "#FFD9C7",
   trapecio: "#F9D3E6",
@@ -24,7 +25,7 @@ const spikes = (cx: number, cy: number, n: number, out: number, inn: number) =>
 const FLOWER = petals(32, 38, 8, 19);
 
 const Eyes = () => (
-  <g fill={TINTA} stroke="none">
+  <g className="agent-eyes" fill={TINTA} stroke="none">
     <circle cx="25" cy="31" r="2.7" />
     <circle cx="39" cy="31" r="2.7" />
   </g>
@@ -61,11 +62,11 @@ const SHAPES: Record<AgentShape, { body: React.ReactNode; face: React.ReactNode 
   pinchos: {
     body: <polygon points={spikes(36, 40, 11, 31, 23)} fill={AGENT_COLOR.pinchos} stroke={AGENT_COLOR.pinchos} strokeWidth="3" strokeLinejoin="round" />,
     face: (
-      <g stroke="#fff">
+      <>
         <path d="M21.5 30.5 Q25 34 28.5 30.5" />
         <path d="M35.5 30.5 Q39 34 42.5 30.5" />
-        <path d="M28 38.5 Q32 42 36 38.5 Z" fill="#fff" />
-      </g>
+        <path d="M28 38.5 Q32 42 36 38.5 Z" fill={TINTA} />
+      </>
     ),
   },
   gota: {
@@ -81,7 +82,7 @@ const SHAPES: Record<AgentShape, { body: React.ReactNode; face: React.ReactNode 
     body: <ellipse cx="34" cy="38" rx="30" ry="27" transform="rotate(-24 34 38)" fill={AGENT_COLOR.piedra} />,
     face: (
       <>
-        <g fill={TINTA} stroke="none">
+        <g className="agent-eyes" fill={TINTA} stroke="none">
           <polygon points={star(25, 31)} />
           <polygon points={star(39, 31)} />
         </g>
@@ -100,32 +101,49 @@ const SHAPES: Record<AgentShape, { body: React.ReactNode; face: React.ReactNode 
   },
 };
 
-/** La figura de un agente con su cara mínima, plana. `happy` pone cara feliz (^ ^). */
-export function AgentFaceDrawing({ shape, happy = false }: { shape: AgentShape; happy?: boolean }) {
+/** Las que giran al pasar el cursor; las demás se mecen. */
+const SPINS: ReadonlySet<AgentShape> = new Set(["flor", "pinchos"]);
+
+/**
+ * La figura de un agente con sus tres caras (normal, feliz y pensando). Cuál se ve y cómo se mueve lo decide el CSS
+ * (.agent-* en app/globals.css): feliz al pasar el cursor por una tarjeta `.agent-hover` o con `data-agent-happy`,
+ * pensando dentro de `.agent-thinking`.
+ */
+export function AgentFaceDrawing({ shape }: { shape: AgentShape }) {
   const s = SHAPES[shape] ?? SHAPES.flor;
   return (
     <svg viewBox="0 0 64 64" className="absolute inset-0 size-full" aria-hidden data-agent-shape={shape}>
-      {s.body}
+      <g className={`agent-shape ${SPINS.has(shape) ? "agent-spin" : "agent-float"}`}>{s.body}</g>
       <g fill="none" stroke={TINTA} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-        {happy ? (
-          <>
-            <path d="M21.5 32.5 L25 29 L28.5 32.5" />
-            <path d="M35.5 32.5 L39 29 L42.5 32.5" />
-            <path d="M26.5 37.5 Q32 44 37.5 37.5" />
-          </>
-        ) : (
-          s.face
-        )}
+        <g className="agent-normal">{s.face}</g>
+        <g className="agent-happy">
+          <path d="M21.5 32.5 L25 29 L28.5 32.5" />
+          <path d="M35.5 32.5 L39 29 L42.5 32.5" />
+          <path d="M26.5 37.5 Q32 44 37.5 37.5" />
+        </g>
+        <g className="agent-think">
+          <g className="agent-look" fill={TINTA} stroke="none">
+            <circle cx="26" cy="29" r="2.7" />
+            <circle cx="40" cy="29" r="2.7" />
+          </g>
+          <path d="M28 40 Q30 38.4 32 40 Q34 41.6 36 40" />
+        </g>
       </g>
     </svg>
   );
 }
 
-/** La carita del agente dentro de su círculo blanco, para listas, tarjetas y burbujas del chat. */
-export function AgentFace({ shape, className = "size-10", happy = false }: { shape: AgentShape; className?: string; happy?: boolean }) {
+/**
+ * La carita del agente dentro de su círculo blanco, para tarjetas, encabezados y el chat. `happy` la deja feliz,
+ * `thinking` la pone a pensar (se mece y mira de un lado a otro).
+ */
+export function AgentFace({ shape, className = "size-10", happy = false, thinking = false }: { shape: AgentShape; className?: string; happy?: boolean; thinking?: boolean }) {
   return (
-    <span className={`relative inline-block shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-line ${className}`}>
-      <AgentFaceDrawing shape={shape} happy={happy} />
+    <span
+      data-agent-happy={happy || undefined}
+      className={`agent-face-wrap relative inline-block shrink-0 overflow-hidden rounded-full bg-white shadow-[inset_0_0_0_1px_rgb(11_11_24/0.06)] ${thinking ? "agent-thinking" : ""} ${className}`}
+    >
+      <AgentFaceDrawing shape={shape} />
     </span>
   );
 }

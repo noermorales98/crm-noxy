@@ -11,9 +11,11 @@ interface Props {
   disabled: boolean;
   model: string;
   onModelChange: (id: string) => void;
+  /** Texto de ejemplo de la caja («Pregúntale a Sunny…» en el chat de un agente). */
+  placeholder?: string;
 }
 
-export default function ChatInput({ onSend, onStop, disabled, model, onModelChange }: Props) {
+export default function ChatInput({ onSend, onStop, disabled, model, onModelChange, placeholder = "Escribe un mensaje…" }: Props) {
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -50,7 +52,7 @@ export default function ChatInput({ onSend, onStop, disabled, model, onModelChan
           onKeyDown={handleKeyDown}
           disabled={disabled}
           aria-label="Mensaje para el asistente"
-          placeholder="Escribe un mensaje…"
+          placeholder={placeholder}
           rows={1}
           className={styles.textarea}
         />

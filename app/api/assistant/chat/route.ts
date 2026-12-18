@@ -11,7 +11,7 @@ import { buildBrandContext, buildModulesContext, buildSalesDocsContext, buildPag
 import { persistBeforeClosingStream } from "@/src/lib/assistant-stream-lifecycle";
 import { normalizeModelId } from "@/src/lib/ai-models";
 import { assembleSystemPrompt } from "@/src/lib/ai-prompt";
-import { agentPromptSection } from "@/src/lib/ai-agents";
+import { agentPromptSection, scopeCrmContext } from "@/src/lib/ai-agents";
 
 const ACTION_CARDS_PROMPT = `
 === ESTILO ===
@@ -224,7 +224,8 @@ export async function POST(req: Request) {
     Promise.all([buildBrandContext(orgId, trimmed).catch(() => ""), buildRelevantContext(orgId, trimmed).catch(() => "")]).then(([brand, found]) => brand + found),
   ]);
   // El registro abierto va primero y no se recorta; el resumen general es lo que cede (ver ai-prompt.ts).
-  const systemPrompt = assembleSystemPrompt({ summary, record, relevant, pageSection: buildPageContextSection(pageContext), actions: ACTION_CARDS_PROMPT + agentPromptSection(agentId) });
+  // Con un agente, el resumen del CRM se recorta a las secciones de su área (ver scopeCrmContext).
+  const systemPrompt = assembleSystemPrompt({ summary: scopeCrmContext(summary, agentId), record, relevant, pageSection: buildPageContextSection(pageContext), actions: ACTION_CARDS_PROMPT + agentPromptSection(agentId) });
 
   // Si empieza con /comando de una habilidad activa, el modelo recibe sus instrucciones; en el historial queda lo que la persona escribió.
   const matched = matchSkill(trimmed, skills);

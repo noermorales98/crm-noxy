@@ -11,7 +11,9 @@ import ChatIdentityPicker, { CHAT_TITLE_MAX } from "@/src/components/ai/ChatIden
 import ChatBlobatar, { randomBlobSeed, type BlobMood } from "@/src/components/ai/ChatBlobatar";
 import { blobColors, chatBlobSeed } from "@/src/lib/chat-blob";
 import { agentById, isAgentId, type AgentId } from "@/src/lib/ai-agents";
-import { AgentFace } from "@/src/components/ai/AgentFace";
+import { AgentFace, AGENT_COLOR } from "@/src/components/ai/AgentFace";
+import { AgentChatBar, AgentGreeting, AgentThinking } from "@/src/components/ai/AgentChatParts";
+import { useSession } from "next-auth/react";
 import styles from "../assistant-chat.module.css";
 import {
   assistantRequestErrorMessage,
@@ -50,6 +52,8 @@ interface Props {
   /** Registro o pantalla que se consultaba cuando empezó el chat. */
   contextLabel?: string | null;
   contextPage?: string | null;
+  /** Agente del equipo con el que se abre un chat nuevo (?agente=…). */
+  initialAgent?: AgentId | null;
 }
 
 const CONTEXT_KIND: Record<string, string> = { deal: "Deal", contact: "Contacto", company: "Empresa", appointment: "Cita", quote: "Cotización", client: "Cliente", project: "Proyecto", task: "Tarea", tasks: "Tareas", pipeline: "Pipeline", companies: "Empresas", email: "Correo" };
@@ -94,7 +98,8 @@ function defaultKeyUsed(modelId: string, preferKey: "1" | "2"): string | undefin
   return preferKey === "2" ? "secundaria" : "primaria";
 }
 
-export default function ChatView({ conversationId, initialMessages, emptyExperience, contextLabel, contextPage }: Props) {
+export default function ChatView({ conversationId, initialMessages, emptyExperience, contextLabel, contextPage, initialAgent = null }: Props) {
+  const { data: session } = useSession();
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [streaming, setStreaming] = useState(false);
   const [model, setModel] = useState<string>(DEFAULT_MODEL_ID);
@@ -104,8 +109,8 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
   const [blobSeed, setBlobSeed] = useState(conversationId);
   const [justFinished, setJustFinished] = useState(false);
   // Agente del equipo con el que se habla (null = asistente general). Cada chat guardado recuerda el suyo en el navegador.
-  const [agent, setAgent] = useState<AgentId | null>(null);
-  const agentRef = useRef<AgentId | null>(null);
+  const [agent, setAgent] = useState<AgentId | null>(initialAgent);
+  const agentRef = useRef<AgentId | null>(initialAgent);
   const activeAgent = agentById(agent);
   // Nombre que la persona le puso al chat (vacío = automático, del primer mensaje).
   const [chatTitle, setChatTitle] = useState("");
@@ -142,16 +147,11 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     setBlobSeed(conversationId === "new" ? randomBlobSeed() : chatBlobSeed(conversationId));
   }, [conversationId]);
   useEffect(() => {
-    const saved = conversationId === "new" ? null : getStored(`assistant-agent-${conversationId}`, "");
+    const saved = conversationId === "new" ? initialAgent : getStored(`assistant-agent-${conversationId}`, "");
     const next = isAgentId(saved) ? saved : null;
     setAgent(next);
     agentRef.current = next;
-  }, [conversationId]);
-  const changeAgent = (next: AgentId | null) => {
-    setAgent(next);
-    agentRef.current = next;
-    if (activeConversationIdRef.current !== "new") setStored(`assistant-agent-${activeConversationIdRef.current}`, next ?? "");
-  };
+  }, [conversationId, initialAgent]);
   const colors = blobColors(blobSeed);
   // En un chat guardado, cambiar la cara se recuerda en el navegador y el nombre se guarda en el servidor.
   const changeSeed = (next: string) => {
@@ -167,7 +167,10 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
   const identityPicker = (size: number) => (
     <ChatIdentityPicker seed={blobSeed} onSeedChange={changeSeed} title={chatTitle} onTitleChange={changeTitle} size={size} mood={mood} />
   );
-  const chatVars = { "--chat-bubble": colors.bubble, "--chat-bubble-text": colors.text } as React.CSSProperties;
+  // Con un agente, tus mensajes van del color de su figura (como en English On).
+  const chatVars = (activeAgent
+    ? { "--chat-bubble": AGENT_COLOR[activeAgent.figura], "--chat-bubble-text": "#0B0B18" }
+    : { "--chat-bubble": colors.bubble, "--chat-bubble-text": colors.text }) as React.CSSProperties;
   // Contenta unos segundos al terminar de responder.
   const wasStreaming = useRef(false);
   useEffect(() => {
@@ -415,18 +418,9 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
 
   const isEmpty = messages.length === 0;
 
-  if (isEmpty && emptyExperience === "references") {
-    return (
-      <div style={{ display: "contents", ...chatVars }}>
-      <AgentHome
-        corner={<ChatSettings />}
-        onSend={sendMessage}
-        disabled={streaming}
-        agent={agent}
-        onAgentChange={changeAgent}
-      />
-      </div>
-    );
+  // Chat nuevo sin agente: la pantalla del equipo. Tocar un agente abre su chat (?agente=…).
+  if (isEmpty && emptyExperience === "references" && !activeAgent) {
+    return <AgentHome corner={<ChatSettings />} />;
   }
 
   return (
@@ -434,7 +428,10 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       <ChatSettings />
       <div ref={scrollAreaRef} className={styles.scrollArea}>
         <div className={styles.messageColumn}>
-          {isEmpty ? (
+          {activeAgent && <AgentChatBar agent={activeAgent} canRestart={!isEmpty && !streaming} />}
+          {isEmpty && activeAgent ? (
+            <AgentGreeting agent={activeAgent} name={session?.user?.name} onAsk={sendMessage} disabled={streaming} />
+          ) : isEmpty ? (
             <div className={styles.emptyState}>
               {identityPicker(132)}
               <div>
@@ -457,20 +454,15 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
             </div>
           ) : (
             <>
-            {activeAgent && (
-              <p className="mb-2 flex items-center gap-2 text-xs text-text-secondary" aria-label="Agente de este chat">
-                <AgentFace shape={activeAgent.figura} className="size-6" />
-                <span className="font-semibold text-text-primary">{activeAgent.nombre}</span>
-                <span>· {activeAgent.tarea}</span>
-              </p>
-            )}
             {contextLabel && (
               <p className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary" aria-label="Contexto de este chat">
                 <span className="font-semibold">Contexto:</span>
                 <span className="rounded-full bg-surface-sidebar px-2.5 py-1 font-medium text-text-primary">{contextPage && CONTEXT_KIND[contextPage] ? `${CONTEXT_KIND[contextPage]} · ` : ""}{contextLabel}</span>
               </p>
             )}
-            {messages.map((m) => (
+            {messages.map((m) => activeAgent && m.role === "assistant" && !m.content && streaming && m.id === streamingIdRef.current ? (
+              <AgentThinking key={m.id} agent={activeAgent} />
+            ) : (
               <MessageBubble
                 key={m.id}
                 presentation="soft-card"
@@ -481,7 +473,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
                 currentModelId={m.model}
                 keyUsed={m.keyUsed}
                 accountLabel={m.accountLabel}
-                avatar={m.role === "user" ? undefined : activeAgent ? <AgentFace shape={activeAgent.figura} className="size-11" happy={!(streaming && m.id === streamingIdRef.current)} /> : <ChatBlobatar seed={blobSeed} size={44} mood={streaming && m.id === streamingIdRef.current ? "thinking" : "idle"} />}
+                avatar={m.role === "user" ? undefined : activeAgent ? <AgentFace shape={activeAgent.figura} className="size-11" /> : <ChatBlobatar seed={blobSeed} size={44} mood={streaming && m.id === streamingIdRef.current ? "thinking" : "idle"} />}
                 onRetry={m.role === "assistant" ? (newModelId, accountId) => retryMessage(m.id, newModelId, accountId) : undefined}
               />
             ))}
@@ -496,6 +488,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
         disabled={streaming}
         model={model}
         onModelChange={switchModel}
+        placeholder={activeAgent ? `Pregúntale a ${activeAgent.nombre}…` : undefined}
       />
     </div>
   );
