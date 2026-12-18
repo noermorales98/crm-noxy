@@ -1,0 +1,197 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildToday, type TodayInput } from "./today.ts";
+
+const TZ = "America/Cancun"; // UTC-5 todo el año
+const d = (iso: string) => new Date(iso);
+const NOW = d("2026-12-18T14:00:00Z"); // 09:00 locales del 18
+const base = (o: Partial<TodayInput> = {}): TodayInput => ({
+  now: NOW, timeZone: TZ, totals: { tasks: 0, followUps: 0, content: 0, appointments: 0 }, failed: [], ...o,
+});
+
+test("AC1: order task, task, content, appointment", () => {
+  const m = buildToday(base({
+    tasks: [
+      { id: "t2", title: "B", dueDate: d("2026-12-16T15:00:00Z") },
+      { id: "t3", title: "A", dueDate: d("2026-12-15T15:00:00Z") },
+    ],
+    content: [{ id: "c1", clientId: "cl1", title: "Post", date: d("2026-12-17T00:00:00Z") }],
+    appointments: [{ id: "a1", title: "Cita", startTime: d("2026-12-18T17:00:00Z"), endTime: d("2026-12-18T18:00:00Z") }],
+    totals: { tasks: 2, followUps: 0, content: 1, appointments: 1 },
+  }));
+  assert.deepEqual(m.rows.map((r) => r.id), ["t3", "t2", "c1", "a1"]);
+  assert.deepEqual(m.rows.map((r) => r.when), ["venció hace 3 d", "venció hace 2 d", "atrasada 1 d", "12:00"]);
+  assert.deepEqual(m.rows.map((r) => r.overdue), [true, true, true, false]);
+  assert.deepEqual(m.rows.map((r) => r.href), ["/tasks?task=t3", "/tasks?task=t2", "/contenido/cl1", "/appointments/a1"]);
+  assert.equal(m.empty, false);
+  assert.deepEqual(m.more, []);
+});
+
+test("near midnight in Cancún: UTC is already next day but local day is still the 18th", () => {
+  const now = d("2026-12-19T03:30:00Z"); // 22:30 del 18 en Cancún
+  const m = buildToday(base({
+    now,
+    tasks: [
+      { id: "hoy", title: "H", dueDate: d("2026-12-18T20:00:00Z") }, // 15:00 del 18
+      { id: "ayer", title: "Y", dueDate: d("2026-12-17T20:00:00Z") },
+    ],
+    totals: { tasks: 2, followUps: 0, content: 0, appointments: 0 },
+  }));
+  assert.deepEqual(m.rows.map((r) => [r.id, r.overdue, r.when]), [["ayer", true, "vence ayer"], ["hoy", false, "hoy"]]);
+});
+
+test("content uses its UTC day as the day key", () => {
+  const now = d("2026-12-19T03:30:00Z"); // hoy local = 18
+  const m = buildToday(base({
+    now,
+    content: [{ id: "c", clientId: "k", title: "P", date: d("2026-12-17T00:00:00Z") }],
+    totals: { tasks: 0, followUps: 0, content: 1, appointments: 0 },
+  }));
+  // hoy local = 18 (en UTC ya sería 19 → "2 d")
+  assert.equal(m.rows[0].when, "atrasada 1 d");
+});
+
+test("cap 5 with 8 items: sum of more counts is 3, per-source counts use totals", () => {
+  const tasks = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, title: "T", dueDate: d(`2026-12-1${i}T15:00:00Z`) }));
+  const followUps = [
+    { id: "f1", title: "F", followUpAt: d("2026-12-17T15:00:00Z") },
+    { id: "f2", title: "F", followUpAt: d("2026-12-18T15:00:00Z") },
+  ];
+  const m = buildToday(base({ tasks, followUps, totals: { tasks: 6, followUps: 2, content: 0, appointments: 0 } }));
+  assert.equal(m.rows.length, 5);
+  assert.equal(m.more.reduce((n, x) => n + x.count, 0), 3);
+  const visibleTasks = m.rows.filter((r) => r.source === "task").length;
+  const mt = m.more.find((x) => x.source === "task");
+  assert.equal(mt?.count, 6 - visibleTasks);
+  assert.equal(mt?.href, "/tasks");
+});
+
+test("more uses totals even when source arrays are truncated", () => {
+  const tasks = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, title: "T", dueDate: d("2026-12-10T15:00:00Z") }));
+  const m = buildToday(base({ tasks, totals: { tasks: 20, followUps: 0, content: 0, appointments: 0 } }));
+  assert.equal(m.rows.length, 5);
+  assert.deepEqual(m.more, [{ source: "task", href: "/tasks", label: "Ver 15 más en Tareas", count: 15 }]);
+});
+
+test("more hrefs and labels per source", () => {
+  const m = buildToday(base({
+    tasks: [{ id: "t", title: "T", dueDate: d("2026-12-01T15:00:00Z") }],
+    followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-02T15:00:00Z") }],
+    content: [{ id: "c", clientId: "k", title: "C", date: d("2026-12-03T00:00:00Z") }],
+    appointments: [{ id: "a", title: "A", startTime: d("2026-12-18T17:00:00Z"), endTime: d("2026-12-18T18:00:00Z") }],
+    totals: { tasks: 5, followUps: 5, content: 5, appointments: 5 },
+  }));
+  const by = Object.fromEntries(m.more.map((x) => [x.source, x]));
+  assert.equal(by.followUp.href, "/pipeline");
+  assert.equal(by.followUp.label, "Ver 4 más en Seguimientos");
+  assert.equal(by.content.href, "/contenido/general");
+  assert.equal(by.content.label, "Ver 4 más en Contenido");
+  assert.equal(by.appointment.href, "/appointments");
+  assert.equal(by.appointment.label, "Ver 4 más en Citas");
+});
+
+test("absent content source contributes no rows and no more", () => {
+  const m = buildToday(base({
+    tasks: [{ id: "t", title: "T", dueDate: d("2026-12-18T15:00:00Z") }],
+    totals: { tasks: 1, followUps: 0, content: 9, appointments: 0 },
+  }));
+  assert.equal(m.rows.length, 1);
+  assert.deepEqual(m.more, []);
+});
+
+test("canComplete only for task and followUp", () => {
+  const m = buildToday(base({
+    tasks: [{ id: "t", title: "T", dueDate: d("2026-12-18T15:00:00Z") }],
+    followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-18T15:00:00Z") }],
+    content: [{ id: "c", clientId: "k", title: "C", date: d("2026-12-10T00:00:00Z") }],
+    appointments: [{ id: "a", title: "A", startTime: d("2026-12-18T17:00:00Z"), endTime: d("2026-12-18T18:00:00Z") }],
+    totals: { tasks: 1, followUps: 1, content: 1, appointments: 1 },
+  }));
+  const by = Object.fromEntries(m.rows.map((r) => [r.source, r.canComplete]));
+  assert.deepEqual(by, { task: true, followUp: true, content: false, appointment: false });
+  const f = m.rows.find((r) => r.source === "followUp")!;
+  assert.equal(f.href, "/pipeline/f");
+});
+
+test("today ordering: appointments by time first, then the rest by source order, then id", () => {
+  const m = buildToday(base({
+    tasks: [{ id: "tb", title: "T", dueDate: d("2026-12-18T15:00:00Z") }, { id: "ta", title: "T", dueDate: d("2026-12-18T16:00:00Z") }],
+    followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-18T15:00:00Z") }],
+    appointments: [
+      { id: "a2", title: "A", startTime: d("2026-12-18T19:00:00Z"), endTime: d("2026-12-18T20:00:00Z") },
+      { id: "a1", title: "A", startTime: d("2026-12-18T15:00:00Z"), endTime: d("2026-12-18T20:00:00Z") },
+    ],
+    totals: { tasks: 2, followUps: 1, content: 0, appointments: 2 },
+  }));
+  assert.deepEqual(m.rows.map((r) => r.id), ["a1", "a2", "ta", "tb", "f"]);
+  assert.deepEqual(m.rows.map((r) => r.when).slice(0, 2), ["10:00", "14:00"]);
+});
+
+test("empty with nextAppointment", () => {
+  const m = buildToday(base({
+    nextAppointment: { id: "n", title: "Demo", startTime: d("2026-12-19T15:00:00Z"), endTime: d("2026-12-19T16:00:00Z") },
+  }));
+  assert.equal(m.empty, true);
+  assert.deepEqual(m.rows, []);
+  assert.deepEqual(m.nextAppointment, { title: "Demo", when: "mañana 10:00", href: "/appointments/n" });
+});
+
+test("nextAppointment further away shows weekday and date", () => {
+  const m = buildToday(base({
+    nextAppointment: { id: "n", title: "Demo", startTime: d("2026-12-21T15:00:00Z"), endTime: d("2026-12-21T16:00:00Z") },
+  }));
+  assert.equal(m.nextAppointment?.when, "lun 21 dic 10:00");
+});
+
+test("failed sources: labeled, and not empty", () => {
+  const m = buildToday(base({ failed: ["task", "followUp", "content", "appointment"] }));
+  assert.equal(m.empty, false);
+  assert.deepEqual(m.failed, [
+    { source: "task", label: "Tareas" },
+    { source: "followUp", label: "Seguimientos" },
+    { source: "content", label: "Contenido" },
+    { source: "appointment", label: "Citas" },
+  ]);
+});
+
+test("when texts: 'vence ayer', 'venció hace N d', 'hoy', 'atrasada N d'", () => {
+  const m = buildToday(base({
+    tasks: [
+      { id: "t1", title: "T", dueDate: d("2026-12-17T15:00:00Z") },
+      { id: "t2", title: "T", dueDate: d("2026-12-14T15:00:00Z") },
+      { id: "t3", title: "T", dueDate: d("2026-12-18T15:00:00Z") },
+    ],
+    followUps: [{ id: "f1", title: "F", followUpAt: d("2026-12-17T15:00:00Z") }],
+    content: [{ id: "c4", clientId: "k", title: "C", date: d("2026-12-14T00:00:00Z") }],
+    totals: { tasks: 3, followUps: 1, content: 1, appointments: 0 },
+  }));
+  const w = Object.fromEntries(m.rows.map((r) => [r.id, r.when]));
+  assert.deepEqual(w, { t1: "vence ayer", t2: "venció hace 4 d", t3: "hoy", f1: "vence ayer", c4: "atrasada 4 d" });
+});
+
+test("tareas solo con fecha (medianoche UTC) cuentan por su día de calendario, no por la zona", () => {
+  // El formulario de Tareas guarda «2026-12-18» como 2026-12-18T00:00Z, que en Cancún es la tarde del 17.
+  const m = buildToday(base({
+    tasks: [
+      { id: "hoy", title: "H", dueDate: d("2026-12-18T00:00:00Z") },
+      { id: "ayer", title: "Y", dueDate: d("2026-12-17T00:00:00Z") },
+      { id: "manana", title: "M", dueDate: d("2026-12-19T00:00:00Z") },
+    ],
+    totals: { tasks: 3, followUps: 0, content: 0, appointments: 0 },
+  }));
+  assert.deepEqual(m.rows.map((r) => [r.id, r.overdue, r.when]), [["ayer", true, "vence ayer"], ["hoy", false, "hoy"]]);
+});
+
+test("tareas solo con fecha en una zona al este de UTC (Madrid) también cuentan por su día", () => {
+  const m = buildToday(base({
+    timeZone: "Europe/Madrid",
+    now: d("2026-12-18T23:30:00Z"), // 00:30 del 19 en Madrid
+    tasks: [
+      { id: "hoy", title: "H", dueDate: d("2026-12-19T00:00:00Z") },
+      { id: "ayer", title: "Y", dueDate: d("2026-12-18T00:00:00Z") },
+      { id: "manana", title: "M", dueDate: d("2026-12-20T00:00:00Z") },
+    ],
+    totals: { tasks: 3, followUps: 0, content: 0, appointments: 0 },
+  }));
+  assert.deepEqual(m.rows.map((r) => [r.id, r.overdue, r.when]), [["ayer", true, "vence ayer"], ["hoy", false, "hoy"]]);
+});

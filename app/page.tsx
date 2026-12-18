@@ -9,6 +9,8 @@ import { WIDGET_MAP, DEFAULT_WIDGETS } from "@/src/lib/dashboardWidgets";
 import { TAB_MAP, DEFAULT_TABS } from "@/src/lib/dashboardTabs";
 import { fetchDashboardData, type DashboardData, type DataKey } from "@/src/lib/dashboardData";
 import { prisma } from "@/src/lib/db";
+import { loadToday } from "@/src/lib/today-data";
+import type { TodayModel } from "@/src/lib/today";
 import { firstAllowedPath, hasPermission } from "@/src/lib/permissions";
 
 const EMPTY_DASHBOARD: DashboardData = {};
@@ -52,6 +54,22 @@ export default async function Home() {
   const userId = session.user.id;
   const now = new Date();
 
+  // «Hoy» se carga siempre en vivo (sin withDbFallback ni caché), en paralelo con la preferencia y el resto del panel.
+  const todayPromise: Promise<{ model: TodayModel | null; dbError: boolean }> = loadToday({
+    organizationId,
+    userId,
+    role,
+    permissions,
+    now,
+  }).then(
+    (model) => ({ model, dbError: false }),
+    (error) => {
+      const dbError = isDbUnavailableError(error);
+      if (!dbError) console.error("[inicio] loadToday", error);
+      return { model: null, dbError };
+    },
+  );
+
   const preferenceResult = await withDbFallback(
     `dashboard-pref:${userId}:${organizationId}`,
     () =>
@@ -69,10 +87,7 @@ export default async function Home() {
     (id) => TAB_MAP[id],
   );
 
-  // El saludo siempre necesita sus cifras, aunque no haya widgets de tareas o citas.
   const requiredKeys: DataKey[] = [
-    "greetingSummary",
-    "upcomingAppointments",
     ...widgetIds.flatMap((id) => WIDGET_MAP[id].dataKeys),
     ...tabIds.map((id) => TAB_MAP[id].dataKey),
   ];
@@ -94,11 +109,13 @@ export default async function Home() {
     if (!isDbUnavailableError(error)) throw error;
     dbDegraded = true;
   }
+  const { model: today, dbError: todayDbError } = await todayPromise;
+  if (todayDbError) dbDegraded = true;
 
   return (
     <main className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden lg:gap-5 overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
       {dbDegraded && <DbUnavailableNotice stale={stale} compact />}
-      <DashboardCustomizer initialWidgets={widgetIds} initialTabs={tabIds} data={data} />
+      <DashboardCustomizer initialWidgets={widgetIds} initialTabs={tabIds} data={data} today={today} />
     </main>
   );
 }

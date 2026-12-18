@@ -6,22 +6,25 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle01Icon, PencilEdit01Icon, Add01Icon } from "@hugeicons/core-free-icons";
 import { useHeader } from "@/src/context/HeaderContext";
 import { userAvatarSrc } from "@/src/lib/user-sexo";
-import { greetingFor, summarizeWork } from "@/src/lib/dashboard-greeting";
+import { greetingFor } from "@/src/lib/dashboard-greeting";
 import { Button, Enter, PageHeader } from "@/src/components/ui";
 import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
+import { TodayStrip } from "@/src/components/dashboard/TodayStrip";
 import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
 import { DashboardTabsTable } from "@/src/components/DashboardWidgets";
 import type { DashboardData } from "@/src/lib/dashboardData";
+import type { TodayModel } from "@/src/lib/today";
 
 interface DashboardCustomizerProps {
   initialWidgets: string[];
   initialTabs: string[];
   data: DashboardData;
+  today: TodayModel | null;
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
-export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData }: DashboardCustomizerProps) {
+export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today }: DashboardCustomizerProps) {
   // Al agregar un widget nuevo se piden sus datos; aquí se guardan para que salga con información sin recargar.
   const [data, setData] = useState(initialData);
   useEffect(() => setData(initialData), [initialData]);
@@ -31,7 +34,6 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
 
-  const isFirstRender = useRef(true);
   const { data: session } = useSession();
   const { setConfig, resetState } = useHeader();
   const name = session?.user?.name ?? "";
@@ -46,18 +48,11 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         now,
         name,
         sexo,
-        overdueContent: data.greetingSummary?.overdueContent ?? 0,
-        ...summarizeWork({
-          now,
-          // Todas las tareas abiertas (no solo las 5 del widget) para que el saludo no diga «al día» por error.
-          tasks: data.greetingSummary
-            ? data.greetingSummary.taskDueDates.map((dueDate) => ({ dueDate, isCompleted: false }))
-            : (data.pendingTasks ?? []).map((task) => ({ dueDate: task.dueDate, isCompleted: task.isCompleted })),
-          appointments: (data.upcomingAppointments ?? []).map((appointment) => ({
-            startTime: appointment.startTime,
-            title: appointment.title?.trim() || appointment.appointmentType?.name || "Cita",
-          })),
-        }),
+        // El titular no depende del estado del trabajo: «Hoy» lo cuenta; aquí solo se usa el saludo y la fecha.
+        overdueTasks: 0,
+        pendingToday: 0,
+        totalPending: 0,
+        nextAppointment: null,
       })
     : null;
 
@@ -67,13 +62,20 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
     setConfig({ pageHeader: true, title: "Inicio" });
     return () => setConfig({});
   }, [resetState, setConfig]);
+  // Se guarda solo desde las acciones de la persona (añadir, quitar, reordenar), nunca al montar:
+  // así abrir Inicio no reescribe la preferencia. Las refs llevan el último valor entre clics seguidos.
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const widgetsRef = useRef(initialWidgets);
+  const tabsRef = useRef(initialTabs);
+  useEffect(() => () => {
+    if (saveTimeout.current) clearTimeout(saveTimeout.current);
+  }, []);
 
-  useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
+  function commit(nextWidgets: string[], nextTabs: string[]) {
+    widgetsRef.current = nextWidgets;
+    tabsRef.current = nextTabs;
+    setWidgets(nextWidgets);
+    setTabs(nextTabs);
     setSaveStatus("saving");
     if (saveTimeout.current) clearTimeout(saveTimeout.current);
     saveTimeout.current = setTimeout(async () => {
@@ -81,7 +83,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         const res = await fetch("/api/dashboard-preferences", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ widgets, tabs }),
+          body: JSON.stringify({ widgets: widgetsRef.current, tabs: tabsRef.current }),
         });
         if (!res.ok) throw new Error("save failed");
         setSaveStatus("saved");
@@ -90,25 +92,28 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         setSaveStatus("error");
       }
     }, 500);
-    return () => {
-      if (saveTimeout.current) clearTimeout(saveTimeout.current);
-    };
-  }, [widgets, tabs]);
+  }
 
   function handleMergeData(partial: DashboardData) {
     setData((prev) => ({ ...prev, ...partial }));
   }
   function handleAddWidget(id: string) {
-    setWidgets((prev) => [...prev, id]);
+    commit([...widgetsRef.current, id], tabsRef.current);
   }
   function handleRemoveWidget(id: string) {
-    setWidgets((prev) => prev.filter((w) => w !== id));
+    commit(widgetsRef.current.filter((w) => w !== id), tabsRef.current);
+  }
+  function handleReorderWidgets(next: string[]) {
+    commit(next, tabsRef.current);
   }
   function handleAddTab(id: string) {
-    setTabs((prev) => [...prev, id]);
+    commit(widgetsRef.current, [...tabsRef.current, id]);
   }
   function handleRemoveTab(id: string) {
-    setTabs((prev) => prev.filter((t) => t !== id));
+    commit(widgetsRef.current, tabsRef.current.filter((t) => t !== id));
+  }
+  function handleReorderTabs(next: string[]) {
+    commit(widgetsRef.current, next);
   }
 
   function handleToggleEditMode() {
@@ -135,9 +140,8 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
             />
           }
           subtitle={
-            <span className="block min-h-[2.75em]">
+            <span className="block min-h-[1.25em]">
               <span className="block text-xs font-medium text-text-secondary">{greeting?.kicker ?? ""}</span>
-              <span className="block text-sm text-text-primary">{greeting?.status ?? ""}</span>
             </span>
           }
           actions={
@@ -161,16 +165,19 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         </p>
       )}
       <Enter index={1}>
+        <TodayStrip model={today} />
+      </Enter>
+      <Enter index={2}>
         <DashboardGrid
           widgetIds={widgets}
           data={data}
           editMode={editMode}
-          onReorder={setWidgets}
+          onReorder={handleReorderWidgets}
           onRemove={handleRemoveWidget}
         />
       </Enter>
-      <Enter index={2}>
-        <DashboardTabsTable tabIds={tabs} data={data} editMode={editMode} onReorder={setTabs} onRemove={handleRemoveTab} />
+      <Enter index={3}>
+        <DashboardTabsTable tabIds={tabs} data={data} editMode={editMode} onReorder={handleReorderTabs} onRemove={handleRemoveTab} />
       </Enter>
       {editMode && pickerOpen && (
         <WidgetPicker

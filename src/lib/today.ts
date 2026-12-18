@@ -1,0 +1,170 @@
+export type SourceKey = "task" | "followUp" | "content" | "appointment";
+export type TaskSrc = { id: string; title: string; dueDate: Date };
+export type FollowUpSrc = { id: string; title: string; followUpAt: Date };
+export type ContentSrc = { id: string; clientId: string; title: string; date: Date };
+export type ApptSrc = { id: string; title: string; startTime: Date; endTime: Date };
+export type TodayInput = {
+  now: Date;
+  timeZone: string;
+  tasks?: TaskSrc[];
+  followUps?: FollowUpSrc[];
+  content?: ContentSrc[];
+  appointments?: ApptSrc[];
+  totals: { tasks: number; followUps: number; content: number; appointments: number };
+  failed: SourceKey[];
+  nextAppointment?: ApptSrc;
+};
+export type TodayRow = {
+  key: string; source: SourceKey; id: string; title: string; when: string;
+  overdue: boolean; sortAt: Date; href: string; canComplete: boolean;
+};
+export type TodayModel = {
+  rows: TodayRow[];
+  more: { source: SourceKey; href: string; label: string; count: number }[];
+  empty: boolean;
+  nextAppointment?: { title: string; when: string; href: string };
+  failed: { source: SourceKey; label: string }[];
+};
+const MAX_ROWS = 5;
+const SOURCE_ORDER: SourceKey[] = ["task", "followUp", "content", "appointment"];
+const SOURCE_LABEL: Record<SourceKey, string> = {
+  task: "Tareas",
+  followUp: "Seguimientos",
+  content: "Contenido",
+  appointment: "Citas",
+};
+const SOURCE_HREF: Record<SourceKey, string> = {
+  task: "/tasks",
+  followUp: "/pipeline",
+  content: "/contenido/general",
+  appointment: "/appointments",
+};
+const TOTAL_KEY: Record<SourceKey, keyof TodayInput["totals"]> = {
+  task: "tasks",
+  followUp: "followUps",
+  content: "content",
+  appointment: "appointments",
+};
+const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** Day key "YYYY-MM-DD" of an instant in the given IANA zone. */
+function dayKeyIn(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
+function dayNumber(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+}
+
+/** Día de una tarea: las guardadas solo con fecha (medianoche UTC exacta) son un día de calendario. */
+function taskDayKey(date: Date, timeZone: string): string {
+  const dateOnly =
+    date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0;
+  return dateOnly ? date.toISOString().slice(0, 10) : dayKeyIn(date, timeZone);
+}
+
+function timeIn(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+}
+
+function overdueWhen(source: SourceKey, days: number): string {
+  if (source === "content") return `atrasada ${days} d`;
+  return days === 1 ? "vence ayer" : `venció hace ${days} d`;
+}
+
+function nextWhen(start: Date, now: Date, timeZone: string): string {
+  const key = dayKeyIn(start, timeZone);
+  const diff = dayNumber(key) - dayNumber(dayKeyIn(now, timeZone));
+  const time = timeIn(start, timeZone);
+  if (diff === 0) return `hoy ${time}`;
+  if (diff === 1) return `mañana ${time}`;
+  const n = dayNumber(key) * 86_400_000;
+  const dt = new Date(n);
+  return `${WEEKDAYS[dt.getUTCDay()]} ${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]} ${time}`;
+}
+
+type Candidate = { row: TodayRow; dayKey: string; group: 0 | 1 | 2 };
+
+export function buildToday(input: TodayInput): TodayModel {
+  const { now, timeZone } = input;
+  const today = dayKeyIn(now, timeZone);
+  const todayN = dayNumber(today);
+  const cands: Candidate[] = [];
+
+  const push = (
+    source: SourceKey,
+    id: string,
+    title: string,
+    dayKey: string,
+    sortAt: Date,
+    href: string,
+  ) => {
+    const days = todayN - dayNumber(dayKey);
+    if (days < 0) return; // de un día posterior: no es de hoy
+    const overdue = days > 0;
+    const isAppt = source === "appointment";
+    const when = isAppt ? timeIn(sortAt, timeZone) : overdue ? overdueWhen(source, days) : "hoy";
+    cands.push({
+      dayKey,
+      group: overdue ? 0 : isAppt ? 1 : 2,
+      row: {
+        key: `${source}:${id}`,
+        source,
+        id,
+        title,
+        when,
+        overdue,
+        sortAt,
+        href,
+        canComplete: source === "task" || source === "followUp",
+      },
+    });
+  };
+
+  for (const t of input.tasks ?? []) push("task", t.id, t.title, taskDayKey(t.dueDate, timeZone), t.dueDate, `/tasks?task=${t.id}`);
+  for (const f of input.followUps ?? []) push("followUp", f.id, f.title, dayKeyIn(f.followUpAt, timeZone), f.followUpAt, `/pipeline/${f.id}`);
+  for (const c of input.content ?? []) push("content", c.id, c.title, c.date.toISOString().slice(0, 10), c.date, `/contenido/${c.clientId}`);
+  for (const a of input.appointments ?? []) push("appointment", a.id, a.title, dayKeyIn(a.startTime, timeZone), a.startTime, `/appointments/${a.id}`);
+
+  const srcRank = (s: SourceKey) => SOURCE_ORDER.indexOf(s);
+  cands.sort((a, b) => {
+    if (a.group !== b.group) return a.group - b.group;
+    if (a.group === 0 && a.dayKey !== b.dayKey) return a.dayKey < b.dayKey ? -1 : 1;
+    if (a.group === 1) {
+      const dt = a.row.sortAt.getTime() - b.row.sortAt.getTime();
+      if (dt !== 0) return dt;
+    }
+    const sr = srcRank(a.row.source) - srcRank(b.row.source);
+    if (sr !== 0) return sr;
+    return a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0;
+  });
+
+  const rows = cands.slice(0, MAX_ROWS).map((c) => c.row);
+  const arrays: Record<SourceKey, unknown[] | undefined> = {
+    task: input.tasks,
+    followUp: input.followUps,
+    content: input.content,
+    appointment: input.appointments,
+  };
+  const more: TodayModel["more"] = [];
+  for (const source of SOURCE_ORDER) {
+    if (arrays[source] === undefined) continue;
+    const visible = rows.filter((r) => r.source === source).length;
+    const count = input.totals[TOTAL_KEY[source]] - visible;
+    if (count > 0) {
+      more.push({ source, href: SOURCE_HREF[source], label: `Ver ${count} más en ${SOURCE_LABEL[source]}`, count });
+    }
+  }
+
+  const failed = SOURCE_ORDER.filter((s) => input.failed.includes(s)).map((source) => ({ source, label: SOURCE_LABEL[source] }));
+  const next = input.nextAppointment;
+  return {
+    rows,
+    more,
+    empty: rows.length === 0 && failed.length === 0,
+    ...(next ? { nextAppointment: { title: next.title, when: nextWhen(next.startTime, now, timeZone), href: `/appointments/${next.id}` } } : {}),
+    failed,
+  };
+}
