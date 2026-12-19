@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
-import { Button, cn } from "@/src/components/ui";
+import { Button, buttonClass, cn } from "@/src/components/ui";
 import { initialState, NOT_SAVED, reduce, visibleRows, type UndoInfo } from "@/src/lib/today-actions";
 import { todayCountLabel, todayMoreTotal, type TodayModel, type TodayRow } from "@/src/lib/today";
 
@@ -221,6 +221,17 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
                       <HugeiconsIcon icon={Tick02Icon} size={18} className="sm:hidden" aria-hidden="true" />
                       <span className="max-sm:sr-only">Marcar hecho</span>
                     </Button>
+                  </span>
+                ) : row.actionLabel ? (
+                  // En móvil la fila entera ya es el enlace: la acción solo aparece desde sm, para no quitarle ancho al título.
+                  <span className={cn(ACTION_COL, "max-sm:hidden")}>
+                    <Link
+                      href={row.href}
+                      aria-label={`${row.actionLabel}: ${row.title}`}
+                      className={buttonClass({ variant: "secondary", size: "sm" })}
+                    >
+                      {row.actionLabel}
+                    </Link>
                   </span>
                 ) : (
                   <span aria-hidden="true" className={cn(ACTION_COL, "max-sm:hidden")} />

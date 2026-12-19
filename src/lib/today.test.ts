@@ -208,3 +208,32 @@ test("F23 todayMoreTotal suma los elementos ocultos de todas las fuentes", () =>
   assert.equal(todayMoreTotal([]), 0);
   assert.equal(todayMoreTotal([{ count: 2 }, { count: 3 }]), 5);
 });
+
+test("F3 contenido y citas llevan etiqueta de acción; tareas y seguimientos no (ya se completan)", () => {
+  const m = buildToday(base({
+    tasks: [{ id: "t", title: "T", dueDate: d("2026-12-17T15:00:00Z") }],
+    followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-17T15:00:00Z") }],
+    content: [{ id: "c", clientId: "k", title: "P", date: d("2026-12-17T00:00:00Z") }],
+    appointments: [{ id: "a", title: "A", startTime: d("2026-12-18T17:00:00Z"), endTime: d("2026-12-18T18:00:00Z") }],
+    totals: { tasks: 1, followUps: 1, content: 1, appointments: 1 },
+  }));
+  const label = Object.fromEntries(m.rows.map((r) => [r.id, r.actionLabel]));
+  assert.deepEqual(label, { t: undefined, f: undefined, c: "Abrir pieza", a: "Abrir cita" });
+});
+
+test("F3 una cita con enlace propio (evento de Google) usa ese enlace, no /appointments/<id>", () => {
+  const m = buildToday(base({
+    appointments: [{ id: "g1", title: "Configurar correos", startTime: d("2026-12-19T01:00:00Z"), endTime: d("2026-12-19T02:00:00Z"), href: "/appointments" }],
+    totals: { tasks: 0, followUps: 0, content: 0, appointments: 1 },
+  }));
+  assert.equal(m.rows[0].href, "/appointments");
+  assert.equal(m.rows[0].when, "20:00"); // 01:00Z = 20:00 del 18 en Cancún
+});
+
+test("F3 la acción de un evento de Google no promete una cita: «Ver agenda»", () => {
+  const m = buildToday(base({
+    appointments: [{ id: "g1", title: "Evento", startTime: d("2026-12-19T01:00:00Z"), endTime: d("2026-12-19T02:00:00Z"), href: "/appointments" }],
+    totals: { tasks: 0, followUps: 0, content: 0, appointments: 1 },
+  }));
+  assert.equal(m.rows[0].actionLabel, "Ver agenda");
+});

@@ -172,12 +172,14 @@ export interface CalendarEventSummary {
   location?: string | null;
   htmlLink?: string | null;
   description?: string | null;
+  /** Evento de todo el día: Google lo manda como fecha sin hora, así que `start`/`end` son medianoche del servidor, no un instante real. */
+  allDay?: boolean;
 }
 
 function parseEventDate(
   start?: { dateTime?: string | null; date?: string | null },
   end?: { dateTime?: string | null; date?: string | null }
-): { start: Date; end: Date } | null {
+): { start: Date; end: Date; allDay?: boolean } | null {
   if (start?.dateTime) {
     const startDate = new Date(start.dateTime);
     const endDate = end?.dateTime ? new Date(end.dateTime) : startDate;
@@ -186,7 +188,7 @@ function parseEventDate(
   if (start?.date) {
     const startDate = new Date(`${start.date}T00:00:00`);
     const endDate = end?.date ? new Date(`${end.date}T00:00:00`) : startDate;
-    return { start: startDate, end: endDate };
+    return { start: startDate, end: endDate, allDay: true };
   }
   return null;
 }
@@ -225,6 +227,7 @@ export async function listGoogleCalendarEvents(
         location: item.location ?? null,
         htmlLink: item.htmlLink ?? null,
         description: item.description ?? null,
+        ...(dates.allDay ? { allDay: true } : {}),
       });
     }
 

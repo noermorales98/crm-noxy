@@ -4,7 +4,7 @@ export type SourceKey = "task" | "followUp" | "content" | "appointment";
 export type TaskSrc = { id: string; title: string; dueDate: Date };
 export type FollowUpSrc = { id: string; title: string; followUpAt: Date };
 export type ContentSrc = { id: string; clientId: string; title: string; date: Date };
-export type ApptSrc = { id: string; title: string; startTime: Date; endTime: Date };
+export type ApptSrc = { id: string; title: string; startTime: Date; endTime: Date; /** Enlace propio (eventos de Google, que no tienen ficha); por defecto /appointments/<id>. */ href?: string };
 export type TodayInput = {
   now: Date;
   timeZone: string;
@@ -19,6 +19,8 @@ export type TodayInput = {
 export type TodayRow = {
   key: string; source: SourceKey; id: string; title: string; when: string;
   overdue: boolean; sortAt: Date; href: string; canComplete: boolean;
+  /** Texto de la acción en línea para las filas que no se completan desde «Hoy». */
+  actionLabel?: string;
 };
 export type TodayModel = {
   rows: TodayRow[];
@@ -47,6 +49,7 @@ const TOTAL_KEY: Record<SourceKey, keyof TodayInput["totals"]> = {
   content: "content",
   appointment: "appointments",
 };
+const ACTION_LABEL: Partial<Record<SourceKey, string>> = { content: "Abrir pieza", appointment: "Abrir cita" };
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -100,6 +103,7 @@ export function buildToday(input: TodayInput): TodayModel {
     if (days < 0) return; // de un día posterior: no es de hoy
     const overdue = days > 0;
     const isAppt = source === "appointment";
+    const label = isAppt && href === "/appointments" ? "Ver agenda" : ACTION_LABEL[source];
     const when = isAppt ? timeIn(sortAt, timeZone) : overdue ? overdueWhen(source, days) : "hoy";
     cands.push({
       dayKey,
@@ -114,6 +118,7 @@ export function buildToday(input: TodayInput): TodayModel {
         sortAt,
         href,
         canComplete: source === "task" || source === "followUp",
+        ...(label ? { actionLabel: label } : {}),
       },
     });
   };
@@ -121,7 +126,7 @@ export function buildToday(input: TodayInput): TodayModel {
   for (const t of input.tasks ?? []) push("task", t.id, t.title, taskDayKey(t.dueDate, timeZone), t.dueDate, `/tasks?task=${t.id}`);
   for (const f of input.followUps ?? []) push("followUp", f.id, f.title, dayKeyIn(f.followUpAt, timeZone), f.followUpAt, `/pipeline/${f.id}`);
   for (const c of input.content ?? []) push("content", c.id, c.title, c.date.toISOString().slice(0, 10), c.date, `/contenido/${c.clientId}`);
-  for (const a of input.appointments ?? []) push("appointment", a.id, a.title, dayKeyIn(a.startTime, timeZone), a.startTime, `/appointments/${a.id}`);
+  for (const a of input.appointments ?? []) push("appointment", a.id, a.title, dayKeyIn(a.startTime, timeZone), a.startTime, a.href ?? `/appointments/${a.id}`);
 
   const srcRank = (s: SourceKey) => SOURCE_ORDER.indexOf(s);
   cands.sort((a, b) => {
