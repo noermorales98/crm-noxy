@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Chip } from "./Chip";
 import { cn } from "./cn";
+import { statLayout } from "@/src/lib/stat-layout";
 
 export type StatItem = {
   label: string;
@@ -28,29 +29,44 @@ function renderValue(value: ReactNode): ReactNode {
   ));
 }
 
+/** Nombre accesible del enlace de la celda: «etiqueta: valor»; si el valor no es texto, solo la etiqueta. */
+function linkName(label: string, value: ReactNode): string {
+  const text = typeof value === "string" || typeof value === "number" ? String(value) : "";
+  return text ? `${label}: ${text}` : label;
+}
+
+// Literales completos para que Tailwind los vea.
+const LG_COLS: Record<number, string> = { 1: "lg:grid-cols-1", 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5" };
+const BASE_SPAN: Record<number, string> = { 1: "", 2: "col-span-2" };
+// `lg:col-span-1` es explícito: sin él, el `col-span-2` de móvil se heredaría en escritorio y rompería la fila.
+const LG_SPAN: Record<number, string> = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 5: "lg:col-span-5" };
+
 export function StatStrip({ items }: StatStripProps) {
+  if (items.length === 0) return null;
+  const { lgCols, baseSpans, lgSpans } = statLayout(items.length);
   return (
-    <dl className="grid grid-cols-2 overflow-hidden rounded-surface border border-line bg-surface-elevated lg:grid-cols-4">
+    // Divisores: la rejilla es de color de línea y cada celda de color de tarjeta, separadas 1px (gap-px). Así la línea es continua
+    // aunque las celdas tengan alturas distintas, y la última celda se estira (statLayout) para no dejar huecos.
+    <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-surface border border-line bg-line", LG_COLS[lgCols])}>
       {items.map(({ label, value, delta, tone, flag, alert, href }, index) => (
         <div
           key={`${index}-${label}`}
           className={cn(
-            "relative min-w-0 border-line px-3.5 py-3 sm:px-5 sm:py-4",
-            // Rejilla de 2 columnas (< lg) y de 4 (lg): divisores entre celdas para cualquier número de cifras.
-            index % 2 === 1 && "border-l",
-            index >= 2 && "border-t",
-            index % 4 === 0 ? "lg:border-l-0" : "lg:border-l",
-            index < 4 && "lg:border-t-0",
+            "relative min-w-0 bg-surface-elevated px-3.5 py-3 sm:px-5 sm:py-4",
+            BASE_SPAN[baseSpans[index]],
+            LG_SPAN[lgSpans[index]],
             href && "hover:bg-nav-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-focus",
           )}
         >
-          <dt className="text-xs font-semibold text-text-secondary">{label}</dt>
-          <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold leading-tight tracking-[-0.02em] tabular-nums text-text-primary sm:text-2xl lg:text-[28px]">
+          {/* Con enlace, el enlace ya se llama «etiqueta: valor»: el dt se oculta para que no se lea dos veces. */}
+          <dt aria-hidden={href ? true : undefined} className="text-xs font-semibold text-text-secondary">
+            {label}
+          </dt>
+          <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl font-semibold leading-tight tracking-[-0.02em] tabular-nums text-text-primary">
             <span className={cn("min-w-0 break-words", alert && "text-danger")}>
               {href ? (
-                // El enlace cubre toda la celda (after:inset-0); el nombre accesible es «<etiqueta>: <valor>».
-                <Link href={href} className="outline-none after:absolute after:inset-0">
-                  <span className="sr-only">{label}: </span>
+                // El enlace cubre toda la celda (after:inset-0); el nombre accesible es «<etiqueta>: <valor>», una sola vez.
+                <Link href={href} aria-label={linkName(label, value)} className="outline-none after:absolute after:inset-0">
                   {renderValue(value)}
                 </Link>
               ) : (

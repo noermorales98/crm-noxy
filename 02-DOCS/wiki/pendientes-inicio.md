@@ -22,7 +22,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [ ] **P3 (#18–#25)**: dentro del polish final. #20 (EmptyState muerto) y #25 (hover sin efecto) a revisar; no están confirmados.
 
 ## 3. Lo que queda de la critique (27/40)
-- [ ] F20 · Con 6 cifras la franja deja media fila vacía.
+- [x] F20 · Con 6 cifras la franja deja media fila vacía (Lote H; [ftd/inicio-cifras-lote-h](ftd/inicio-cifras-lote-h.md)).
 - [x] F21 · Demasiado rojo en «Hoy». (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [x] F22 · Columna de acciones de «Hoy» desalineada. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [x] F24 · En móvil los títulos se cortan. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
@@ -30,6 +30,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] F11 · No se puede personalizar Inicio en móvil (cubierto por el Lote F).
 - [x] F23 · Sin total ni «Ver todo» en «Hoy». (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [x] F27 · Sin «Reintentar» si falla la carga. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F25 · La etiqueta de la cifra se lee dos veces (Lote H). F26 · tamaños 15/28 px (Lote H).
 - [ ] Resto P2/P3 (F8, F9, F10, F18 y menores): revisar al final de la tanda.
 
 ## 4. Cierre

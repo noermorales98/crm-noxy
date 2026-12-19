@@ -49,7 +49,7 @@ function isParked(active: Element | null, heading: HTMLElement | null): boolean 
 function TodayHeader({ headingRef, count }: { headingRef: RefObject<HTMLHeadingElement | null>; count?: string }) {
   return (
     <header className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-3.5 sm:px-5">
-      <h2 ref={headingRef} id="today-heading" tabIndex={-1} className="text-[15px] font-semibold text-text-primary outline-none sm:text-base">
+      <h2 ref={headingRef} id="today-heading" tabIndex={-1} className="text-base font-semibold text-text-primary outline-none">
         Hoy
       </h2>
       {count ? <span className="text-xs font-medium tabular-nums text-text-secondary">{count}</span> : null}
