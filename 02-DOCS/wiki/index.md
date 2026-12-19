@@ -36,7 +36,7 @@
 | Spec — Social Hub, fase 2: formatos, reintentos, renovación de acceso y vínculo con el calendario (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-2.md` |
 | Spec — Inicio guía: franja «Hoy» y cifras en franja (aprobada) | `02-DOCS/wiki/sdd/specs/inicio-hoy.md` |
 | Spec — Inicio con vistas editables: Mi día, Ventas, Contenido (aprobada) | `02-DOCS/wiki/sdd/specs/inicio-vistas.md` |
-| Plan — Inicio con vistas editables (borrador, tareas T001–T009) | `02-DOCS/wiki/sdd/plans/inicio-vistas.md` |
+| Plan — Inicio con vistas editables (borrador rev. 2, tareas T001–T010) | `02-DOCS/wiki/sdd/plans/inicio-vistas.md` |
 | Plan — Inicio guía: franja «Hoy» (aprobado, tareas T001–T010) | `02-DOCS/wiki/sdd/plans/inicio-hoy.md` |
 | Análisis — Inicio guía: franja «Hoy» (PASS tras correcciones) | `02-DOCS/wiki/sdd/analysis/inicio-hoy.md` |
 | Verificación — Inicio «Hoy» (pass, 2026-12-18) | `02-DOCS/wiki/sdd/verifications/inicio-hoy-2026-12-18.md` |
