@@ -232,3 +232,9 @@ Cambio de invariante — Antes, dos pruebas exigían que el mensaje de Meta no a
 - 2026-12-18 — `inicio-hoy` tras analyze (BLOCKED 1C/1H): la dueña retira el criterio de «ver sin editar» (el CRM no separa permisos; separarlo queda diferido) y acepta que contenido lleve al calendario del cliente. Plan corregido: 22 KPI como cifras, citas canceladas fuera, «hoy» por día en la zona de la organización, «Hoy» nunca desde caché y sin acciones si la BD cae, «Deshacer» en una región propia role=status, ruta de seguimiento con zod + jsonFromUnknownError y deshacer acotado a la actividad recién creada, comprobaciones con las líneas base de la constitución. F14 (ruta del registro de decisiones en la constitución) queda anotado sin cambiar.
 - 2026-12-18 — Plan `inicio-hoy` tras la segunda lectura de analyze (PASS): «Hoy» se carga sin ninguna caché (ni `withDbFallback`); con la BD caída se muestra «No se pudo cargar Hoy» sin filas ni acciones. El aviso visual sale sin acción; «Deshacer» solo en la región role=status de «Hoy».
 - 2026-12-18 — Constitución v1.0.2 (PATCH): línea base de eslint (P8 y Definition of Done) de 572 a 621 errores, medida con el comando de P8 (744 problemas). Aprobado por la dueña (inicio-hoy, Q2).
+
+## 2026-12-19 — Rama `inicio-vistas` y aprobación humana para fusionar  (feature: inicio-vistas)
+Context   — La regla 15 manda commits directo a `main`; esta feature cambia el esquema (tier 2) y cada push a `main` despliega en Vercel.
+Options    — (a) directo a `main`; (b) rama `inicio-vistas` en worktree, fusión local con aprobación de la dueña; (c) enmendar la regla 15.
+Decision   — (b). Sin enmienda por ahora: es una excepción por riesgo tier 2, no un cambio de regla.
+Why        — Una migración mal aplicada afecta a todas las personas; la rama permite tres refutadores y aprobación humana antes de integrar, y el SQL lo aplica la dueña antes de desplegar.

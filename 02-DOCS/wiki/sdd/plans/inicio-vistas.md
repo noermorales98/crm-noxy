@@ -13,13 +13,13 @@ status: draft
 # Plan — Inicio con vistas editables
 
 > Spec: [inicio-vistas](../specs/inicio-vistas.md) (aprobada 2026-12-19). Constitución: [constitution](../constitution.md). Plan hermano: [inicio-hoy](inicio-hoy.md).
-> Revisión 2 (2026-12-19): corrige los 23 hallazgos de `analyze` (4 altos): despliegue tolerante, catálogos inyectados, permisos del widget nuevo, ids de vistas, almacén transaccional.
+> Revisión 3 (2026-12-19, tras la 2.ª pasada de analyze: lectura antigua con `select`, semana en medianoches UTC, ids propios, interfaces completas). Revisión 2 (2026-12-19): corrige los 23 hallazgos de `analyze` (4 altos): despliegue tolerante, catálogos inyectados, permisos del widget nuevo, ids de vistas, almacén transaccional.
 
 ## 0. Global constraints (verbatim; cada tarea las hereda)
 - **Máximo de vistas por persona: 8** (`MAX_VIEWS = 8`). **Nombre de vista: 1 a 30** caracteres tras recortar espacios.
 - **Claves de partida:** `mi-dia`, `ventas`, `contenido`. Rótulos: «Mi día», «Ventas», «Contenido». Id de una vista de partida aún no guardada: `preset:<clave>`. Punto de partida «vacía»: `from: "empty"` = `widgets: []`, `tabs: []` (solo «Hoy», que no se guarda).
-- **Clave de comparación:** `nameKey = quitarAcentos(nombre.trim()).toLowerCase()` (NFD sin marcas combinadas), columna `VarChar(60)`. «Mi día» y «mi dia» son el mismo nombre.
-- **Semana de «Publicaciones de la semana»:** lunes a domingo en la zona de la organización: `notifyTimeZone(await organizationTimeZone(orgId))`. Tope de filas leídas: `take: 100`.
+- **Clave de comparación:** `nameKey = quitarAcentos(nombre.trim()).toLowerCase()` (NFD sin marcas combinadas), columna `VarChar(90)` (el NFD de 30 jamos Hangul llega a 90). «Mi día» y «mi dia» son el mismo nombre.
+- **Semana de «Publicaciones de la semana»:** lunes a domingo según la zona de la organización (`notifyTimeZone(await organizationTimeZone(orgId))`). `ContentItem.date` se guarda como **medianoche UTC del día** (`prisma/schema.prisma`, mismo criterio que `contentUpcoming` con `utcDayFromKey(zonedDateKey(…))`), así que los límites son medianoches UTC: `gte` lunes y `lt` lunes siguiente. Tope de filas leídas: `take: 100`.
 - **Ids de los diseños de partida** (existen en `WIDGET_MAP`, salvo `week_content`, que crea T003):
   - Mi día: cifras `tasks_pending`, `appointments_upcoming`, `followups_overdue`; listas `google_calendar_events`, `followups_overdue_list`.
   - Ventas: cifras `pipeline_value`, `closing_rate`, `revenue_month`, `payments_pending`; listas `deals_by_stage`, `followups_overdue_list`, `recent_payments_widget`.
@@ -27,13 +27,14 @@ status: draft
   - Pestañas de las tres: `DEFAULT_TABS`.
 - **Rutas** bajo `app/api/dashboard-views/`, dentro del módulo de permisos `crm` (se añade `/api/dashboard-views` a `API_MODULE_PREFIXES`, T010). Todo input externo con zod (regla 20); errores con `jsonFromUnknownError` (regla 12); `Cache-Control: no-store`.
 - **Listas con límite** (regla 23): vistas `take: MAX_VIEWS`; contenido `take: 100`.
+- **Seguridad de id (reglas 11 y 20):** toda escritura sobre una vista filtra por `{ id, userId, organizationId }` de la sesión; un id ajeno devuelve 404.
 - Texto visible en español. Controles con teclado y foco; 375 px sin scroll horizontal de página (reglas 21 y 22).
 - Tests con `node --test` (imports con extensión `.ts` en `src/lib`); la lógica nueva en `src/lib/` lleva su `*.test.ts` (regla 6). Los módulos `.tsx` de widgets y pestañas **no** se importan desde los tests: se inyectan o se comprueban leyendo el fuente.
 - Línea base: eslint ≤ 621 errores, `tsc` sin errores nuevos en archivos tocados, `npm run build` en verde (reglas 7–9). Commits con gitmoji + Conventional Commits en español (regla 14).
-- **Orden de despliegue y tolerancia (regla 15):** el SQL de la migración se aplica **antes** de que el código llegue a producción. Aun así el código tolera su ausencia: un error de tabla o columna inexistente (`P2021`, `P2022`) se trata como «lectura de vistas caída» (AC11) y no rompe Inicio ni el guardado antiguo.
+- **Orden de despliegue y tolerancia (regla 15):** el SQL de la migración se aplica **antes** de que el código llegue a producción. Aun así el código tolera su ausencia: (a) toda lectura y escritura **antigua** de `DashboardPreference` (`app/page.tsx`, `GET`/`PATCH /api/dashboard-preferences`) lleva `select: { widgets: true, tabs: true }` explícito, para no pedir `activeViewId`; (b) `activeViewId` y las vistas se leen en consultas aparte, con su propio `try/catch`; (c) un error de tabla o columna inexistente (`P2021`, `P2022`, reconocido por `isMissingSchemaError` en `src/lib/db-errors.ts`, con su test) se trata como «lectura de vistas caída» (AC11) y no rompe Inicio ni el guardado antiguo.
 - **La migración no se aplica a producción desde este trabajo.** Se entrega como `schema.prisma` + `prisma/add_dashboard_views.sql` + `prisma/rollback_dashboard_views.sql`; la dueña la aplica. En local, solo contra una base cuyo host sea `localhost`/`127.0.0.1` (se comprueba sin imprimir credenciales).
 - Nada se sube a GitHub (`main` despliega en Vercel): commits locales.
-- **Rama `inicio-vistas`:** excepción a «directo a `main`» (regla 15) porque el cambio es tier 2 y exige aprobación humana para fusionar; se registra en `decisions.md` (T009).
+- **Rama `inicio-vistas`:** excepción a «directo a `main`» (regla 15) porque el cambio es tier 2 y exige aprobación humana para fusionar; queda registrada en `decisions.md` el 2026-12-19, antes de implementar (T009 solo la repasa).
 
 ## 1. Contexto y restricciones
 - Hoy hay **un** diseño por persona y organización: `DashboardPreference` con `widgets Json`, `tabs Json` (ambos obligatorios) y `@@unique([userId, organizationId])`. `app/page.tsx` lo lee, filtra con `WIDGET_MAP`/`TAB_MAP` y cae a `DEFAULT_WIDGETS`/`DEFAULT_TABS`. `DashboardCustomizer` guarda con `PATCH /api/dashboard-preferences` tras 500 ms de espera, nunca al montar, y con `keepalive` al salir. Otro cliente del mismo `PATCH` es `EditorialWorkspace.tsx`.
@@ -61,7 +62,7 @@ Componentes:
 
 **«Diseño por defecto» (AC11).** Si la lectura de **vistas** falla (incluye `P2021`/`P2022`), Inicio usa el diseño antiguo (el de `DashboardPreference` si se pudo leer, si no `DEFAULT_WIDGETS`/`DEFAULT_TABS`, como hoy), oculta el selector y no ofrece crear ni cambiar de vista.
 
-**Permisos y caché del widget nuevo (H3, H4).** `fetchDashboardData` y `DATA_FETCHERS` reciben un cuarto argumento `access: { content: boolean }` (por defecto `{ content: false }`). `app/page.tsx` y `/api/dashboard-data` lo calculan con `hasPermission(role, permissions, "content")`. La clave de la caché compartida de `app/page.tsx` añade el permiso (`…:c0` / `…:c1`), así que nunca se sirve a alguien sin permiso lo guardado para alguien con él. `/api/dashboard-data?keys=weekContent` devuelve vacío sin permiso.
+**Permisos y caché del widget nuevo (H3, H4).** `fetchDashboardData` recibe un cuarto argumento y cada fetcher de `DATA_FETCHERS` un tercero (`(orgId, now, access)`): `access: { content: boolean }`, por defecto `{ content: false }`. `app/page.tsx` y `/api/dashboard-data` lo calculan con `hasPermission(role, permissions, "content")`. La clave de la caché compartida de `app/page.tsx` añade el permiso (`…:c0` / `…:c1`), así que nunca se sirve a alguien sin permiso lo guardado para alguien con él. `/api/dashboard-data?keys=weekContent` devuelve vacío sin permiso.
 
 ## 3. Interfaces y contratos
 ```ts
@@ -92,18 +93,21 @@ export interface ViewStore {
   list(userId: string, orgId: string): Promise<ViewRow[]>;            // take MAX_VIEWS, orden position, createdAt
   legacy(userId: string, orgId: string): Promise<{ widgets: unknown; tabs: unknown; activeViewId: string | null } | null>;
   insertMany(userId: string, orgId: string, rows: NewRow[]): Promise<void>;   // P2002 => lanza ViewConflict
-  update(id: string, patch: Partial<{ name: string; nameKey: string; widgets: string[]; tabs: string[] }>): Promise<void>;
-  remove(id: string): Promise<void>;
+  update(userId: string, orgId: string, id: string, patch: Partial<{ name: string; nameKey: string; widgets: string[]; tabs: string[] }>): Promise<number>;   // where { id, userId, organizationId }; 0 filas => not-found
+  remove(userId: string, orgId: string, id: string): Promise<number>;
   setActive(userId: string, orgId: string, id: string, fallback: { widgets: string[]; tabs: string[] }): Promise<void>;  // upsert; sin fila usa fallback
 }
-export type ViewResult = { views: DashboardViewDTO[]; activeId: string };
+// ctx = { userId: string; orgId: string; catalog: Catalog }; NewRow = { name; nameKey; preset: PresetKey | null; widgets: string[]; tabs: string[]; position: number }
+export async function ensureViews(store: ViewStore, ctx: Ctx): Promise<ViewResult>;   // idempotente; relee ante P2002
 export async function createView(store, ctx, input: { name: string; from: StartFrom }): Promise<ViewResult>;
 export async function renameView(store, ctx, id: string, name: string): Promise<ViewResult>;
 export async function deleteView(store, ctx, id: string): Promise<ViewResult>;
 export async function restoreView(store, ctx, id: string): Promise<ViewResult>;     // solo vistas con preset
 export async function saveLayout(store, ctx, id: string, layout: { widgets: string[]; tabs: string[] }): Promise<ViewResult>;
 export async function setActiveView(store, ctx, id: string): Promise<ViewResult>;
-export class ViewError extends Error { code: "name" | "limit" | "last" | "not-found" | "not-restorable"; }
+// ViewResult y ViewError viven en src/lib/dashboard-views.ts (T001) para que el cliente (T006) no dependa de T004:
+// export type ViewResult = { views: DashboardViewDTO[]; activeId: string };
+// export class ViewError extends Error { code: "name" | "limit" | "last" | "not-found" | "not-restorable"; }
 ```
 Todas aceptan `id` real o `preset:<clave>`; todas devuelven la lista con **ids reales** y el `activeId`, y el cliente sustituye lo que tenía. La vista recreada con el nombre de una de partida (AC14) es una vista normal: `preset: null`, sin «Restaurar».
 
@@ -117,7 +121,7 @@ Rutas (401 sin sesión, 400 cuerpo inválido, 409 nombre repetido, 422 tope o ú
 Widget nuevo: `week_content` (rótulo «Publicaciones de la semana», lista, `dataKeys: ["weekContent"]`); `weekContent` = `{ weekContent: { clients: { clientId, name, items: { id, title, date, publishStatus }[] }[] } }`, vacío sin `access.content`; cada fila enlaza a `/contenido/<clientId>`.
 ```ts
 // src/lib/week-content.ts
-export function weekRange(now: Date, timeZone: string): { start: Date; end: Date };      // lunes 00:00 a lunes siguiente 00:00 (fin excluido), instantes UTC
+export function weekRange(now: Date, timeZone: string): { start: Date; end: Date };      // calcula la clave de fecha de hoy en la zona, retrocede al lunes y devuelve medianoches UTC: start = lunes, end = lunes + 7 (excluido)
 export function groupByClient<T extends { clientId: string; clientName: string }>(items: T[]): { clientId: string; name: string; items: T[] }[];
 export function gateByPermission<T>(canSee: boolean, value: T, empty: T): T;
 ```
@@ -129,7 +133,7 @@ model DashboardView {
   userId         String
   organizationId String
   name           String   @db.VarChar(30)
-  nameKey        String   @db.VarChar(60)
+  nameKey        String   @db.VarChar(90)
   preset         String?  @db.VarChar(16)      // 'mi-dia' | 'ventas' | 'contenido' | null
   widgets        Json
   tabs           Json
@@ -146,7 +150,7 @@ model DashboardView {
 ```
 - **Aditiva y reversible:** `add_dashboard_views.sql` = `CREATE TABLE` + `ALTER TABLE … ADD COLUMN activeViewId NULL`; `rollback_dashboard_views.sql` = `DROP TABLE DashboardView` + `ALTER TABLE … DROP COLUMN activeViewId`. El diseño antiguo nunca se toca.
 - **Cliente de Prisma:** al cambiar el esquema se sube `PRISMA_CLIENT_KEY` en `src/lib/db.ts` (`prisma_v16` → `prisma_v17`).
-- **Lectura (`app/page.tsx`):** `findMany` de vistas (`take: MAX_VIEWS`) y `findUnique` de la preferencia en paralelo, dentro de `withDbFallback`; un error de esquema ausente cuenta como lectura caída.
+- **Lectura (`app/page.tsx`):** `findMany` de vistas (`take: MAX_VIEWS`) y `findUnique` de la preferencia en paralelo, dentro de `withDbFallback`; un error de esquema ausente (`isMissingSchemaError`) cuenta como lectura caída solo para las vistas: la lectura antigua de la preferencia usa `select` explícito y sigue funcionando.
 - **Tope bajo concurrencia:** crear cuenta las filas dentro de la transacción y devuelve `limit` (422) si ya hay 8. El índice único protege los nombres; `P2002` se mapea a 409.
 - **Cambio de vista en el cliente:** el servidor manda los diseños de todas las vistas y los datos solo de la activa. Al cambiar, el cliente pide con `/api/dashboard-data` las claves que aún no tiene, **en tandas de hasta 12**, y registra la vista activa con `PUT …/active` usando la misma espera de 500 ms y el mismo vaciado con `keepalive` al salir que el guardado de diseño. Sin fila de preferencia, `setActive` la crea con `DEFAULT_WIDGETS` y `DEFAULT_TABS` (las columnas son obligatorias).
 - **Borrar:** la vista activa borrada pasa a `nextActiveAfterDelete` (la anterior; si era la primera, la siguiente).
@@ -192,18 +196,18 @@ T001, T002, T003 y T010 son independientes entre sí (archivos distintos). T004 
 |---|---|---|---|---|---|---|
 | T001 | [P] | `src/lib/dashboard-views.ts`: tipos, diseños de partida con ids literales, nombres (`nameKey` con acentos), tope, `resolveViews`/`pickActiveView`/`nextActiveAfterDelete` con catálogo inyectado | `node --test src/lib/dashboard-views.test.ts` verde (primero rojo por aserción con stub) | — | AC1, AC2, AC4, AC5, AC6, AC7, AC8, AC12, AC13 | 1 |
 | T002 | [P] | `schema.prisma` (`DashboardView`, relaciones en `User` y `Organization`, `activeViewId`), `prisma/add_dashboard_views.sql`, `prisma/rollback_dashboard_views.sql` y `PRISMA_CLIENT_KEY` v17 | `npx prisma validate` y `prisma generate` sin errores; SQL y marcha atrás aplicados en la copia local (host local comprobado) con `DESCRIBE` antes/después | — | AC1–AC9 | 2 |
-| T003 | [P] | `src/lib/week-content.ts` (`weekRange`, `groupByClient`, `gateByPermission`), widget `week_content`, fetcher `weekContent` con `take: 100`, argumento `access` en `fetchDashboardData`/`DATA_FETCHERS`, y su paso desde `app/page.tsx` y `app/api/dashboard-data/route.ts` (incluida la clave de caché `:c0`/`:c1`) | `node --test src/lib/week-content.test.ts src/lib/dashboard-data-contract.test.ts` verdes; `WIDGET_MAP.week_content.label` = «Publicaciones de la semana» | — | AC10, AC15 | 2 |
-| T004 | | `dashboard-views-service.ts`, `dashboard-views-store.ts`, rutas `app/api/dashboard-views/**`, mapeo `P2002` → 409 y `P2021`/`P2022` → 503, ajuste de `PATCH /api/dashboard-preferences` | `node --test src/lib/dashboard-views-service.test.ts` verde (incluye `ensureViews` copiando el diseño antiguo, concurrencia simulada y borrar la activa); contrato de rutas: zod, auth, `take`, códigos | T001, T002, T010 | AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC12, AC13, AC14 | 2 |
-| T005 | | `app/page.tsx` y props de `DashboardCustomizer`: leer vistas con respaldo, `isMissingSchemaError`, `access` y selector oculto en error | contrato `inicio-vistas-contract.test.ts` (lectura en `withDbFallback`, `P2021`/`P2022`, permiso en la clave) verde; `npx tsc --noEmit` sin errores nuevos | T004, T003 | AC1, AC2, AC4, AC11, AC15 | 2 |
+| T003 | [P] | `src/lib/week-content.ts` (`weekRange`, `groupByClient`, `gateByPermission`), widget `week_content`, fetcher `weekContent` con `take: 100`, argumento `access` en `fetchDashboardData`/`DATA_FETCHERS`, y su paso desde `app/page.tsx` y `app/api/dashboard-data/route.ts` (incluida la clave de caché `:c0`/`:c1`) | `node --test src/lib/week-content.test.ts src/lib/dashboard-data-contract.test.ts` verdes (la prueba de `weekRange` usa fechas guardadas como medianoche UTC y zonas UTC−5 y UTC+9); `WIDGET_MAP.week_content.label` = «Publicaciones de la semana» | — | AC10, AC15 | 2 |
+| T004 | | `dashboard-views-service.ts`, `dashboard-views-store.ts`, rutas `app/api/dashboard-views/**`, mapeo `P2002` → 409 y `P2021`/`P2022` → 503, ajuste de `PATCH /api/dashboard-preferences` | `node --test src/lib/dashboard-views-service.test.ts` verde (incluye `ensureViews` copiando el diseño antiguo, concurrencia simulada y borrar la activa); contrato de rutas: zod, auth, `take`, códigos; **prueba negativa:** un id de otra persona u organización da `not-found` y no se modifica | T001, T002, T010 | AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC12, AC13, AC14 | 2 |
+| T005 | | `app/page.tsx`, `app/api/dashboard-preferences/route.ts` (`select` explícito) y props de `DashboardCustomizer`: leer vistas con respaldo, `isMissingSchemaError` en `db-errors.ts`, `access` y selector oculto en error | contrato `inicio-vistas-contract.test.ts` (lectura en `withDbFallback`, `select` explícito en la preferencia antigua, permiso en la clave) verde; `node --test src/lib/db-errors.test.ts` con `isMissingSchemaError` (P2021, P2022 sí; otros no) y una prueba de comportamiento con un almacén que lanza P2022; `npx tsc --noEmit` sin errores nuevos | T004, T003 | AC1, AC2, AC4, AC11, AC15 | 2 |
 | T006 | | `DashboardViewSwitcher` y `NewViewDialog` con los mensajes de `nameErrorMessage` | contrato del componente verde (`min-h-11`, `overflow-x-auto`, teclado, `role="status"`, sin «Borrar» con una sola vista, mensaje del tope); sin `any` nuevos | T001 | AC5, AC6, AC7, AC8, AC9, AC12, AC13, AC14, AC16 | 1 |
 | T007 | | Conectar `DashboardCustomizer`: guardar en la vista activa con `keepalive` al salir, cambiar de vista pidiendo datos en tandas de ≤ 12, recordar la última, reintento de guardado | contrato de guardado por vista y de la tanda de 12 + `npm test` verde; en el navegador, cambiar de vista conserva las otras (AC3) | T005, T006 | AC3, AC4, AC7 | 1 |
 | T008 | | Verificación en navegador y contra la copia local: capturas 1440×900 y 375×812, teclado, antes/después de la migración, ids de partida contra `WIDGET_MAP`, peso de la página | capturas y salida en `02-DOCS/wiki/sdd/verifications/inicio-vistas-<fecha>.md`; AC1, AC10, AC11 y AC16 comprobados con datos reales | T007, T003 | AC1, AC10, AC11, AC16 | 1 |
-| T009 | | Cierre: `rsc risk`, revisión final, `decisions.md` (incluida la excepción de rama y la precisión de acentos), wiki y `/impeccable critique` | `npm test`, `npx tsc --noEmit`, `npx eslint …` (≤ 621), `npm run build` verdes; `review` de la rama completa | T008 | todos | — |
-| T010 | [P] | Añadir `/api/dashboard-views` → `crm` a `API_MODULE_PREFIXES` en `src/lib/permissions.ts` con su caso en `permissions.test.ts` (regla 19: pide revisión humana) | `node --test src/lib/permissions.test.ts` verde con el caso nuevo | — | AC15 (acceso a la API) | 2 |
+| T009 | | Cierre: `rsc risk`, revisión final, `decisions.md` (la precisión de acentos y lo que cambie al implementar), wiki y `/impeccable critique` | `npm test`, `npx tsc --noEmit`, `npx eslint …` (≤ 621), `npm run build` verdes; `review` de la rama completa | T008 | todos | — |
+| T010 | [P] | Añadir `/api/dashboard-views` → `crm` a `API_MODULE_PREFIXES` en `src/lib/permissions.ts` con su caso en `permissions.test.ts` (regla 19: pide revisión humana) | `node --test src/lib/permissions.test.ts` verde con el caso nuevo | — | acceso a la API (regla 19), no es un AC | 2 |
 
 **T001 — Interfaces**
 - Consumes: `Catalog` inyectado (`widgetIds`, `tabIds`, `defaultWidgets`, `defaultTabs`); `ViewRow`. No importa `dashboardWidgets.tsx` ni `dashboardTabs.tsx`.
-- Produces: las firmas de §3. `resolveViews` filtra ids que no estén en el catálogo; sin filas devuelve las tres vistas virtuales (`preset:<clave>`) con los ids de §0, y «Mi día» usa el diseño antiguo si `legacy` tiene widgets válidos.
+- Produces: las firmas de §3, más `ViewResult` y `ViewError`. `resolveViews` filtra ids que no estén en el catálogo; sin filas devuelve las tres vistas virtuales (`preset:<clave>`) con los ids de §0, y «Mi día» usa el diseño antiguo si `legacy` es un arreglo (un `[]` guardado se respeta, como hoy en `app/page.tsx`); se descartan solo los ids que ya no estén en el catálogo; si `legacy` es `null` o no es arreglo, usa el diseño de partida.
 
 **T003 — Interfaces**
 - Consumes: `organizationTimeZone`, `notifyTimeZone`, `prisma.contentItem` (`date`, `clientId`, `publishStatus`) y `ContentClient.name`.
@@ -218,7 +222,7 @@ T001, T002, T003 y T010 son independientes entre sí (archivos distintos). T004 
 - Produces: `DashboardCustomizer` con props `views: DashboardViewDTO[] | null`, `activeId: string`; `views === null` significa lectura caída (selector oculto).
 
 **T006 — Interfaces**
-- Consumes: `DashboardViewDTO`, `MAX_VIEWS`, `canCreateView`, `canDeleteView`, `validateViewName`, `nameErrorMessage`, `startingLayout` de T001; `useDialog`, `buttonClass`, `iconButtonClass` de `src/components/ui`.
+- Consumes: `DashboardViewDTO`, `MAX_VIEWS`, `canCreateView`, `canDeleteView`, `validateViewName`, `nameErrorMessage`, `startingLayout`, `ViewResult` de T001; `useDialog`, `buttonClass`, `iconButtonClass` de `src/components/ui`.
 - Produces: `<DashboardViewSwitcher views activeId onSelect onCreate onRename onRestore onDelete />` y `<NewViewDialog open views onClose onSubmit />`. Los callbacks devuelven `Promise<ViewResult | { error: string }>`; el componente muestra el error en español y no cierra el diálogo.
 
 ## Review Workload Forecast
