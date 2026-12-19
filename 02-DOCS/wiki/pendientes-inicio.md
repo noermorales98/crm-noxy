@@ -23,13 +23,13 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 
 ## 3. Lo que queda de la critique (27/40)
 - [ ] F20 · Con 6 cifras la franja deja media fila vacía.
-- [ ] F21 · Demasiado rojo en «Hoy».
-- [ ] F22 · Columna de acciones de «Hoy» desalineada.
-- [ ] F24 · En móvil los títulos se cortan.
+- [x] F21 · Demasiado rojo en «Hoy». (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F22 · Columna de acciones de «Hoy» desalineada. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F24 · En móvil los títulos se cortan. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [x] F4 · Cifras de dinero en USD fijo (cubierto por el Lote D).
 - [x] F11 · No se puede personalizar Inicio en móvil (cubierto por el Lote F).
-- [ ] F23 · Sin total ni «Ver todo» en «Hoy».
-- [ ] F27 · Sin «Reintentar» si falla la carga.
+- [x] F23 · Sin total ni «Ver todo» en «Hoy». (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F27 · Sin «Reintentar» si falla la carga. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [ ] Resto P2/P3 (F8, F9, F10, F18 y menores): revisar al final de la tanda.
 
 ## 4. Cierre

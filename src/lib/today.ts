@@ -163,3 +163,15 @@ export function buildToday(input: TodayInput): TodayModel {
     failed,
   };
 }
+
+/** Total que se ve en la cabecera de «Hoy»: «3 elementos», o «5 de 8» si hay más de los visibles. Vacío si no hay nada. */
+export function todayCountLabel(shown: number, extra: number): string {
+  if (extra > 0) return `${shown} de ${shown + extra}`;
+  if (shown === 0) return "";
+  return shown === 1 ? "1 elemento" : `${shown} elementos`;
+}
+
+/** Cuántos elementos quedan fuera de las filas visibles (suma de los «Ver N más en…»). */
+export function todayMoreTotal(more: { count: number }[]): number {
+  return more.reduce((n, m) => n + m.count, 0);
+}

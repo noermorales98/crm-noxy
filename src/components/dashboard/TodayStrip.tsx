@@ -1,13 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useReducer, useRef, useTransition, type RefObject } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { Button, cn } from "@/src/components/ui";
 import { initialState, NOT_SAVED, reduce, visibleRows, type UndoInfo } from "@/src/lib/today-actions";
-import type { TodayModel, TodayRow } from "@/src/lib/today";
+import { todayCountLabel, todayMoreTotal, type TodayModel, type TodayRow } from "@/src/lib/today";
 
 const UNDO_WINDOW_MS = 6000;
+// Columna de acción: ancho fijo desde 640 px, para que el cuándo quede en la misma línea con o sin acción.
+const ACTION_COL = "flex shrink-0 justify-end sm:w-32";
 
 async function send(url: string, init: RequestInit): Promise<Record<string, unknown> | null> {
   try {
@@ -41,16 +46,43 @@ function isParked(active: Element | null, heading: HTMLElement | null): boolean 
   return !active || active === document.body || active === heading;
 }
 
+function TodayHeader({ headingRef, count }: { headingRef: RefObject<HTMLHeadingElement | null>; count?: string }) {
+  return (
+    <header className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-3.5 sm:px-5">
+      <h2 ref={headingRef} id="today-heading" tabIndex={-1} className="text-[15px] font-semibold text-text-primary outline-none sm:text-base">
+        Hoy
+      </h2>
+      {count ? <span className="text-xs font-medium tabular-nums text-text-secondary">{count}</span> : null}
+    </header>
+  );
+}
+
+/** «Reintentar» tras un fallo de carga: vuelve a pedir los datos de la página sin recargarla entera. */
+function RetryButton() {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  return (
+    <Button variant="secondary" size="sm" loading={pending} onClick={() => startTransition(() => router.refresh())}>
+      Reintentar
+    </Button>
+  );
+}
+
 export function TodayStrip({ model }: { model: TodayModel | null }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
     <section aria-labelledby="today-heading" className="min-w-0 rounded-surface border border-line bg-surface-elevated">
-      <header className="flex min-h-12 items-center border-b border-line px-3.5 sm:px-5">
-        <h2 ref={headingRef} id="today-heading" tabIndex={-1} className="text-[15px] font-semibold text-text-primary outline-none sm:text-base">
-          Hoy
-        </h2>
-      </header>
-      {model ? <TodayBody model={model} headingRef={headingRef} /> : <p className="px-3.5 py-4 text-sm text-danger sm:px-5">No se pudo cargar Hoy</p>}
+      {model ? (
+        <TodayBody model={model} headingRef={headingRef} />
+      ) : (
+        <>
+          <TodayHeader headingRef={headingRef} />
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 sm:px-5">
+            <p className="text-sm text-danger">No se pudo cargar Hoy</p>
+            <RetryButton />
+          </div>
+        </>
+      )}
     </section>
   );
 }
@@ -144,6 +176,8 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
 
   return (
     <div ref={rootRef} onFocus={(e) => (lastFocused.current = e.target as HTMLElement)}>
+      <TodayHeader headingRef={headingRef} // Con una fuente fallida el total sería incompleto y engañoso: no se muestra.
+        count={model.failed.length > 0 ? undefined : todayCountLabel(rows.length, todayMoreTotal(model.more))} />
       <div role="status" aria-live="polite" className="flex min-h-0 flex-wrap items-center gap-3 px-3.5 text-sm text-text-secondary sm:px-5">
         {state.notice && <span key={state.noticeSeq} className={cn("py-2", state.notice === NOT_SAVED && "font-semibold text-danger")}>{state.notice}</span>}
         {last && (
@@ -165,7 +199,7 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
                   className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control py-2 hover:underline"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block text-xs", row.overdue ? "font-semibold text-danger" : "text-text-secondary")}>
+                    <span className="block text-xs text-text-secondary">
                       {typeLabel(row)}
                     </span>{" "}
                     <span className="block truncate text-sm font-semibold text-text-primary">{row.title}</span>
@@ -174,16 +208,22 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
                     {row.when}
                   </span>
                 </Link>
-                {row.canComplete && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={pending}
-                    aria-label={`Marcar hecho: ${row.title}`}
-                    onClick={() => complete(row)}
-                  >
-                    Marcar hecho
-                  </Button>
+                {row.canComplete ? (
+                  <span className={ACTION_COL}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="max-sm:w-11 max-sm:px-0"
+                      disabled={pending}
+                      aria-label={`Marcar hecho: ${row.title}`}
+                      onClick={() => complete(row)}
+                    >
+                      <HugeiconsIcon icon={Tick02Icon} size={18} className="sm:hidden" aria-hidden="true" />
+                      <span className="max-sm:sr-only">Marcar hecho</span>
+                    </Button>
+                  </span>
+                ) : (
+                  <span aria-hidden="true" className={cn(ACTION_COL, "max-sm:hidden")} />
                 )}
               </li>
             );
@@ -205,13 +245,16 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
         </div>
       )}
       {model.failed.length > 0 && (
-        <ul className="px-3.5 py-2 sm:px-5">
-          {model.failed.map((f) => (
-            <li key={f.source} className="text-sm text-danger">
-              No se pudieron cargar {f.label}
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2 sm:px-5">
+          <ul>
+            {model.failed.map((f) => (
+              <li key={f.source} className="text-sm text-danger">
+                No se pudieron cargar {f.label}
+              </li>
+            ))}
+          </ul>
+          <RetryButton />
+        </div>
       )}
       {model.more.length > 0 && (
         <ul className="flex flex-wrap gap-x-4 px-3.5 sm:px-5">
