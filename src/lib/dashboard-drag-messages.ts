@@ -5,6 +5,9 @@
 export const DRAG_INSTRUCTIONS =
   "Pulsa espacio para coger el widget. Muévelo con las flechas y vuelve a pulsar espacio para soltarlo. Escape cancela el movimiento.";
 
+export const TAB_DRAG_INSTRUCTIONS =
+  "Pulsa espacio para coger la pestaña. Muévela con las flechas y vuelve a pulsar espacio para soltarla. Escape cancela el movimiento.";
+
 export type DragEndReason = "DROP" | "CANCEL";
 
 const place = (index: number, total: number) => `posición ${index + 1} de ${total}`;

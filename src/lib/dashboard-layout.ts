@@ -49,3 +49,12 @@ export function restoreAt(ids: string[], id: string, index: number): string[] {
   next.splice(Math.max(0, Math.min(index, next.length)), 0, id);
   return next;
 }
+
+/** Mueve el elemento de `index` un puesto (delta -1 sube, +1 baja) en una lista plana; en los extremos no hace nada. */
+export function moveId(ids: string[], index: number, delta: -1 | 1): string[] {
+  const to = index + delta;
+  if (index < 0 || index >= ids.length || to < 0 || to >= ids.length) return [...ids];
+  const next = [...ids];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}

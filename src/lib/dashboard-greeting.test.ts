@@ -92,3 +92,11 @@ test("overdue content beats appointments and «al día» in the status line", ()
   // Las tareas vencidas siguen yendo primero.
   assert.match(greetingFor({ ...base, now, overdueContent: 3, overdueTasks: 1 }).status, /tarea vencida/);
 });
+
+test("dayPart y el saludo siguen la zona de la organización cuando se indica", () => {
+  // 15:00Z: en Cancún son las 10:00 del lunes 9; en Tokio, las 00:00 del martes 10.
+  assert.equal(dayPart(at("2026-11-09T15:00:00Z")), "manana");
+  assert.equal(dayPart(at("2026-11-09T15:00:00Z"), "Asia/Tokyo"), "madrugada");
+  assert.match(greetingFor({ ...base, now: at("2026-11-09T15:00:00Z") }).kicker, /9 de noviembre/);
+  assert.match(greetingFor({ ...base, now: at("2026-11-09T15:00:00Z"), timeZone: "Asia/Tokyo" }).kicker, /10 de noviembre/);
+});
