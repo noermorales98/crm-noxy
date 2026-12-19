@@ -9,10 +9,12 @@ const grid = read("./DashboardGrid.tsx");
 const bubble = read("../ai/AiFloatingBubble.tsx");
 
 test("#8 «Personalizar» se ve en todos los tamaños, no solo en escritorio", () => {
-  const button = customizer.slice(customizer.indexOf("onClick={handleToggleEditMode}"), customizer.indexOf("Personalizar"));
+  const start = customizer.lastIndexOf("<Button", customizer.indexOf("onClick={handleToggleEditMode}"));
+  const button = customizer.slice(start, customizer.indexOf("Personalizar"));
+  assert.match(button, /<Button\s+variant="secondary"/, "F14: «Personalizar» usa el Button del sistema");
+  assert.match(button, /aria-pressed=\{editMode\}/);
   assert.doesNotMatch(button, /\bhidden\b/, "el botón sigue oculto en pantallas pequeñas");
-  assert.doesNotMatch(button, /lg:inline-flex/);
-  assert.match(button, /\binline-flex\b/);
+  assert.doesNotMatch(button, /className=/, "el estilo viene del Button, no de clases a mano");
 });
 
 test("#7 el botón de agregar no es fijo: no compite con la burbuja del asistente ni con la barra inferior", () => {

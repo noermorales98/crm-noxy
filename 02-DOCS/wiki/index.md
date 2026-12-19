@@ -17,6 +17,7 @@
 | FTD — Inicio, franja de cifras Lote H de la critique | `02-DOCS/wiki/ftd/inicio-cifras-lote-h.md` |
 | FTD — Inicio, edición: guardado, deshacer y burbuja, Lote I de la critique | `02-DOCS/wiki/ftd/inicio-edicion-lote-i.md` |
 | FTD — Inicio, el widget de agenda ya no repite piezas de contenido (F8) | `02-DOCS/wiki/ftd/inicio-agenda-f8.md` |
+| FTD — Inicio, menores de la critique: F13, F14, F16 (F15 y F17 aparcados) | `02-DOCS/wiki/ftd/inicio-menores-f13-f17.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |

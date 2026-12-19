@@ -203,15 +203,10 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
             </span>
           }
           actions={
-            <button
-              type="button"
-              onClick={handleToggleEditMode}
-              aria-pressed={editMode}
-              className="crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-10"
-            >
+            <Button variant="secondary" onClick={handleToggleEditMode} aria-pressed={editMode}>
               <HugeiconsIcon icon={editMode ? CheckmarkCircle01Icon : PencilEdit01Icon} size={16} />
               {editMode ? "Listo" : "Personalizar"}
-            </button>
+            </Button>
           }
         />
       </Enter>
