@@ -100,10 +100,11 @@ export default async function Home() {
   let dbDegraded = preferenceResult.dbError;
   let stale = preferenceResult.stale;
 
+  const canSeeContent = hasPermission(role, permissions, "content");
   try {
     const dash = await withDbFallback(
-      `dashboard-data:${organizationId}:${requiredKeys.slice().sort().join(",")}`,
-      () => fetchDashboardData(requiredKeys, organizationId, now),
+      `dashboard-data:${organizationId}:${requiredKeys.slice().sort().join(",")}:c${canSeeContent ? 1 : 0}`,
+      () => fetchDashboardData(requiredKeys, organizationId, now, { content: canSeeContent }),
       EMPTY_DASHBOARD,
     );
     data = dash.data;

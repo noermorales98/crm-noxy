@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { format, isToday, isTomorrow, formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import {
@@ -707,6 +708,33 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => (
       <WidgetCard title="Próximas piezas" href="/contenido/general">
         <ContentPieceRows items={d.contentUpcoming ?? []} empty="No hay piezas en los próximos 7 días" />
+      </WidgetCard>
+    ),
+  },
+  {
+    id: "week_content",
+    label: "Publicaciones de la semana",
+    category: "Calendarios",
+    icon: Calendar01Icon,
+    size: "md",
+    dataKeys: ["weekContent"],
+    render: (d) => (
+      <WidgetCard title="Publicaciones de la semana" href="/contenido/general">
+        <DataList
+          rows={d.weekContent?.clients ?? []}
+          getKey={(client) => client.clientId}
+          empty={<EmptyState title="No hay publicaciones esta semana" />}
+          renderRow={(client) => (
+            <Link href={`/contenido/${client.clientId}`} className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: DOT.green }} />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-text-primary truncate">{client.name}</p>
+                <p className="text-xs text-text-secondary truncate">{client.items.map((item) => item.title || "Sin título").join(" · ")}</p>
+              </div>
+              <span className="text-xs text-text-secondary shrink-0">{client.items.length === 1 ? "1 pieza" : `${client.items.length} piezas`}</span>
+            </Link>
+          )}
+        />
       </WidgetCard>
     ),
   },
