@@ -22,7 +22,7 @@ test("el orden es saludo, selector, Hoy y widgets", () => {
 test("con vistas se guarda en la vista activa con keepalive y sin ellas en el diseño antiguo", () => {
   assert.match(src, /viewsClient\.saveLayout\(viewId, layout, keepalive\)/);
   assert.match(src, /if \(viewsRef\.current && viewId\)/);
-  assert.match(src, /fetch\("\/api\/dashboard-preferences", \{\s*method: "PATCH"/);
+  assert.match(src, /fetch\("\/api\/dashboard-preferences\?legacy=1", \{\s*method: "PATCH"/);
   assert.match(src, /void saveRef\.current\(true\)/);
   assert.match(src, /setTimeout\(\(\) => void save\(\), 500\)/);
 });

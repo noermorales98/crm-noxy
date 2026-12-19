@@ -171,7 +171,7 @@ export function DashboardCustomizer({
         if ("error" in outcome) throw new Error(outcome.error);
         commitViews(applySeq, (current) => overlayLocal(applyViewResult(current, outcome)));
       } else {
-        const res = await fetch("/api/dashboard-preferences", {
+        const res = await fetch("/api/dashboard-preferences?legacy=1", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(layout),

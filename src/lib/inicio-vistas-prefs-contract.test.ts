@@ -28,3 +28,16 @@ test("/api/dashboard-preferences usa select explícito en sus lecturas y en el u
   assert.equal(found.length, 3);
   for (const call of found) assert.match(call, SELECT);
 });
+
+// Si la página cayó al diseño antiguo por un fallo de lectura (la tabla existe), el cliente guarda sin vistas.
+// Ese PATCH no debe escribir el diseño antiguo sobre la vista activa real.
+const customizer = read("../components/dashboard/DashboardCustomizer.tsx");
+
+test("el cliente sin vistas marca el PATCH antiguo como solo-diseño-antiguo", () => {
+  assert.match(customizer, /fetch\("\/api\/dashboard-preferences\?legacy=1"/);
+});
+
+test("la ruta antigua no escribe en la vista activa cuando llega ?legacy=1", () => {
+  assert.match(prefs, /searchParams\.get\("legacy"\)\s*===\s*"1"/);
+  assert.match(prefs, /legacyOnly\s*\?\s*null\s*:\s*await saveToActiveView\(/);
+});

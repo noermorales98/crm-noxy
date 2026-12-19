@@ -48,7 +48,9 @@ export async function PATCH(req: Request) {
   const organizationId = session.currentOrganizationId;
 
   // Con vistas guardadas el diseño va a la vista activa; sin ellas (o sin la tabla) se sigue con el diseño antiguo.
-  const savedInView = await saveToActiveView(
+  // ?legacy=1: la página no pudo leer las vistas y trabaja con el diseño antiguo; no se vuelca sobre una vista real.
+  const legacyOnly = new URL(req.url).searchParams.get("legacy") === "1";
+  const savedInView = legacyOnly ? null : await saveToActiveView(
     createPrismaViewStore(),
     { userId, orgId: organizationId, catalog: viewsCatalog },
     { widgets: widgets as string[] | undefined, tabs: tabs as string[] | undefined },
