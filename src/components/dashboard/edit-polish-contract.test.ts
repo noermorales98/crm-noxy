@@ -6,7 +6,8 @@ import test from "node:test";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 const cust = strip(read("./DashboardCustomizer.tsx"));
-const grid = strip(read("./DashboardGrid.tsx"));
+// La cuadrícula son dos módulos: la vista y la edición (esta última se carga solo al editar).
+const grid = strip(read("./DashboardGrid.tsx") + read("./DashboardGridEdit.tsx"));
 
 test("F9 el error de guardado sigue visible fuera del modo edición y ofrece reintentar", () => {
   assert.match(cust, /\(editMode \|\| saveStatus === "error"\)/);

@@ -305,14 +305,14 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     category: "Ventas",
     icon: CalendarCheckIn01Icon,
     size: "sm",
-    dataKeys: ["followUpDeals"],
+    dataKeys: ["followUpCount"],
     kind: "stat",
     stat: (d) => {
-      const count = d.followUpDeals?.length ?? 0;
+      const count = d.followUpCount ?? 0;
       return { label: "Seguimientos vencidos", value: String(count), href: "/pipeline", ...(count > 0 && { flag: "Vencidos", alert: true }) };
     },
     render: (d) => {
-      const count = d.followUpDeals?.length ?? 0;
+      const count = d.followUpCount ?? 0;
       return (
         <KpiWidget
           icon={CalendarCheckIn01Icon}

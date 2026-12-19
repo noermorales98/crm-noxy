@@ -153,6 +153,7 @@ export interface DashboardData {
   recentProjects?: Project[];
   recentPayments?: RecentPaymentEntry[];
   followUpDeals?: FollowUpDeal[];
+  followUpCount?: number;
   recentActivity?: RecentActivityEntry[];
   recentDeals?: RecentDealEntry[];
   clientPaymentStats?: ClientPaymentStats;
@@ -179,6 +180,8 @@ export type DataKey = keyof DashboardData;
 
 /** Tiempo máximo que Inicio espera a Google Calendar antes de mostrar el resto. */
 const GOOGLE_CALENDAR_TIMEOUT_MS = 4000;
+/** Filas de la lista de seguimientos vencidos; la cifra se cuenta aparte en la base. */
+const FOLLOW_UP_LIST_LIMIT = 10;
 
 /** Active recurring clients (billed via /pipeline "Clientes") plus their payment record for the given month, if any. */
 const getActiveClientsWithCurrentPayment = cache(async (organizationId: string, month: number, year: number) => {
@@ -495,9 +498,16 @@ export const DATA_FETCHERS: {
     merged.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     return { recentPayments: merged.slice(0, 5) };
   },
+  followUpCount: async (organizationId, now) => {
+    const followUpCount = await prisma.deal.count({
+      where: { organizationId, ...ACTIVE_DEALS, followUpAt: { lt: now }, stage: { isWon: false, isLost: false } },
+    });
+    return { followUpCount };
+  },
   followUpDeals: async (organizationId, now) => {
     const deals = await prisma.deal.findMany({
       where: { organizationId, ...ACTIVE_DEALS, followUpAt: { lt: now }, stage: { isWon: false, isLost: false } },
+      take: FOLLOW_UP_LIST_LIMIT,
       select: {
         id: true,
         title: true,
