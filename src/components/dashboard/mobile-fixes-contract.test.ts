@@ -40,7 +40,7 @@ test("F17 el cierre del detalle mide 44 px y las acciones quedan fijas al pie", 
 });
 
 test("F15 en móvil la barra de edición no lleva el asa: Subir, Bajar y Quitar caben en la tarjeta", () => {
-  const grid = read("./DashboardGrid.tsx");
+  const grid = read("./DashboardGrid.tsx") + read("./DashboardGridEdit.tsx");
   const handle = grid.slice(grid.indexOf("dragHandleProps") - 50, grid.indexOf("`Mover ${w.label}`") + 30);
   assert.match(handle, /max-sm:hidden/, "el asa sigue ocupando 44 px en móvil");
   assert.match(grid, /`Subir \$\{w\.label\}`/);

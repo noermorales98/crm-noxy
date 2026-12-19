@@ -6,7 +6,8 @@ import test from "node:test";
 // resuelve, así que se verifica sobre el texto fuente; el comportamiento real se comprueba con teclado en el navegador.
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const picker = read("./WidgetPicker.tsx");
-const grid = read("./DashboardGrid.tsx");
+// La cuadrícula son dos módulos: la vista y la edición (esta última se carga solo al editar).
+const grid = read("./DashboardGrid.tsx") + read("./DashboardGridEdit.tsx");
 const shell = read("../DashboardShell.tsx");
 const customizer = read("./DashboardCustomizer.tsx");
 const tabsTable = read("../DashboardWidgets.tsx");

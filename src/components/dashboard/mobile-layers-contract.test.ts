@@ -5,7 +5,8 @@ import test from "node:test";
 // Contrato del Lote F (audit de Inicio #7, #8, F11). Los componentes importan UI que node no resuelve: se lee el texto fuente.
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const customizer = read("./DashboardCustomizer.tsx");
-const grid = read("./DashboardGrid.tsx");
+// La cuadrícula son dos módulos: la vista y la edición (esta última se carga solo al editar).
+const grid = read("./DashboardGrid.tsx") + read("./DashboardGridEdit.tsx");
 const bubble = read("../ai/AiFloatingBubble.tsx");
 
 test("#8 «Personalizar» se ve en todos los tamaños, no solo en escritorio", () => {

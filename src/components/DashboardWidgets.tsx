@@ -1,13 +1,19 @@
 "use client";
 import { useState, useEffect, useId, useRef, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
+import dynamic from "next/dynamic";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { TAB_MAP } from "@/src/lib/dashboardTabs";
 import { nextTabIndex } from "@/src/lib/tab-keys";
 import { EmptyState } from "@/src/components/ui";
 import type { DashboardData } from "@/src/lib/dashboardData";
+
+// El arrastre (@hello-pangea/dnd) solo se descarga al pulsar «Personalizar».
+const DashboardTabsEdit = dynamic(() => import("@/src/components/dashboard/DashboardTabsEdit"), {
+  ssr: false,
+  loading: () => <div aria-busy="true" className="h-14 animate-pulse" />,
+});
 
 interface DashboardTabsTableProps {
   tabIds: string[];
@@ -31,14 +37,6 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabIds]);
-
-  function handleDragEnd(result: DropResult) {
-    if (!result.destination) return;
-    const next = Array.from(tabIds);
-    const [moved] = next.splice(result.source.index, 1);
-    next.splice(result.destination.index, 0, moved);
-    onReorder(next);
-  }
 
   // Patrón de pestañas: una sola parada de Tab (la activa); las flechas, Inicio y Fin cambian de pestaña y llevan el foco.
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -65,38 +63,7 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
     <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
       <div className="flex items-center overflow-x-auto border-b border-line px-2">
         {editMode ? (
-          <DragDropContext onDragEnd={handleDragEnd}>
-            <Droppable droppableId="dashboard-tabs" direction="horizontal">
-              {(provided) => (
-                <div ref={provided.innerRef} {...provided.droppableProps} className="flex items-center">
-                  {tabs.map((tab, index) => (
-                    <Draggable key={tab.id} draggableId={tab.id} index={index}>
-                      {(dragProvided) => (
-                        <div
-                          ref={dragProvided.innerRef}
-                          {...dragProvided.draggableProps}
-                          {...dragProvided.dragHandleProps}
-                          className="flex items-center gap-1.5 px-3 py-4 text-sm font-medium whitespace-nowrap border-b-2 border-transparent text-text-secondary cursor-grab active:cursor-grabbing"
-                        >
-                          <HugeiconsIcon icon={tab.icon} size={14} />
-                          {tab.label}
-                          <button
-                            onClick={() => onRemove(tab.id)}
-                            type="button"
-                            className="-my-2 ml-0.5 flex size-11 items-center justify-center rounded-full text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-7"
-                            aria-label={`Quitar pestaña ${tab.label}`}
-                          >
-                            <HugeiconsIcon icon={Cancel01Icon} size={12} />
-                          </button>
-                        </div>
-                      )}
-                    </Draggable>
-                  ))}
-                  {provided.placeholder}
-                </div>
-              )}
-            </Droppable>
-          </DragDropContext>
+          <DashboardTabsEdit tabIds={tabIds} onReorder={onReorder} onRemove={onRemove} />
         ) : (
           <div role="tablist" aria-label="Tablas del dashboard" className="flex items-center">
             {tabs.map((tab, index) => {
