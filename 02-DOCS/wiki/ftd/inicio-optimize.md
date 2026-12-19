@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: inicio-optimize
-status: in-progress
+status: done
+merged: 2026-12-19
+merged_by: Noeli
 ---
 # Inicio: lote optimize del audit 14/20
 
@@ -24,4 +26,4 @@ Dos hallazgos P2 del audit: la consulta de seguimientos vencidos no tiene límit
 - NO verificado: `/kb` (el servidor del worktree pide login), arrastre real, bundle de producción medido, lista de seguimientos con más de 10 vencidos.
 
 ## Next
-Fusionar en main cuando el usuario lo diga; probar Docs y el arrastre a mano.
+Fusionado en main el 2026-12-19 (0bfb482).
