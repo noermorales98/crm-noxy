@@ -48,4 +48,7 @@ test("P2-2 crear, editar o borrar un evento en Google invalida la caché de esa 
   assert.match(sync, /googleEventsCache\.invalidate\(organizationId\)/);
   const del = cal.slice(cal.indexOf("export async function deleteGoogleCalendarEvent"));
   assert.match(del, /googleEventsCache\.invalidate\(organizationId\)/);
+  const content = cal.slice(cal.indexOf("export async function syncContentItemToCalendar"), cal.indexOf("export async function listGoogleCalendarEvents"));
+  assert.ok((content.match(/googleEventsCache\.invalidate\(organizationId\)/g) ?? []).length >= 2, "tanto el insert como el update de una pieza invalidan");
+  assert.match(content.slice(content.indexOf("events.update")), /googleEventsCache\.invalidate\(organizationId\);\s*return res\.data\.id \?\? item\.googleEventId/);
 });

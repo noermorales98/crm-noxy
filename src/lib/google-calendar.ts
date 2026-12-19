@@ -156,6 +156,7 @@ export async function syncContentItemToCalendar(
           eventId: item.googleEventId,
           requestBody,
         });
+        googleEventsCache.invalidate(organizationId);
         return res.data.id ?? item.googleEventId;
       } catch (err) {
         if (!isMissingGoogleEvent(err)) throw err;
