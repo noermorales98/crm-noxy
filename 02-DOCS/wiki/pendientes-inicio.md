@@ -39,7 +39,15 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 
 ## 4. Cierre
 - [x] `/impeccable polish` sobre Inicio ([ftd/inicio-pulido](ftd/inicio-pulido.md)).
-- [ ] Repetir critique y audit y anotar las notas nuevas aquí.
+- [x] Repetir el audit (2026-12-19): **14/20** (antes 13/20), P0 0 · P1 0 · P2 6 · P3 7. Informe: [audit 2026-12-19](../../.impeccable/audit/2026-12-19T17-03-23Z__app-page-tsx.md). Theming 2→3; el resto igual.
+- [ ] Repetir la critique y anotar la nota nueva aquí (la última fue 27/40).
+
+## 3b. Lo que queda del audit 14/20
+- [ ] `/impeccable optimize`: `followUpDeals` sin límite, cascada y esperas del SSR, cargar `@hello-pangea/dnd` solo al editar, render extra en `DashboardCustomizer`.
+- [ ] `/impeccable harden`: «Próximas citas» cuenta citas canceladas; reordenar pestañas con Subir/Bajar y ayuda en español; saludo con la zona de la organización.
+- [ ] `/impeccable extract`: `IconButton`, clase de diálogo compartida y `Badge` → `Chip`.
+- [ ] `/impeccable distill`: borrar `greetingSummary`, `summarizeWork` y `mergeWidgets` si nadie los usa.
+- [ ] `/impeccable polish`: foco doble en cifras, dos tabulaciones por fila de «Hoy», `transition-all`, títulos de bloque truncados al 200 % de texto.
 
 ## 5. Tuyo (no lo hago yo)
 - [ ] Push de `main` a GitHub (despliega en Vercel; incluye lo de otras sesiones).
