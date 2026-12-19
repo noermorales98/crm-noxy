@@ -22,6 +22,7 @@
 | FTD — Inicio, el saludo muestra el avatar elegido en el perfil | `02-DOCS/wiki/ftd/inicio-avatar.md` |
 | FTD — Inicio, lote móvil de la critique: F1, F4, F15, F17 | `02-DOCS/wiki/ftd/inicio-movil.md` |
 | FTD — Inicio, «Hoy» recoge los eventos del día y todas las filas tienen acción (F3, F2) | `02-DOCS/wiki/ftd/inicio-hoy-eventos.md` |
+| FTD — Inicio, «Personalizar» solo con icono en móvil | `02-DOCS/wiki/ftd/inicio-personalizar-icono.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |
@@ -34,7 +35,8 @@
 | Spec — Métricas de Instagram y Facebook guardadas en el CRM (borrador; entrega 1 de 6 de «Contenido conectado») | `02-DOCS/wiki/sdd/specs/contenido-metricas-meta.md` |
 | Spec — Social Hub, fase 2: formatos, reintentos, renovación de acceso y vínculo con el calendario (aprobada) | `02-DOCS/wiki/sdd/specs/social-hub-fase-2.md` |
 | Spec — Inicio guía: franja «Hoy» y cifras en franja (aprobada) | `02-DOCS/wiki/sdd/specs/inicio-hoy.md` |
-| Spec — Inicio con vistas editables: Mi día, Ventas, Contenido (borrador) | `02-DOCS/wiki/sdd/specs/inicio-vistas.md` |
+| Spec — Inicio con vistas editables: Mi día, Ventas, Contenido (aprobada) | `02-DOCS/wiki/sdd/specs/inicio-vistas.md` |
+| Plan — Inicio con vistas editables (borrador, tareas T001–T009) | `02-DOCS/wiki/sdd/plans/inicio-vistas.md` |
 | Plan — Inicio guía: franja «Hoy» (aprobado, tareas T001–T010) | `02-DOCS/wiki/sdd/plans/inicio-hoy.md` |
 | Análisis — Inicio guía: franja «Hoy» (PASS tras correcciones) | `02-DOCS/wiki/sdd/analysis/inicio-hoy.md` |
 | Verificación — Inicio «Hoy» (pass, 2026-12-18) | `02-DOCS/wiki/sdd/verifications/inicio-hoy-2026-12-18.md` |
@@ -56,3 +58,4 @@
 | Prompt — Social Hub: TikTok (Parte A medir, Parte B publicar condicionada) | `02-DOCS/wiki/prompts/social-tiktok.md` |
 | Spec — Social Hub, fase 0 multi-red: aislamiento y seguridad antes de añadir otras redes (aprobada) | `02-DOCS/wiki/sdd/specs/social-multired-fase-0.md` |
 | Plan — Social Hub, fase 0 multi-red (aprobado) | `02-DOCS/wiki/sdd/plans/social-multired-fase-0.md` |
+| FTD — Menú «Más» móvil: el teclado ya no tapa los resultados del buscador | `02-DOCS/wiki/ftd/mas-teclado-buscador.md` |

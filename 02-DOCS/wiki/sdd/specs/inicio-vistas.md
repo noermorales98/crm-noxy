@@ -7,12 +7,12 @@ timestamp: 2026-12-19T20:30:00Z
 topic: sdd
 slug: inicio-vistas
 branch: inicio-vistas
-status: draft
+status: approved
 ---
 
 # Spec — Inicio con vistas editables
 
-> Slug: `inicio-vistas` · Status: draft (a la espera de clarify y de la aprobación de la dueña) · Created: 2026-12-19
+> Slug: `inicio-vistas` · Status: approved (por la dueña, 2026-12-19: «Aprobada, al plan») · Created: 2026-12-19
 > Inherits: [constitution](../constitution.md) · `PRODUCT.md` · `DESIGN.md` · [spec inicio-hoy](inicio-hoy.md)
 > Origen: critique de Inicio 25/40 (`.impeccable/critique/2026-12-19T20-09-03Z__app-page-tsx.md`, hallazgos F6, F7, F8, F10, F16 y la pregunta 3: ¿vistas fijas en vez de un lienzo?). La dueña eligió «A: vistas editables» el 2026-12-19.
 
@@ -213,6 +213,7 @@ widgets de la tabla.
 
 
 ## Revisions
+- 2026-12-19 — Aprobada por la dueña: «Aprobada, al plan».
 - 2026-12-19 — La dueña cerró: máximo 8 vistas, punto de partida a elegir al crear (las tres o vacía) y
   persona nueva con las tres de partida.
 - 2026-12-19 — Revisión en frío (sin blockers): se citan los `label` exactos de la tabla, se declara que
