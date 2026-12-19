@@ -31,7 +31,8 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] F23 · Sin total ni «Ver todo» en «Hoy». (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [x] F27 · Sin «Reintentar» si falla la carga. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [x] F25 · La etiqueta de la cifra se lee dos veces (Lote H). F26 · tamaños 15/28 px (Lote H).
-- [ ] Resto P2/P3 (F8, F9, F10, F18 y menores): revisar al final de la tanda.
+- [x] F9 · estado de guardado visible y reintentable; F10 · Deshacer al quitar y controles sin tapar el título; F18 · margen para la burbuja (Lote I; [ftd/inicio-edicion-lote-i](ftd/inicio-edicion-lote-i.md)).
+- [ ] Resto P2/P3 (F8 y menores): revisar al final de la tanda.
 
 ## 4. Cierre
 - [ ] `/impeccable polish` sobre Inicio.

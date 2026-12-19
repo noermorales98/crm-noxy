@@ -7,6 +7,9 @@ import { CheckmarkCircle01Icon, PencilEdit01Icon, Add01Icon } from "@hugeicons/c
 import { useHeader } from "@/src/context/HeaderContext";
 import { userAvatarSrc } from "@/src/lib/user-sexo";
 import { greetingFor } from "@/src/lib/dashboard-greeting";
+import { restoreAt } from "@/src/lib/dashboard-layout";
+import { WIDGET_MAP } from "@/src/lib/dashboardWidgets";
+import { TAB_MAP } from "@/src/lib/dashboardTabs";
 import { Button, Enter, PageHeader } from "@/src/components/ui";
 import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
 import { TodayStrip } from "@/src/components/dashboard/TodayStrip";
@@ -23,6 +26,9 @@ interface DashboardCustomizerProps {
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
+/** Lo último que se quitó, para ofrecer «Deshacer» y reponerlo en su puesto. */
+type Removed = { kind: "widget" | "tab"; id: string; index: number; label: string };
+const UNDO_MS = 8_000;
 
 export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today }: DashboardCustomizerProps) {
   // Al agregar un widget nuevo se piden sus datos; aquí se guardan para que salga con información sin recargar.
@@ -67,9 +73,44 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const widgetsRef = useRef(initialWidgets);
   const tabsRef = useRef(initialTabs);
-  useEffect(() => () => {
-    if (saveTimeout.current) clearTimeout(saveTimeout.current);
-  }, []);
+  // Hay un guardado esperando (los 500 ms de antes de enviar).
+  const pendingSave = useRef(false);
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  const removedTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Cada envío lleva un número: la respuesta de uno viejo no pisa el estado de uno más nuevo.
+  const saveSeq = useRef(0);
+  async function save(keepalive = false) {
+    pendingSave.current = false;
+    const seq = ++saveSeq.current;
+    setSaveStatus("saving");
+    try {
+      const res = await fetch("/api/dashboard-preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ widgets: widgetsRef.current, tabs: tabsRef.current }),
+        keepalive,
+      });
+      if (!res.ok) throw new Error("save failed");
+      if (seq !== saveSeq.current) return;
+      setSaveStatus("saved");
+      setTimeout(() => setSaveStatus((s) => (s === "saved" ? "idle" : s)), 2000);
+    } catch {
+      if (seq === saveSeq.current) setSaveStatus("error");
+    }
+  }
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  // Al salir de Inicio con un guardado pendiente se envía ya (keepalive), en vez de descartarlo.
+  useEffect(
+    () => () => {
+      if (saveTimeout.current) clearTimeout(saveTimeout.current);
+      if (removedTimeout.current) clearTimeout(removedTimeout.current);
+      if (pendingSave.current) void saveRef.current(true);
+    },
+    [],
+  );
 
   function commit(nextWidgets: string[], nextTabs: string[]) {
     widgetsRef.current = nextWidgets;
@@ -77,21 +118,9 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
     setWidgets(nextWidgets);
     setTabs(nextTabs);
     setSaveStatus("saving");
+    pendingSave.current = true;
     if (saveTimeout.current) clearTimeout(saveTimeout.current);
-    saveTimeout.current = setTimeout(async () => {
-      try {
-        const res = await fetch("/api/dashboard-preferences", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ widgets: widgetsRef.current, tabs: tabsRef.current }),
-        });
-        if (!res.ok) throw new Error("save failed");
-        setSaveStatus("saved");
-        setTimeout(() => setSaveStatus((s) => (s === "saved" ? "idle" : s)), 2000);
-      } catch {
-        setSaveStatus("error");
-      }
-    }, 500);
+    saveTimeout.current = setTimeout(() => void save(), 500);
   }
 
   function handleMergeData(partial: DashboardData) {
@@ -100,7 +129,15 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   function handleAddWidget(id: string) {
     commit([...widgetsRef.current, id], tabsRef.current);
   }
+  function offerUndo(next: Removed) {
+    setRemoved(next);
+    if (removedTimeout.current) clearTimeout(removedTimeout.current);
+    removedTimeout.current = setTimeout(() => setRemoved(null), UNDO_MS);
+  }
   function handleRemoveWidget(id: string) {
+    const index = widgetsRef.current.indexOf(id);
+    if (index < 0) return;
+    offerUndo({ kind: "widget", id, index, label: WIDGET_MAP[id]?.label ?? "Widget" });
     commit(widgetsRef.current.filter((w) => w !== id), tabsRef.current);
   }
   function handleReorderWidgets(next: string[]) {
@@ -110,7 +147,23 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
     commit(widgetsRef.current, [...tabsRef.current, id]);
   }
   function handleRemoveTab(id: string) {
+    const index = tabsRef.current.indexOf(id);
+    if (index < 0) return;
+    offerUndo({ kind: "tab", id, index, label: TAB_MAP[id]?.label ?? "Pestaña" });
     commit(widgetsRef.current, tabsRef.current.filter((t) => t !== id));
+  }
+  function undoRemove() {
+    if (!removed) return;
+    if (removed.kind === "widget") commit(restoreAt(widgetsRef.current, removed.id, removed.index), tabsRef.current);
+    else commit(widgetsRef.current, restoreAt(tabsRef.current, removed.id, removed.index));
+    if (removedTimeout.current) clearTimeout(removedTimeout.current);
+    setRemoved(null);
+    keepFocus();
+  }
+  // El botón pulsado (Deshacer, Reintentar) desaparece: el foco pasa a la zona de estado para no caer al cuerpo de la página.
+  const statusRef = useRef<HTMLDivElement>(null);
+  function keepFocus() {
+    requestAnimationFrame(() => statusRef.current?.focus());
   }
   function handleReorderTabs(next: string[]) {
     commit(widgetsRef.current, next);
@@ -118,12 +171,17 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
 
   function handleToggleEditMode() {
     const next = !editMode;
+    if (!next) {
+      // Al salir de edición el aviso de Deshacer ya no tiene contexto.
+      if (removedTimeout.current) clearTimeout(removedTimeout.current);
+      setRemoved(null);
+    }
     setEditMode(next);
     setPickerOpen(next);
   }
 
   return (
-    <div className="flex flex-col gap-3 lg:gap-5">
+    <div className="flex flex-col gap-3 pb-24 lg:gap-5">
       <Enter index={0}>
         <PageHeader
           fullSubtitleOnMobile
@@ -159,17 +217,48 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
       </Enter>
       {/* Fila de edición: el botón de agregar vive en el flujo (no fijo), así ni la burbuja del asistente ni la barra inferior lo tapan.
           Sigue montado con el panel abierto (queda debajo): es el control al que vuelve el foco al cerrarlo. */}
-      {editMode && (
+      {/* Región viva siempre montada: una región insertada ya con texto no se anuncia. Error y «Quitaste» tienen prioridad. */}
+      <p role="status" aria-live="polite" className="sr-only">
+        {saveStatus === "error" ? "No se guardó tu cambio" : removed ? `Quitaste ${removed.label}` : saveStatus === "saved" ? "Guardado" : ""}
+      </p>
+      {(editMode || saveStatus === "error") && (
         <div className="-mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <Button type="button" onClick={() => setPickerOpen(true)}>
-            <HugeiconsIcon icon={Add01Icon} size={16} />
-            Agregar widgets o pestañas
-          </Button>
-          <p role="status" aria-live="polite" className="text-xs text-text-secondary">
-            {saveStatus === "saving" && "Guardando…"}
-            {saveStatus === "saved" && "Guardado"}
-            {saveStatus === "error" && "Error al guardar, intenta de nuevo"}
-          </p>
+          {editMode ? (
+            <Button type="button" onClick={() => setPickerOpen(true)}>
+              <HugeiconsIcon icon={Add01Icon} size={16} />
+              Agregar widgets o pestañas
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div ref={statusRef} tabIndex={-1} className="flex flex-wrap items-center gap-2 text-sm outline-none">
+            {removed && (
+              <>
+                <span className="text-text-secondary">Quitaste «{removed.label}»</span>
+                <Button type="button" variant="secondary" size="sm" onClick={undoRemove}>
+                  Deshacer
+                </Button>
+              </>
+            )}
+            {saveStatus === "saving" && <span className="text-xs text-text-secondary">Guardando…</span>}
+            {saveStatus === "saved" && <span className="text-xs text-text-secondary">Guardado</span>}
+            {saveStatus === "error" && (
+              <>
+                <span className="font-semibold text-danger">No se guardó tu cambio</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    void save();
+                    keepFocus();
+                  }}
+                >
+                  Reintentar
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       )}
       <Enter index={1}>

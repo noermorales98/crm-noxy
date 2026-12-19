@@ -15,6 +15,7 @@
 | FTD — Inicio, móvil y capas Lote F del audit | `02-DOCS/wiki/ftd/inicio-movil-lote-f.md` |
 | FTD — Inicio, acabado de «Hoy» Lote G de la critique | `02-DOCS/wiki/ftd/inicio-hoy-acabado-lote-g.md` |
 | FTD — Inicio, franja de cifras Lote H de la critique | `02-DOCS/wiki/ftd/inicio-cifras-lote-h.md` |
+| FTD — Inicio, edición: guardado, deshacer y burbuja, Lote I de la critique | `02-DOCS/wiki/ftd/inicio-edicion-lote-i.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |
