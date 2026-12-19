@@ -532,9 +532,9 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "sm",
     dataKeys: ["clientPaymentStats"],
     kind: "stat",
-    stat: (d) => ({ label: "MRR clientes", value: formatMoneyMap(d.clientPaymentStats?.mrr), href: "/pipeline/clientes" }),
+    stat: (d) => ({ label: "Ingreso recurrente", value: formatMoneyMap(d.clientPaymentStats?.mrr), href: "/pipeline/clientes" }),
     render: (d) => (
-      <KpiWidget icon={Money02Icon} {...KPI_TONE.green} value={formatMoneyMap(d.clientPaymentStats?.mrr)} label="MRR clientes" href="/pipeline/clientes" />
+      <KpiWidget icon={Money02Icon} {...KPI_TONE.green} value={formatMoneyMap(d.clientPaymentStats?.mrr)} label="Ingreso recurrente" href="/pipeline/clientes" />
     ),
   },
   {
