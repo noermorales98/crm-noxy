@@ -77,6 +77,9 @@ class MemoryStore implements ViewStore {
     const p = this.prefs.get(`${userId}:${orgId}`);
     return p ? { ...p } : null;
   }
+  async activeViewId(userId: string, orgId: string) {
+    return this.prefs.get(`${userId}:${orgId}`)?.activeViewId ?? null;
+  }
   private add(userId: string, orgId: string, rows: NewRow[]) {
     for (const r of rows) {
       if (this.rows.some((s) => s.userId === userId && s.orgId === orgId && s.nameKey === r.nameKey)) throw new ViewConflict();

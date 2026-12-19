@@ -27,6 +27,8 @@ export interface ViewStore {
   transaction<T>(fn: (tx: ViewStore) => Promise<T>): Promise<T>;
   list(userId: string, orgId: string): Promise<ViewRow[]>;
   legacy(userId: string, orgId: string): Promise<{ widgets: unknown; tabs: unknown; activeViewId: string | null } | null>;
+  /** Vista activa guardada, leída aparte: si la columna aún no existe devuelve null. */
+  activeViewId(userId: string, orgId: string): Promise<string | null>;
   insertMany(userId: string, orgId: string, rows: NewRow[]): Promise<void>;
   update(
     userId: string,

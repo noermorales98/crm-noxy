@@ -19,6 +19,7 @@ import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
 import { DashboardTabsTable } from "@/src/components/DashboardWidgets";
 import type { DashboardData } from "@/src/lib/dashboardData";
 import type { TodayModel } from "@/src/lib/today";
+import type { DashboardViewDTO } from "@/src/lib/dashboard-views";
 
 interface DashboardCustomizerProps {
   initialWidgets: string[];
@@ -27,6 +28,10 @@ interface DashboardCustomizerProps {
   today: TodayModel | null;
   /** Zona horaria de la organización (IANA) para el saludo; sin ella, America/Cancun. */
   timeZone?: string;
+  /** Vistas de Inicio; `null` = lectura caída (selector oculto). Aún no se usa: lo conecta otra tarea. */
+  views?: DashboardViewDTO[] | null;
+  /** Id de la vista abierta. */
+  activeViewId?: string;
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";

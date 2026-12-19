@@ -38,6 +38,18 @@ function build(db: Client, root: boolean): ViewStore {
       }
       return { widgets: pref.widgets, tabs: pref.tabs, activeViewId };
     },
+    async activeViewId(userId, orgId) {
+      try {
+        const active = await db.dashboardPreference.findUnique({
+          where: { userId_organizationId: { userId, organizationId: orgId } },
+          select: { activeViewId: true },
+        });
+        return active?.activeViewId ?? null;
+      } catch (error) {
+        if (!isMissingSchemaError(error)) throw error;
+        return null;
+      }
+    },
     async insertMany(userId, orgId, rows: NewRow[]) {
       try {
         await db.dashboardView.createMany({
