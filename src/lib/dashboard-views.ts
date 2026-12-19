@@ -100,6 +100,7 @@ export function validateViewName(
   if (name.length === 0) return { ok: false, reason: "empty" };
   if (name.length > NAME_MAX) return { ok: false, reason: "too-long" };
   const key = nameKey(name);
+  if (key.length === 0) return { ok: false, reason: "empty" };
   if (existing.some((v) => v.id !== selfId && nameKey(v.name) === key)) return { ok: false, reason: "duplicate" };
   return { ok: true, name };
 }

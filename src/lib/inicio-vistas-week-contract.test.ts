@@ -20,20 +20,15 @@ function fetcher(name: string): string {
   return data.slice(start, next === -1 ? undefined : next);
 }
 
-test("AC10: el fetcher weekContent lee la semana con tope de 100 filas", () => {
+test("AC10: el fetcher weekContent delega en loadWeekContent (el comportamiento lo prueban week-content-load.test.ts)", () => {
   const body = fetcher("weekContent");
-  assert.match(body, /weekRange\(now, /);
-  assert.match(body, /contentItem\.findMany\(/);
-  assert.match(body, /date: \{ gte: start, lt: end \}/);
-  assert.match(body, /take: 100/);
+  assert.match(body, /loadWeekContent\(/);
+  assert.match(body, /access,/);
   assert.match(body, /notifyTimeZone\(await organizationTimeZone\(organizationId\)\)/);
-  assert.match(body, /groupByClient\(/);
+  assert.match(body, /contentItem\.findMany\(/);
 });
 
-test("AC15: access.content gobierna el vacío del fetcher", () => {
-  const body = fetcher("weekContent");
-  assert.match(body, /access\.content/);
-  assert.match(body, /clients: \[\]/);
+test("AC15: el permiso viaja desde los llamadores hasta cada fetcher", () => {
   assert.match(data, /fetchDashboardData\(\s*keys: DataKey\[\],\s*organizationId: string,\s*now: Date,\s*access: \{ content: boolean \} = \{ content: false \}/);
   assert.match(data, /DATA_FETCHERS\[key\]\(organizationId, now, access\)/);
 });

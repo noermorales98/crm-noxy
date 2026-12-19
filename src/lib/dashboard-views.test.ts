@@ -65,7 +65,7 @@ test("normalizeName recorta espacios", () => assert.equal(normalizeName("  Venta
 test("nameKey quita acentos, pasa a minúsculas y recorta", () => {
   assert.equal(nameKey(" Mi día "), "mi dia");
   assert.equal(nameKey("VENTAS"), "ventas");
-  assert.ok(nameKey("각".repeat(30)).length <= 90);
+  assert.equal(nameKey("각".repeat(30)).length, 90);
 });
 
 const existing = [
@@ -98,7 +98,7 @@ test("validateViewName: devuelve el nombre recortado y excluye selfId", () => {
 test("validateViewName: nameKey de 30 jamos Hangul <= 90", () => {
   const r = validateViewName("각".repeat(30), []);
   assert.equal(r.ok, true);
-  if (r.ok) assert.ok(nameKey(r.name).length <= 90);
+  if (r.ok) assert.equal(nameKey(r.name).length, 90);
 });
 
 test("nameErrorMessage en español por cada razón", () => {
@@ -181,4 +181,22 @@ test("nextActiveAfterDelete: la anterior; si era la primera, la siguiente", () =
   assert.equal(nextActiveAfterDelete(views, "c"), "b");
   assert.equal(nextActiveAfterDelete(views, "b"), "a");
   assert.equal(nextActiveAfterDelete(views, "a"), "b");
+});
+
+test("validateViewName: un nombre que queda vacío al quitar las marcas combinadas es «empty»", () => {
+  assert.deepEqual(validateViewName("\u0301", []), { ok: false, reason: "empty" });
+});
+
+test("resolveViews: filas dañadas usan el diseño de partida de su preset o [] si no tienen", () => {
+  const rows: ViewRow[] = [
+    { id: "a", name: "Ventas", preset: "ventas", widgets: {}, tabs: null, position: 0 },
+    { id: "b", name: "Mía", preset: "bogus", widgets: "x", tabs: 3, position: 1 },
+  ];
+  const [a, b] = resolveViews(rows, null, catalog);
+  assert.deepEqual(a.widgets, VENTAS);
+  assert.deepEqual(a.tabs, [...TABS]);
+  assert.equal(a.preset, "ventas");
+  assert.deepEqual(b.widgets, []);
+  assert.deepEqual(b.tabs, []);
+  assert.equal(b.preset, null);
 });

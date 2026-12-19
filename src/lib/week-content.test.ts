@@ -6,6 +6,7 @@ const iso = (d: Date) => d.toISOString();
 
 test("ayudas de fecha: clave en zona, medianoche UTC y desplazamiento", () => {
   assert.equal(zonedDateKey(new Date("2026-12-19T03:00:00Z"), "America/Cancun"), "2026-12-18");
+  assert.equal(zonedDateKey(new Date("2026-12-09T12:00:00Z"), "UTC"), "2026-12-09");
   assert.equal(iso(utcDayFromKey("2026-12-19")), "2026-12-19T00:00:00.000Z");
   assert.equal(shiftDateKey("2026-12-30", 3), "2027-01-02");
   assert.equal(shiftDateKey("2026-03-01", -1), "2026-02-28");

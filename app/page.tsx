@@ -79,6 +79,8 @@ export default async function Home() {
     () =>
       prisma.dashboardPreference.findUnique({
         where: { userId_organizationId: { userId, organizationId } },
+        // Sin pedir activeViewId: si el código llega antes que el SQL, esta lectura sigue funcionando.
+        select: { widgets: true, tabs: true },
       }),
     null,
   );

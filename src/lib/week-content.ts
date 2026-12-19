@@ -48,3 +48,49 @@ export function groupByClient<T extends { clientId: string }>(items: T[]): { cli
 export function gateByPermission<T>(canSee: boolean, value: T, empty: T): T {
   return canSee ? value : empty;
 }
+
+export type WeekItemRow = {
+  id: string;
+  title: string;
+  date: Date;
+  publishStatus: string;
+  clientId: string;
+  client: { name: string };
+};
+export type WeekContentResult = {
+  clients: { clientId: string; name: string; items: { id: string; title: string; date: string; publishStatus: string }[] }[];
+};
+export type WeekFindMany = (args: {
+  where: { organizationId: string; date: { gte: Date; lt: Date } };
+  orderBy: { date?: "asc"; time?: "asc" }[];
+  take: number;
+}) => Promise<WeekItemRow[]>;
+
+/** Piezas de la semana agrupadas por cliente. La consulta se inyecta para poder probar el filtro, el tope y el permiso. */
+export async function loadWeekContent(input: {
+  access: { content: boolean };
+  organizationId: string;
+  now: Date;
+  timeZone: string;
+  findMany: WeekFindMany;
+}): Promise<WeekContentResult> {
+  if (!input.access.content) return { clients: [] };
+  const { start, end } = weekRange(input.now, input.timeZone);
+  const items = await input.findMany({
+    where: { organizationId: input.organizationId, date: { gte: start, lt: end } },
+    orderBy: [{ date: "asc" }, { time: "asc" }],
+    take: 100,
+  });
+  return {
+    clients: groupByClient(items).map((group) => ({
+      clientId: group.clientId,
+      name: group.items[0].client.name,
+      items: group.items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        date: item.date.toISOString(),
+        publishStatus: item.publishStatus,
+      })),
+    })),
+  };
+}

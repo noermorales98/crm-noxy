@@ -12,6 +12,7 @@ export async function GET() {
 
   const pref = await prisma.dashboardPreference.findUnique({
     where: { userId_organizationId: { userId: session.user.id, organizationId: session.currentOrganizationId } },
+    select: { widgets: true, tabs: true },
   });
 
   return NextResponse.json({
@@ -44,6 +45,7 @@ export async function PATCH(req: Request) {
   const organizationId = session.currentOrganizationId;
   const existing = await prisma.dashboardPreference.findUnique({
     where: { userId_organizationId: { userId, organizationId } },
+    select: { widgets: true, tabs: true },
   });
 
   const nextWidgets = widgets !== undefined ? widgets : (existing?.widgets as string[] | undefined) ?? DEFAULT_WIDGETS;
@@ -53,6 +55,7 @@ export async function PATCH(req: Request) {
     where: { userId_organizationId: { userId, organizationId } },
     update: { widgets: nextWidgets, tabs: nextTabs },
     create: { userId, organizationId, widgets: nextWidgets, tabs: nextTabs },
+    select: { widgets: true, tabs: true },
   });
 
   return NextResponse.json({ widgets: saved.widgets, tabs: saved.tabs });

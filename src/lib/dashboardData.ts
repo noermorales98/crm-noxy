@@ -6,7 +6,7 @@ import { listGoogleCalendarEvents } from "@/src/lib/google-calendar";
 import { withoutKnownEvents } from "@/src/lib/calendar-agenda";
 import { loadMonthMetrics, type InProgressSales } from "@/src/lib/month-metrics";
 import { monthKeyInZone } from "@/src/lib/month-close";
-import { groupByClient, shiftDateKey, utcDayFromKey, weekRange, zonedDateKey } from "@/src/lib/week-content";
+import { loadWeekContent, shiftDateKey, utcDayFromKey, zonedDateKey } from "@/src/lib/week-content";
 import { notifyTimeZone } from "@/src/lib/notify-time";
 import { mergeStageGroups, moneyByCurrency, pendingMoney, sumMoney } from "@/src/lib/money-sum";
 import { GOOGLE_EVENTS_TIMEOUT_MS, googleEventsCache } from "@/src/lib/google-events-cache";
@@ -604,27 +604,19 @@ export const DATA_FETCHERS: {
     });
     return { contentUpcoming: items.map(toContentPieceRow) };
   },
-  weekContent: async (organizationId, now, access) => {
-    if (!access.content) return { weekContent: { clients: [] } };
-    const { start, end } = weekRange(now, notifyTimeZone(await organizationTimeZone(organizationId)));
-    const items = await prisma.contentItem.findMany({
-      where: { organizationId, date: { gte: start, lt: end } },
-      orderBy: [{ date: "asc" }, { time: "asc" }],
-      take: 100,
-      select: { id: true, title: true, date: true, publishStatus: true, clientId: true, client: { select: { name: true } } },
-    });
-    const clients = groupByClient(items).map((group) => ({
-      clientId: group.clientId,
-      name: group.items[0].client.name,
-      items: group.items.map((item) => ({
-        id: item.id,
-        title: item.title,
-        date: item.date.toISOString(),
-        publishStatus: item.publishStatus,
-      })),
-    }));
-    return { weekContent: { clients } };
-  },
+  weekContent: async (organizationId, now, access) => ({
+    weekContent: await loadWeekContent({
+      access,
+      organizationId,
+      now,
+      timeZone: access.content ? notifyTimeZone(await organizationTimeZone(organizationId)) : "UTC",
+      findMany: (args) =>
+        prisma.contentItem.findMany({
+          ...args,
+          select: { id: true, title: true, date: true, publishStatus: true, clientId: true, client: { select: { name: true } } },
+        }),
+    }),
+  }),
   contentInEditing: async (organizationId) => {
     const items = await prisma.contentItem.findMany({
       where: { organizationId, publishStatus: "en_edicion" },
