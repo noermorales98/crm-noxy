@@ -5,6 +5,8 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useDialog } from "@/src/components/ui/useDialog";
+import { useScrollLock } from "@/src/components/ui/useScrollLock";
+import { buttonClass } from "@/src/components/ui/button-class";
 
 export type DetailField = { label: string; value: string | null | undefined };
 
@@ -24,6 +26,7 @@ function DetailDialog({ detail, onClose }: { detail: RowDetail; onClose: () => v
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useDialog(ref, true, onClose);
+  useScrollLock(ref, true);
   const fields = detail.fields.filter((f) => f.value && String(f.value).trim());
 
   return (
@@ -54,13 +57,13 @@ function DetailDialog({ detail, onClose }: { detail: RowDetail; onClose: () => v
         {(detail.href || detail.external) && (
           <div className="flex flex-wrap gap-2 border-t border-line px-5 py-4">
             {detail.href && (
-              <Link href={detail.href} className="inline-flex min-h-10 items-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary">
+              <Link href={detail.href} className={buttonClass({ variant: "primary" })}>
                 {detail.hrefLabel ?? "Abrir"}
                 <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
               </Link>
             )}
             {detail.external && (
-              <a href={detail.external.href} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center rounded-control border border-line px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">
+              <a href={detail.external.href} target="_blank" rel="noreferrer" className={buttonClass({ variant: "secondary" })}>
                 {detail.external.label}
               </a>
             )}

@@ -13,6 +13,7 @@ export { Skeleton } from "./Skeleton";
 export { Enter } from "./Enter";
 export { cn } from "./cn";
 export { useDialog } from "./useDialog";
+export { useScrollLock } from "./useScrollLock";
 export { Switch } from "./Switch";
 export { Button } from "./Button";
 export { buttonClass, type ButtonVariant, type ButtonSize } from "./button-class";

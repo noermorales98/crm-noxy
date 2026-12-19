@@ -19,7 +19,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] **Lote D · Monedas** (#6 MRR, ingresos y pagos suman monedas distintas). Necesita decidir cómo se muestra. (hecho 2026-12-18 fusionado en main (22ec1cd); [ftd/inicio-monedas-lote-d](ftd/inicio-monedas-lote-d.md))
 - [x] **Lote E · Colores** (#13 colores fijos que no siguen el tema, ~90 en `dashboardWidgets`). (hecho 2026-12-18 fusionado en main (b71fb4f); [ftd/inicio-colores-lote-e](ftd/inicio-colores-lote-e.md))
 - [x] **Lote F · Móvil y capas** (#7 burbuja de IA sobre el botón de edición, #8 Personalizar en móvil; ver F11 de la critique). (hecho 2026-12-18 fusionado en main (75d87c2); [ftd/inicio-movil-lote-f](ftd/inicio-movil-lote-f.md))
-- [ ] **P3 (#18–#25)**: dentro del polish final. #20 (EmptyState muerto) y #25 (hover sin efecto) a revisar; no están confirmados.
+- [x] **P3 (#18–#25)**: cerrados en el polish final. #18/#19 los cubrieron los lotes H y G, #20 es F16, #21 y #24 no eran defectos (ver FTD), #22, #23 y #25 arreglados ([ftd/inicio-pulido](ftd/inicio-pulido.md)).
 
 ## 3. Lo que queda de la critique (27/40)
 - [x] F20 · Con 6 cifras la franja deja media fila vacía (Lote H; [ftd/inicio-cifras-lote-h](ftd/inicio-cifras-lote-h.md)).
@@ -35,10 +35,10 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] F8 · el widget de agenda ya no repite las piezas de contenido y se titula «Agenda» ([ftd/inicio-agenda-f8](ftd/inicio-agenda-f8.md)).
 - [x] F13 · «MRR clientes» → «Ingreso recurrente»; F14 · «Personalizar» con `<Button>`; F16 · `EmptyState` muerto borrado ([ftd/inicio-menores-f13-f17](ftd/inicio-menores-f13-f17.md)).
 - [ ] F15 · acción en línea por tipo en widgets de lista, y F17 · contexto de cada cifra: aparcados, piden decisión de diseño.
-- [ ] Resto P3 (#18–#25 y menores): revisar al final de la tanda.
+- [x] Resto P3 (#18–#25): ver arriba.
 
 ## 4. Cierre
-- [ ] `/impeccable polish` sobre Inicio.
+- [x] `/impeccable polish` sobre Inicio ([ftd/inicio-pulido](ftd/inicio-pulido.md)).
 - [ ] Repetir critique y audit y anotar las notas nuevas aquí.
 
 ## 5. Tuyo (no lo hago yo)
