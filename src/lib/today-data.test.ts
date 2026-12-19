@@ -202,3 +202,74 @@ test("sin caché: el módulo no referencia withDbFallback", () => {
   const src = readFileSync(new URL("./today-data.ts", import.meta.url), "utf8");
   assert.ok(!src.includes("withDbFallback"));
 });
+
+const appt = (id: string, startIso: string, href?: string) => ({
+  id, title: `Evento ${id}`, startTime: d(startIso), endTime: d(new Date(d(startIso).getTime() + 3_600_000).toISOString()), ...(href ? { href } : {}),
+});
+
+test("F3 loadToday suma los eventos de Google a las citas, en orden y en el total", async () => {
+  const { q } = fakeQueries({
+    appointments: async () => ({ rows: [appt("crm", "2026-12-18T17:00:00Z")], total: 1 }),
+    googleEvents: async () => [appt("g1", "2026-12-19T01:00:00Z", "/appointments"), appt("g0", "2026-12-18T15:00:00Z", "/appointments")],
+  });
+  const m = await loadToday(ctx(), q);
+  assert.deepEqual(m.rows.map((r) => r.id), ["g0", "crm", "g1"]);
+  assert.deepEqual(m.rows.map((r) => r.href), ["/appointments", "/appointments/crm", "/appointments"]);
+  assert.deepEqual(m.failed, []);
+});
+
+test("F3 si Google falla, «Hoy» sigue con las citas del CRM y no marca la fuente como caída", async () => {
+  const { q } = fakeQueries({
+    appointments: async () => ({ rows: [appt("crm", "2026-12-18T17:00:00Z")], total: 1 }),
+    googleEvents: async () => {
+      throw new Error("google caído");
+    },
+  });
+  const m = await loadToday(ctx(), q);
+  assert.deepEqual(m.rows.map((r) => r.id), ["crm"]);
+  assert.deepEqual(m.failed, []);
+});
+
+test("F3 un evento de Google basta para que «Hoy» no esté vacío ni muestre «Estás al día»", async () => {
+  const { q } = fakeQueries({ googleEvents: async () => [appt("g1", "2026-12-19T01:00:00Z", "/appointments")] });
+  const m = await loadToday(ctx(), q);
+  assert.equal(m.empty, false);
+  assert.equal(m.rows.length, 1);
+});
+
+test("F3 si el CRM falla pero Google responde, las citas de Google no esconden el aviso de fallo", async () => {
+  const { q } = fakeQueries({
+    appointments: async () => {
+      throw new Error("db");
+    },
+    googleEvents: async () => [appt("g1", "2026-12-19T01:00:00Z", "/appointments")],
+  });
+  const m = await loadToday(ctx(), q);
+  assert.deepEqual(m.failed.map((f) => f.source), ["appointment"]);
+});
+
+test("F3 los eventos de Google cuentan en «Ver N más»: 7 eventos y solo 5 filas dejan 2 por ver", async () => {
+  const events = Array.from({ length: 7 }, (_, i) => appt(`g${i}`, `2026-12-18T${String(15 + i).padStart(2, "0")}:00:00Z`, "/appointments"));
+  const { q } = fakeQueries({ googleEvents: async () => events });
+  const m = await loadToday(ctx(), q);
+  assert.equal(m.rows.length, 5);
+  assert.deepEqual(m.more.map((x) => [x.source, x.count]), [["appointment", 2]]);
+});
+
+test("F3 Google se consulta a la vez que las citas del CRM, no después (el tiempo límite no se suma)", async () => {
+  const order: string[] = [];
+  const { q } = fakeQueries({
+    appointments: async () => {
+      order.push("crm-start");
+      await new Promise((r) => setTimeout(r, 20));
+      order.push("crm-end");
+      return { rows: [], total: 0 };
+    },
+    googleEvents: async () => {
+      order.push("google-start");
+      return [];
+    },
+  });
+  await loadToday(ctx(), q);
+  assert.ok(order.indexOf("google-start") < order.indexOf("crm-end"), `Google empezó tras el CRM: ${order.join(" > ")}`);
+});

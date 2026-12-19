@@ -597,7 +597,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const cal = d.googleCalendar;
       const events = cal?.events ?? [];
       return (
-        <WidgetCard title="Agenda" href="/appointments">
+        <WidgetCard title="Agenda de Google" href="/appointments">
           {!cal?.connected ? (
             <EmptyState title="Conecta tu Google Calendar en Ajustes para ver tus próximos eventos" />
           ) : cal?.unavailable ? (

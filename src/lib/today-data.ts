@@ -1,5 +1,6 @@
 // Carga de la franja «Hoy»: consultas acotadas por fuente, sin caché compartida.
 // Nunca pasa por la caché con respaldo de BD: una persona no debe ver tareas de otra por una caché.
+import { todayCalendarEvents } from "./calendar-agenda.ts";
 import { isDbUnavailableError } from "./db-errors.ts";
 import { hasPermission, type ModulePermissions, type RoleName } from "./permissions.ts";
 import {
@@ -14,6 +15,7 @@ import {
 
 export const TODAY_TAKE = 6;
 const DEFAULT_TIME_ZONE = "America/Cancun";
+const GOOGLE_TIMEOUT_MS = 4000;
 
 export type TodayCtx = {
   organizationId: string;
@@ -42,6 +44,8 @@ export type TodayQueries = {
   content(args: QueryArgs): Promise<Page<ContentSrc>>;
   appointments(args: QueryArgs): Promise<Page<ApptSrc>>;
   nextAppointment(args: QueryArgs): Promise<ApptSrc | null>;
+  /** Eventos de Google Calendar de hoy, ya filtrados. Opcional: sin ella «Hoy» solo muestra las citas del CRM. */
+  googleEvents?(args: QueryArgs): Promise<ApptSrc[]>;
 };
 
 type Scope = { organizationId: string; userId: string };
@@ -169,6 +173,20 @@ export const prismaTodayQueries: TodayQueries = {
     ]);
     return { rows: rows.map(toApptSrc), total };
   },
+  async googleEvents(a) {
+    const { prisma } = await import("@/src/lib/db");
+    const { listGoogleCalendarEvents } = await import("@/src/lib/google-calendar");
+    const { withTimeout } = await import("@/src/lib/with-timeout");
+    const events = await withTimeout(listGoogleCalendarEvents(a.organizationId, a.bounds.startOfDay, a.bounds.startOfNextDay), GOOGLE_TIMEOUT_MS, null);
+    if (!events || events.length === 0) return [];
+    const ids = events.map((e) => e.id);
+    // Lo que ya es otra cosa en Inicio (pieza de contenido, cita del CRM sincronizada) no se repite.
+    const [content, appts] = await Promise.all([
+      prisma.contentItem.findMany({ where: { organizationId: a.organizationId, googleEventId: { in: ids } }, select: { googleEventId: true } }).catch(() => []),
+      prisma.appointment.findMany({ where: { organizationId: a.organizationId, googleEventId: { in: ids } }, select: { googleEventId: true } }).catch(() => []),
+    ]);
+    return todayCalendarEvents(events, [...content.map((c) => c.googleEventId), ...appts.map((p) => p.googleEventId)], a.bounds, a.now);
+  },
   async nextAppointment(a) {
     const { prisma } = await import("@/src/lib/db");
     const row = await prisma.appointment.findFirst({
@@ -182,6 +200,23 @@ export const prismaTodayQueries: TodayQueries = {
 
 function toApptSrc(r: { id: string; title: string | null; guestName: string; startTime: Date; endTime: Date }): ApptSrc {
   return { id: r.id, title: r.title || r.guestName, startTime: r.startTime, endTime: r.endTime };
+}
+
+/** Citas del CRM más los eventos de hoy de Google Calendar. Google es de mejor esfuerzo: si falla, «Hoy» sigue con el CRM. */
+async function appointmentsWithGoogle(queries: TodayQueries, args: QueryArgs): Promise<Page<ApptSrc>> {
+  // Se lanzan a la vez: el tiempo límite de Google no se suma a la consulta del CRM.
+  const google = (async (): Promise<ApptSrc[]> => {
+    try {
+      return (await queries.googleEvents?.(args)) ?? [];
+    } catch {
+      return [];
+    }
+  })();
+  const page = await queries.appointments(args);
+  const extra = await google;
+  if (extra.length === 0) return page;
+  const rows = [...page.rows, ...extra].sort((a, b) => a.startTime.getTime() - b.startTime.getTime() || (a.id < b.id ? -1 : 1));
+  return { rows, total: page.total + extra.length };
 }
 
 export async function loadToday(ctx: TodayCtx, queries: TodayQueries = prismaTodayQueries): Promise<TodayModel> {
@@ -204,7 +239,7 @@ export async function loadToday(ctx: TodayCtx, queries: TodayQueries = prismaTod
     { key: "followUp", run: () => queries.followUps(args) },
   ];
   if (hasPermission(ctx.role, ctx.permissions, "content")) launched.push({ key: "content", run: () => queries.content(args) });
-  launched.push({ key: "appointment", run: () => queries.appointments(args) });
+  launched.push({ key: "appointment", run: () => appointmentsWithGoogle(queries, args) });
 
   const settled = await Promise.allSettled(launched.map((l) => l.run()));
   const rejected = settled.filter((s): s is PromiseRejectedResult => s.status === "rejected");

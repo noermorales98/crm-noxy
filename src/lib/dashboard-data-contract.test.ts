@@ -72,8 +72,8 @@ test("F8 el widget de agenda excluye las piezas de contenido antes de recortar a
   assert.ok(body.indexOf("withoutKnownEvents(") < body.indexOf(".slice(0, 6)"), "primero excluir, luego recortar");
 });
 
-test("F8 la tarjeta se titula «Agenda»", () => {
+test("F8 la tarjeta se titula «Agenda de Google» (F2: no es «Próximas citas», que cuenta citas del CRM)", () => {
   const code = widgets.replace(/\/\/.*$/gm, "");
-  assert.match(code, /<WidgetCard title="Agenda" href="\/appointments">/);
+  assert.match(code, /<WidgetCard title="Agenda de Google" href="\/appointments">/);
   assert.doesNotMatch(code, /title="Google Calendar: próximos eventos"/);
 });
