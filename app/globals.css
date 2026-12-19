@@ -168,6 +168,11 @@ body {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+/* El foco lo dibuja un ancestro (anillo de la celda con `has-[a:focus-visible]`): sin segundo contorno en el propio enlace.
+   Fuera de capas, como la regla de arriba; con `outline-none` de Tailwind (en capa) no bastaba. */
+[data-focus-on-parent]:focus-visible {
+  outline: 2px solid transparent; /* invisible normal; en colores forzados (alto contraste) el navegador lo pinta y el anillo de caja se pierde */
+}
 
 /* Campos de texto: foco neutro. Sin contorno ni anillo azul; el borde se oscurece para que se vea dónde escribes.
    Fuera de capas a propósito: así manda sobre las clases `focus:ring-*` / `focus:border-focus` de cada pantalla. */

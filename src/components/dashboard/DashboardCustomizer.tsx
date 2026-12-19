@@ -43,7 +43,12 @@ function preloadEditModules() {
 export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today, timeZone }: DashboardCustomizerProps) {
   // Al agregar un widget nuevo se piden sus datos; aquí se guardan para que salga con información sin recargar.
   const [data, setData] = useState(initialData);
-  useEffect(() => setData(initialData), [initialData]);
+  // Si el servidor manda datos nuevos (router.refresh), se toman durante el render: sin un segundo pintado con el dato viejo.
+  const [prevInitialData, setPrevInitialData] = useState(initialData);
+  if (prevInitialData !== initialData) {
+    setPrevInitialData(initialData);
+    setData(initialData);
+  }
   const [widgets, setWidgets] = useState(initialWidgets);
   const [tabs, setTabs] = useState(initialTabs);
   const [editMode, setEditMode] = useState(false);
