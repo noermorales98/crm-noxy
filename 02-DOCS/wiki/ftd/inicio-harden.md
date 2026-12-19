@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: inicio-harden
-status: in-progress
+status: done
+merged: 2026-12-19
+merged_by: Noeli
 ---
 # Inicio: harden del audit 14/20
 
@@ -26,4 +28,4 @@ Tres huecos del audit: «Próximas citas» cuenta citas canceladas (P2-4); las p
 - Aviso: /appointments cuenta solo CONFIRMED y con `endTime` futuro; el dashboard excluye solo CANCELLED y usa `startTime`. Diferencia previa, no tocada.
 
 ## Next
-Sigue el lote extract (rama apilada sobre esta).
+Fusionado en main el 2026-12-19 (0cbcdfb).
