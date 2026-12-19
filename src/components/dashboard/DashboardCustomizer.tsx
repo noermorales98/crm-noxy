@@ -16,10 +16,19 @@ import { Button, cn, Enter, PageHeader } from "@/src/components/ui";
 import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
 import { TodayStrip } from "@/src/components/dashboard/TodayStrip";
 import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
+import { DashboardViewSwitcher } from "@/src/components/dashboard/DashboardViewSwitcher";
 import { DashboardTabsTable } from "@/src/components/DashboardWidgets";
 import type { DashboardData } from "@/src/lib/dashboardData";
 import type { TodayModel } from "@/src/lib/today";
-import type { DashboardViewDTO } from "@/src/lib/dashboard-views";
+import { pickActiveView, type DashboardViewDTO, type StartFrom } from "@/src/lib/dashboard-views";
+import {
+  applyViewResult,
+  chunk,
+  createViewsClient,
+  missingDataKeys,
+  type ViewOutcome,
+  type ViewsState,
+} from "@/src/lib/dashboard-views-client";
 
 interface DashboardCustomizerProps {
   initialWidgets: string[];
@@ -28,7 +37,7 @@ interface DashboardCustomizerProps {
   today: TodayModel | null;
   /** Zona horaria de la organización (IANA) para el saludo; sin ella, America/Cancun. */
   timeZone?: string;
-  /** Vistas de Inicio; `null` = lectura caída (selector oculto). Aún no se usa: lo conecta otra tarea. */
+  /** Vistas de Inicio; `null` = lectura caída (selector oculto y el guardado va al diseño antiguo). */
   views?: DashboardViewDTO[] | null;
   /** Id de la vista abierta. */
   activeViewId?: string;
@@ -38,6 +47,9 @@ type SaveStatus = "idle" | "saving" | "saved" | "error";
 /** Lo último que se quitó, para ofrecer «Deshacer» y reponerlo en su puesto. */
 type Removed = { kind: "widget" | "tab"; id: string; index: number; label: string };
 const UNDO_MS = 8_000;
+const REMEMBER_MS = 500;
+
+const viewsClient = createViewsClient((input, init) => fetch(input, init));
 
 /** Baja en reposo los módulos de edición (y su librería de arrastre): salen del camino crítico y «Personalizar» no espera la red. */
 function preloadEditModules() {
@@ -45,7 +57,15 @@ function preloadEditModules() {
   void import("@/src/components/dashboard/DashboardTabsEdit").catch(() => {});
 }
 
-export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today, timeZone }: DashboardCustomizerProps) {
+export function DashboardCustomizer({
+  initialWidgets,
+  initialTabs,
+  data: initialData,
+  today,
+  timeZone,
+  views: initialViews = null,
+  activeViewId,
+}: DashboardCustomizerProps) {
   // Al agregar un widget nuevo se piden sus datos; aquí se guardan para que salga con información sin recargar.
   const [data, setData] = useState(initialData);
   // Si el servidor manda datos nuevos (router.refresh), se toman durante el render: sin un segundo pintado con el dato viejo.
@@ -54,6 +74,15 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
     setPrevInitialData(initialData);
     setData(initialData);
   }
+  const dataRef = useRef(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
+  // Con vistas: lista y vista abierta; sin ellas (lectura caída) todo sigue por el guardado antiguo.
+  const [viewsState, setViewsState] = useState<ViewsState | null>(() =>
+    initialViews && initialViews.length > 0 ? { views: initialViews, activeId: pickActiveView(initialViews, activeViewId).id } : null,
+  );
+  const viewsRef = useRef(viewsState);
   const [widgets, setWidgets] = useState(initialWidgets);
   const [tabs, setTabs] = useState(initialTabs);
   const [editMode, setEditMode] = useState(false);
@@ -110,14 +139,23 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
     pendingSave.current = false;
     const seq = ++saveSeq.current;
     setSaveStatus("saving");
+    const layout = { widgets: widgetsRef.current, tabs: tabsRef.current };
+    const viewId = viewsRef.current?.activeId;
     try {
-      const res = await fetch("/api/dashboard-preferences", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ widgets: widgetsRef.current, tabs: tabsRef.current }),
-        keepalive,
-      });
-      if (!res.ok) throw new Error("save failed");
+      if (viewsRef.current && viewId) {
+        // El id y el diseño se fijan antes de esperar: cambiar de vista mientras tanto no mezcla diseños.
+        const outcome = await viewsClient.saveLayout(viewId, layout, keepalive);
+        if ("error" in outcome) throw new Error(outcome.error);
+        applyOutcome(outcome);
+      } else {
+        const res = await fetch("/api/dashboard-preferences", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(layout),
+          keepalive,
+        });
+        if (!res.ok) throw new Error("save failed");
+      }
       if (seq !== saveSeq.current) return;
       setSaveStatus("saved");
       setTimeout(() => setSaveStatus((s) => (s === "saved" ? "idle" : s)), 2000);
@@ -128,15 +166,115 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   const saveRef = useRef(save);
   saveRef.current = save;
 
+  // Recordar la vista elegida: antirrebote de 500 ms, gana la última.
+  const rememberTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rememberId = useRef<string | null>(null);
+
+  function applyOutcome(result: Exclude<ViewOutcome, { error: string }>, adoptActive = false): ViewsState | null {
+    const current = viewsRef.current;
+    if (!current) return null;
+    const next = applyViewResult(current, result, { adoptActive });
+    viewsRef.current = next;
+    setViewsState(next);
+    return next;
+  }
+
   // Al salir de Inicio con un guardado pendiente se envía ya (keepalive), en vez de descartarlo.
   useEffect(
     () => () => {
       if (saveTimeout.current) clearTimeout(saveTimeout.current);
       if (removedTimeout.current) clearTimeout(removedTimeout.current);
+      if (rememberTimeout.current) clearTimeout(rememberTimeout.current);
       if (pendingSave.current) void saveRef.current(true);
+      if (rememberId.current && viewsRef.current) void viewsClient.setActive(rememberId.current, true);
     },
     [],
   );
+
+  /** Si hay un cambio esperando sus 500 ms, se envía ya (con el id de la vista de ahora). */
+  async function flushPendingSave() {
+    if (!pendingSave.current) return;
+    if (saveTimeout.current) clearTimeout(saveTimeout.current);
+    await save();
+  }
+
+  function scheduleRemember(id: string) {
+    rememberId.current = id;
+    if (rememberTimeout.current) clearTimeout(rememberTimeout.current);
+    rememberTimeout.current = setTimeout(() => {
+      const target = rememberId.current;
+      rememberId.current = null;
+      if (!target) return;
+      void viewsClient.setActive(target).then((outcome) => {
+        if (!("error" in outcome)) applyOutcome(outcome);
+      });
+    }, REMEMBER_MS);
+  }
+
+  /** Pide solo los datos que faltan para la vista, en tandas de 12; un fallo deja los widgets en su estado de espera. */
+  async function loadViewData(view: DashboardViewDTO) {
+    const keys = missingDataKeys(view.widgets, dataRef.current, WIDGET_MAP, view.tabs, TAB_MAP);
+    await Promise.all(
+      chunk(keys).map(async (batch) => {
+        try {
+          const res = await fetch(`/api/dashboard-data?keys=${batch.join(",")}`, { cache: "no-store" });
+          if (!res.ok) return;
+          handleMergeData((await res.json()) as DashboardData);
+        } catch {
+          // sin red: los widgets sin dato muestran su estado habitual
+        }
+      }),
+    );
+  }
+
+  /** Pone en pantalla el diseño de una vista y sale del modo edición. */
+  function showView(view: DashboardViewDTO) {
+    widgetsRef.current = view.widgets;
+    tabsRef.current = view.tabs;
+    setWidgets(view.widgets);
+    setTabs(view.tabs);
+    if (removedTimeout.current) clearTimeout(removedTimeout.current);
+    setRemoved(null);
+    setEditMode(false);
+    setPickerOpen(false);
+    void loadViewData(view);
+  }
+
+  function handleSelectView(id: string) {
+    const current = viewsRef.current;
+    const target = current?.views.find((v) => v.id === id);
+    if (!current || !target || id === current.activeId) return;
+    void flushPendingSave();
+    const next = { ...current, activeId: id };
+    viewsRef.current = next;
+    setViewsState(next);
+    showView(target);
+    scheduleRemember(id);
+  }
+
+  async function finishMutation(outcome: ViewOutcome, opts: { adoptActive: boolean; reshow: boolean }): Promise<ViewOutcome> {
+    if ("error" in outcome) return outcome;
+    const next = applyOutcome(outcome, opts.adoptActive);
+    if (opts.reshow && next) showView(pickActiveView(next.views, next.activeId));
+    return outcome;
+  }
+  async function handleCreateView(input: { name: string; from: StartFrom }) {
+    await flushPendingSave();
+    return finishMutation(await viewsClient.create(input), { adoptActive: true, reshow: true });
+  }
+  async function handleRenameView(id: string, name: string) {
+    return finishMutation(await viewsClient.rename(id, name), { adoptActive: false, reshow: false });
+  }
+  async function handleRestoreView(id: string) {
+    await flushPendingSave();
+    return finishMutation(await viewsClient.restore(id), { adoptActive: false, reshow: true });
+  }
+  async function handleDeleteView(id: string) {
+    // El diseño de la vista que se borra ya no importa: no se envía lo pendiente.
+    if (saveTimeout.current) clearTimeout(saveTimeout.current);
+    pendingSave.current = false;
+    return finishMutation(await viewsClient.remove(id), { adoptActive: true, reshow: true });
+  }
 
   function commit(nextWidgets: string[], nextTabs: string[]) {
     widgetsRef.current = nextWidgets;
@@ -243,6 +381,19 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           }
         />
       </Enter>
+      {viewsState && (
+        <Enter index={1}>
+          <DashboardViewSwitcher
+            views={viewsState.views}
+            activeId={viewsState.activeId}
+            onSelect={handleSelectView}
+            onCreate={handleCreateView}
+            onRename={handleRenameView}
+            onRestore={handleRestoreView}
+            onDelete={handleDeleteView}
+          />
+        </Enter>
+      )}
       {/* Fila de edición: el botón de agregar vive en el flujo (no fijo), así ni la burbuja del asistente ni la barra inferior lo tapan.
           Sigue montado con el panel abierto (queda debajo): es el control al que vuelve el foco al cerrarlo. */}
       {/* Región viva siempre montada: una región insertada ya con texto no se anuncia. Error y «Quitaste» tienen prioridad. */}
@@ -289,10 +440,10 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           </div>
         </div>
       )}
-      <Enter index={1}>
+      <Enter index={2}>
         <TodayStrip model={today} />
       </Enter>
-      <Enter index={2}>
+      <Enter index={3}>
         <DashboardGrid
           widgetIds={widgets}
           data={data}
@@ -301,7 +452,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           onRemove={handleRemoveWidget}
         />
       </Enter>
-      <Enter index={3}>
+      <Enter index={4}>
         <DashboardTabsTable tabIds={tabs} data={data} editMode={editMode} onReorder={handleReorderTabs} onRemove={handleRemoveTab} />
       </Enter>
       {editMode && pickerOpen && (
