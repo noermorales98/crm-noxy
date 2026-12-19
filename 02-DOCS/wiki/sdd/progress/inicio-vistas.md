@@ -42,6 +42,16 @@ branch: inicio-vistas
 - controls: tests ✅ (1975/0) · tsc ✅ (0 errores) · build ✅ · eslint: los archivos de la rama no añaden errores (el único es un `icon: any` ya existente en `main`); el total global da 627 errores frente a la línea base de 621 y NO pude contrastarlo en `main` (eslint se cae allí), línea base dudosa · security ✅ (refutador)
 - sin verificar: móvil real (la emulación de 375 px del panel recorta); dos pestañas guardando a la vez en el navegador; la consulta `FOR UPDATE` contra el MySQL de producción (solo local).
 
+## T009 — cierre — 2026-12-19
+- status: complete (a falta de la aprobación humana de la fusión)
+- risk: `rsc risk --base main` sobre toda la rama = tier 2 (migraciones). Aprobación humana requerida. `rsc spec gate`: PASS.
+- review (cierre, lente pruebas como evidencia, sobre `de4e068`): 1 should-fix de código, 1 should-fix de trazabilidad, 4 nits. Sin blockers.
+  - corregido `329000d`: el `PATCH /api/dashboard-preferences` volcaba el diseño antiguo sobre la vista activa real si la lectura de vistas caía de forma transitoria con la tabla presente; ahora el cliente sin vistas envía `?legacy=1` y la ruta no toca las vistas.
+  - corregido `f9017ba`: la verificación usaba la numeración de AC del plan; añadida la tabla con los AC de la spec y el nivel real de evidencia.
+- controls: tests ✅ (1977/0) · tsc ✅ (0 errores) · build ✅ (antes del último arreglo; no repetido tras `329000d`) · eslint ⚠ 627 errores globales frente a 621, los archivos de la rama no añaden errores (Q7) · security ✅ (panel de las tres tandas)
+- no verificado: capturas a 375 y 1440 px, recorrido de teclado completo, `/impeccable critique` nuevo, copia de la base con diseños reales, AC15 con un rol sin Contenido, el arreglo `?legacy=1` con un fallo de lectura real.
+- sin hacer a propósito: SQL de alta y de rollback no idempotentes (se aplican a mano una vez); el widget sin permiso de Contenido se ve como «semana vacía»; un `preset:*` obsoleto da 404 tras borrar y recrear la vista de partida; la constitución sigue diciendo «directo a main» (regla 15) y no se enmendó.
+
 ## Decision queue
 - [blocking] Q1 — Aprobar la fusión de la rama `inicio-vistas` (tier 2: esquema y permisos) y aplicar `prisma/add_dashboard_views.sql` en producción ANTES de desplegar, evidencia: este ledger y `rsc risk`, T002/T010
 - [review-after] Q2 — Los fetchers de contenido que ya existían (`contentUpcoming`, `contentInEditing`) no comprueban el permiso de Contenido; ya era así antes de esta rama y la spec dice que no cambian, evidencia: revisión de seguridad tanda 1, T003
@@ -51,3 +61,6 @@ branch: inicio-vistas
 - [review-after] Q6 — El `failedSave` tiene un solo hueco: si fallan guardados de dos vistas distintas, el aviso solo conserva el último; y mientras faltan datos de una vista los widgets pueden mostrar ceros junto al aviso «No se pudieron cargar algunos datos», evidencia: informe de la corrección de la tanda 3, T007
 - [review-after] Q7 — La línea base de eslint (621) no se pudo contrastar: `npx eslint .` da 627 errores en el worktree y se cae en la carpeta principal; la diferencia no viene de esta rama, evidencia: control de cierre, T009
 - [review-after] Q8 — El POST de creación acepta cualquier `Content-Type` porque usa `req.json()` y depende de `SameSite` de la cookie de sesión (patrón del repositorio, no de esta rama), evidencia: revisión de seguridad tanda 3, T004
+- [blocking] Q9 — Aceptar o exigir la evidencia que la spec pedía y no se entregó (capturas 375/1440 px, teclado completo, critique nuevo, base con diseños reales), evidencia: tabla de AC de la spec en la verificación, T009
+- [review-after] Q10 — Enmendar o no la regla 15 de la constitución («directo a main») por la excepción de la rama tier 2, evidencia: `decisions.md` 2026-12-19, T009
+
