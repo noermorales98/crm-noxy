@@ -18,23 +18,36 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] **Lote C · Rendimiento** (#5 consultas sin límite en `dashboardData.ts`, #9 Google Calendar bloquea la carga, #10 consultas repetidas por carga, #12 /api/kb y sync de correo). (hecho 2026-12-18, build en verde; [ftd/inicio-rendimiento-lote-c](ftd/inicio-rendimiento-lote-c.md))
 - [x] **Lote D · Monedas** (#6 MRR, ingresos y pagos suman monedas distintas). Necesita decidir cómo se muestra. (hecho 2026-12-18 fusionado en main (22ec1cd); [ftd/inicio-monedas-lote-d](ftd/inicio-monedas-lote-d.md))
 - [x] **Lote E · Colores** (#13 colores fijos que no siguen el tema, ~90 en `dashboardWidgets`). (hecho 2026-12-18 fusionado en main (b71fb4f); [ftd/inicio-colores-lote-e](ftd/inicio-colores-lote-e.md))
-- [ ] **Lote F · Móvil y capas** (#7 burbuja de IA sobre el botón de edición, #8 Personalizar en móvil; ver F11 de la critique).
-- [ ] **P3 (#18–#25)**: dentro del polish final. #20 (EmptyState muerto) y #25 (hover sin efecto) a revisar; no están confirmados.
+- [x] **Lote F · Móvil y capas** (#7 burbuja de IA sobre el botón de edición, #8 Personalizar en móvil; ver F11 de la critique). (hecho 2026-12-18 fusionado en main (75d87c2); [ftd/inicio-movil-lote-f](ftd/inicio-movil-lote-f.md))
+- [x] **P3 (#18–#25)**: cerrados en el polish final. #18/#19 los cubrieron los lotes H y G, #20 es F16, #21 y #24 no eran defectos (ver FTD), #22, #23 y #25 arreglados ([ftd/inicio-pulido](ftd/inicio-pulido.md)).
 
 ## 3. Lo que queda de la critique (27/40)
-- [ ] F20 · Con 6 cifras la franja deja media fila vacía.
-- [ ] F21 · Demasiado rojo en «Hoy».
-- [ ] F22 · Columna de acciones de «Hoy» desalineada.
-- [ ] F24 · En móvil los títulos se cortan.
+- [x] F20 · Con 6 cifras la franja deja media fila vacía (Lote H; [ftd/inicio-cifras-lote-h](ftd/inicio-cifras-lote-h.md)).
+- [x] F21 · Demasiado rojo en «Hoy». (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F22 · Columna de acciones de «Hoy» desalineada. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F24 · En móvil los títulos se cortan. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
 - [x] F4 · Cifras de dinero en USD fijo (cubierto por el Lote D).
-- [ ] F11 · No se puede personalizar Inicio en móvil.
-- [ ] F23 · Sin total ni «Ver todo» en «Hoy».
-- [ ] F27 · Sin «Reintentar» si falla la carga.
-- [ ] Resto P2/P3 (F8, F9, F10, F18 y menores): revisar al final de la tanda.
+- [x] F11 · No se puede personalizar Inicio en móvil (cubierto por el Lote F).
+- [x] F23 · Sin total ni «Ver todo» en «Hoy». (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F27 · Sin «Reintentar» si falla la carga. (Lote G; [ftd/inicio-hoy-acabado-lote-g](ftd/inicio-hoy-acabado-lote-g.md))
+- [x] F25 · La etiqueta de la cifra se lee dos veces (Lote H). F26 · tamaños 15/28 px (Lote H).
+- [x] F9 · estado de guardado visible y reintentable; F10 · Deshacer al quitar y controles sin tapar el título; F18 · margen para la burbuja (Lote I; [ftd/inicio-edicion-lote-i](ftd/inicio-edicion-lote-i.md)).
+- [x] F8 · el widget de agenda ya no repite las piezas de contenido y se titula «Agenda» ([ftd/inicio-agenda-f8](ftd/inicio-agenda-f8.md)).
+- [x] F13 · «MRR clientes» → «Ingreso recurrente»; F14 · «Personalizar» con `<Button>`; F16 · `EmptyState` muerto borrado ([ftd/inicio-menores-f13-f17](ftd/inicio-menores-f13-f17.md)).
+- [ ] F15 · acción en línea por tipo en widgets de lista, y F17 · contexto de cada cifra: aparcados, piden decisión de diseño.
+- [x] Resto P3 (#18–#25): ver arriba.
 
 ## 4. Cierre
-- [ ] `/impeccable polish` sobre Inicio.
-- [ ] Repetir critique y audit y anotar las notas nuevas aquí.
+- [x] `/impeccable polish` sobre Inicio ([ftd/inicio-pulido](ftd/inicio-pulido.md)).
+- [x] Repetir el audit (2026-12-19): **14/20** (antes 13/20), P0 0 · P1 0 · P2 6 · P3 7. Informe: [audit 2026-12-19](../../.impeccable/audit/2026-12-19T17-03-23Z__app-page-tsx.md). Theming 2→3; el resto igual.
+- [ ] Repetir la critique y anotar la nota nueva aquí (la última fue 27/40).
+
+## 3b. Lo que queda del audit 14/20
+- [ ] `/impeccable optimize`: `followUpDeals` sin límite, cascada y esperas del SSR, cargar `@hello-pangea/dnd` solo al editar, render extra en `DashboardCustomizer`.
+- [ ] `/impeccable harden`: «Próximas citas» cuenta citas canceladas; reordenar pestañas con Subir/Bajar y ayuda en español; saludo con la zona de la organización.
+- [ ] `/impeccable extract`: `IconButton`, clase de diálogo compartida y `Badge` → `Chip`.
+- [ ] `/impeccable distill`: borrar `greetingSummary`, `summarizeWork` y `mergeWidgets` si nadie los usa.
+- [ ] `/impeccable polish`: foco doble en cifras, dos tabulaciones por fila de «Hoy», `transition-all`, títulos de bloque truncados al 200 % de texto.
 
 ## 5. Tuyo (no lo hago yo)
 - [ ] Push de `main` a GitHub (despliega en Vercel; incluye lo de otras sesiones).
