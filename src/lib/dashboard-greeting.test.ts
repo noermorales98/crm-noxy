@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { greetingFor, dayPart, firstName, summarizeWork } from "./dashboard-greeting.ts";
+import { greetingFor, dayPart, firstName } from "./dashboard-greeting.ts";
 
 // Cancún es UTC-5 todo el año: 15:00Z = 10:00 locales.
 const at = (iso: string) => new Date(iso);
@@ -58,28 +58,6 @@ test("Monday and Friday add their own touch; no name still reads well", () => {
   assert.doesNotMatch(monday.headline, /undefined|null|,\s*$/);
   const friday = greetingFor({ ...base, now: at("2026-11-13T15:00:00Z") });
   assert.ok(friday.headline.length > 0);
-});
-
-test("summarizeWork counts overdue, due-today and pending tasks and finds the next appointment", () => {
-  const now = at("2026-11-09T15:00:00Z"); // 10:00 del 9 en Cancún
-  const tasks = [
-    { dueDate: "2026-11-08T12:00:00Z", isCompleted: false }, // ayer: vencida
-    { dueDate: "2026-11-09T22:00:00Z", isCompleted: false }, // hoy 17:00
-    { dueDate: "2026-11-12T12:00:00Z", isCompleted: false }, // futura
-    { dueDate: null, isCompleted: false }, // sin fecha
-    { dueDate: "2026-11-01T12:00:00Z", isCompleted: true }, // completada: no cuenta
-  ];
-  const appointments = [
-    { startTime: "2026-11-09T14:00:00Z", title: "Pasada" }, // ya empezó
-    { startTime: "2026-11-09T17:00:00Z", title: "Demo" }, // en 120 min
-    { startTime: "2026-11-10T17:00:00Z", title: "Mañana" },
-  ];
-  const summary = summarizeWork({ now, tasks, appointments });
-  assert.equal(summary.overdueTasks, 1);
-  assert.equal(summary.pendingToday, 1);
-  assert.equal(summary.totalPending, 4);
-  assert.deepEqual(summary.nextAppointment, { inMinutes: 120, title: "Demo" });
-  assert.equal(summarizeWork({ now, tasks: [], appointments: [] }).nextAppointment, null);
 });
 
 test("overdue content beats appointments and «al día» in the status line", () => {

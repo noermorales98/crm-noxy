@@ -95,29 +95,3 @@ export function greetingFor(input: GreetingInput): Greeting {
 
   return { headline, status, kicker };
 }
-
-type TaskLike = { dueDate: string | Date | null | undefined; isCompleted: boolean };
-type AppointmentLike = { startTime: string | Date; title: string };
-
-/** Cifras del día para el saludo, a partir de las tareas pendientes y las citas próximas. */
-export function summarizeWork(input: { now: Date; tasks: readonly TaskLike[]; appointments: readonly AppointmentLike[] }) {
-  const today = dayKey(input.now, DEFAULT_TIME_ZONE);
-  let overdueTasks = 0;
-  let pendingToday = 0;
-  let totalPending = 0;
-  for (const task of input.tasks) {
-    if (task.isCompleted) continue;
-    totalPending += 1;
-    if (!task.dueDate) continue;
-    const due = dayKey(new Date(task.dueDate), DEFAULT_TIME_ZONE);
-    if (due < today) overdueTasks += 1;
-    else if (due === today) pendingToday += 1;
-  }
-  let nextAppointment: { inMinutes: number; title: string } | null = null;
-  for (const appointment of input.appointments) {
-    const inMinutes = Math.round((new Date(appointment.startTime).getTime() - input.now.getTime()) / 60000);
-    if (inMinutes < 0) continue;
-    if (!nextAppointment || inMinutes < nextAppointment.inMinutes) nextAppointment = { inMinutes, title: appointment.title };
-  }
-  return { overdueTasks, pendingToday, totalPending, nextAppointment };
-}
