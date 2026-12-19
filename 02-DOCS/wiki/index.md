@@ -12,6 +12,15 @@
 | FTD — Inicio, rendimiento Lote C del audit | `02-DOCS/wiki/ftd/inicio-rendimiento-lote-c.md` |
 | FTD — Inicio, monedas Lote D del audit | `02-DOCS/wiki/ftd/inicio-monedas-lote-d.md` |
 | FTD — Inicio, colores Lote E del audit | `02-DOCS/wiki/ftd/inicio-colores-lote-e.md` |
+| FTD — Inicio, móvil y capas Lote F del audit | `02-DOCS/wiki/ftd/inicio-movil-lote-f.md` |
+| FTD — Inicio, acabado de «Hoy» Lote G de la critique | `02-DOCS/wiki/ftd/inicio-hoy-acabado-lote-g.md` |
+| FTD — Inicio, franja de cifras Lote H de la critique | `02-DOCS/wiki/ftd/inicio-cifras-lote-h.md` |
+| FTD — Inicio, edición: guardado, deshacer y burbuja, Lote I de la critique | `02-DOCS/wiki/ftd/inicio-edicion-lote-i.md` |
+| FTD — Inicio, el widget de agenda ya no repite piezas de contenido (F8) | `02-DOCS/wiki/ftd/inicio-agenda-f8.md` |
+| FTD — Inicio, menores de la critique: F13, F14, F16 (F15 y F17 aparcados) | `02-DOCS/wiki/ftd/inicio-menores-f13-f17.md` |
+| FTD — Inicio, pulido final: P3 #21–#25 del audit | `02-DOCS/wiki/ftd/inicio-pulido.md` |
+| FTD — Inicio, el saludo muestra el avatar elegido en el perfil | `02-DOCS/wiki/ftd/inicio-avatar.md` |
+| FTD — Inicio, lote móvil de la critique: F1, F4, F15, F17 | `02-DOCS/wiki/ftd/inicio-movil.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |
