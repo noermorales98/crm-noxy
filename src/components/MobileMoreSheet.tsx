@@ -10,6 +10,7 @@ import { NAV_ICONS } from "@/src/components/sidebar-parts";
 import OrgSwitchList from "@/src/components/org/OrgSwitchList";
 import { useDialog } from "@/src/components/ui";
 import { useOptionalMobileChrome } from "@/src/context/MobileChromeContext";
+import { useKeyboardBox } from "@/src/hooks/useKeyboardBox";
 import { useMobileTabs } from "@/src/hooks/useMobileTabs";
 import { MAX_CUSTOM_TABS, activeNavHref, visibleModes } from "@/src/lib/crm-navigation";
 import type { ModulePermissions, RoleName } from "@/src/lib/permissions";
@@ -38,6 +39,8 @@ export default function MobileMoreSheet() {
     setQuery("");
   }, []);
   useDialog(ref, open, close);
+  // En iOS y Android el teclado no encoge la página, solo el viewport visual: con él abierto, la hoja se ancla encima del teclado.
+  const keyboard = useKeyboardBox(open);
   // En pantallas táctiles el foco va a la hoja, no al buscador: así no se abre el teclado al entrar.
   useEffect(() => {
     if (open && window.matchMedia("(pointer: coarse)").matches) ref.current?.focus({ preventScroll: true });
@@ -106,7 +109,7 @@ export default function MobileMoreSheet() {
   ].filter((item) => matches(item.label));
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end bg-brand-obsidian/35 lg:hidden" onClick={close}>
+    <div className="fixed inset-0 z-[70] flex items-end bg-brand-obsidian/35 lg:hidden" style={keyboard ? { top: keyboard.top, height: keyboard.height, bottom: "auto" } : undefined} onClick={close}>
       <div
         ref={ref}
         role="dialog"
@@ -114,6 +117,7 @@ export default function MobileMoreSheet() {
         aria-label="Menú"
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
+        style={keyboard ? { maxHeight: keyboard.height, paddingBottom: "1rem" } : undefined}
         className="crm-sheet-up max-h-[90dvh] outline-none w-full overflow-y-auto rounded-t-2xl border border-b-0 border-line bg-surface-elevated pb-[calc(1rem+env(safe-area-inset-bottom))]"
       >
         <div className="sticky top-0 z-10 flex flex-col gap-2 bg-surface-elevated px-4 pb-2 pt-5">
