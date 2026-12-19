@@ -22,6 +22,7 @@
 | FTD — Inicio, el saludo muestra el avatar elegido en el perfil | `02-DOCS/wiki/ftd/inicio-avatar.md` |
 | FTD — Inicio, lote móvil de la critique: F1, F4, F15, F17 | `02-DOCS/wiki/ftd/inicio-movil.md` |
 | FTD — Inicio, «Hoy» recoge los eventos del día y todas las filas tienen acción (F3, F2) | `02-DOCS/wiki/ftd/inicio-hoy-eventos.md` |
+| FTD — Inicio, «Personalizar» solo con icono en móvil | `02-DOCS/wiki/ftd/inicio-personalizar-icono.md` |
 | Plan de instalación de rsc | `02-DOCS/wiki/harness/installation-plan.md` |
 | Decisiones | `02-DOCS/wiki/harness/decisions.md` |
 | Project constitution (SDD non-negotiables) | `02-DOCS/wiki/sdd/constitution.md` |
