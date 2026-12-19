@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: inicio-google
-status: in-progress
+status: done
+merged: 2026-12-19
+merged_by: Noeli
 ---
 # Inicio: Google ya no frena la carga (audit P2-2)
 
@@ -25,4 +27,4 @@ Inicio espera hasta 4 s a Google Calendar en cada carga, dos veces (eventos de Â
 - No hecho (fuera de alcance): la cascada preferencia â†’ datos y fusionar las dos consultas a Google.
 
 ## Next
-Fusionar en main cuando el usuario lo diga.
+Fusionado en main el 2026-12-19 (d1ea6cd).
