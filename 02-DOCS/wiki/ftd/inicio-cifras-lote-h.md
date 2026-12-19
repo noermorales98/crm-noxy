@@ -37,4 +37,4 @@ Fuera, con motivo: el tamaño `text-xl` (20 px) de la cifra en pantallas muy peq
 - Anotado: `StatStrip` también lo usan Bóveda, Marcas y `ClientDetail`; heredan el reparto y el tamaño de 24 px.
 
 ## Next
-Fusionar la rama `inicio-cifras-h` en main. Siguiente: F8, F9, F10, F18 y el pulido final.
+Fusionado en main. Siguiente: F8, F9, F10, F18 y el pulido final.
