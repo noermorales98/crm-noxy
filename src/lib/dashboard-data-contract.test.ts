@@ -62,3 +62,18 @@ test("#9 Google Calendar tiene tiempo límite y el widget distingue «no respond
   assert.match(src, /unavailable\?: boolean/);
     assert.match(widgets, /cal\?\.unavailable/);
 });
+
+test("F8 el widget de agenda excluye las piezas de contenido antes de recortar a 6", () => {
+  const body = fetcher("googleCalendar").replace(/\/\/.*$/gm, "");
+  assert.match(body, /contentItem\s*\.findMany\(/);
+  assert.match(body, /where:\s*\{\s*organizationId,\s*googleEventId:\s*\{\s*in:/, "solo piezas de esta organización, por googleEventId");
+  assert.match(body, /\.catch\(\(\) => \[\]\)/, "un fallo de la consulta no tumba Inicio");
+  assert.match(body, /withoutKnownEvents\(/);
+  assert.ok(body.indexOf("withoutKnownEvents(") < body.indexOf(".slice(0, 6)"), "primero excluir, luego recortar");
+});
+
+test("F8 la tarjeta se titula «Agenda»", () => {
+  const code = widgets.replace(/\/\/.*$/gm, "");
+  assert.match(code, /<WidgetCard title="Agenda" href="\/appointments">/);
+  assert.doesNotMatch(code, /title="Google Calendar: próximos eventos"/);
+});
