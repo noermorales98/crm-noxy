@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: inicio-distill
-status: in-progress
+status: done
+merged: 2026-12-19
+merged_by: Noeli
 ---
 # Inicio: distill del audit 14/20
 
@@ -20,4 +22,4 @@ Borrar lo que nadie usa en producción: `summarizeWork` (solo sus tests), el dat
 - `npm test` 1769/0, tsc 0, build 0, sin `no-unused-vars` nuevos, `rsc risk` tier 1. Sin cambio de comportamiento: lo borrado no tenía llamadores (búsqueda en `src` y `app`).
 
 ## Next
-Sigue polish (rama apilada).
+Fusionado en main el 2026-12-19 (d412678).
