@@ -176,6 +176,7 @@ const API_MODULE_PREFIXES: Array<[string, PermissionModule]> = [
   ["/api/availability", "crm"],
   ["/api/sales", "crm"],
   ["/api/dashboard-preferences", "crm"],
+  ["/api/dashboard-views", "crm"],
 ];
 
 function matchPrefix(pathname: string, prefixes: Array<[string, PermissionModule]>): PermissionModule | null {

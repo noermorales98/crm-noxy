@@ -104,3 +104,9 @@ test("las tres páginas legales son públicas por ruta exacta, nada más", () =>
   }
   assert.notDeepEqual(resolveRouteAccess("/privacidad-interna"), { kind: "public" });
 });
+
+test("vistas de Inicio: la API de dashboard-views pertenece al módulo crm", () => {
+  assert.deepEqual(resolveRouteAccess("/api/dashboard-views"), { kind: "module", module: "crm" });
+  assert.deepEqual(resolveRouteAccess("/api/dashboard-views/abc"), { kind: "module", module: "crm" });
+  assert.deepEqual(resolveRouteAccess("/api/dashboard-views/active"), { kind: "module", module: "crm" });
+});
