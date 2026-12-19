@@ -48,9 +48,28 @@ class MemoryStore implements ViewStore {
   seq = 0;
   /** Simula otra petición que materializa justo antes de nuestra inserción. */
   raceOnce = false;
+  /** Registro de llamadas: begin/end de la transacción, lock y list. */
+  log: string[] = [];
+  lockArgs: { userId: string; orgId: string; fallback: { widgets: string[]; tabs: string[] } }[] = [];
+  /** Errores que lanzará insertMany, uno por llamada. */
+  insertFailures: unknown[] = [];
+  /** Filas que update/remove dicen haber tocado aunque el id exista (simula borrado concurrente). */
+  zero = { update: false, remove: false };
   private racer: { userId: string; orgId: string; rows: NewRow[] } | null = null;
 
   async transaction<T>(fn: (tx: ViewStore) => Promise<T>): Promise<T> {
+    this.log.push("begin");
+    try {
+      return await this.runTransaction(fn);
+    } finally {
+      this.log.push("end");
+    }
+  }
+  async lock(userId: string, orgId: string, fallback: { widgets: string[]; tabs: string[] }): Promise<void> {
+    this.log.push("lock");
+    this.lockArgs.push({ userId, orgId, fallback });
+  }
+  private async runTransaction<T>(fn: (tx: ViewStore) => Promise<T>): Promise<T> {
     const snapshot = { rows: structuredClone(this.rows), prefs: structuredClone([...this.prefs]), seq: this.seq };
     try {
       return await fn(this);
@@ -67,6 +86,7 @@ class MemoryStore implements ViewStore {
     }
   }
   async list(userId: string, orgId: string): Promise<ViewRow[]> {
+    this.log.push("list");
     return this.rows
       .filter((r) => r.userId === userId && r.orgId === orgId)
       .sort((a, b) => a.position - b.position)
@@ -87,6 +107,7 @@ class MemoryStore implements ViewStore {
     }
   }
   async insertMany(userId: string, orgId: string, rows: NewRow[]): Promise<void> {
+    if (this.insertFailures.length > 0) throw this.insertFailures.shift();
     if (this.raceOnce) {
       this.raceOnce = false;
       this.racer = { userId, orgId, rows: structuredClone(rows) };
@@ -96,14 +117,17 @@ class MemoryStore implements ViewStore {
   }
   async update(userId: string, orgId: string, id: string, patch: Partial<{ name: string; nameKey: string; widgets: string[]; tabs: string[] }>) {
     const row = this.rows.find((r) => r.id === id && r.userId === userId && r.orgId === orgId);
-    if (!row) return 0;
+    if (!row || this.zero.update) return 0;
     Object.assign(row, patch);
     return 1;
   }
   async remove(userId: string, orgId: string, id: string) {
-    const before = this.rows.length;
-    this.rows = this.rows.filter((r) => !(r.id === id && r.userId === userId && r.orgId === orgId));
-    return before - this.rows.length;
+    if (this.zero.remove) return 0;
+    // En sitio: las transacciones de SerialStore comparten el arreglo por prototipo.
+    const index = this.rows.findIndex((r) => r.id === id && r.userId === userId && r.orgId === orgId);
+    if (index < 0) return 0;
+    this.rows.splice(index, 1);
+    return 1;
   }
   async setActive(userId: string, orgId: string, id: string, fallback: { widgets: string[]; tabs: string[] }) {
     const key = `${userId}:${orgId}`;
@@ -329,4 +353,166 @@ test("ensureViews no escribe nada de otra persona al materializar", async () => 
   const s = new MemoryStore();
   await ensureViews(s, ctx);
   assert.ok(s.rows.every((r) => r.userId === "u1" && r.orgId === "o1"));
+});
+
+test("A lock es lo primero dentro de la transacción y va antes de list, con la persona y el diseño de respaldo", async () => {
+  for (const run of [
+    (s: MemoryStore) => ensureViews(s, ctx),
+    (s: MemoryStore) => createView(s, ctx, { name: "Hola", from: "empty" }),
+  ]) {
+    const s = new MemoryStore();
+    await run(s);
+    assert.deepEqual(s.log.slice(0, 3), ["begin", "lock", "list"]);
+    assert.ok(s.log.indexOf("lock") < s.log.indexOf("list"));
+    assert.equal(s.log.filter((e) => e === "lock").length, 1);
+    assert.equal(s.log.at(-1), "end");
+    assert.deepEqual(s.lockArgs, [{ userId: "u1", orgId: "o1", fallback: { widgets: WIDGETS, tabs: TABS } }]);
+  }
+});
+
+test("A un reintento por ViewConflict vuelve a bloquear antes de releer", async () => {
+  const s = new MemoryStore();
+  s.insertFailures.push(new ViewConflict());
+  await ensureViews(s, ctx);
+  const begins = s.log.reduce<number[]>((acc, e, i) => (e === "begin" ? [...acc, i] : acc), []);
+  assert.equal(begins.length, 2);
+  for (const b of begins) assert.deepEqual(s.log.slice(b, b + 3), ["begin", "lock", "list"]);
+});
+
+/** Almacén que serializa con una cola de promesas: lock espera a que termine la transacción que lo tenía. */
+class SerialStore extends MemoryStore {
+  private queue = { tail: Promise.resolve() };
+  private release: (() => void) | null = null;
+  async transaction<T>(fn: (tx: ViewStore) => Promise<T>): Promise<T> {
+    const tx = Object.create(this) as SerialStore;
+    tx.release = null;
+    try {
+      return await fn(tx);
+    } finally {
+      tx.finish();
+    }
+  }
+  private finish(): void {
+    this.release?.();
+  }
+  async lock(): Promise<void> {
+    const prev = this.queue.tail;
+    this.queue.tail = new Promise<void>((resolve) => {
+      this.release = resolve;
+    });
+    await prev;
+  }
+}
+
+test("A dos createView concurrentes con 7 vistas no pasan de 8", async () => {
+  const s = new SerialStore();
+  await ensureViews(s, ctx);
+  for (let i = 0; i < MAX_VIEWS - 1 - 3; i++) await createView(s, ctx, { name: `Extra ${i}`, from: "empty" });
+  assert.equal(s.rows.length, MAX_VIEWS - 1);
+  const results = await Promise.allSettled([
+    createView(s, ctx, { name: "Uno", from: "empty" }),
+    createView(s, ctx, { name: "Dos", from: "empty" }),
+  ]);
+  assert.equal(s.rows.length, MAX_VIEWS);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  const rejected = results.find((r) => r.status === "rejected");
+  assert.ok(rejected && rejected.status === "rejected" && rejected.reason instanceof ViewError && rejected.reason.code === "limit");
+});
+
+test("A dos deleteView concurrentes de las dos últimas no dejan cero vistas", async () => {
+  const s = new SerialStore();
+  const first = await ensureViews(s, ctx);
+  await deleteView(s, ctx, first.views[2].id);
+  const [a, b] = await Promise.allSettled([deleteView(s, ctx, first.views[0].id), deleteView(s, ctx, first.views[1].id)]);
+  assert.equal(s.rows.length, 1);
+  assert.equal([a, b].filter((r) => r.status === "fulfilled").length, 1);
+});
+
+test("borrar una no activa cuyo vecino tampoco es la activa no escribe preferencia ni cambia la activa", async () => {
+  const s = new MemoryStore();
+  const first = await ensureViews(s, ctx);
+  const r = await deleteView(s, ctx, byName(first, "Contenido").id);
+  assert.equal(s.prefs.size, 0);
+  assert.equal(r.activeId, byName(first, "Mi día").id);
+  assert.equal(r.views.length, 2);
+});
+
+test("restoreView devuelve cada de partida a SU diseño y no toca las otras", async () => {
+  for (const [name, preset] of [["Mi día", "mi-dia"], ["Contenido", "contenido"], ["Ventas", "ventas"]] as const) {
+    const s = new MemoryStore();
+    const first = await ensureViews(s, ctx);
+    for (const v of first.views) await saveLayout(s, ctx, v.id, { widgets: ["extra_a"], tabs: [] });
+    const r = await restoreView(s, ctx, byName(first, name).id);
+    assert.deepEqual(byName(r, name).widgets, startingLayout(preset, TABS).widgets);
+    assert.deepEqual(byName(r, name).tabs, TABS);
+    for (const other of r.views.filter((v) => v.name !== name)) {
+      assert.deepEqual(other.widgets, ["extra_a"]);
+      assert.deepEqual(other.tabs, []);
+    }
+  }
+});
+
+test("saveLayout persiste en las filas la lista filtrada y sin duplicados", async () => {
+  const s = new MemoryStore();
+  const first = await ensureViews(s, ctx);
+  const id = byName(first, "Mi día").id;
+  await saveLayout(s, ctx, id, { widgets: ["extra_a", "extra_a", "nope"], tabs: ["zz"] });
+  const stored = s.rows.find((r) => r.id === id);
+  assert.deepEqual(stored?.widgets, ["extra_a"]);
+  assert.deepEqual(stored?.tabs, []);
+});
+
+test("si update o remove tocan 0 filas para un id que se vio, rename, restore, save y delete dan not-found", async () => {
+  const s = new MemoryStore();
+  const first = await ensureViews(s, ctx);
+  const ventas = byName(first, "Ventas").id;
+  s.zero.update = true;
+  assert.equal(await code(renameView(s, ctx, ventas, "Otro")), "not-found");
+  assert.equal(await code(restoreView(s, ctx, ventas)), "not-found");
+  assert.equal(await code(saveLayout(s, ctx, ventas, { widgets: ["extra_a"], tabs: [] })), "not-found");
+  s.zero.update = false;
+  s.zero.remove = true;
+  assert.equal(await code(deleteView(s, ctx, ventas)), "not-found");
+  assert.equal(s.rows.length, 3);
+});
+
+test("createView deja la vista nueva al final con position = max + 1", async () => {
+  const s = new MemoryStore();
+  await ensureViews(s, ctx);
+  await createView(s, ctx, { name: "Hola", from: "empty" });
+  const r = await createView(s, ctx, { name: "Otra", from: "empty" });
+  assert.deepEqual(r.views.map((v) => v.name), ["Mi día", "Ventas", "Contenido", "Hola", "Otra"]);
+  assert.deepEqual(r.views.map((v) => v.position), [0, 1, 2, 3, 4]);
+  assert.deepEqual(s.rows.map((x) => x.position), [0, 1, 2, 3, 4]);
+});
+
+test("createView con huecos en las posiciones usa max + 1", async () => {
+  const s = new MemoryStore();
+  const first = await ensureViews(s, ctx);
+  await deleteView(s, ctx, byName(first, "Ventas").id);
+  const r = await createView(s, ctx, { name: "Hola", from: "empty" });
+  assert.equal(byName(r, "Hola").position, 3);
+});
+
+test("createView recorta el nombre y lo guarda recortado en la fila", async () => {
+  const s = new MemoryStore();
+  await ensureViews(s, ctx);
+  await createView(s, ctx, { name: " Hola ", from: "empty" });
+  const stored = s.rows.find((r) => r.preset === null);
+  assert.equal(stored?.name, "Hola");
+  assert.equal(stored?.nameKey, "hola");
+});
+
+test("un error que no es ViewConflict se propaga sin reintento", async () => {
+  const s = new MemoryStore();
+  s.insertFailures.push(new Error("boom"));
+  await assert.rejects(ensureViews(s, ctx), /boom/);
+  assert.equal(s.log.filter((e) => e === "begin").length, 1);
+});
+
+test("dos ViewConflict seguidos rechazan con ViewConflict tras un solo reintento", async () => {
+  const s = new MemoryStore();
+  s.insertFailures.push(new ViewConflict(), new ViewConflict());
+  await assert.rejects(ensureViews(s, ctx), (e: unknown) => e instanceof ViewConflict);
+  assert.equal(s.log.filter((e) => e === "begin").length, 2);
 });

@@ -16,6 +16,23 @@ function build(db: Client, root: boolean): ViewStore {
       if (!root) return fn(store);
       return prisma.$transaction(async (tx) => fn(build(tx, false)));
     },
+    async lock(userId, orgId, fallback) {
+      const where = { userId_organizationId: { userId, organizationId: orgId } };
+      const ensure = () =>
+        db.dashboardPreference.upsert({
+          where,
+          update: {},
+          create: { userId, organizationId: orgId, widgets: fallback.widgets, tabs: fallback.tabs },
+          select: { id: true },
+        });
+      try {
+        await ensure();
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        await ensure();
+      }
+      await db.$queryRaw`SELECT id FROM DashboardPreference WHERE userId = ${userId} AND organizationId = ${orgId} FOR UPDATE`;
+    },
     async list(userId, orgId): Promise<ViewRow[]> {
       return db.dashboardView.findMany({
         where: { userId, organizationId: orgId },
@@ -74,12 +91,17 @@ function build(db: Client, root: boolean): ViewStore {
       return res.count;
     },
     async setActive(userId, orgId, id, fallback) {
-      await db.dashboardPreference.upsert({
-        where: { userId_organizationId: { userId, organizationId: orgId } },
-        update: { activeViewId: id },
-        create: { userId, organizationId: orgId, widgets: fallback.widgets, tabs: fallback.tabs, activeViewId: id },
-        select: { id: true },
-      });
+      try {
+        await db.dashboardPreference.upsert({
+          where: { userId_organizationId: { userId, organizationId: orgId } },
+          update: { activeViewId: id },
+          create: { userId, organizationId: orgId, widgets: fallback.widgets, tabs: fallback.tabs, activeViewId: id },
+          select: { id: true },
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new ViewConflict();
+        throw error;
+      }
     },
   };
   return store;

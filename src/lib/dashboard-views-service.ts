@@ -25,6 +25,11 @@ export class ViewConflict extends Error {
 
 export interface ViewStore {
   transaction<T>(fn: (tx: ViewStore) => Promise<T>): Promise<T>;
+  /**
+   * Bloquea a la persona hasta el fin de la transacción (asegura su fila de preferencias y la toma FOR UPDATE).
+   * Debe ser lo primero que se llama dentro de la transacción: así el conteo se lee tras ganar el bloqueo.
+   */
+  lock(userId: string, orgId: string, fallback: { widgets: string[]; tabs: string[] }): Promise<void>;
   list(userId: string, orgId: string): Promise<ViewRow[]>;
   legacy(userId: string, orgId: string): Promise<{ widgets: unknown; tabs: unknown; activeViewId: string | null } | null>;
   /** Vista activa guardada, leída aparte: si la columna aún no existe devuelve null. */
@@ -89,6 +94,7 @@ function findTarget(views: DashboardViewDTO[], id: string): DashboardViewDTO {
 async function run(store: ViewStore, ctx: Ctx, action: (tx: ViewStore, state: Snapshot) => Promise<void>): Promise<ViewResult> {
   const attempt = () =>
     store.transaction(async (tx) => {
+      await tx.lock(ctx.userId, ctx.orgId, fallbackLayout(ctx));
       const state = await load(tx, ctx);
       await action(tx, state);
       return result(tx, ctx);

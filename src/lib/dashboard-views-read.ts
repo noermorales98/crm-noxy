@@ -8,7 +8,8 @@ type Legacy = { widgets: unknown; tabs: unknown } | null;
 
 /**
  * Lectura de vistas al abrir Inicio. Solo lee: no materializa ni escribe.
- * Esquema ausente (P2021/P2022) o base caída => `views: null` (lectura caída); otro error se relanza.
+ * Cualquier error de las lecturas de vistas => `views: null` (Inicio sigue con el diseño antiguo).
+ * Esquema ausente (P2021/P2022) o base caída pasan en silencio; el resto se registra con console.error.
  * `legacy` puede ser una promesa: las consultas de vistas corren en paralelo con la lectura del diseño antiguo.
  */
 export async function readViews(
@@ -19,8 +20,8 @@ export async function readViews(
   const reads = Promise.all([store.list(ctx.userId, ctx.orgId), store.activeViewId(ctx.userId, ctx.orgId)]).then(
     (value) => ({ ok: true as const, value }),
     (error: unknown) => {
-      if (isMissingSchemaError(error) || isDbUnavailableError(error)) return { ok: false as const };
-      throw error;
+      if (!isMissingSchemaError(error) && !isDbUnavailableError(error)) console.error("[inicio] readViews", error);
+      return { ok: false as const };
     },
   );
   const [result, old] = await Promise.all([reads, legacy]);
