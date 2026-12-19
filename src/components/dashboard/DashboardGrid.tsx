@@ -169,11 +169,11 @@ function EditGroup({
                         className={`${widgetSizeClass(w.size)} relative group ${dragSnapshot.isDragging ? "z-10" : ""}`}
                       >
                         <div className="absolute inset-0 rounded-surface ring-2 ring-action-ink/20 pointer-events-none" />
-                        {/* Una sola fila: asa, subir/bajar y quitar caben en tarjetas de ~140 px sin pisarse. */}
+                        {/* Una sola fila. En móvil el asa se oculta (los botones de la barra miden 44 px por la regla táctil global): Subir/Bajar ya reordenan y, con ella, la fila no cabe en una tarjeta de ~160 px. */}
                         <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1">
                           <div
                             {...dragProvided.dragHandleProps}
-                            className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary active:cursor-grabbing"
+                            className="flex size-8 shrink-0 cursor-grab max-sm:hidden items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary active:cursor-grabbing"
                             aria-label={`Mover ${w.label}`}
                           >
                             <HugeiconsIcon icon={DragDropVerticalIcon} size={14} />

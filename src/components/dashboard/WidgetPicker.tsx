@@ -96,7 +96,7 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
   const widgetGroups = groupByCategory(availableWidgets);
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+    <div className="fixed inset-0 z-[60] flex justify-end">
       <div className="absolute inset-0 bg-brand-obsidian/10" onClick={onClose} />
       <div
         ref={dialogRef}

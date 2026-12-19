@@ -196,13 +196,13 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
               <li key={row.key} data-key={row.key} className="flex items-center gap-3 border-b border-line px-3.5 last:border-b-0 sm:px-5">
                 <Link
                   href={row.href}
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control py-2 hover:underline"
+                  className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-control py-2 hover:underline sm:flex-row sm:items-center sm:gap-3"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs text-text-secondary">
                       {typeLabel(row)}
                     </span>{" "}
-                    <span className="block truncate text-sm font-semibold text-text-primary">{row.title}</span>
+                    <span className="block text-sm font-semibold text-text-primary max-sm:line-clamp-2 sm:truncate">{row.title}</span>
                   </span>{" "}
                   <span className={cn("shrink-0 text-xs", row.overdue ? "font-semibold text-danger" : "text-text-secondary")}>
                     {row.when}

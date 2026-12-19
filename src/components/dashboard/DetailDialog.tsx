@@ -31,7 +31,7 @@ function DetailDialog({ detail, onClose }: { detail: RowDetail; onClose: () => v
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/50 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-obsidian/50 p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-lg bg-surface-elevated">
@@ -40,7 +40,7 @@ function DetailDialog({ detail, onClose }: { detail: RowDetail; onClose: () => v
             <h3 id={titleId} className="text-base font-bold text-text-primary">{detail.title}</h3>
             {detail.subtitle && <p className="mt-0.5 text-sm text-text-secondary">{detail.subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar detalle" className="flex size-8 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary">
+          <button type="button" onClick={onClose} aria-label="Cerrar detalle" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary">
             <HugeiconsIcon icon={Cancel01Icon} size={16} />
           </button>
         </div>
@@ -55,7 +55,7 @@ function DetailDialog({ detail, onClose }: { detail: RowDetail; onClose: () => v
           </dl>
         )}
         {(detail.href || detail.external) && (
-          <div className="flex flex-wrap gap-2 border-t border-line px-5 py-4">
+          <div className="sticky bottom-0 flex flex-wrap gap-2 border-t border-line bg-surface-elevated px-5 py-4">
             {detail.href && (
               <Link href={detail.href} className={buttonClass({ variant: "primary" })}>
                 {detail.hrefLabel ?? "Abrir"}
