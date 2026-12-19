@@ -3,6 +3,9 @@ import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
 import { WIDGET_MAP, DEFAULT_WIDGETS } from "@/src/lib/dashboardWidgets";
 import { TAB_MAP, DEFAULT_TABS } from "@/src/lib/dashboardTabs";
+import { saveToActiveView } from "@/src/lib/dashboard-layout-write";
+import { createPrismaViewStore } from "@/src/lib/dashboard-views-store";
+import { viewsCatalog } from "@/app/api/dashboard-views/shared";
 
 export async function GET() {
   const session = await auth();
@@ -43,6 +46,15 @@ export async function PATCH(req: Request) {
 
   const userId = session.user.id;
   const organizationId = session.currentOrganizationId;
+
+  // Con vistas guardadas el diseño va a la vista activa; sin ellas (o sin la tabla) se sigue con el diseño antiguo.
+  const savedInView = await saveToActiveView(
+    createPrismaViewStore(),
+    { userId, orgId: organizationId, catalog: viewsCatalog },
+    { widgets: widgets as string[] | undefined, tabs: tabs as string[] | undefined },
+  );
+  if (savedInView) return NextResponse.json(savedInView);
+
   const existing = await prisma.dashboardPreference.findUnique({
     where: { userId_organizationId: { userId, organizationId } },
     select: { widgets: true, tabs: true },
