@@ -8,20 +8,24 @@ const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), "utf
 const picker = read("./WidgetPicker.tsx");
 const today = read("./TodayStrip.tsx");
 const dialog = read("./DetailDialog.tsx");
+// La capa de los diálogos vive en un solo sitio (ui/icon-button-class.ts): se lee de ahí.
+const layer = read("../ui/icon-button-class.ts").match(/dialogLayerClass = "fixed inset-0 z-\[(\d+)\]"/);
 // Capa real de las barras móviles fijas: los paneles deben quedar por encima de la mayor.
 const barZ = ["../MobileTopBar.tsx", "../MobileBottomTabBar.tsx"].map((p) => Number(read(p).match(/z-\[(\d+)\]/)?.[1]));
 const BARS_Z = Math.max(...barZ);
 
 test("F1 el panel de agregar queda por encima de las barras móviles (z-55)", () => {
-  const m = picker.match(/className="fixed inset-0 z-\[?(\d+)\]? flex justify-end"/);
-  assert.ok(m, "no se encontró la capa del panel");
+  assert.match(picker, /className=\{`\$\{dialogLayerClass\} flex justify-end`\}/, "el panel no usa la capa compartida");
+  const m = layer;
+  assert.ok(m, "no se encontró la capa compartida");
   assert.ok(BARS_Z >= 55, "no se leyó la capa de las barras móviles");
   assert.ok(Number(m![1]) > BARS_Z, `el panel usa z-${m![1]}, por debajo de las barras móviles (z-${BARS_Z})`);
 });
 
 test("F1 el detalle también queda por encima de las barras móviles", () => {
-  const m = dialog.match(/className="fixed inset-0 z-\[?(\d+)\]? flex items-center/);
-  assert.ok(m, "no se encontró la capa del detalle");
+  assert.match(dialog, /className=\{`\$\{dialogLayerClass\} flex items-center/, "el detalle no usa la capa compartida");
+  const m = layer;
+  assert.ok(m, "no se encontró la capa compartida");
   assert.ok(Number(m![1]) > BARS_Z, `el detalle usa z-${m![1]}, por debajo de las barras móviles (z-${BARS_Z})`);
 });
 

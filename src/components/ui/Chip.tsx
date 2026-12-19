@@ -7,6 +7,8 @@ const TONES = {
   hot: "bg-highlight text-text-primary",
   late: "bg-danger-soft text-danger",
   done: "bg-success-soft text-success",
+  warn: "bg-warning-soft text-warning",
+  info: "bg-tone-blue-soft text-tone-blue",
 } as const;
 
 export type ChipTone = keyof typeof TONES;
