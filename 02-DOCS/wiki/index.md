@@ -56,3 +56,4 @@
 | Prompt — Social Hub: TikTok (Parte A medir, Parte B publicar condicionada) | `02-DOCS/wiki/prompts/social-tiktok.md` |
 | Spec — Social Hub, fase 0 multi-red: aislamiento y seguridad antes de añadir otras redes (aprobada) | `02-DOCS/wiki/sdd/specs/social-multired-fase-0.md` |
 | Plan — Social Hub, fase 0 multi-red (aprobado) | `02-DOCS/wiki/sdd/plans/social-multired-fase-0.md` |
+| FTD — Menú «Más» móvil: el teclado ya no tapa los resultados del buscador | `02-DOCS/wiki/ftd/mas-teclado-buscador.md` |
