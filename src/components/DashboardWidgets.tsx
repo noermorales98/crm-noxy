@@ -99,39 +99,42 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
           </DragDropContext>
         ) : (
           <div role="tablist" aria-label="Tablas del dashboard" className="flex items-center">
-            {tabs.map((tab, index) => (
-              <button
-                key={tab.id}
-                ref={(el) => {
-                  tabRefs.current[index] = el;
-                }}
-                id={`${uid}-tab-${tab.id}`}
-                role="tab"
-                type="button"
-                aria-selected={activeTabData.id === tab.id}
-                aria-controls={panelId}
-                tabIndex={activeTabData.id === tab.id ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
-                onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`flex items-center gap-2 px-4 py-4 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px ${
-                  activeTabData.id === tab.id
-                    ? "border-action-ink text-text-primary"
-                    : "border-transparent text-text-secondary hover:text-text-secondary hover:border-line"
-                }`}
-              >
-                <HugeiconsIcon icon={tab.icon} size={14} />
-                {tab.label}
-                {tab.count(data) > 0 && (
-                  <span
-                    className={`text-xs font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
-                      activeTabData.id === tab.id ? "bg-action-primary text-action-primary-foreground" : "bg-nav-active text-text-secondary"
-                    }`}
-                  >
-                    {tab.count(data)}
-                  </span>
-                )}
-              </button>
-            ))}
+            {tabs.map((tab, index) => {
+              const count = tab.count(data);
+              return (
+                <button
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[index] = el;
+                  }}
+                  id={`${uid}-tab-${tab.id}`}
+                  role="tab"
+                  type="button"
+                  aria-selected={activeTabData.id === tab.id}
+                  aria-controls={panelId}
+                  tabIndex={activeTabData.id === tab.id ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                  className={`flex items-center gap-2 px-4 py-4 text-sm font-medium whitespace-nowrap transition-all border-b-2 -mb-px ${
+                    activeTabData.id === tab.id
+                      ? "border-action-ink text-text-primary"
+                      : "border-transparent text-text-secondary hover:text-text-primary hover:border-line"
+                  }`}
+                >
+                  <HugeiconsIcon icon={tab.icon} size={14} />
+                  {tab.label}
+                  {count > 0 && (
+                    <span
+                      className={`text-xs font-bold px-1.5 py-0.5 rounded-full tabular-nums ${
+                        activeTabData.id === tab.id ? "bg-action-primary text-action-primary-foreground" : "bg-nav-active text-text-secondary"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
         {!editMode && (
