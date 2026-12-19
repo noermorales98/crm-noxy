@@ -6,6 +6,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle01Icon, PencilEdit01Icon, Add01Icon } from "@hugeicons/core-free-icons";
 import { useHeader } from "@/src/context/HeaderContext";
 import { userAvatarSrc } from "@/src/lib/user-sexo";
+import { userAvatarById } from "@/src/lib/user-avatar";
+import { UserAvatar } from "@/src/components/ui/UserAvatar";
 import { greetingFor } from "@/src/lib/dashboard-greeting";
 import { restoreAt } from "@/src/lib/dashboard-layout";
 import { WIDGET_MAP } from "@/src/lib/dashboardWidgets";
@@ -44,6 +46,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   const { setConfig, resetState } = useHeader();
   const name = session?.user?.name ?? "";
   const sexo = session?.user?.sexo ?? null;
+  const avatar = session?.user?.avatar ?? null;
   // El saludo depende de la hora de la persona: se calcula tras montar para no desajustar la hidratación.
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
@@ -188,14 +191,19 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
           title={greeting?.headline ?? "Inicio"}
           denseOnMobile
           leading={
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={userAvatarSrc(sexo)}
-              alt=""
-              width={56}
-              height={56}
-              className="size-12 shrink-0 rounded-full border border-line bg-surface-elevated object-cover sm:size-14"
-            />
+            avatar && userAvatarById(avatar) ? (
+              <UserAvatar id={avatar} className="size-12 border border-line sm:size-14" />
+            ) : (
+              // Sin avatar elegido (o con un id que ya no existe): la figura por sexo de siempre.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={userAvatarSrc(sexo)}
+                alt=""
+                width={56}
+                height={56}
+                className="size-12 shrink-0 rounded-full border border-line bg-surface-elevated object-cover sm:size-14"
+              />
+            )
           }
           subtitle={
             <span className="block min-h-[1.25em]">
