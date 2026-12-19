@@ -14,7 +14,7 @@ function build(db: Client, root: boolean): ViewStore {
   const store: ViewStore = {
     async transaction(fn) {
       if (!root) return fn(store);
-      return prisma.$transaction(async (tx) => fn(build(tx, false)));
+      return prisma.$transaction(async (tx) => fn(build(tx, false)), { isolationLevel: "ReadCommitted" });
     },
     async lock(userId, orgId, fallback) {
       const where = { userId_organizationId: { userId, organizationId: orgId } };

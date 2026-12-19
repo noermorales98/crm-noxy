@@ -72,6 +72,9 @@ test("el almacén filtra toda escritura por id, usuario y organización y limita
   assert.match(store, /P2002/);
   assert.match(store, /\$queryRaw`[^`]*FOR UPDATE`/, "el bloqueo usa plantilla parametrizada");
   assert.doesNotMatch(store, /queryRawUnsafe|executeRawUnsafe/);
+  // Con REPEATABLE READ el SELECT del upsert fija la instantánea y `list` leería datos viejos tras ganar el bloqueo
+  // (comprobado contra MySQL: 9 vistas con tope 8 y 0 vistas tras dos borrados a la vez).
+  assert.match(store, /isolationLevel:\s*"ReadCommitted"/, "la transacción se abre en READ COMMITTED");
 });
 
 test("PATCH /api/dashboard-preferences escribe en la vista activa con respaldo al diseño antiguo", () => {
