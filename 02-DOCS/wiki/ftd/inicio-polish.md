@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: inicio-polish
-status: in-progress
+status: done
+merged: 2026-12-19
+merged_by: Noeli
 ---
 # Inicio: polish del audit 14/20 (P3)
 
@@ -22,4 +24,4 @@ Cinco detalles medidos, sin cambiar el diseño: doble indicador de foco en las c
 - NO verificado en navegador: el foco único en una cifra con enlace, el título envuelto al 200 % y la ausencia del render extra (solo contrato de código y build).
 
 ## Next
-Revisor y resumen.
+Fusionado en main el 2026-12-19 (792dd7a).
