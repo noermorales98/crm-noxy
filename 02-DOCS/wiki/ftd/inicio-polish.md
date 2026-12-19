@@ -15,7 +15,7 @@ Cinco detalles medidos, sin cambiar el diseño: doble indicador de foco en las c
 ## Checklist
 - [x] T1 Contrato `inicio-polish-contract.test.ts`: 5 en rojo → 5 en verde.
 - [x] T2 Controles.
-- [ ] T3 Revisor.
+- [x] T3 Revisor: 1 should-fix (colores forzados: `outline` transparente en vez de `none`, aplicado) y 2 nits (`aria-hidden` quitado; altura del título aceptada).
 
 ## Evidence
 - `npm test` 1774/0, tsc 0, build 0, eslint sin errores nuevos, `rsc risk` tier 1.

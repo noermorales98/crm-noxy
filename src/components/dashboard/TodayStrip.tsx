@@ -230,7 +230,6 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
                       aria-label={`${row.actionLabel}: ${row.title}`}
                       // El destino ya es la fila entera (el enlace de arriba): aquí no hay segunda parada de Tab.
                       tabIndex={-1}
-                      aria-hidden="true"
                       className={buttonClass({ variant: "secondary", size: "sm" })}
                     >
                       {row.actionLabel}

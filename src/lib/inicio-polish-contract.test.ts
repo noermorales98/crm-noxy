@@ -9,7 +9,7 @@ test("las cifras con enlace tienen un solo indicador de foco: el de la celda", (
   const strip = read("../components/ui/StatStrip.tsx");
   assert.match(strip, /data-focus-on-parent/);
   assert.doesNotMatch(strip, /className="outline-none after:absolute/);
-  assert.match(read("../../app/globals.css"), /\[data-focus-on-parent\]:focus-visible\s*\{\s*outline:\s*none/);
+  assert.match(read("../../app/globals.css"), /\[data-focus-on-parent\]:focus-visible\s*\{\s*outline:\s*2px solid transparent/);
 });
 
 test("cada fila de «Hoy» con acción de enlace tiene una sola parada de Tab", () => {
@@ -17,7 +17,7 @@ test("cada fila de «Hoy» con acción de enlace tiene una sola parada de Tab", 
   const m = today.match(/<Link\s+href=\{row\.href\}\s+aria-label=\{`\$\{row\.actionLabel\}[\s\S]*?>/);
   assert.ok(m, "no se encontró el enlace de acción");
   assert.match(m![0], /tabIndex=\{-1\}/);
-  assert.match(m![0], /aria-hidden="true"/);
+  assert.doesNotMatch(m![0], /aria-hidden/, "un enlace visible no se oculta al árbol de accesibilidad (control por voz)");
 });
 
 test("las pestañas animan solo el color, no todas las propiedades", () => {
