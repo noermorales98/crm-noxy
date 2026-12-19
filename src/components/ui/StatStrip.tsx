@@ -66,7 +66,7 @@ export function StatStrip({ items }: StatStripProps) {
             <span className={cn("min-w-0 break-words", alert && "text-danger")}>
               {href ? (
                 // El enlace cubre toda la celda (after:inset-0); el nombre accesible es «<etiqueta>: <valor>», una sola vez.
-                <Link href={href} aria-label={linkName(label, value)} className="outline-none after:absolute after:inset-0">
+                <Link href={href} aria-label={linkName(label, value)} data-focus-on-parent className="after:absolute after:inset-0">
                   {renderValue(value)}
                 </Link>
               ) : (
