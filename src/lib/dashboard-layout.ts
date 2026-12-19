@@ -41,3 +41,11 @@ export function reorderInGroup(
 export function moveInGroup(ids: string[], map: StatKindMap, group: WidgetGroup, index: number, delta: -1 | 1): string[] {
   return reorderInGroup(ids, map, group, index, index + delta);
 }
+
+/** Repone `id` en su puesto original (o al final si la lista ya es más corta); no duplica. */
+export function restoreAt(ids: string[], id: string, index: number): string[] {
+  if (ids.includes(id)) return [...ids];
+  const next = [...ids];
+  next.splice(Math.max(0, Math.min(index, next.length)), 0, id);
+  return next;
+}

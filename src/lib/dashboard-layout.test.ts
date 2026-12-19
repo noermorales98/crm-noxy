@@ -82,3 +82,23 @@ test("moveInGroup no modifica la lista original", () => {
   moveInGroup(ids, map, "stats", 1, -1);
   assert.deepEqual(ids, ["a", "b", "c", "d"]);
 });
+
+test("restoreAt repone un elemento quitado en su puesto original", async () => {
+  const { restoreAt } = await import("./dashboard-layout.ts");
+  assert.deepEqual(restoreAt(["a", "c"], "b", 1), ["a", "b", "c"]);
+  assert.deepEqual(restoreAt(["b", "c"], "a", 0), ["a", "b", "c"]);
+});
+
+test("restoreAt acota el puesto a la lista actual y no duplica", async () => {
+  const { restoreAt } = await import("./dashboard-layout.ts");
+  assert.deepEqual(restoreAt(["a"], "z", 9), ["a", "z"]);
+  assert.deepEqual(restoreAt(["a", "b"], "b", 0), ["a", "b"]);
+  assert.deepEqual(restoreAt(["a", "b"], "z", -1), ["z", "a", "b"]);
+});
+
+test("restoreAt no muta la lista original", async () => {
+  const { restoreAt } = await import("./dashboard-layout.ts");
+  const list = ["a", "c"];
+  restoreAt(list, "b", 1);
+  assert.deepEqual(list, ["a", "c"]);
+});

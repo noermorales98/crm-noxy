@@ -207,7 +207,7 @@ function EditGroup({
                             <HugeiconsIcon icon={Cancel01Icon} size={14} />
                           </button>
                         </div>
-                        <div inert className="opacity-90 pointer-events-none h-full">{w.render(data)}</div>
+                        <div inert className="pointer-events-none h-full pt-12 opacity-90">{w.render(data)}</div>
                       </div>
                     )}
                   </Draggable>
