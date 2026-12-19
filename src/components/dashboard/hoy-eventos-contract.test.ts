@@ -17,7 +17,7 @@ test("F3 las filas sin «Marcar hecho» muestran su acción como enlace con aspe
 
 test("F3 la carga de «Hoy» consulta Google Calendar con tiempo límite y sin repetir lo que ya es otra cosa", () => {
   const g = data.slice(data.indexOf("async googleEvents(a)"), data.indexOf("async nextAppointment(a)"));
-  assert.match(g, /withTimeout\(/, "Google sin tiempo límite puede colgar Inicio");
+  assert.match(g, /GOOGLE_EVENTS_TIMEOUT_MS/, "Google sin tiempo límite puede colgar Inicio");
   assert.match(g, /contentItem\s*\.findMany\(/);
   assert.match(g, /appointment\s*\.findMany\(/);
   assert.match(g, /organizationId:\s*a\.organizationId/, "las consultas no acotan por organización");
