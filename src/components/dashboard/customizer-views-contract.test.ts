@@ -59,3 +59,8 @@ test("crear, renombrar, restaurar y borrar pasan por el cliente de vistas", () =
   assert.match(src, /onCreate=\{handleCreateView\}/);
   assert.match(src, /onDelete=\{handleDeleteView\}/);
 });
+
+test("sin vistas (lectura caída) se muestra un aviso discreto con role=status y no el selector (spec: Error)", () => {
+  assert.match(src, /\{!viewsState && \(\s*<p role="status"[^>]*text-xs/);
+  assert.match(src, /Las vistas no están disponibles ahora/);
+});

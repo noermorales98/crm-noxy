@@ -394,6 +394,11 @@ export function DashboardCustomizer({
           />
         </Enter>
       )}
+      {!viewsState && (
+        <p role="status" className="-mt-1 text-xs text-text-secondary">
+          Las vistas no están disponibles ahora; ves tu diseño de siempre.
+        </p>
+      )}
       {/* Fila de edición: el botón de agregar vive en el flujo (no fijo), así ni la burbuja del asistente ni la barra inferior lo tapan.
           Sigue montado con el panel abierto (queda debajo): es el control al que vuelve el foco al cerrarlo. */}
       {/* Región viva siempre montada: una región insertada ya con texto no se anuncia. Error y «Quitaste» tienen prioridad. */}
