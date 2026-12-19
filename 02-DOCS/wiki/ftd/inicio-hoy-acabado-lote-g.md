@@ -36,4 +36,4 @@ Fuera, con motivo: la franja de cifras (F20, F25, F26) va en el Lote H; F8, F9, 
 - No verificado: el botón de icono de 44 px en móvil, «Reintentar» pulsado y el caso «5 de 8»: la BD local solo tiene 3 filas de contenido, sin tareas ni seguimientos. El orden de utilidades de Tailwind (`max-sm:px-0` sobre `px-3`) lo razonó el revisor, no se midió en pantalla.
 
 ## Next
-Fusionar la rama `inicio-hoy-g` en main. Siguiente: Lote H (franja de cifras F20, F25, F26).
+Fusionado en main (8c6847d). Siguiente: Lote H (franja de cifras F20, F25, F26).
