@@ -238,3 +238,27 @@ Context   — La regla 15 manda commits directo a `main`; esta feature cambia el
 Options    — (a) directo a `main`; (b) rama `inicio-vistas` en worktree, fusión local con aprobación de la dueña; (c) enmendar la regla 15.
 Decision   — (b). Sin enmienda por ahora: es una excepción por riesgo tier 2, no un cambio de regla.
 Why        — Una migración mal aplicada afecta a todas las personas; la rama permite tres refutadores y aprobación humana antes de integrar, y el SQL lo aplica la dueña antes de desplegar.
+
+## 2026-12-19 — Bloqueo por persona y READ COMMITTED en las vistas  (feature: inicio-vistas, task: T004)
+Context   — El tope de 8 y «no borrar la última» se contaban con una lectura simple; dos peticiones simultáneas lo superaban. Un primer arreglo con `SELECT … FOR UPDATE` seguía fallando contra MySQL real (9 vistas con tope 8; 0 vistas tras dos borrados) porque el `SELECT` del upsert previo fijaba la instantánea REPEATABLE READ.
+Options    — (a) bloqueo por fila de `DashboardPreference` + transacción en `READ COMMITTED`; (b) restricción única o contador en base de datos; (c) aceptar la carrera.
+Decision   — (a). La primera operación de cada transacción asegura la preferencia y la bloquea; la transacción se abre en `ReadCommitted`.
+Why        — No requiere más esquema y se probó contra MySQL (tres pasadas: 8 filas, 1 aceptada; borrado simultáneo deja 1). El contrato de fuente fija el aislamiento; el comportamiento solo se verificó a mano contra MySQL local.
+
+## 2026-12-19 — `nameKey` pliega acentos y mayúsculas, y el nombre quita invisibles  (feature: inicio-vistas, task: T001)
+Context   — «Mi día» y «mi dia» deben contar como el mismo nombre; la unicidad vive en la base (`VarChar(90)`).
+Options    — (a) NFD sin marcas combinantes + minúsculas + recorte, calculado en código; (b) confiar en la collation de MySQL; (c) comparar solo mayúsculas.
+Decision   — (a). Además, el nombre elimina caracteres de control y de dirección bidi (conserva U+200D por los emojis) y exige un carácter visible.
+Why        — La collation no es portable entre entornos. Queda un riesgo conocido: emojis y «ß» pueden dar claves iguales o distintas según la collation de la columna; no se resolvió.
+
+## 2026-12-19 — Crear una vista la abre; borrar vuelve a la anterior  (feature: inicio-vistas, task: T007)
+Context   — La spec dice «crea… when la abre» sin decir si se abre sola; adoptar la vista activa del servidor podía saltar a una vista obsoleta.
+Options    — (a) abrir la vista nueva y recordarla; (b) dejar la actual; (c) adoptar la guardada en servidor.
+Decision   — (a) al crear; al borrar, la siguiente relativa a la vista en pantalla.
+Why        — Evita el salto a una vista guardada obsoleta y es lo que la persona espera tras crear. Revisable por la dueña (cola de decisiones, Q5).
+
+## 2026-12-19 — `activeViewId` sin clave foránea  (feature: inicio-vistas, task: T002)
+Context   — La vista activa se guarda en `DashboardPreference.activeViewId`.
+Options    — (a) columna sin FK; (b) FK con borrado en cascada.
+Decision   — (a). Nunca se confía en ese id: siempre se resuelve entre las vistas propias y un id ajeno o colgante cae a la primera.
+Why        — Evita acoplar el borrado de vistas a la preferencia antigua y mantiene el SQL de despliegue pequeño y reversible.
