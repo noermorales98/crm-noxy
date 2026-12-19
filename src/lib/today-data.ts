@@ -178,7 +178,7 @@ export const prismaTodayQueries: TodayQueries = {
     const { GOOGLE_EVENTS_TIMEOUT_MS, googleEventsCache } = await import("@/src/lib/google-events-cache");
     const events = await googleEventsCache.get(
       `hoy:${a.organizationId}:${a.bounds.startOfDay.getTime()}`,
-      () => listGoogleCalendarEvents(a.organizationId, a.bounds.startOfDay, a.bounds.startOfNextDay),
+      () => listGoogleCalendarEvents(a.organizationId, a.bounds.startOfDay, a.bounds.startOfNextDay, { strict: true }),
       GOOGLE_EVENTS_TIMEOUT_MS,
     );
     if (!events || events.length === 0) return [];

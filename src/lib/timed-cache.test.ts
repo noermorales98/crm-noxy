@@ -95,3 +95,32 @@ test("el tope de entradas expulsa la más antigua", async () => {
   await cache.get("a", load, 100);
   assert.equal(calls, 4, "a se volvió a pedir");
 });
+
+test("el dato caducado no se devuelve si es más viejo que maxStaleMs", async () => {
+  const cache = createTimedCache<number>({ ttlMs: 10, maxStaleMs: 40 });
+  await cache.get("a", async () => 1, 100);
+  await sleep(60); // más viejo que maxStaleMs
+  const slow = async () => {
+    await sleep(50);
+    return 2;
+  };
+  assert.equal(await cache.get("a", slow, 5), null, "demasiado viejo: mejor «no hay dato» que uno de hace horas");
+  await sleep(10);
+  assert.equal(await cache.get("a", async () => Promise.reject(new Error("x")), 50).catch(() => "rechazo"), 2);
+});
+
+test("invalidate borra las entradas cuya clave contiene el texto, y una petición en vuelo no las vuelve a rellenar", async () => {
+  const cache = createTimedCache<number>({ ttlMs: 1000 });
+  await cache.get("hoy:org1", async () => 1, 100);
+  await cache.get("hoy:org2", async () => 2, 100);
+  const slow = async () => {
+    await sleep(30);
+    return 9;
+  };
+  await cache.get("agenda:org1", slow, 5); // en vuelo
+  cache.invalidate(":org1".replace(":", "")); // «org1»
+  await sleep(50);
+  assert.equal(await cache.get("hoy:org1", async () => 10, 100), 10, "hoy:org1 se volvió a pedir");
+  assert.equal(await cache.get("agenda:org1", async () => 11, 100), 11, "lo que venía en vuelo no se guardó");
+  assert.equal(await cache.get("hoy:org2", async () => 20, 100), 2, "otra organización intacta");
+});

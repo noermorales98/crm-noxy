@@ -179,7 +179,6 @@ export interface DashboardData {
 export type DataKey = keyof DashboardData;
 
 /** Tiempo máximo que Inicio espera a Google Calendar antes de mostrar el resto. */
-const HOUR_MS = 60 * 60 * 1000;
 /** Filas de la lista de seguimientos vencidos; la cifra se cuenta aparte en la base. */
 const FOLLOW_UP_LIST_LIMIT = 10;
 
@@ -741,16 +740,17 @@ export const DATA_FETCHERS: {
     const token = await prisma.googleCalendarToken.findUnique({ where: { organizationId } });
     if (!token) return { googleCalendar: { connected: false, events: [] } };
 
-    // La ventana se redondea a la hora para que la clave de la caché no cambie cada milisegundo.
-    const from = new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS);
-    const cached = await googleEventsCache.get(
-      `agenda:${organizationId}`,
-      () => listGoogleCalendarEvents(organizationId, from, new Date(from.getTime() + 14 * 24 * HOUR_MS)),
-      GOOGLE_EVENTS_TIMEOUT_MS,
-    );
+    // Se pide a Google desde «ahora»: él decide qué sigue en curso (también los de día completo, según el huso del calendario).
+    const cached = await googleEventsCache
+      .get(
+        `agenda:${organizationId}`,
+        () => listGoogleCalendarEvents(organizationId, now, new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000), { strict: true }),
+        GOOGLE_EVENTS_TIMEOUT_MS,
+      )
+      .catch(() => null);
     if (cached === null) return { googleCalendar: { connected: true, unavailable: true, events: [] } };
-    // La caché puede traer una ventana más antigua: se descarta lo que ya terminó.
-    const events = cached.filter((e) => e.end.getTime() > now.getTime());
+    // La caché puede traer datos de hace unos minutos: se descarta lo que ya terminó (los de día completo los decide Google).
+    const events = cached.filter((e) => e.allDay || e.end.getTime() > now.getTime());
     // Las piezas de contenido también viven en Google Calendar: ya salen en «Hoy» y en Contenido.
     // Si la consulta falla, el widget sigue vivo (con las piezas incluidas) en vez de tumbar Inicio.
     const contentEvents = events.length

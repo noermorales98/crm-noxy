@@ -3,16 +3,19 @@
  *
  * - Un dato más joven que `ttlMs` se devuelve al instante, sin llamar.
  * - Si no, se lanza `load` (una sola vez por clave aunque lleguen varias peticiones) y se espera como mucho `timeoutMs`.
- * - Si se agota el tiempo se devuelve el dato anterior (aunque haya caducado) o `null`; la petición sigue en segundo plano y refresca la caché.
+ * - Si se agota el tiempo se devuelve el dato anterior (aunque haya caducado, hasta `maxStaleMs`) o `null`; la petición sigue en segundo plano y refresca la caché.
  * - Si `load` falla se devuelve el dato anterior si lo hay; si no, el error se propaga y no se guarda nada.
  *
  * Vive en la memoria de cada instancia del servidor: no se comparte entre instancias ni sobrevive a un reinicio.
+ * En serverless, la petición «en segundo plano» puede congelarse al terminar la respuesta: entonces el dato se refresca en la visita siguiente.
  */
 export interface TimedCache<T> {
   get(key: string, load: () => Promise<T>, timeoutMs: number): Promise<T | null>;
+  /** Olvida las entradas (y las peticiones en vuelo) cuya clave contiene `text`. */
+  invalidate(text: string): void;
 }
 
-export function createTimedCache<T>({ ttlMs, maxEntries = 50 }: { ttlMs: number; maxEntries?: number }): TimedCache<T> {
+export function createTimedCache<T>({ ttlMs, maxEntries = 50, maxStaleMs = Infinity }: { ttlMs: number; maxEntries?: number; maxStaleMs?: number }): TimedCache<T> {
   const entries = new Map<string, { value: T; at: number }>();
   const inflight = new Map<string, Promise<T>>();
 
@@ -29,8 +32,8 @@ export function createTimedCache<T>({ ttlMs, maxEntries = 50 }: { ttlMs: number;
   function start(key: string, load: () => Promise<T>): Promise<T> {
     const running = inflight.get(key);
     if (running) return running;
-    const promise = load().then((value) => {
-      store(key, value);
+    const promise: Promise<T> = load().then((value) => {
+      if (inflight.get(key) === promise) store(key, value); // invalidada mientras volaba: no se guarda
       return value;
     });
     inflight.set(key, promise);
@@ -43,11 +46,12 @@ export function createTimedCache<T>({ ttlMs, maxEntries = 50 }: { ttlMs: number;
 
   return {
     async get(key, load, timeoutMs) {
-      const entry = entries.get(key);
-      if (entry && Date.now() - entry.at < ttlMs) return entry.value;
+      const found = entries.get(key);
+      if (found && Date.now() - found.at < ttlMs) return found.value;
+      // El dato caducado solo sirve de respaldo si no es demasiado viejo.
+      const entry = found && Date.now() - found.at <= maxStaleMs ? found : undefined;
 
       const promise = start(key, load);
-      promise.catch(() => {}); // si nadie la espera ya, un fallo tardío no debe quedar sin tratar
       let timer: ReturnType<typeof setTimeout> | undefined;
       const timeout = new Promise<"timeout">((resolve) => {
         timer = setTimeout(() => resolve("timeout"), timeoutMs);
@@ -61,6 +65,10 @@ export function createTimedCache<T>({ ttlMs, maxEntries = 50 }: { ttlMs: number;
       } finally {
         clearTimeout(timer);
       }
+    },
+    invalidate(text) {
+      for (const key of [...entries.keys()]) if (key.includes(text)) entries.delete(key);
+      for (const key of [...inflight.keys()]) if (key.includes(text)) inflight.delete(key);
     },
   };
 }
