@@ -9,6 +9,7 @@ import { WIDGET_MAP, DEFAULT_WIDGETS } from "@/src/lib/dashboardWidgets";
 import { TAB_MAP, DEFAULT_TABS } from "@/src/lib/dashboardTabs";
 import { fetchDashboardData, organizationTimeZone, type DashboardData, type DataKey } from "@/src/lib/dashboardData";
 import { prisma } from "@/src/lib/db";
+import { notifyTimeZone } from "@/src/lib/notify-time";
 import { loadToday } from "@/src/lib/today-data";
 import type { TodayModel } from "@/src/lib/today";
 import { firstAllowedPath, hasPermission } from "@/src/lib/permissions";
@@ -71,7 +72,7 @@ export default async function Home() {
   );
 
   // La zona de la organización decide el saludo (hora del día); si la consulta falla, se usa la de siempre.
-  const timeZonePromise = organizationTimeZone(organizationId).catch(() => undefined);
+  const timeZonePromise = organizationTimeZone(organizationId).then(notifyTimeZone, () => undefined);
 
   const preferenceResult = await withDbFallback(
     `dashboard-pref:${userId}:${organizationId}`,

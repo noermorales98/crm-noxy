@@ -48,3 +48,15 @@ test("el saludo usa la zona de la organización, no una fija", () => {
   assert.match(customizer, /greetingFor\(\{[\s\S]*?timeZone/);
   assert.match(data, /export const organizationTimeZone/);
 });
+
+test("el resumen diario no anuncia citas canceladas como próximas", () => {
+  const digest = read("./digest.ts");
+  const at = digest.indexOf("prisma.appointment.findMany");
+  assert.notEqual(at, -1);
+  assert.match(digest.slice(at, at + 250), /status:\s*\{\s*not:\s*"CANCELLED"\s*\}/);
+});
+
+test("una zona horaria inválida de la organización no rompe Inicio", () => {
+  const page = read("../../app/page.tsx");
+  assert.match(page, /\.then\(notifyTimeZone\b/);
+});
