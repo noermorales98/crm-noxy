@@ -3,6 +3,7 @@ import { ACTIVE_DEALS } from "@/src/lib/deal-filters";
 import { prisma } from "@/src/lib/db";
 import { visibleContactWhere } from "@/src/lib/visible-contacts";
 import { listGoogleCalendarEvents } from "@/src/lib/google-calendar";
+import { withoutKnownEvents } from "@/src/lib/calendar-agenda";
 import { loadMonthMetrics, type InProgressSales } from "@/src/lib/month-metrics";
 import { monthKeyInZone } from "@/src/lib/month-close";
 import { mergeStageGroups, moneyByCurrency, pendingMoney, sumMoney } from "@/src/lib/money-sum";
@@ -733,10 +734,21 @@ export const DATA_FETCHERS: {
     const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
     const events = await withTimeout(listGoogleCalendarEvents(organizationId, now, in14Days), GOOGLE_CALENDAR_TIMEOUT_MS, null);
     if (events === null) return { googleCalendar: { connected: true, unavailable: true, events: [] } };
+    // Las piezas de contenido también viven en Google Calendar: ya salen en «Hoy» y en Contenido.
+    // Si la consulta falla, el widget sigue vivo (con las piezas incluidas) en vez de tumbar Inicio.
+    const contentEvents = events.length
+      ? await prisma.contentItem
+          .findMany({
+            where: { organizationId, googleEventId: { in: events.map((e) => e.id) } },
+            select: { googleEventId: true },
+          })
+          .catch(() => [])
+      : [];
+    const agenda = withoutKnownEvents(events, contentEvents.map((c) => c.googleEventId));
     return {
       googleCalendar: {
         connected: true,
-        events: events.slice(0, 6).map((e) => ({
+        events: agenda.slice(0, 6).map((e) => ({
           id: e.id,
           summary: e.summary,
           start: e.start.toISOString(),
