@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: inicio-extract
-status: in-progress
+status: done
+merged: 2026-12-19
+merged_by: Noeli
 ---
 # Inicio: extract del audit 14/20 (P2-6)
 
@@ -25,4 +27,4 @@ Lo repetido a mano en Inicio vive en la librería de UI: etiquetas de estado de 
 - NO verificado: los tonos `warn` (Pendiente en citas/tareas) e `info` (Cita) a la vista con datos reales; los botones de edición se comprobaron en el lote harden (44×44), no se compararon píxel a píxel con los de antes; modo oscuro.
 
 ## Next
-Sigue distill (rama apilada).
+Fusionado en main el 2026-12-19 (04553b4).
