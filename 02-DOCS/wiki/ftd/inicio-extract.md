@@ -16,10 +16,13 @@ Lo repetido a mano en Inicio vive en la librería de UI: etiquetas de estado de 
 - [x] T1 `Badge` → `Chip` (rojo → verde).
 - [x] T2 `iconButtonClass` con test unitario y contrato de uso (rojo → verde).
 - [x] T3 `dialogLayerClass` compartido; los contratos de capas leen del helper.
-- [ ] T4 Controles, revisor, navegador.
+- [x] T4 Controles, revisor, navegador.
 
 ## Evidence
-- `npm test` 1767/0, tsc 0, build 0, eslint sin errores nuevos (`any` de `dashboardTabs.tsx` preexistente).
+- `npm test` 1767/0, tsc 0, build 0, eslint sin errores nuevos (`any` de `dashboardTabs.tsx` preexistente). `rsc risk` tier 1.
+- Revisor: 0 blockers, 0 should-fix, 4 nits. Quedan sin tocar: `hover:border-danger/40` es clase inerte en la variante ghost; `shrink-0` ahora también en Subir/Bajar (sin efecto, tamaño fijo); `sentenceCase` solo actúa con estados desconocidos; `VENCIDO` y `CANCELADO` siguen en tono neutral, igual que antes.
+- Navegador (375 px, servidor del worktree): con 4 pestañas añadidas, las etiquetas se pintan como `Chip` («Activo»; clase `inline-flex h-6 … rounded-full`, 24 px), sin `font-mono`; la tabla desplaza dentro de su tarjeta y el cuerpo de la página no desborda (456 de 461 px).
+- NO verificado: los tonos `warn` (Pendiente en citas/tareas) e `info` (Cita) a la vista con datos reales; los botones de edición se comprobaron en el lote harden (44×44), no se compararon píxel a píxel con los de antes; modo oscuro.
 
 ## Next
-Revisor y navegador.
+Sigue distill (rama apilada).
