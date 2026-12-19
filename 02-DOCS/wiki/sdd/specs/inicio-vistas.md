@@ -91,17 +91,20 @@ el saludo):
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
-Diseños de partida (widgets existentes; los nombres son los del selector actual):
+Diseños de partida (widgets existentes; los nombres son el `label` exacto del selector de widgets):
 
 | Vista | Cifras | Bajo la franja |
 |---|---|---|
-| Mi día | Tareas pendientes, Citas próximas, Seguimientos vencidos | Próximos eventos (Google Calendar), Seguimientos vencidos (lista) |
-| Ventas | Pipeline activo, Tasa de cierre, Ingreso del mes, Pagos por cobrar | Deals por etapa, Seguimientos vencidos (lista), Pagos recientes |
-| Contenido | Campañas activas, Proyectos en curso, Clientes con pago pendiente | Publicaciones de la semana (nuevo), Últimas campañas, Proyectos recientes |
+| Mi día | Tareas pendientes (KPI), Citas próximas (KPI), Seguimientos vencidos (KPI) | Próximos eventos (Google Calendar), Seguimientos vencidos (lista) |
+| Ventas | Pipeline activo, Tasa de cierre, Ingreso del mes, Pagos por cobrar | Deals por etapa, Seguimientos vencidos (lista), Pagos recientes (lista) |
+| Contenido | Campañas activas, Proyectos en curso, Clientes con pago pendiente | Publicaciones de la semana (nuevo), Últimas campañas (lista), Proyectos recientes (lista) |
+
+Las pestañas de la tabla de las tres vistas de partida son las que Inicio trae hoy por defecto. Qué widgets son cifras y cuáles van debajo sigue decidiéndolo el propio tipo de widget, como hoy: una vista no guarda esa partición aparte.
 
 La referencia aprobada es este boceto. La comprobación compara capturas reales a 1440×900 y a
-375×812 con él: mismo orden de zonas, selector visible sin desplazarse y los tres diseños de partida
-con los widgets de la tabla.
+375×812 con él. Cuentan estos rasgos: las zonas van en el orden del boceto (saludo, selector, «Hoy»,
+cifras, widgets), el selector se ve sin desplazar la página y cada diseño de partida lleva los
+widgets de la tabla.
 
 ## What it must respect
 - `inicio-hoy` y sus decisiones: «Hoy» fijo, saludo, franja dividida de cifras, edición en escritorio
@@ -109,15 +112,16 @@ con los widgets de la tabla.
 - `DESIGN.md`: sin tarjetas anidadas ni sombra en reposo, acento saturado ≤ ~10 %, etiquetas ≥ 12 px,
   color nunca como única señal, movimiento solo con `prefers-reduced-motion: no-preference`.
 - `PRODUCT.md` y constitución (regla 21): el selector de vistas se maneja con teclado, tiene foco
-  visible y objetivos táctiles ≥ 44 px en móvil; los avisos usan `role="status"`.
+  visible y objetivos táctiles ≥ 44 px en móvil; los avisos usan `role="status"`. Regla 22: a 375 px la
+  página no se desplaza en horizontal; solo el selector, dentro de sí mismo.
 - La personalización actual de cada persona (widgets y pestañas) se conserva sin pérdida.
 - La base es de producción: el cambio de datos es aditivo y reversible, y no borra ni reescribe lo
   guardado hoy. Es tier 2 en `rsc risk` (esquema de base): revisión de tres refutadores y aprobación
   humana para fusionar.
-- Los permisos de módulo que ya aplica el CRM siguen mandando: un widget que la persona no puede
-  abrir no muestra datos suyos aunque esté en una vista.
+- Los permisos de módulo que ya aplica el CRM siguen mandando. El widget nuevo «Publicaciones de la
+  semana» respeta el permiso de Contenido (como «Hoy»); los widgets que ya existen no cambian.
 - Si la lectura de las vistas falla, Inicio sigue cargando con un diseño por defecto, sin error
-  que bloquee «Hoy».
+  que bloquee «Hoy»; el selector se oculta y no se ofrece crear ni cambiar de vista hasta que la lectura vuelva.
 
 ## How it proves it
 - Pruebas automáticas, con la suite del proyecto, de: elegir la vista de apertura, la migración de
@@ -128,8 +132,8 @@ con los widgets de la tabla.
 - Capturas a 1440×900 y 375×812 con una cuenta de prueba, comparadas con el boceto, guardadas en
   `02-DOCS/wiki/sdd/verifications/`.
 - Recorrido con teclado del selector (Tab, flechas, Enter) anotado en la verificación.
-- Nuevo `/impeccable critique` de Inicio: F6 queda `still open` (no se aborda) y F10, F7 y F16 se
-  reevalúan en «Since Last Run».
+- Nuevo `/impeccable critique` de Inicio: F6 queda `still open` (no se aborda); F10 se reevalúa; F7 y F16 solo pueden
+  cambiar por efecto de los diseños de partida, y se anota si cambiaron.
 
 ## Behaviour
 - Main path:
@@ -171,16 +175,25 @@ con los widgets de la tabla.
   Then las ve agrupadas por cliente con su estado, y las de otra semana no salen.
 - Given la lectura de vistas caída, When entra en Inicio, Then ve «Hoy» y un diseño por defecto, sin
   pantalla de error.
+- Given un nombre de vista vacío, de solo espacios o de más de 30 caracteres, When intenta guardarlo,
+  Then se rechaza con un mensaje que dice por qué; con espacios al inicio o al final, se guardan recortados.
+- Given una vista llamada «Ventas», When intenta renombrar otra a «ventas» o a « Ventas », Then se rechaza
+  (la comparación ignora mayúsculas y espacios de los extremos).
+- Given una vista de partida que la persona borró, When abre «Nueva vista», Then puede volver a
+  crearla a partir del diseño de partida con su nombre original.
+- Given un rol sin permiso de Contenido, When abre una vista con «Publicaciones de la semana», Then el
+  widget no muestra piezas ni clientes de contenido.
 - Given el selector de vistas en móvil (375 px), When lo recorre con el pulgar, Then cada opción
-  mide al menos 44 px y el nombre no se parte.
+  mide al menos 44 px, el nombre no se parte y la página no tiene desplazamiento horizontal (el selector se desplaza dentro de sí mismo).
 
 ## Points to clarify
 - **pregunta abierta** — ¿Cuántas vistas puede tener cada persona como máximo? Un tope evita un
   selector inmanejable.
 - **pregunta abierta** — Al crear una vista nueva, ¿arranca vacía, con el diseño de «Mi día» o se
   elige entre las tres de partida?
-- **suposición tomada** — Se puede borrar cualquier vista menos la última, y las tres de partida
-  tienen «Restaurar diseño inicial». *Base:* quien pidió «crear y renombrar» pidió control sobre sus
+- **suposición tomada** — Se puede borrar cualquier vista menos la última. «Restaurar diseño inicial»
+  existe solo en las tres de partida mientras no se borren; si se borró una, se vuelve a crear con su
+  nombre desde «Nueva vista» (criterio de aceptación arriba). *Base:* quien pidió «crear y renombrar» pidió control sobre sus
   vistas. *Riesgo:* si borra «Mi día», el diseño heredado se pierde (hay confirmación al borrar).
 - **suposición tomada** — Los nombres van de 1 a 30 caracteres y son únicos por persona sin distinguir
   mayúsculas. *Base:* cabe en el selector y en una línea. *Riesgo:* si hay nombres más largos, el
@@ -188,8 +201,8 @@ con los widgets de la tabla.
 - **suposición tomada** — La semana de «Publicaciones de la semana» va de lunes a domingo, en la zona
   de la organización. *Base:* así cuenta el calendario de contenido. *Riesgo:* si trabajan de
   domingo a sábado, la primera fila cambia.
-- **suposición tomada** — Las pestañas de la tabla de Inicio van por vista, junto con los widgets.
-  *Base:* un diseño ya incluye las dos cosas. *Riesgo:* quien quiera pestañas compartidas tendrá que
+- **suposición tomada** — Las pestañas de la tabla de Inicio van por vista, junto con los widgets, y las
+  vistas de partida llevan las pestañas por defecto de hoy. *Base:* un diseño ya incluye las dos cosas. *Riesgo:* quien quiera pestañas compartidas tendrá que
   repetirlas en cada vista.
 - **decisión diferida** — Reordenar las vistas arrastrando.
 - **decisión diferida** — Compartir una vista o fijar vistas por organización o por rol.
@@ -197,6 +210,9 @@ con los widgets de la tabla.
   partida o las de la dueña? Sospecho una pregunta de gobierno y aún no sé enunciarla.
 
 ## Revisions
+- 2026-12-19 — Revisión en frío (sin blockers): se citan los `label` exactos de la tabla, se declara que
+  la partición cifras/lista no se guarda, se añaden criterios de nombre y del permiso del widget nuevo, y
+  se aclara la regla 22 y el selector con la lectura caída.
 - 2026-12-19 — Borrador. La dueña respondió: «Pasa a Mi día» (diseño actual), «La última que usó»,
   «Incluir el widget nuevo» y «Crear y renombrar». Esto revierte el no-objetivo de `inicio-hoy` sobre
   «un Inicio distinto por rol», que queda aquí como decisión de la dueña, no por rol sino por persona.
