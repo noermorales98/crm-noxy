@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DragDropContext, Droppable, Draggable, type DragStart, type DragUpdate, type DropResult, type ResponderProvided } from "@hello-pangea/dnd";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
+import { iconButtonClass } from "@/src/components/ui";
 import { TAB_MAP } from "@/src/lib/dashboardTabs";
 import { moveId } from "@/src/lib/dashboard-layout";
 import { TAB_DRAG_INSTRUCTIONS, endMessage, moveMessage, startMessage, updateMessage } from "@/src/lib/dashboard-drag-messages";
@@ -14,9 +15,6 @@ interface DashboardTabsEditProps {
   onReorder: (nextIds: string[]) => void;
   onRemove: (id: string) => void;
 }
-
-const iconButton =
-  "flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus aria-disabled:opacity-40 aria-disabled:hover:bg-transparent lg:size-7";
 
 export default function DashboardTabsEdit({ tabIds, onReorder, onRemove }: DashboardTabsEditProps) {
   const tabs = tabIds.map((id) => TAB_MAP[id]).filter(Boolean);
@@ -75,7 +73,7 @@ export default function DashboardTabsEdit({ tabIds, onReorder, onRemove }: Dashb
                     <div
                       {...dragProvided.dragHandleProps}
                       aria-label={`Arrastrar pestaña ${tab.label}`}
-                      className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-[8px] text-text-secondary hover:text-text-primary active:cursor-grabbing max-sm:hidden"
+                      className={iconButtonClass({ variant: "plain", className: "cursor-grab active:cursor-grabbing max-sm:hidden" })}
                     >
                       <HugeiconsIcon icon={DragDropVerticalIcon} size={14} />
                     </div>
@@ -85,7 +83,7 @@ export default function DashboardTabsEdit({ tabIds, onReorder, onRemove }: Dashb
                       type="button"
                       onClick={() => move(index, -1)}
                       aria-disabled={index === 0}
-                      className={iconButton}
+                      className={iconButtonClass({ variant: "ghost" })}
                       aria-label={`Mover pestaña ${tab.label} a la izquierda`}
                     >
                       <HugeiconsIcon icon={ArrowLeft01Icon} size={12} />
@@ -94,7 +92,7 @@ export default function DashboardTabsEdit({ tabIds, onReorder, onRemove }: Dashb
                       type="button"
                       onClick={() => move(index, 1)}
                       aria-disabled={index === tabs.length - 1}
-                      className={iconButton}
+                      className={iconButtonClass({ variant: "ghost" })}
                       aria-label={`Mover pestaña ${tab.label} a la derecha`}
                     >
                       <HugeiconsIcon icon={ArrowRight01Icon} size={12} />
@@ -102,7 +100,7 @@ export default function DashboardTabsEdit({ tabIds, onReorder, onRemove }: Dashb
                     <button
                       type="button"
                       onClick={() => onRemove(tab.id)}
-                      className={`${iconButton} hover:!bg-danger-soft hover:!text-danger`}
+                      className={iconButtonClass({ variant: "ghost", tone: "danger" })}
                       aria-label={`Quitar pestaña ${tab.label}`}
                     >
                       <HugeiconsIcon icon={Cancel01Icon} size={12} />

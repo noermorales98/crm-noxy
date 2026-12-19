@@ -10,7 +10,7 @@ import {
   Money02Icon,
   FolderKanbanIcon,
 } from "@hugeicons/core-free-icons";
-import { EmptyState } from "@/src/components/ui";
+import { Chip, EmptyState, type ChipTone } from "@/src/components/ui";
 import { formatMoney } from "@/src/lib/money-format";
 import type { DashboardData, DataKey } from "@/src/lib/dashboardData";
 import { paymentStatusLabel } from "@/src/lib/status-labels";
@@ -57,19 +57,9 @@ function TableHeader({ columns }: { columns: { label: string; span: number }[] }
   );
 }
 
-function Badge({ text, color }: { text: string; color: "green" | "blue" | "orange" | "gray" }) {
-  const colors = {
-    green: "bg-success-soft text-success border-success/20",
-    blue: "bg-tone-blue-soft text-tone-blue border-tone-blue/20",
-    orange: "bg-warning-soft text-warning border-warning/20",
-    gray: "bg-surface-sidebar text-text-secondary border-line",
-  };
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-mono font-bold border  ${colors[color]}`}>
-      {text}
-    </span>
-  );
-}
+const paymentTone = (status: string): ChipTone => (status === "RECIBIDO" ? "done" : status === "PENDIENTE" ? "warn" : "neutral");
+/** «RECIBIDO» → «Recibido»: las etiquetas de estado van en minúsculas con inicial, como el resto de la interfaz. */
+const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
 export const TAB_REGISTRY: TabDefinition[] = [
   {
@@ -93,7 +83,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
                 </div>
                 <span className="col-span-3 text-sm font-medium text-text-primary truncate pr-3">{contact.firstName} {contact.lastName || ""}</span>
                 <span className="col-span-5 text-sm text-text-secondary truncate pr-3">{contact.email || "Sin email"}</span>
-                <span className="col-span-2"><Badge text="ACTIVO" color="green" /></span>
+                <span className="col-span-2"><Chip tone="done">Activo</Chip></span>
               </div>
             ))
           ) : (
@@ -127,7 +117,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
                 </div>
                 <span className="col-span-4 text-sm font-medium text-text-primary truncate pr-3">{appt.guestName}</span>
                 <span className="col-span-3 text-sm text-text-secondary truncate pr-3">{appt.title?.trim() || appt.appointmentType?.name || "Cita"}</span>
-                <span className="col-span-2"><Badge text="CITA" color="blue" /></span>
+                <span className="col-span-2"><Chip tone="info">Cita</Chip></span>
               </div>
             ))
           ) : (
@@ -159,7 +149,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
                 <span className="col-span-3 text-xs text-text-secondary">
                   {task.dueDate ? formatDistanceToNow(new Date(task.dueDate), { addSuffix: true, locale: es }) : "Sin fecha"}
                 </span>
-                <span className="col-span-2"><Badge text="PENDIENTE" color="orange" /></span>
+                <span className="col-span-2"><Chip tone="warn">Pendiente</Chip></span>
               </div>
             ))
           ) : (
@@ -222,7 +212,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
                 <span className="col-span-5 text-sm font-medium text-text-primary truncate pr-3">{p.label}</span>
                 <span className="col-span-3 text-sm font-semibold text-text-primary tabular-nums">{formatMoney(p.amount, p.currency)}</span>
                 <span className="col-span-2">
-                  <Badge text={paymentStatusLabel(p.status)} color={p.status === "RECIBIDO" ? "green" : p.status === "PENDIENTE" ? "orange" : "gray"} />
+                  <Chip tone={paymentTone(p.status)}>{sentenceCase(paymentStatusLabel(p.status))}</Chip>
                 </span>
               </div>
             ))

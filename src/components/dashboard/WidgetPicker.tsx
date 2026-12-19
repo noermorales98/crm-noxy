@@ -6,7 +6,7 @@ import { Add01Icon, Cancel01Icon, ArrowDown01Icon, Search01Icon } from "@hugeico
 import { WIDGET_REGISTRY, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
 import { TAB_REGISTRY } from "@/src/lib/dashboardTabs";
 import type { DashboardData, DataKey } from "@/src/lib/dashboardData";
-import { Button, useDialog } from "@/src/components/ui";
+import { Button, dialogLayerClass, useDialog } from "@/src/components/ui";
 
 interface WidgetPickerProps {
   activeWidgetIds: string[];
@@ -96,7 +96,7 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
   const widgetGroups = groupByCategory(availableWidgets);
 
   return (
-    <div className="fixed inset-0 z-[60] flex justify-end">
+    <div className={`${dialogLayerClass} flex justify-end`}>
       <div className="absolute inset-0 bg-brand-obsidian/10" onClick={onClose} />
       <div
         ref={dialogRef}

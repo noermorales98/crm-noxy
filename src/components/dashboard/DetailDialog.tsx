@@ -7,6 +7,7 @@ import { ArrowRight01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useDialog } from "@/src/components/ui/useDialog";
 import { useScrollLock } from "@/src/components/ui/useScrollLock";
 import { buttonClass } from "@/src/components/ui/button-class";
+import { dialogLayerClass } from "@/src/components/ui/icon-button-class";
 
 export type DetailField = { label: string; value: string | null | undefined };
 
@@ -31,7 +32,7 @@ function DetailDialog({ detail, onClose }: { detail: RowDetail; onClose: () => v
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-brand-obsidian/50 p-4"
+      className={`${dialogLayerClass} flex items-center justify-center bg-brand-obsidian/50 p-4`}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-lg bg-surface-elevated">

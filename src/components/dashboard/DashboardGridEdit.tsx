@@ -4,6 +4,7 @@ import { DragDropContext, Droppable, Draggable, type DragStart, type DragUpdate,
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
+import { iconButtonClass } from "@/src/components/ui";
 import { WIDGET_MAP, widgetSizeClass } from "@/src/lib/dashboardWidgets";
 import { moveInGroup, reorderInGroup, splitWidgets, type WidgetGroup } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
@@ -141,7 +142,7 @@ function EditGroup({
                         <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1">
                           <div
                             {...dragProvided.dragHandleProps}
-                            className="flex size-8 shrink-0 cursor-grab max-sm:hidden items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary active:cursor-grabbing"
+                            className={iconButtonClass({ variant: "outlined", className: "cursor-grab active:cursor-grabbing max-sm:hidden" })}
                             aria-label={`Mover ${w.label}`}
                           >
                             <HugeiconsIcon icon={DragDropVerticalIcon} size={14} />
@@ -151,7 +152,7 @@ function EditGroup({
                               type="button"
                               onClick={() => move(index, -1)}
                               aria-disabled={index === 0}
-                              className="flex size-8 items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary aria-disabled:opacity-40 aria-disabled:hover:text-text-secondary"
+                              className={iconButtonClass({ variant: "outlined" })}
                               aria-label={`Subir ${w.label}`}
                             >
                               <HugeiconsIcon icon={ArrowUp01Icon} size={14} />
@@ -160,7 +161,7 @@ function EditGroup({
                               type="button"
                               onClick={() => move(index, 1)}
                               aria-disabled={index === ids.length - 1}
-                              className="flex size-8 items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:text-text-primary aria-disabled:opacity-40 aria-disabled:hover:text-text-secondary"
+                              className={iconButtonClass({ variant: "outlined" })}
                               aria-label={`Bajar ${w.label}`}
                             >
                               <HugeiconsIcon icon={ArrowDown01Icon} size={14} />
@@ -169,7 +170,7 @@ function EditGroup({
                           <button
                             type="button"
                             onClick={() => onRemove(w.id)}
-                            className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-line bg-surface-elevated text-text-secondary hover:border-danger/40 hover:text-danger"
+                            className={iconButtonClass({ variant: "outlined", tone: "danger" })}
                             aria-label={`Quitar ${w.label}`}
                           >
                             <HugeiconsIcon icon={Cancel01Icon} size={14} />

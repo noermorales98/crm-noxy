@@ -298,3 +298,9 @@ test("Enter applies the entry motion once with an index clamped to 0-5", () => {
   assert.match(src, call("min", "5"), "upper bound 5");
   assert.match(src, call("max", "0"), "lower bound 0");
 });
+
+test("Chip tiene tonos de aviso (warn) e informativo (info) con tokens, no colores sueltos", () => {
+  const src = code(PIECES.Chip);
+  assert.match(src, /warn:\s*"bg-warning-soft text-warning"/);
+  assert.match(src, /info:\s*"bg-tone-blue-soft text-tone-blue"/);
+});
