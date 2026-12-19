@@ -25,6 +25,8 @@ interface DashboardCustomizerProps {
   initialTabs: string[];
   data: DashboardData;
   today: TodayModel | null;
+  /** Zona horaria de la organización (IANA) para el saludo; sin ella, America/Cancun. */
+  timeZone?: string;
 }
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -38,7 +40,7 @@ function preloadEditModules() {
   void import("@/src/components/dashboard/DashboardTabsEdit").catch(() => {});
 }
 
-export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today }: DashboardCustomizerProps) {
+export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today, timeZone }: DashboardCustomizerProps) {
   // Al agregar un widget nuevo se piden sus datos; aquí se guardan para que salga con información sin recargar.
   const [data, setData] = useState(initialData);
   useEffect(() => setData(initialData), [initialData]);
@@ -72,6 +74,7 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
         pendingToday: 0,
         totalPending: 0,
         nextAppointment: null,
+        timeZone,
       })
     : null;
 

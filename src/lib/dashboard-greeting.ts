@@ -16,31 +16,34 @@ export type GreetingInput = {
   nextAppointment: { inMinutes: number; title: string } | null;
   /** Piezas de contenido sin subir con fecha anterior a hoy. */
   overdueContent?: number;
+  /** Zona horaria de la organización (IANA); por defecto America/Cancun. */
+  timeZone?: string;
 };
 
 export type Greeting = { headline: string; status: string; kicker: string };
 
-const TIME_ZONE = "America/Cancun";
+/** Zona por defecto (la de la organización de origen); cada organización puede indicar la suya. */
+const DEFAULT_TIME_ZONE = "America/Cancun";
 
 export function firstName(name: string | null | undefined): string {
   return (name ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
-function localHour(now: Date): number {
-  const hour = new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, hour: "numeric", hourCycle: "h23" }).format(now);
+function localHour(now: Date, timeZone: string): number {
+  const hour = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now);
   return Number(hour) % 24;
 }
 
-export function dayPart(now: Date): DayPart {
-  const hour = localHour(now);
+export function dayPart(now: Date, timeZone: string = DEFAULT_TIME_ZONE): DayPart {
+  const hour = localHour(now, timeZone);
   if (hour < 5) return "madrugada";
   if (hour < 12) return "manana";
   if (hour < 19) return "tarde";
   return "noche";
 }
 
-function dayKey(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+function dayKey(now: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
 function seededIndex(seed: string, length: number): number {
@@ -55,7 +58,8 @@ export function greetingFor(input: GreetingInput): Greeting {
   const { now, sexo, overdueTasks, pendingToday, totalPending, nextAppointment } = input;
   const overdueContent = input.overdueContent ?? 0;
   const name = firstName(input.name);
-  const part = dayPart(now);
+  const timeZone = input.timeZone ?? DEFAULT_TIME_ZONE;
+  const part = dayPart(now, timeZone);
   const awake = sexo === "FEMENINO" ? "despierta" : "despierto";
   const pools: Record<DayPart, string[]> = {
     madrugada: [`Aún ${awake}`, "Trabajando de madrugada"],
@@ -64,7 +68,7 @@ export function greetingFor(input: GreetingInput): Greeting {
     noche: ["Buenas noches", "Cerrando el día", "Aún por aquí"],
   };
   const pool = pools[part];
-  const phrase = pool[seededIndex(`${dayKey(now)}|${name}`, pool.length)];
+  const phrase = pool[seededIndex(`${dayKey(now, timeZone)}|${name}`, pool.length)];
   const headline = name ? `${phrase}, ${name}` : phrase;
 
   let status: string;
@@ -84,8 +88,8 @@ export function greetingFor(input: GreetingInput): Greeting {
     status = "Estás al día: sin pendientes por ahora.";
   }
 
-  const weekday = new Intl.DateTimeFormat("es-MX", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" }).format(now);
-  const dow = new Intl.DateTimeFormat("en-US", { timeZone: TIME_ZONE, weekday: "short" }).format(now);
+  const weekday = new Intl.DateTimeFormat("es-MX", { timeZone, weekday: "long", day: "numeric", month: "long" }).format(now);
+  const dow = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(now);
   const touch = dow === "Mon" ? " · empieza la semana" : dow === "Fri" ? " · último empujón de la semana" : "";
   const kicker = weekday.charAt(0).toUpperCase() + weekday.slice(1) + touch;
 
@@ -97,7 +101,7 @@ type AppointmentLike = { startTime: string | Date; title: string };
 
 /** Cifras del día para el saludo, a partir de las tareas pendientes y las citas próximas. */
 export function summarizeWork(input: { now: Date; tasks: readonly TaskLike[]; appointments: readonly AppointmentLike[] }) {
-  const today = dayKey(input.now);
+  const today = dayKey(input.now, DEFAULT_TIME_ZONE);
   let overdueTasks = 0;
   let pendingToday = 0;
   let totalPending = 0;
@@ -105,7 +109,7 @@ export function summarizeWork(input: { now: Date; tasks: readonly TaskLike[]; ap
     if (task.isCompleted) continue;
     totalPending += 1;
     if (!task.dueDate) continue;
-    const due = dayKey(new Date(task.dueDate));
+    const due = dayKey(new Date(task.dueDate), DEFAULT_TIME_ZONE);
     if (due < today) overdueTasks += 1;
     else if (due === today) pendingToday += 1;
   }

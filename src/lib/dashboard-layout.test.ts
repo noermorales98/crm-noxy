@@ -102,3 +102,18 @@ test("restoreAt no muta la lista original", async () => {
   restoreAt(list, "b", 1);
   assert.deepEqual(list, ["a", "c"]);
 });
+
+import { moveId } from "./dashboard-layout.ts";
+
+test("moveId sube o baja un puesto y deja la lista igual en los extremos", () => {
+  assert.deepEqual(moveId(["a", "b", "c"], 1, -1), ["b", "a", "c"]);
+  assert.deepEqual(moveId(["a", "b", "c"], 1, 1), ["a", "c", "b"]);
+  assert.deepEqual(moveId(["a", "b", "c"], 0, -1), ["a", "b", "c"]);
+  assert.deepEqual(moveId(["a", "b", "c"], 2, 1), ["a", "b", "c"]);
+});
+
+test("moveId no modifica la lista original", () => {
+  const ids = ["a", "b"];
+  moveId(ids, 0, 1);
+  assert.deepEqual(ids, ["a", "b"]);
+});

@@ -84,7 +84,7 @@ export async function buildDigestContext(
       where: { organizationId: orgId, assignedToId: userId, isCompleted: false, dueDate: { lt: todayStart } },
     }),
     prisma.appointment.findMany({
-      where: { organizationId: orgId, startTime: { gte: new Date(), lte: in7Days } },
+      where: { organizationId: orgId, startTime: { gte: new Date(), lte: in7Days }, status: { not: "CANCELLED" } },
       orderBy: { startTime: "asc" },
       take: 5,
       select: {

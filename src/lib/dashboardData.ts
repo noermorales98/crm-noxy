@@ -200,7 +200,7 @@ const getActiveClientsWithCurrentPayment = cache(async (organizationId: string, 
 });
 
 /** `cache` comparte el resultado dentro de una misma carga (varios widgets lo piden). */
-const organizationTimeZone = cache(async (organizationId: string): Promise<string> => {
+export const organizationTimeZone = cache(async (organizationId: string): Promise<string> => {
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
     select: { timezone: true },
@@ -343,7 +343,7 @@ export const DATA_FETCHERS: {
   },
   upcomingAppointmentsCount: async (organizationId, now) => ({
     upcomingAppointmentsCount: await prisma.appointment.count({
-      where: { organizationId, startTime: { gte: now } },
+      where: { organizationId, startTime: { gte: now }, status: { not: "CANCELLED" } },
     }),
   }),
   pendingTasksCount: async (organizationId) => ({
@@ -410,7 +410,7 @@ export const DATA_FETCHERS: {
   }),
   upcomingAppointments: async (organizationId, now) => ({
     upcomingAppointments: await prisma.appointment.findMany({
-      where: { organizationId, startTime: { gte: now } },
+      where: { organizationId, startTime: { gte: now }, status: { not: "CANCELLED" } },
       include: { appointmentType: true },
       orderBy: { startTime: "asc" },
       take: 5,

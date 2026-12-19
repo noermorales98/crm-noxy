@@ -7,8 +7,9 @@ import { auth } from "@/auth";
 import { isDbUnavailableError, withDbFallback } from "@/src/lib/db";
 import { WIDGET_MAP, DEFAULT_WIDGETS } from "@/src/lib/dashboardWidgets";
 import { TAB_MAP, DEFAULT_TABS } from "@/src/lib/dashboardTabs";
-import { fetchDashboardData, type DashboardData, type DataKey } from "@/src/lib/dashboardData";
+import { fetchDashboardData, organizationTimeZone, type DashboardData, type DataKey } from "@/src/lib/dashboardData";
 import { prisma } from "@/src/lib/db";
+import { notifyTimeZone } from "@/src/lib/notify-time";
 import { loadToday } from "@/src/lib/today-data";
 import type { TodayModel } from "@/src/lib/today";
 import { firstAllowedPath, hasPermission } from "@/src/lib/permissions";
@@ -70,6 +71,9 @@ export default async function Home() {
     },
   );
 
+  // La zona de la organización decide el saludo (hora del día); si la consulta falla, se usa la de siempre.
+  const timeZonePromise = organizationTimeZone(organizationId).then(notifyTimeZone, () => undefined);
+
   const preferenceResult = await withDbFallback(
     `dashboard-pref:${userId}:${organizationId}`,
     () =>
@@ -110,12 +114,13 @@ export default async function Home() {
     dbDegraded = true;
   }
   const { model: today, dbError: todayDbError } = await todayPromise;
+  const timeZone = await timeZonePromise;
   if (todayDbError) dbDegraded = true;
 
   return (
     <main className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden lg:gap-5 overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
       {dbDegraded && <DbUnavailableNotice stale={stale} compact />}
-      <DashboardCustomizer initialWidgets={widgetIds} initialTabs={tabIds} data={data} today={today} />
+      <DashboardCustomizer initialWidgets={widgetIds} initialTabs={tabIds} data={data} today={today} timeZone={timeZone} />
     </main>
   );
 }
