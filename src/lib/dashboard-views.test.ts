@@ -1,0 +1,184 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  MAX_VIEWS,
+  ViewError,
+  canCreateView,
+  canDeleteView,
+  nameErrorMessage,
+  nameKey,
+  nextActiveAfterDelete,
+  normalizeName,
+  pickActiveView,
+  presetName,
+  resolveViews,
+  startingLayout,
+  validateViewName,
+  type Catalog,
+  type DashboardViewDTO,
+  type NameError,
+  type ViewRow,
+} from "./dashboard-views.ts";
+
+const TABS = ["resumen", "extra"] as const;
+const MI_DIA = ["tasks_pending", "appointments_upcoming", "followups_overdue", "google_calendar_events", "followups_overdue_list"];
+const VENTAS = ["pipeline_value", "closing_rate", "revenue_month", "payments_pending", "deals_by_stage", "followups_overdue_list", "recent_payments_widget"];
+const CONTENIDO = ["campaigns_active", "projects_active", "client_payments_pending", "week_content", "latest_campaigns_widget", "recent_projects_widget"];
+
+const catalog: Catalog = {
+  widgetIds: new Set([...MI_DIA, ...VENTAS, ...CONTENIDO]),
+  tabIds: new Set(TABS),
+  defaultWidgets: ["tasks_pending"],
+  defaultTabs: TABS,
+};
+
+test("MAX_VIEWS es 8", () => assert.equal(MAX_VIEWS, 8));
+
+test("diseños de partida con los ids literales", () => {
+  assert.deepEqual(startingLayout("mi-dia", TABS), { widgets: MI_DIA, tabs: [...TABS] });
+  assert.deepEqual(startingLayout("ventas", TABS).widgets, VENTAS);
+  assert.deepEqual(startingLayout("contenido", TABS).widgets, CONTENIDO);
+});
+
+test("startingLayout vacía => [] y []", () => {
+  assert.deepEqual(startingLayout("empty", TABS), { widgets: [], tabs: [] });
+});
+
+test("startingLayout no comparte arrays con el diseño de partida ni con las pestañas", () => {
+  const a = startingLayout("ventas", TABS);
+  a.widgets.push("x");
+  a.tabs.push("y");
+  assert.deepEqual(startingLayout("ventas", TABS).widgets, VENTAS);
+  const tabs = ["t"];
+  const b = startingLayout("mi-dia", tabs);
+  assert.notEqual(b.tabs, tabs);
+});
+
+test("presetName", () => {
+  assert.equal(presetName("mi-dia"), "Mi día");
+  assert.equal(presetName("ventas"), "Ventas");
+  assert.equal(presetName("contenido"), "Contenido");
+});
+
+test("normalizeName recorta espacios", () => assert.equal(normalizeName("  Ventas  "), "Ventas"));
+
+test("nameKey quita acentos, pasa a minúsculas y recorta", () => {
+  assert.equal(nameKey(" Mi día "), "mi dia");
+  assert.equal(nameKey("VENTAS"), "ventas");
+  assert.ok(nameKey("각".repeat(30)).length <= 90);
+});
+
+const existing = [
+  { id: "1", name: "Ventas" },
+  { id: "2", name: "Mi día" },
+];
+
+test("validateViewName: vacío y solo espacios", () => {
+  assert.deepEqual(validateViewName("", existing), { ok: false, reason: "empty" });
+  assert.deepEqual(validateViewName("   ", existing), { ok: false, reason: "empty" });
+});
+
+test("validateViewName: 30 caracteres sí, 31 no", () => {
+  assert.deepEqual(validateViewName("a".repeat(30), existing), { ok: true, name: "a".repeat(30) });
+  assert.deepEqual(validateViewName("a".repeat(31), existing), { ok: false, reason: "too-long" });
+});
+
+test("validateViewName: duplicados ignorando mayúsculas, espacios y acentos", () => {
+  assert.deepEqual(validateViewName("ventas", existing), { ok: false, reason: "duplicate" });
+  assert.deepEqual(validateViewName(" Ventas ", existing), { ok: false, reason: "duplicate" });
+  assert.deepEqual(validateViewName("Mi dia", existing), { ok: false, reason: "duplicate" });
+});
+
+test("validateViewName: devuelve el nombre recortado y excluye selfId", () => {
+  assert.deepEqual(validateViewName("  Nueva ", existing), { ok: true, name: "Nueva" });
+  assert.deepEqual(validateViewName("ventas", existing, "1"), { ok: true, name: "ventas" });
+  assert.deepEqual(validateViewName("ventas", existing, "2"), { ok: false, reason: "duplicate" });
+});
+
+test("validateViewName: nameKey de 30 jamos Hangul <= 90", () => {
+  const r = validateViewName("각".repeat(30), []);
+  assert.equal(r.ok, true);
+  if (r.ok) assert.ok(nameKey(r.name).length <= 90);
+});
+
+test("nameErrorMessage en español por cada razón", () => {
+  const reasons: NameError[] = ["empty", "too-long", "duplicate"];
+  assert.deepEqual(reasons.map(nameErrorMessage), [
+    "Escribe un nombre",
+    "Máximo 30 caracteres",
+    "Ya tienes una vista con ese nombre",
+  ]);
+});
+
+test("canCreateView / canDeleteView en los límites", () => {
+  assert.equal(canCreateView(0), true);
+  assert.equal(canCreateView(MAX_VIEWS - 1), true);
+  assert.equal(canCreateView(MAX_VIEWS), false);
+  assert.equal(canDeleteView(1), false);
+  assert.equal(canDeleteView(2), true);
+});
+
+test("ViewError lleva code", () => {
+  const e = new ViewError("limit");
+  assert.ok(e instanceof Error);
+  assert.equal(e.code, "limit");
+});
+
+test("resolveViews sin filas ni diseño antiguo => tres vistas de partida", () => {
+  const v = resolveViews([], null, catalog);
+  assert.deepEqual(v.map((x) => x.id), ["preset:mi-dia", "preset:ventas", "preset:contenido"]);
+  assert.deepEqual(v.map((x) => x.name), ["Mi día", "Ventas", "Contenido"]);
+  assert.deepEqual(v.map((x) => x.preset), ["mi-dia", "ventas", "contenido"]);
+  assert.deepEqual(v.map((x) => x.position), [0, 1, 2]);
+  assert.deepEqual(v[0].widgets, MI_DIA);
+  assert.deepEqual(v[1].widgets, VENTAS);
+  assert.deepEqual(v[2].widgets, CONTENIDO);
+  assert.deepEqual(v[0].tabs, [...TABS]);
+});
+
+test("resolveViews con diseño antiguo: Mi día lo usa y descarta ids fuera del catálogo", () => {
+  const v = resolveViews([], { widgets: ["pipeline_value", "zzz", "tasks_pending"], tabs: ["extra", "nope"] }, catalog);
+  assert.deepEqual(v[0].widgets, ["pipeline_value", "tasks_pending"]);
+  assert.deepEqual(v[0].tabs, ["extra"]);
+  assert.deepEqual(v[1].widgets, VENTAS);
+});
+
+test("resolveViews respeta un [] guardado", () => {
+  const v = resolveViews([], { widgets: [], tabs: [] }, catalog);
+  assert.deepEqual(v[0].widgets, []);
+  assert.deepEqual(v[0].tabs, []);
+});
+
+test("resolveViews con legacy no-arreglo => diseño de partida", () => {
+  const v = resolveViews([], { widgets: null, tabs: "x" }, catalog);
+  assert.deepEqual(v[0].widgets, MI_DIA);
+  assert.deepEqual(v[0].tabs, [...TABS]);
+  const w = resolveViews([], { widgets: {}, tabs: 3 }, catalog);
+  assert.deepEqual(w[0].widgets, MI_DIA);
+});
+
+test("resolveViews con filas: usa las filas, filtra ids y ordena por posición", () => {
+  const rows: ViewRow[] = [
+    { id: "b", name: "B", preset: null, widgets: ["tasks_pending"], tabs: [], position: 1 },
+    { id: "a", name: "Ventas", preset: "ventas", widgets: ["zzz", "pipeline_value"], tabs: ["resumen", "zzz"], position: 0 },
+  ];
+  const v = resolveViews(rows, { widgets: ["tasks_pending"], tabs: [] }, catalog);
+  assert.deepEqual(v.map((x) => x.id), ["a", "b"]);
+  assert.deepEqual(v[0], { id: "a", name: "Ventas", preset: "ventas", widgets: ["pipeline_value"], tabs: ["resumen"], position: 0 });
+  assert.equal(v[1].preset, null);
+});
+
+const views: DashboardViewDTO[] = ["a", "b", "c"].map((id, i) => ({ id, name: id, preset: null, widgets: [], tabs: [], position: i }));
+
+test("pickActiveView: válido, inválido y nulo", () => {
+  assert.equal(pickActiveView(views, "b").id, "b");
+  assert.equal(pickActiveView(views, "zzz").id, "a");
+  assert.equal(pickActiveView(views, null).id, "a");
+  assert.equal(pickActiveView(views, undefined).id, "a");
+});
+
+test("nextActiveAfterDelete: la anterior; si era la primera, la siguiente", () => {
+  assert.equal(nextActiveAfterDelete(views, "c"), "b");
+  assert.equal(nextActiveAfterDelete(views, "b"), "a");
+  assert.equal(nextActiveAfterDelete(views, "a"), "b");
+});
