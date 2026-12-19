@@ -10,7 +10,10 @@ import { EmptyState } from "@/src/components/ui";
 import type { DashboardData } from "@/src/lib/dashboardData";
 
 // El arrastre (@hello-pangea/dnd) solo se descarga al pulsar «Personalizar».
-const DashboardTabsEdit = dynamic(() => import("@/src/components/dashboard/DashboardTabsEdit"), { ssr: false });
+const DashboardTabsEdit = dynamic(() => import("@/src/components/dashboard/DashboardTabsEdit"), {
+  ssr: false,
+  loading: () => <div aria-busy="true" className="h-14 animate-pulse" />,
+});
 
 interface DashboardTabsTableProps {
   tabIds: string[];

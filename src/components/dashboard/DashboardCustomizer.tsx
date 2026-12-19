@@ -32,6 +32,12 @@ type SaveStatus = "idle" | "saving" | "saved" | "error";
 type Removed = { kind: "widget" | "tab"; id: string; index: number; label: string };
 const UNDO_MS = 8_000;
 
+/** Baja en reposo los módulos de edición (y su librería de arrastre): salen del camino crítico y «Personalizar» no espera la red. */
+function preloadEditModules() {
+  void import("@/src/components/dashboard/DashboardGridEdit").catch(() => {});
+  void import("@/src/components/dashboard/DashboardTabsEdit").catch(() => {});
+}
+
 export function DashboardCustomizer({ initialWidgets, initialTabs, data: initialData, today }: DashboardCustomizerProps) {
   // Al agregar un widget nuevo se piden sus datos; aquí se guardan para que salga con información sin recargar.
   const [data, setData] = useState(initialData);
@@ -41,6 +47,10 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
   const [editMode, setEditMode] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    idle(preloadEditModules);
+  }, []);
 
   const { data: session } = useSession();
   const { setConfig, resetState } = useHeader();

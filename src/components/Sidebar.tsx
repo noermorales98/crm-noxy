@@ -36,7 +36,7 @@ import { ContextContent } from "@/src/components/ContextContent";
 import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
 import { isContentCalendarPath } from "@/src/lib/content-month";
 import SettingsSidebar from "@/src/components/SettingsSidebar";
-import { KbRootActions } from "@/src/components/kb/KbSidebarTree";
+import { KbRootActions } from "@/src/components/kb/KbRootActions";
 import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
 import SidebarBrandList from "@/src/components/sidebar/SidebarBrandList";
 import ShortcutsDialog from "@/src/components/sidebar/ShortcutsDialog";

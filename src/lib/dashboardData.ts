@@ -514,7 +514,7 @@ export const DATA_FETCHERS: {
         followUpAt: true,
         contact: { select: { firstName: true, lastName: true } },
       },
-      orderBy: { followUpAt: "asc" },
+      orderBy: [{ followUpAt: "asc" }, { id: "asc" }],
     });
     return {
       followUpDeals: deals.map((d) => ({ ...d, followUpAt: d.followUpAt!.toISOString() })),

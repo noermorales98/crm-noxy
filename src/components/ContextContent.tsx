@@ -1,6 +1,8 @@
 "use client";
 
-import KbSidebarTree from "@/src/components/kb/KbSidebarTree";
+import dynamic from "next/dynamic";
+// El árbol de Docs trae @hello-pangea/dnd: solo se descarga al abrir Docs, no en cada página.
+const KbSidebarTree = dynamic(() => import("@/src/components/kb/KbSidebarTree"), { ssr: false });
 import VaultNav from "@/src/components/vault/VaultNav";
 import { MailNav } from "@/src/components/context-navs";
 import { useNotifications } from "@/src/context/NotificationContext";

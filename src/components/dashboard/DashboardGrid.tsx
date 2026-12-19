@@ -7,7 +7,10 @@ import { splitWidgets } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
 
 // El arrastre (@hello-pangea/dnd) solo se descarga al pulsar «Personalizar».
-const DashboardGridEdit = dynamic(() => import("@/src/components/dashboard/DashboardGridEdit"), { ssr: false });
+const DashboardGridEdit = dynamic(() => import("@/src/components/dashboard/DashboardGridEdit"), {
+  ssr: false,
+  loading: () => <div aria-busy="true" className="min-h-40 animate-pulse rounded-surface border border-line bg-surface-elevated" />,
+});
 
 interface DashboardGridProps {
   widgetIds: string[];

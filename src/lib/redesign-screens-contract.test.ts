@@ -76,6 +76,8 @@ const SCREENS: Record<string, Screen> = {
       "app/page.tsx",
       "src/components/dashboard/DashboardCustomizer.tsx",
       "src/components/dashboard/DashboardGrid.tsx",
+      "src/components/dashboard/DashboardGridEdit.tsx",
+      "src/components/dashboard/DashboardTabsEdit.tsx",
       "src/components/dashboard/WidgetCard.tsx",
       "src/components/dashboard/KpiWidget.tsx",
       "src/components/dashboard/WidgetPicker.tsx",
