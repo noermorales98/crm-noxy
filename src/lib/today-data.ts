@@ -15,7 +15,6 @@ import {
 
 export const TODAY_TAKE = 6;
 const DEFAULT_TIME_ZONE = "America/Cancun";
-const GOOGLE_TIMEOUT_MS = 4000;
 
 export type TodayCtx = {
   organizationId: string;
@@ -176,8 +175,12 @@ export const prismaTodayQueries: TodayQueries = {
   async googleEvents(a) {
     const { prisma } = await import("@/src/lib/db");
     const { listGoogleCalendarEvents } = await import("@/src/lib/google-calendar");
-    const { withTimeout } = await import("@/src/lib/with-timeout");
-    const events = await withTimeout(listGoogleCalendarEvents(a.organizationId, a.bounds.startOfDay, a.bounds.startOfNextDay), GOOGLE_TIMEOUT_MS, null);
+    const { GOOGLE_EVENTS_TIMEOUT_MS, googleEventsCache } = await import("@/src/lib/google-events-cache");
+    const events = await googleEventsCache.get(
+      `hoy:${a.organizationId}:${a.bounds.startOfDay.getTime()}`,
+      () => listGoogleCalendarEvents(a.organizationId, a.bounds.startOfDay, a.bounds.startOfNextDay, { strict: true }),
+      GOOGLE_EVENTS_TIMEOUT_MS,
+    );
     if (!events || events.length === 0) return [];
     const ids = events.map((e) => e.id);
     // Lo que ya es otra cosa en Inicio (pieza de contenido, cita del CRM sincronizada) no se repite.

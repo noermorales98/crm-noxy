@@ -1,5 +1,6 @@
 import { google } from "googleapis";
 import { prisma } from "@/src/lib/db";
+import { googleEventsCache } from "@/src/lib/google-events-cache";
 import { buildContentEventBody, type ContentEventInput } from "@/src/lib/content-google-event";
 
 export function getGoogleOAuthClient() {
@@ -92,12 +93,14 @@ export async function syncAppointmentToCalendar(
         eventId: appointment.googleEventId,
         requestBody: eventBody,
       });
+      googleEventsCache.invalidate(organizationId);
       return res.data.id ?? null;
     } else {
       const res = await calendar.events.insert({
         calendarId,
         requestBody: eventBody,
       });
+      googleEventsCache.invalidate(organizationId);
       return res.data.id ?? null;
     }
   } catch (err) {
@@ -116,6 +119,7 @@ export async function deleteGoogleCalendarEvent(
   const { calendar, calendarId } = client;
   try {
     await calendar.events.delete({ calendarId, eventId });
+    googleEventsCache.invalidate(organizationId);
   } catch (err) {
     if (isMissingGoogleEvent(err)) return;
     console.error("[google-calendar] Failed to delete event:", err);
@@ -140,6 +144,7 @@ export async function syncContentItemToCalendar(
 
   const insert = async () => {
     const res = await calendar.events.insert({ calendarId, requestBody });
+    googleEventsCache.invalidate(organizationId);
     return res.data.id ?? null;
   };
 
@@ -151,6 +156,7 @@ export async function syncContentItemToCalendar(
           eventId: item.googleEventId,
           requestBody,
         });
+        googleEventsCache.invalidate(organizationId);
         return res.data.id ?? item.googleEventId;
       } catch (err) {
         if (!isMissingGoogleEvent(err)) throw err;
@@ -196,7 +202,9 @@ function parseEventDate(
 export async function listGoogleCalendarEvents(
   organizationId: string,
   timeMin: Date,
-  timeMax: Date
+  timeMax: Date,
+  /** `strict`: un fallo de Google se lanza en vez de devolver `[]` (la caché de Inicio no debe guardarlo como «sin eventos»). */
+  options?: { strict?: boolean }
 ): Promise<CalendarEventSummary[]> {
   const client = await getCalendarClient(organizationId);
   if (!client) return [];
@@ -234,6 +242,7 @@ export async function listGoogleCalendarEvents(
     return events;
   } catch (err) {
     console.error("[google-calendar] Failed to list events:", err);
+    if (options?.strict) throw err;
     return [];
   }
 }

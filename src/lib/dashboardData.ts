@@ -7,7 +7,7 @@ import { withoutKnownEvents } from "@/src/lib/calendar-agenda";
 import { loadMonthMetrics, type InProgressSales } from "@/src/lib/month-metrics";
 import { monthKeyInZone } from "@/src/lib/month-close";
 import { mergeStageGroups, moneyByCurrency, pendingMoney, sumMoney } from "@/src/lib/money-sum";
-import { withTimeout } from "@/src/lib/with-timeout";
+import { GOOGLE_EVENTS_TIMEOUT_MS, googleEventsCache } from "@/src/lib/google-events-cache";
 import type { Money } from "@/src/lib/deal-sales";
 import type { Appointment, AppointmentType, Contact, Task, EmailCampaign, Project, ActivityLog } from "@prisma/client";
 
@@ -179,7 +179,6 @@ export interface DashboardData {
 export type DataKey = keyof DashboardData;
 
 /** Tiempo máximo que Inicio espera a Google Calendar antes de mostrar el resto. */
-const GOOGLE_CALENDAR_TIMEOUT_MS = 4000;
 /** Filas de la lista de seguimientos vencidos; la cifra se cuenta aparte en la base. */
 const FOLLOW_UP_LIST_LIMIT = 10;
 
@@ -741,9 +740,17 @@ export const DATA_FETCHERS: {
     const token = await prisma.googleCalendarToken.findUnique({ where: { organizationId } });
     if (!token) return { googleCalendar: { connected: false, events: [] } };
 
-    const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
-    const events = await withTimeout(listGoogleCalendarEvents(organizationId, now, in14Days), GOOGLE_CALENDAR_TIMEOUT_MS, null);
-    if (events === null) return { googleCalendar: { connected: true, unavailable: true, events: [] } };
+    // Se pide a Google desde «ahora»: él decide qué sigue en curso (también los de día completo, según el huso del calendario).
+    const cached = await googleEventsCache
+      .get(
+        `agenda:${organizationId}`,
+        () => listGoogleCalendarEvents(organizationId, now, new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000), { strict: true }),
+        GOOGLE_EVENTS_TIMEOUT_MS,
+      )
+      .catch(() => null);
+    if (cached === null) return { googleCalendar: { connected: true, unavailable: true, events: [] } };
+    // La caché puede traer datos de hace unos minutos: se descarta lo que ya terminó (los de día completo los decide Google).
+    const events = cached.filter((e) => e.allDay || e.end.getTime() > now.getTime());
     // Las piezas de contenido también viven en Google Calendar: ya salen en «Hoy» y en Contenido.
     // Si la consulta falla, el widget sigue vivo (con las piezas incluidas) en vez de tumbar Inicio.
     const contentEvents = events.length

@@ -58,7 +58,7 @@ test("#10 las consultas repetidas se comparten dentro de una carga con React.cac
 });
 
 test("#9 Google Calendar tiene tiempo límite y el widget distingue «no respondió» de «sin eventos»", () => {
-  assert.match(fetcher("googleCalendar"), /withTimeout\(/);
+  assert.match(fetcher("googleCalendar"), /GOOGLE_EVENTS_TIMEOUT_MS/);
   assert.match(src, /unavailable\?: boolean/);
     assert.match(widgets, /cal\?\.unavailable/);
 });
