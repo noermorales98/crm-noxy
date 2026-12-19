@@ -141,8 +141,9 @@ widgets de la tabla.
     vista que usó; la primera vez, «Mi día».
   - Cambiar de vista cambia solo lo que hay bajo «Hoy», y se recuerda en el siguiente acceso.
   - «Personalizar» edita la vista en pantalla; «Listo» guarda en esa vista. Las otras no cambian.
-  - Crear una vista pide un nombre y arranca vacía o con una de las tres de partida a elegir (por
-    decidir en clarify); renombrar y borrar piden confirmación solo al borrar.
+  - Crear una vista pide un nombre y un punto de partida a elegir entre «Mi día», «Ventas»,
+    «Contenido» o vacía; es una copia editable. Cada persona puede tener hasta 8 vistas. Renombrar no
+    pide confirmación y borrar sí.
   - «Publicaciones de la semana» lista, por cliente, las piezas de contenido de la semana en curso (lunes
     a domingo, zona de la organización) con su estado; cada fila abre el calendario del cliente.
 - Edge:
@@ -167,6 +168,9 @@ widgets de la tabla.
   «Mi día» y «Contenido» conservan sus widgets.
 - Given que cerró Inicio en «Contenido», When vuelve a entrar, Then se abre en «Contenido».
 - Given una persona con una sola vista, When intenta borrarla, Then no puede.
+- Given una persona con 8 vistas, When intenta crear otra, Then no puede y el mensaje dice el máximo.
+- Given que crea una vista eligiendo «Ventas» como punto de partida, When la abre, Then tiene los widgets
+  de «Ventas» y editarla no cambia la original; con «vacía» solo tiene «Hoy».
 - Given una vista llamada «Ventas», When intenta renombrar otra a «ventas», Then se rechaza con un
   mensaje que dice por qué.
 - Given una vista de partida editada, When pulsa «Restaurar diseño inicial», Then recupera los widgets
@@ -187,10 +191,10 @@ widgets de la tabla.
   mide al menos 44 px, el nombre no se parte y la página no tiene desplazamiento horizontal (el selector se desplaza dentro de sí mismo).
 
 ## Points to clarify
-- **pregunta abierta** — ¿Cuántas vistas puede tener cada persona como máximo? Un tope evita un
-  selector inmanejable.
-- **pregunta abierta** — Al crear una vista nueva, ¿arranca vacía, con el diseño de «Mi día» o se
-  elige entre las tres de partida?
+- **suposición tomada** — Tope de 8 vistas por persona, decidido por la dueña (2026-12-19). *Base:* cabe en
+  el selector con desplazamiento y acota la lista (regla 23). *Riesgo:* si alguien necesita más, se sube.
+- **suposición tomada** — Una persona nueva de la organización ve las tres vistas de partida, como quien no
+  tenía diseño guardado; decidido por la dueña (2026-12-19).
 - **suposición tomada** — Se puede borrar cualquier vista menos la última. «Restaurar diseño inicial»
   existe solo en las tres de partida mientras no se borren; si se borró una, se vuelve a crear con su
   nombre desde «Nueva vista» (criterio de aceptación arriba). *Base:* quien pidió «crear y renombrar» pidió control sobre sus
@@ -206,10 +210,11 @@ widgets de la tabla.
   repetirlas en cada vista.
 - **decisión diferida** — Reordenar las vistas arrastrando.
 - **decisión diferida** — Compartir una vista o fijar vistas por organización o por rol.
-- **área no formulable** — Qué pasa con una persona nueva de la organización: ¿ve las tres vistas de
-  partida o las de la dueña? Sospecho una pregunta de gobierno y aún no sé enunciarla.
+
 
 ## Revisions
+- 2026-12-19 — La dueña cerró: máximo 8 vistas, punto de partida a elegir al crear (las tres o vacía) y
+  persona nueva con las tres de partida.
 - 2026-12-19 — Revisión en frío (sin blockers): se citan los `label` exactos de la tabla, se declara que
   la partición cifras/lista no se guarda, se añaden criterios de nombre y del permiso del widget nuevo, y
   se aclara la regla 22 y el selector con la lectura caída.
