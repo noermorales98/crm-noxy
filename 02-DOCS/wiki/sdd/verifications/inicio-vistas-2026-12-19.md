@@ -41,4 +41,4 @@ lectura sin filas → 3 virtuales; la lectura no escribe; crear materializa 3 + 
 - En este servidor de desarrollo aparece un contenedor oculto `div[hidden][id^="S:"]` de React (streaming de Suspense) también en rutas ajenas a Inicio; no se ve ni afecta al lector de pantalla; no existe en el servidor de la carpeta principal. Sin investigar a fondo.
 - La consola muestra un error de un script anónimo (`getComputedStyle` sobre un valor que no es elemento) que no viene del código de la aplicación.
 - Capturas hechas a 537 px (ancho real del panel) y 1280×800 con emulación; la emulación a 375×812 de este panel reporta un viewport de 624 px y recorta la captura, así que 375 px se comprobó con medidas del DOM y no con captura. No se comprobó en un móvil real.
-- Con `use-case` de dos pestañas del mismo usuario guardando a la vez, no se probó en navegador (sí en el script de integración).
+- Dos pestañas de la misma persona guardando a la vez no se probaron en el navegador (sí las escrituras simultáneas en el script de integración).
