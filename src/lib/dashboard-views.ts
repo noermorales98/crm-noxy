@@ -38,7 +38,7 @@ export class ViewError extends Error {
 }
 export type NameError = "empty" | "too-long" | "duplicate";
 
-const NAME_MAX = 30;
+export const NAME_MAX_LENGTH = 30;
 
 const PRESET_NAMES: Record<PresetKey, string> = { "mi-dia": "Mi día", ventas: "Ventas", contenido: "Contenido" };
 const PRESET_ORDER: readonly PresetKey[] = ["mi-dia", "ventas", "contenido"];
@@ -78,14 +78,17 @@ export function presetName(key: PresetKey): string {
   return PRESET_NAMES[key];
 }
 
+// Controles (\p{Cc}) y marcas de dirección bidi: invisibles que falsean el nombre. El ZWJ (U+200D) se conserva: une los emojis compuestos.
+const INVISIBLE = /[\p{Cc}\u202A-\u202E\u2066-\u2069\u200E\u200F]/gu;
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
+
 export function normalizeName(raw: string): string {
-  return raw.trim();
+  return raw.replace(INVISIBLE, "").trim();
 }
 
 /** Clave de comparación: sin acentos (NFD sin marcas combinadas), minúsculas y recortada. */
 export function nameKey(raw: string): string {
-  return raw
-    .trim()
+  return normalizeName(raw)
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLowerCase();
@@ -97,8 +100,8 @@ export function validateViewName(
   selfId?: string,
 ): { ok: true; name: string } | { ok: false; reason: NameError } {
   const name = normalizeName(raw);
-  if (name.length === 0) return { ok: false, reason: "empty" };
-  if (name.length > NAME_MAX) return { ok: false, reason: "too-long" };
+  if (name.length === 0 || !VISIBLE.test(name)) return { ok: false, reason: "empty" };
+  if (name.length > NAME_MAX_LENGTH) return { ok: false, reason: "too-long" };
   const key = nameKey(name);
   if (key.length === 0) return { ok: false, reason: "empty" };
   if (existing.some((v) => v.id !== selfId && nameKey(v.name) === key)) return { ok: false, reason: "duplicate" };
@@ -110,7 +113,7 @@ export function nameErrorMessage(reason: NameError): string {
     case "empty":
       return "Escribe un nombre";
     case "too-long":
-      return `Máximo ${NAME_MAX} caracteres`;
+      return `Máximo ${NAME_MAX_LENGTH} caracteres`;
     case "duplicate":
       return "Ya tienes una vista con ese nombre";
   }

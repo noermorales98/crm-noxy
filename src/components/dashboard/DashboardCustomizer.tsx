@@ -23,12 +23,24 @@ import type { TodayModel } from "@/src/lib/today";
 import { pickActiveView, type DashboardViewDTO, type StartFrom } from "@/src/lib/dashboard-views";
 import {
   applyViewResult,
-  chunk,
   createViewsClient,
+  loadDataKeys,
   missingDataKeys,
   type ViewOutcome,
   type ViewsState,
 } from "@/src/lib/dashboard-views-client";
+import {
+  failureNotice,
+  rememberView,
+  resolveViewId,
+  shouldApply,
+  shouldRecordFailure,
+  stateAfterCreate,
+  stateAfterDelete,
+  withLocalLayout,
+  type FailedSave,
+  type Layout,
+} from "@/src/lib/dashboard-views-state";
 
 interface DashboardCustomizerProps {
   initialWidgets: string[];
@@ -135,18 +147,29 @@ export function DashboardCustomizer({
 
   // Cada envío lleva un número: la respuesta de uno viejo no pisa el estado de uno más nuevo.
   const saveSeq = useRef(0);
-  async function save(keepalive = false) {
-    pendingSave.current = false;
+  // Lo mismo para las respuestas que traen la lista de vistas (guardar, crear, borrar…): una más vieja que la aplicada se ignora.
+  const resSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  const latestSaveViewId = useRef("");
+  // Último guardado fallido: «Reintentar» reenvía ESE diseño a ESA vista, aunque la persona esté en otra.
+  const failedRef = useRef<FailedSave | null>(null);
+  const [failedSave, setFailedSaveState] = useState<FailedSave | null>(null);
+  function setFailedSave(next: FailedSave | null) {
+    failedRef.current = next;
+    setFailedSaveState(next);
+  }
+
+  async function send(viewId: string | undefined, layout: Layout, keepalive = false) {
     const seq = ++saveSeq.current;
+    latestSaveViewId.current = viewId ?? "";
     setSaveStatus("saving");
-    const layout = { widgets: widgetsRef.current, tabs: tabsRef.current };
-    const viewId = viewsRef.current?.activeId;
     try {
       if (viewsRef.current && viewId) {
         // El id y el diseño se fijan antes de esperar: cambiar de vista mientras tanto no mezcla diseños.
+        const applySeq = ++resSeq.current;
         const outcome = await viewsClient.saveLayout(viewId, layout, keepalive);
         if ("error" in outcome) throw new Error(outcome.error);
-        applyOutcome(outcome);
+        commitViews(applySeq, (current) => overlayLocal(applyViewResult(current, outcome)));
       } else {
         const res = await fetch("/api/dashboard-preferences", {
           method: "PATCH",
@@ -157,23 +180,55 @@ export function DashboardCustomizer({
         if (!res.ok) throw new Error("save failed");
       }
       if (seq !== saveSeq.current) return;
-      setSaveStatus("saved");
+      if (failedRef.current && failedRef.current.viewId === (viewId ?? "")) setFailedSave(null);
+      // Un fallo de otra vista sigue pendiente: el aviso no se borra con el éxito de esta.
+      setSaveStatus(failedRef.current ? "error" : "saved");
       setTimeout(() => setSaveStatus((s) => (s === "saved" ? "idle" : s)), 2000);
     } catch {
-      if (seq === saveSeq.current) setSaveStatus("error");
+      const isLatest = seq === saveSeq.current;
+      const record = shouldRecordFailure({ failedViewId: viewId ?? "", isLatest, latestViewId: latestSaveViewId.current });
+      if (record) {
+        setFailedSave({ viewId: viewId ?? "", layout });
+        setSaveStatus("error");
+      }
     }
+  }
+  async function save(keepalive = false) {
+    pendingSave.current = false;
+    await send(viewsRef.current?.activeId, { widgets: widgetsRef.current, tabs: tabsRef.current }, keepalive);
   }
   const saveRef = useRef(save);
   saveRef.current = save;
+
+  function retrySave() {
+    const failed = failedRef.current;
+    if (!failed) {
+      void save();
+      return;
+    }
+    const retryId = (viewsRef.current && resolveViewId(viewsRef.current.views, failed.viewId)) || failed.viewId || undefined;
+    void send(retryId, failed.layout);
+  }
 
   // Recordar la vista elegida: antirrebote de 500 ms, gana la última.
   const rememberTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rememberId = useRef<string | null>(null);
 
-  function applyOutcome(result: Exclude<ViewOutcome, { error: string }>, adoptActive = false): ViewsState | null {
+  /** La vista en pantalla (y un guardado fallido) conservan lo que la persona editó, no lo que dice el servidor. */
+  function overlayLocal(state: ViewsState): ViewsState {
+    let next = withLocalLayout(state, state.activeId, { widgets: widgetsRef.current, tabs: tabsRef.current });
+    const failed = failedRef.current;
+    const failedId = failed && resolveViewId(next.views, failed.viewId);
+    if (failed && failedId && failedId !== next.activeId) next = withLocalLayout(next, failedId, failed.layout);
+    return next;
+  }
+
+  /** Aplica el estado nuevo solo si su respuesta no es más vieja que la última aplicada. */
+  function commitViews(seq: number, build: (current: ViewsState) => ViewsState): ViewsState | null {
     const current = viewsRef.current;
-    if (!current) return null;
-    const next = applyViewResult(current, result, { adoptActive });
+    if (!current || !shouldApply(seq, appliedSeq.current)) return null;
+    appliedSeq.current = seq;
+    const next = build(current);
     viewsRef.current = next;
     setViewsState(next);
     return next;
@@ -205,26 +260,24 @@ export function DashboardCustomizer({
       const target = rememberId.current;
       rememberId.current = null;
       if (!target) return;
-      void viewsClient.setActive(target).then((outcome) => {
-        if (!("error" in outcome)) applyOutcome(outcome);
+      const seq = ++resSeq.current;
+      // Un fallo no se muestra: recordar la vista no es dato crítico; rememberView ya reintentó una vez.
+      void rememberView((id) => viewsClient.setActive(id), target).then((outcome) => {
+        if (!("error" in outcome)) commitViews(seq, (current) => overlayLocal(applyViewResult(current, outcome)));
       });
     }, REMEMBER_MS);
   }
 
-  /** Pide solo los datos que faltan para la vista, en tandas de 12; un fallo deja los widgets en su estado de espera. */
-  async function loadViewData(view: DashboardViewDTO) {
+  const dataSeq = useRef(0);
+  const [dataFailed, setDataFailed] = useState(false);
+  /** Pide solo los datos que faltan, en tandas de 12; si alguna tanda falla se avisa y «Reintentar» pide solo lo que falta. */
+  async function loadViewData(view: { widgets: string[]; tabs: string[] }) {
+    const seq = ++dataSeq.current;
     const keys = missingDataKeys(view.widgets, dataRef.current, WIDGET_MAP, view.tabs, TAB_MAP);
-    await Promise.all(
-      chunk(keys).map(async (batch) => {
-        try {
-          const res = await fetch(`/api/dashboard-data?keys=${batch.join(",")}`, { cache: "no-store" });
-          if (!res.ok) return;
-          handleMergeData((await res.json()) as DashboardData);
-        } catch {
-          // sin red: los widgets sin dato muestran su estado habitual
-        }
-      }),
-    );
+    const { data: received, failedKeys } = await loadDataKeys((url, init) => fetch(url, init), keys);
+    if (Object.keys(received).length > 0) handleMergeData(received as DashboardData);
+    // Solo la última petición decide el aviso: una vista anterior no lo enciende ni lo apaga.
+    if (seq === dataSeq.current) setDataFailed(failedKeys.length > 0);
   }
 
   /** Pone en pantalla el diseño de una vista y sale del modo edición. */
@@ -252,39 +305,72 @@ export function DashboardCustomizer({
     scheduleRemember(id);
   }
 
-  async function finishMutation(outcome: ViewOutcome, opts: { adoptActive: boolean; reshow: boolean }): Promise<ViewOutcome> {
-    if ("error" in outcome) return outcome;
-    const next = applyOutcome(outcome, opts.adoptActive);
-    if (opts.reshow && next) showView(pickActiveView(next.views, next.activeId));
-    return outcome;
-  }
   async function handleCreateView(input: { name: string; from: StartFrom }) {
     await flushPendingSave();
-    return finishMutation(await viewsClient.create(input), { adoptActive: true, reshow: true });
+    const seq = ++resSeq.current;
+    const outcome = await viewsClient.create(input);
+    if ("error" in outcome) return outcome;
+    // Se ABRE la vista recién creada: la persona la acaba de pedir y puede volver a la anterior con un clic.
+    const next = commitViews(seq, (current) => stateAfterCreate(current, outcome, input.name));
+    if (next) {
+      showView(pickActiveView(next.views, next.activeId));
+      scheduleRemember(next.activeId);
+    }
+    return outcome;
   }
   async function handleRenameView(id: string, name: string) {
-    return finishMutation(await viewsClient.rename(id, name), { adoptActive: false, reshow: false });
+    const seq = ++resSeq.current;
+    const outcome = await viewsClient.rename(id, name);
+    if (!("error" in outcome)) commitViews(seq, (current) => overlayLocal(applyViewResult(current, outcome)));
+    return outcome;
   }
   async function handleRestoreView(id: string) {
     await flushPendingSave();
-    return finishMutation(await viewsClient.restore(id), { adoptActive: false, reshow: true });
+    const seq = ++resSeq.current;
+    const outcome = await viewsClient.restore(id);
+    if ("error" in outcome) return outcome;
+    const next = commitViews(seq, (current) => applyViewResult(current, outcome));
+    if (next) showView(pickActiveView(next.views, next.activeId));
+    return outcome;
   }
   async function handleDeleteView(id: string) {
-    // El diseño de la vista que se borra ya no importa: no se envía lo pendiente.
+    // El diseño de la vista que se borra ya no importa: no se envía lo pendiente (y el estado «Guardando…» deja de ser cierto).
+    const hadPending = pendingSave.current;
     if (saveTimeout.current) clearTimeout(saveTimeout.current);
     pendingSave.current = false;
-    return finishMutation(await viewsClient.remove(id), { adoptActive: true, reshow: true });
+    setSaveStatus((s) => (s === "saving" ? "idle" : s));
+    const seq = ++resSeq.current;
+    const outcome: ViewOutcome = await viewsClient.remove(id);
+    // Si el borrado falla, lo pendiente sigue siendo de la vista que se queda: se vuelve a programar.
+    if ("error" in outcome && hadPending) scheduleSave();
+    if ("error" in outcome) return outcome;
+    const next = commitViews(seq, (current) => stateAfterDelete(current, outcome, id));
+    if (next) {
+      showView(pickActiveView(next.views, next.activeId));
+      scheduleRemember(next.activeId);
+    }
+    return outcome;
   }
 
+  function scheduleSave() {
+    setSaveStatus("saving");
+    pendingSave.current = true;
+    if (saveTimeout.current) clearTimeout(saveTimeout.current);
+    saveTimeout.current = setTimeout(() => void save(), 500);
+  }
   function commit(nextWidgets: string[], nextTabs: string[]) {
     widgetsRef.current = nextWidgets;
     tabsRef.current = nextTabs;
     setWidgets(nextWidgets);
     setTabs(nextTabs);
-    setSaveStatus("saving");
-    pendingSave.current = true;
-    if (saveTimeout.current) clearTimeout(saveTimeout.current);
-    saveTimeout.current = setTimeout(() => void save(), 500);
+    // Cambiar de vista y volver muestra lo editado aunque el guardado siga en vuelo o haya fallado.
+    const current = viewsRef.current;
+    if (current) {
+      const next = withLocalLayout(current, current.activeId, { widgets: nextWidgets, tabs: nextTabs });
+      viewsRef.current = next;
+      setViewsState(next);
+    }
+    scheduleSave();
   }
 
   function handleMergeData(partial: DashboardData) {
@@ -344,6 +430,8 @@ export function DashboardCustomizer({
     setPickerOpen(next);
   }
 
+  const notice = failureNotice(failedSave, viewsState?.views ?? [], viewsState?.activeId ?? "");
+
   return (
     <div className="flex flex-col gap-3 pb-24 lg:gap-5">
       <Enter index={0}>
@@ -394,6 +482,19 @@ export function DashboardCustomizer({
           />
         </Enter>
       )}
+      {dataFailed && (
+        <div role="status" className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
+          <span>No se pudieron cargar algunos datos de esta vista</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void loadViewData({ widgets: widgetsRef.current, tabs: tabsRef.current })}
+          >
+            Reintentar
+          </Button>
+        </div>
+      )}
       {!viewsState && (
         <p role="status" className="-mt-1 text-xs text-text-secondary">
           Las vistas no están disponibles ahora; ves tu diseño de siempre.
@@ -403,7 +504,7 @@ export function DashboardCustomizer({
           Sigue montado con el panel abierto (queda debajo): es el control al que vuelve el foco al cerrarlo. */}
       {/* Región viva siempre montada: una región insertada ya con texto no se anuncia. Error y «Quitaste» tienen prioridad. */}
       <p role="status" aria-live="polite" className="sr-only">
-        {saveStatus === "error" ? "No se guardó tu cambio" : removed ? `Quitaste ${removed.label}` : saveStatus === "saved" ? "Guardado" : ""}
+        {saveStatus === "error" ? notice : removed ? `Quitaste ${removed.label}` : saveStatus === "saved" ? "Guardado" : ""}
       </p>
       {(editMode || saveStatus === "error") && (
         <div className="-mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -428,13 +529,13 @@ export function DashboardCustomizer({
             {saveStatus === "saved" && <span className="text-xs text-text-secondary">Guardado</span>}
             {saveStatus === "error" && (
               <>
-                <span className="font-semibold text-danger">No se guardó tu cambio</span>
+                <span className="font-semibold text-danger">{notice}</span>
                 <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   onClick={() => {
-                    void save();
+                    retrySave();
                     keepFocus();
                   }}
                 >

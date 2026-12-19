@@ -28,26 +28,68 @@ test("con vistas se guarda en la vista activa con keepalive y sin ellas en el di
 });
 
 test("el guardado conserva el aviso, el reintento y la región de estado", () => {
-  assert.match(src, /No se guardó tu cambio/);
+  assert.match(src, /failureNotice\(failedSave/);
   assert.match(src, /Reintentar/);
   assert.match(src, /role="status"/);
 });
 
-test("los datos de la vista nueva se piden en tandas con chunk y solo lo que falta", () => {
+test("los datos de la vista nueva se piden solo lo que falta (las tandas las hace loadDataKeys)", () => {
   assert.match(src, /missingDataKeys\(view\.widgets, dataRef\.current, WIDGET_MAP, view\.tabs, TAB_MAP\)/);
-  assert.match(src, /chunk\(keys\)\.map/);
-  assert.match(src, /\/api\/dashboard-data\?keys=\$\{batch\.join\(","\)\}/);
 });
 
+/** Cuerpo de una función `function nombre(` hasta su cierre a dos espacios de sangría. */
+function fnBody(name: string): string {
+  const m = src.match(new RegExp(`\\n  (?:async )?function ${name}\\([\\s\\S]*?\\n  \\}\\n`));
+  assert.ok(m, `existe la función ${name}`);
+  return m[0];
+}
+
 test("la vista elegida se recuerda con PUT active y antirrebote de 500 ms", () => {
-  assert.match(src, /const REMEMBER_MS = 500/);
-  assert.match(src, /clearTimeout\(rememberTimeout\.current\)/);
-  assert.match(src, /viewsClient\.setActive\(target\)/);
+  assert.match(src, /const REMEMBER_MS = 500\b/);
+  assert.match(fnBody("scheduleRemember"), /clearTimeout\(rememberTimeout\.current\)/);
+  assert.match(fnBody("scheduleRemember"), /\}, REMEMBER_MS\)/);
+  assert.match(fnBody("scheduleRemember"), /rememberView\(\(id\) => viewsClient\.setActive\(id\), target\)/);
+  assert.match(fnBody("handleSelectView"), /scheduleRemember\(id\)/);
   assert.match(src, /viewsClient\.setActive\(rememberId\.current, true\)/);
 });
 
+test("un fallo de «recordar» no deja rememberId colgado: se limpia antes de enviar", () => {
+  const body = fnBody("scheduleRemember");
+  assert.ok(body.indexOf("rememberId.current = null") < body.indexOf("rememberView("));
+});
+
+test("el estado de vistas se actualiza con las funciones puras y se ordena por secuencia", () => {
+  assert.doesNotMatch(src, /adoptActive/);
+  assert.match(fnBody("commit"), /withLocalLayout\(/);
+  assert.match(fnBody("commitViews"), /shouldApply\(seq, appliedSeq\.current\)/);
+  assert.match(fnBody("handleCreateView"), /stateAfterCreate\(/);
+  assert.match(fnBody("handleDeleteView"), /stateAfterDelete\(/);
+  assert.match(fnBody("handleDeleteView"), /scheduleRemember\(/);
+  assert.match(fnBody("handleCreateView"), /scheduleRemember\(/);
+});
+
+test("el reintento reenvía el diseño fallido a su vista y el aviso nombra la vista", () => {
+  assert.match(src, /failureNotice\(failedSave, viewsState\?\.views \?\? \[\], viewsState\?\.activeId \?\? ""\)/);
+  assert.match(src, /void send\(retryId, failed\.layout\)/);
+  assert.match(fnBody("send"), /shouldRecordFailure\(/);
+});
+
+test("al borrar se cancela el guardado pendiente, se restablece el estado y, si falla, se reprograma", () => {
+  const body = fnBody("handleDeleteView");
+  assert.match(body, /setSaveStatus\(\(s\) => \(s === "saving" \? "idle" : s\)\)/);
+  assert.match(body, /if \("error" in outcome && hadPending\) scheduleSave\(\)/);
+});
+
+test("al mostrar una vista se piden sus datos y, si falla, aparece «Reintentar» con role=status", () => {
+  assert.match(fnBody("showView"), /void loadViewData\(view\)/);
+  assert.match(src, /dataFailed && \(\s*<div role="status"/);
+  assert.match(src, /No se pudieron cargar algunos datos de esta vista/);
+  assert.match(src, /void loadViewData\(\{ widgets: widgetsRef\.current, tabs: tabsRef\.current \}\)/);
+  assert.match(fnBody("loadViewData"), /loadDataKeys\(/);
+});
+
 test("cambiar de vista vacía lo pendiente, sale de edición y no recarga la página", () => {
-  assert.match(src, /void flushPendingSave\(\);\s*const next = \{ \.\.\.current, activeId: id \}/);
+  assert.match(fnBody("handleSelectView"), /void flushPendingSave\(\);\s*const next = \{ \.\.\.current, activeId: id \}/);
   assert.match(src, /setEditMode\(false\)/);
   assert.doesNotMatch(src, /router\.refresh\(\)|useRouter|location\.reload/);
 });

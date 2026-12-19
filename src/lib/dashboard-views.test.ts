@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   MAX_VIEWS,
+  NAME_MAX_LENGTH,
   ViewError,
   canCreateView,
   canDeleteView,
@@ -199,4 +200,34 @@ test("resolveViews: filas dañadas usan el diseño de partida de su preset o [] 
   assert.deepEqual(b.widgets, []);
   assert.deepEqual(b.tabs, []);
   assert.equal(b.preset, null);
+});
+
+test("NAME_MAX_LENGTH es 30 y es el máximo que aplica validateViewName", () => {
+  assert.equal(NAME_MAX_LENGTH, 30);
+  assert.deepEqual(validateViewName("a".repeat(NAME_MAX_LENGTH), []), { ok: true, name: "a".repeat(30) });
+  assert.deepEqual(validateViewName("a".repeat(NAME_MAX_LENGTH + 1), []), { ok: false, reason: "too-long" });
+});
+
+test("un nombre sin ningún carácter visible es «empty» (espacio de ancho cero, marca bidi, control)", () => {
+  for (const raw of ["\u200B", "\u202E", "\u2066\u2069", "\u200E\u200F", "\u0007", " \u200B\u00A0"]) {
+    assert.deepEqual(validateViewName(raw, []), { ok: false, reason: "empty" }, JSON.stringify(raw));
+  }
+});
+
+test("normalizeName quita controles y marcas de dirección, y recorta", () => {
+  assert.equal(normalizeName("A\u202E"), "A");
+  assert.equal(normalizeName("\u202AVen\u0000tas\u2069 "), "Ventas");
+  assert.equal(normalizeName("a\u200Eb\u200Fc"), "abc");
+  assert.deepEqual(validateViewName("A\u202E", []), { ok: true, name: "A" });
+});
+
+test("normalizeName conserva el ZWJ de los emojis compuestos", () => {
+  const family = "👨\u200D👩\u200D👧";
+  assert.equal(normalizeName(family), family);
+  assert.deepEqual(validateViewName(family, []), { ok: true, name: family });
+});
+
+test("el máximo cuenta igual tras quitar caracteres invisibles", () => {
+  assert.deepEqual(validateViewName("a".repeat(30) + "\u202E", []), { ok: true, name: "a".repeat(30) });
+  assert.deepEqual(validateViewName("a".repeat(31) + "\u202E", []), { ok: false, reason: "too-long" });
 });

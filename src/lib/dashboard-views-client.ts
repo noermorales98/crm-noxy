@@ -33,9 +33,8 @@ export function chunk<T>(keys: readonly T[], size = DATA_BATCH_SIZE): T[][] {
 }
 
 /** Estado nuevo tras una respuesta del servidor: ids reales en lugar de `preset:*` y vista activa re-resuelta. */
-export function applyViewResult(state: ViewsState, result: ViewResult, opts: { adoptActive?: boolean } = {}): ViewsState {
+export function applyViewResult(state: ViewsState, result: ViewResult): ViewsState {
   const { views } = result;
-  if (opts.adoptActive) return { views, activeId: result.activeId };
   if (views.some((v) => v.id === state.activeId)) return { views, activeId: state.activeId };
   if (state.activeId.startsWith("preset:")) {
     const key = state.activeId.slice("preset:".length);
@@ -117,4 +116,25 @@ export function createViewsClient(fetchImpl: FetchLike): ViewsClient {
     saveLayout: (id, layout, keepalive) => call("PATCH", one(id), layout, keepalive),
     setActive: (id, keepalive) => call("PUT", `${BASE}/active`, { id }, keepalive),
   };
+}
+
+/** Pide las claves de datos en tandas; devuelve lo recibido y las claves de las tandas que fallaron (para «Reintentar»). */
+export async function loadDataKeys(
+  fetchImpl: FetchLike,
+  keys: readonly string[],
+): Promise<{ data: Record<string, unknown>; failedKeys: string[] }> {
+  const data: Record<string, unknown> = {};
+  const failedKeys: string[] = [];
+  await Promise.all(
+    chunk(keys).map(async (batch) => {
+      try {
+        const res = await fetchImpl(`/api/dashboard-data?keys=${batch.join(",")}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("data failed");
+        Object.assign(data, (await res.json()) as Record<string, unknown>);
+      } catch {
+        failedKeys.push(...batch);
+      }
+    }),
+  );
+  return { data, failedKeys: keys.filter((k) => failedKeys.includes(k)) };
 }

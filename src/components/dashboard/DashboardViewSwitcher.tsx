@@ -7,6 +7,7 @@ import { ActionMenu, Button, cn, dialogLayerClass, useDialog, type ActionMenuIte
 import { buttonClass } from "@/src/components/ui/button-class";
 import { input } from "@/src/lib/crm-ui";
 import {
+  NAME_MAX_LENGTH,
   nameErrorMessage,
   pickActiveView,
   validateViewName,
@@ -14,6 +15,7 @@ import {
   type StartFrom,
   type ViewResult,
 } from "@/src/lib/dashboard-views";
+import { viewKey } from "@/src/lib/dashboard-views-state";
 import { viewMenuActions } from "@/src/lib/view-menu-actions";
 import { NewViewDialog } from "./NewViewDialog";
 
@@ -30,8 +32,6 @@ type DashboardViewSwitcherProps = {
 };
 
 type Pending = { kind: "rename" | "restore" | "delete"; view: DashboardViewDTO } | null;
-
-const NAME_MAX_LENGTH = 30;
 
 /** Selector de vistas de Inicio: una fila que se desliza dentro de sí misma, «Nueva vista» y el menú «⋯» de la vista activa. */
 export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onRename, onRestore, onDelete }: DashboardViewSwitcherProps) {
@@ -77,7 +77,7 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
           const selected = view.id === active.id;
           return (
             <button
-              key={view.id}
+              key={viewKey(view)}
               type="button"
               aria-pressed={selected}
               onClick={() => onSelect(view.id)}

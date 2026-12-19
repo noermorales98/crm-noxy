@@ -3,8 +3,9 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Button, dialogLayerClass, useDialog } from "@/src/components/ui";
 import { input } from "@/src/lib/crm-ui";
+import { buildCreatePayload, maxViewsMessage } from "@/src/lib/view-menu-actions";
 import {
-  MAX_VIEWS,
+  NAME_MAX_LENGTH,
   canCreateView,
   nameErrorMessage,
   presetName,
@@ -14,7 +15,6 @@ import {
   type ViewResult,
 } from "@/src/lib/dashboard-views";
 
-const NAME_MAX_LENGTH = 30;
 const START_OPTIONS: { value: StartFrom; label: string }[] = [
   { value: "mi-dia", label: presetName("mi-dia") },
   { value: "ventas", label: presetName("ventas") },
@@ -58,7 +58,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
     setError(null);
     setBusy(true);
     try {
-      const result = await onSubmit({ name: checked.name, from });
+      const result = await onSubmit(buildCreatePayload({ name: checked.name, from }));
       if ("error" in result) setError(result.error);
       else onClose();
     } catch {
@@ -84,7 +84,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
         {atLimit ? (
           <>
             <p role="status" className="text-sm text-text-secondary-strong">
-              Llegaste al máximo de {MAX_VIEWS} vistas. Borra una para crear otra.
+              {maxViewsMessage()}
             </p>
             <div className="flex justify-end">
               <Button variant="secondary" onClick={onClose}>
