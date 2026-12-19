@@ -12,7 +12,7 @@ import { greetingFor } from "@/src/lib/dashboard-greeting";
 import { restoreAt } from "@/src/lib/dashboard-layout";
 import { WIDGET_MAP } from "@/src/lib/dashboardWidgets";
 import { TAB_MAP } from "@/src/lib/dashboardTabs";
-import { Button, Enter, PageHeader } from "@/src/components/ui";
+import { Button, cn, Enter, PageHeader } from "@/src/components/ui";
 import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
 import { TodayStrip } from "@/src/components/dashboard/TodayStrip";
 import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
@@ -211,9 +211,11 @@ export function DashboardCustomizer({ initialWidgets, initialTabs, data: initial
             </span>
           }
           actions={
-            <Button variant="secondary" onClick={handleToggleEditMode} aria-pressed={editMode}>
+            // En móvil «Personalizar» es un botón de icono (44 px) para no quitarle ancho al saludo; el texto queda para lectores.
+            // «Listo» conserva su texto: es la salida del modo edición y un icono suelto sería ambiguo.
+            <Button variant="secondary" className={cn(!editMode && "max-sm:w-11 max-sm:px-0")} onClick={handleToggleEditMode} aria-pressed={editMode}>
               <HugeiconsIcon icon={editMode ? CheckmarkCircle01Icon : PencilEdit01Icon} size={16} />
-              {editMode ? "Listo" : "Personalizar"}
+              <span className={cn(!editMode && "max-sm:sr-only")}>{editMode ? "Listo" : "Personalizar"}</span>
             </Button>
           }
         />

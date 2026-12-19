@@ -10,11 +10,14 @@ const bubble = read("../ai/AiFloatingBubble.tsx");
 
 test("#8 «Personalizar» se ve en todos los tamaños, no solo en escritorio", () => {
   const start = customizer.lastIndexOf("<Button", customizer.indexOf("onClick={handleToggleEditMode}"));
-  const button = customizer.slice(start, customizer.indexOf("Personalizar"));
+  const button = customizer.slice(start, customizer.indexOf("</Button>", start));
   assert.match(button, /<Button\s+variant="secondary"/, "F14: «Personalizar» usa el Button del sistema");
   assert.match(button, /aria-pressed=\{editMode\}/);
   assert.doesNotMatch(button, /\bhidden\b/, "el botón sigue oculto en pantallas pequeñas");
-  assert.doesNotMatch(button, /className=/, "el estilo viene del Button, no de clases a mano");
+  // El estilo viene del Button; la clase solo coloca (en móvil, un botón de icono de 44 px) y solo fuera del modo edición.
+  assert.match(button, /className=\{cn\(!editMode && "max-sm:w-11 max-sm:px-0"\)\}/, "en móvil «Personalizar» no es un botón de solo icono");
+  assert.doesNotMatch(button, /className="/, "clases fijas a mano en el botón");
+  assert.match(button, /<span className=\{cn\(!editMode && "max-sm:sr-only"\)\}>\{editMode \? "Listo" : "Personalizar"\}<\/span>/, "el texto no queda solo para lectores en móvil");
 });
 
 test("#7 el botón de agregar no es fijo: no compite con la burbuja del asistente ni con la barra inferior", () => {
