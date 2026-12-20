@@ -130,33 +130,16 @@ test("sin any", () => {
   assert.doesNotMatch(both, /:\s*any\b|\bas any\b|<any>/);
 });
 
-// F2 (crítica de Inicio): a 390 px el contenedor útil mide 358 px (390 − 2×16). Las tres píldoras de partida suman
-// 293 px; «Nueva vista» con texto (116) y el menú ⋯ (44), con sus huecos de 8, dejaban a la fila ~177 px y
-// «Contenido» quedaba tapada por la máscara. Con solo el icono «+» (44) la cuenta sigue sin caber en una línea:
-// 293 + 8 + 44 + 8 + 44 = 397 > 358. Por eso, por debajo de `sm` la fila de píldoras ocupa su propia línea
-// (293 ≤ 358, y con 8 vistas se desplaza con máscara) y «+» y ⋯ pasan debajo, a la derecha; desde `sm`, todo en una línea.
-/** El botón «Nueva vista», desde su ref hasta su `</button>`. */
-const newButton = (() => {
-  const m = switcher.match(/ref=\{newButtonRef\}[\s\S]*?<\/button>/);
-  assert.ok(m, "existe el botón de nueva vista");
-  return m[0];
-})();
-
-test("«Nueva vista» es un botón de solo icono de 44×44 por debajo de sm y con texto desde sm", () => {
-  assert.match(newButton, /aria-label="Nueva vista"/);
-  assert.match(newButton, /title="Nueva vista"/);
-  assert.match(newButton, /max-sm:w-11/);
-  assert.match(newButton, /max-sm:px-0/);
-  assert.match(newButton, /<span className="max-sm:sr-only">Nueva vista<\/span>/);
-  assert.match(newButton, /Add01Icon/);
-  assert.match(switcher, /buttonClass\(\{ variant: "secondary", size: "sm"/); // mantiene min-h-11 (44 px) del botón común
-});
-
-test("por debajo de sm la fila de píldoras ocupa su línea entera y no cede ancho a los botones", () => {
+// «Nueva vista» ya no vive en el selector (petición de la dueña, 2026-12-20): es la primera acción del menú de «Personalizar».
+// El selector queda con solo las píldoras, que ocupan toda la línea y se desplazan con máscara si no caben.
+test("el selector es solo la fila de píldoras: ancho completo por debajo de sm y sin botón «Nueva vista»", () => {
   assert.match(switcher, /className="flex w-full flex-wrap items-center gap-2 sm:flex-nowrap"/);
   assert.match(switcher, /role="group"[\s\S]*?className="[^"]*\bw-full\b[^"]*\bsm:w-auto\b[^"]*\bsm:flex-1\b/);
-  // «+» va solo en un grupo a la derecha; el ⋯ viaja con la vista activa (F7)
-  assert.match(switcher, /className="ml-auto flex shrink-0 items-center gap-2"/);
+  assert.doesNotMatch(switcher, /Nueva vista/);
+});
+
+test("«Nueva vista» es una acción con icono del menú de Personalizar", () => {
+  assert.match(menu, /key: "create", label: "Nueva vista", icon: Add01Icon/);
 });
 
 test("si la fila desborda sigue la máscara y la vista elegida se acerca a la vista", () => {

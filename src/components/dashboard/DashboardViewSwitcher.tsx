@@ -1,29 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon } from "@hugeicons/core-free-icons";
+import { useEffect, useRef } from "react";
 import { cn } from "@/src/components/ui";
-import { buttonClass } from "@/src/components/ui/button-class";
-import { pickActiveView, type DashboardViewDTO, type StartFrom, type ViewResult } from "@/src/lib/dashboard-views";
+import { pickActiveView, type DashboardViewDTO } from "@/src/lib/dashboard-views";
 import { viewKey } from "@/src/lib/dashboard-views-state";
 import { stepView } from "@/src/lib/dashboard-view-keys";
-import { NewViewDialog } from "./NewViewDialog";
-
-type MutationResult = Promise<ViewResult | { error: string }>;
 
 type DashboardViewSwitcherProps = {
   views: DashboardViewDTO[];
   activeId: string;
   onSelect: (id: string) => void;
-  onCreate: (input: { name: string; from: StartFrom }) => MutationResult;
 };
 
-/** Selector de vistas de Inicio: una fila que se desliza dentro de sí misma y «Nueva vista». Las acciones de la vista viven en «Personalizar» (`ViewActionsMenu`). */
-export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate }: DashboardViewSwitcherProps) {
+/** Selector de vistas de Inicio: una fila que se desliza dentro de sí misma. «Nueva vista» y las acciones de la vista viven en «Personalizar» (`ViewActionsMenu`). */
+export function DashboardViewSwitcher({ views, activeId, onSelect }: DashboardViewSwitcherProps) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const newButtonRef = useRef<HTMLButtonElement>(null);
-  const [creating, setCreating] = useState(false);
 
   const active = pickActiveView(views, activeId);
 
@@ -85,24 +76,10 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate }: D
           );
         })}
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
-        <button
-          ref={newButtonRef}
-          type="button"
-          aria-label="Nueva vista"
-          title="Nueva vista"
-          onClick={() => setCreating(true)}
-          className={buttonClass({ variant: "secondary", size: "sm", className: "whitespace-nowrap max-sm:w-11 max-sm:px-0" })}
-        >
-          <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
-          <span className="max-sm:sr-only">Nueva vista</span>
-        </button>
-      </div>
       <p role="status" className="sr-only">
         Vista activa: {active.name}
       </p>
 
-      <NewViewDialog open={creating} views={views} active={active} onClose={() => setCreating(false)} onSubmit={onCreate} />
     </div>
   );
 }

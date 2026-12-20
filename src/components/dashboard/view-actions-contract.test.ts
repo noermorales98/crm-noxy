@@ -34,3 +34,19 @@ test("las acciones de la vista viven en ViewActionsMenu, dentro de la barra de e
   assert.match(bar, /<ViewActionsMenu/);
   assert.match(customizer, /import \{ ViewActionsMenu \}/);
 });
+
+// «Nueva vista» también se unifica en «Personalizar» (petición de la dueña, 2026-12-20): el selector queda solo con píldoras.
+test("el selector ya no tiene botón «Nueva vista» ni diálogo de crear", () => {
+  assert.doesNotMatch(switcher, /Nueva vista|NewViewDialog|onCreate|newButtonRef/);
+  assert.doesNotMatch(switcher, /ml-auto flex shrink-0/);
+});
+
+test("«Nueva vista» es la primera acción del menú de Personalizar y abre el diálogo con la vista activa", () => {
+  const menu = read("./ViewActionsMenu.tsx");
+  assert.match(menu, /key: "create", label: "Nueva vista"/);
+  assert.match(menu, /<NewViewDialog open=\{creating\} views=\{views\} active=\{active\}/);
+  assert.match(menu, /onCreate: \(input: \{ name: string; from: StartFrom; copyOf\?: string \}\)/);
+  assert.ok(menu.indexOf('key: "create"') < menu.indexOf('key: "rename"') || menu.indexOf('key: "create"') < menu.indexOf("action === \"rename\""));
+  assert.match(customizer, /<ViewActionsMenu[\s\S]*?onCreate=\{handleCreateView\}/);
+  assert.doesNotMatch(customizer.match(/<DashboardViewSwitcher[\s\S]*?\/>/)?.[0] ?? "", /onCreate/);
+});

@@ -6,7 +6,7 @@ import test from "node:test";
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), "utf8"));
 const dialog = read("./NewViewDialog.tsx");
-const switcher = read("./DashboardViewSwitcher.tsx");
+const switcher = read("./ViewActionsMenu.tsx");
 
 test("F10 el diálogo ofrece «Copia de la vista actual» solo si hay una vista activa, y nombra la vista", () => {
   assert.match(dialog, /label: "Copia de la vista actual"/);
@@ -19,7 +19,7 @@ test("F10 elegir la copia propone «Copia de X» solo si la persona no ha teclea
   assert.match(dialog, /setName\(copyName\(active\.name\)\)/);
   assert.match(dialog, /setNameTouched\(event\.target\.value !== ""\)/);
 });
-test("F10 el selector pasa la vista activa al diálogo", () => {
+test("F10 el menú de Personalizar pasa la vista activa al diálogo", () => {
   assert.match(switcher, /<NewViewDialog open=\{creating\} views=\{views\} active=\{active\}/);
 });
 

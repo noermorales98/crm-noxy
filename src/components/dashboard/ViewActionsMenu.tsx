@@ -2,13 +2,14 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Delete02Icon, Edit01Icon, RefreshIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Delete02Icon, Edit01Icon, RefreshIcon } from "@hugeicons/core-free-icons";
 import { ActionMenu, Button, dialogLayerClass, useDialog, type ActionMenuItem } from "@/src/components/ui";
 import { input } from "@/src/lib/crm-ui";
-import { NAME_MAX_LENGTH, nameErrorMessage, validateViewName, type DashboardViewDTO, type ViewResult } from "@/src/lib/dashboard-views";
+import { NAME_MAX_LENGTH, nameErrorMessage, validateViewName, type DashboardViewDTO, type StartFrom, type ViewResult } from "@/src/lib/dashboard-views";
 import { deleteViewMessage } from "@/src/lib/dashboard-view-delete";
 import { WIDGET_MAP } from "@/src/lib/dashboardWidgets";
 import { viewMenuActions } from "@/src/lib/view-menu-actions";
+import { NewViewDialog } from "./NewViewDialog";
 
 type MutationResult = Promise<ViewResult | { error: string }>;
 
@@ -18,38 +19,40 @@ type ViewActionsMenuProps = {
   views: DashboardViewDTO[];
   /** La vista que se está editando: sobre ella actúan renombrar, restaurar y borrar. */
   active: DashboardViewDTO;
+  onCreate: (input: { name: string; from: StartFrom; copyOf?: string }) => MutationResult;
   onRename: (id: string, name: string) => MutationResult;
   onRestore: (id: string) => MutationResult;
   onDelete: (id: string) => MutationResult;
 };
 
-/** Acciones de la vista que se edita (menú «⋯» de la barra de «Personalizar»): renombrar, restaurar el diseño inicial y borrar. */
-export function ViewActionsMenu({ views, active, onRename, onRestore, onDelete }: ViewActionsMenuProps) {
+/** Menú «⋯» de la barra de «Personalizar»: crear una vista nueva y renombrar, restaurar el diseño inicial o borrar la que se edita. */
+export function ViewActionsMenu({ views, active, onCreate, onRename, onRestore, onDelete }: ViewActionsMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<Pending>(null);
+  const [creating, setCreating] = useState(false);
 
   // El menú se cierra al elegir una acción: al terminar el diálogo, el foco vuelve a su botón «⋯».
   function closePending() {
     setConfirm(null);
+    setCreating(false);
     setTimeout(() => menuRef.current?.querySelector<HTMLButtonElement>("[data-trigger]")?.focus(), 0);
   }
 
-  const items: ActionMenuItem[] = viewMenuActions(active, views.length).map((action) => {
+  const create: ActionMenuItem = { key: "create", label: "Nueva vista", icon: Add01Icon, onSelect: () => setCreating(true) };
+  const items: ActionMenuItem[] = [create, ...viewMenuActions(active, views.length).map((action): ActionMenuItem => {
     if (action === "rename") return { key: "rename", label: "Renombrar", icon: Edit01Icon, onSelect: () => setConfirm({ kind: "rename", view: active }) };
     if (action === "restore") {
       return { key: "restore", label: "Restaurar diseño inicial", icon: RefreshIcon, onSelect: () => setConfirm({ kind: "restore", view: active }) };
     }
     return { key: "delete", label: "Borrar", icon: Delete02Icon, tone: "danger", onSelect: () => setConfirm({ kind: "delete", view: active }) };
-  });
-
-  // Sin acciones posibles (p. ej. una sola vista que ya está restaurada) no se pinta un menú vacío.
-  if (items.length === 0) return null;
+  })];
 
   return (
     <>
       <div ref={menuRef} className="shrink-0">
         <ActionMenu label={`Acciones de la vista «${active.name}»`} header={`Vista «${active.name}»`} menuClassName="w-60" items={items} portal />
       </div>
+      <NewViewDialog open={creating} views={views} active={active} onClose={closePending} onSubmit={onCreate} />
       {confirm?.kind === "rename" && (
         <RenameDialog view={confirm.view} views={views} onClose={closePending} onSubmit={(name) => onRename(confirm.view.id, name)} />
       )}

@@ -494,7 +494,6 @@ export function DashboardCustomizer({
             views={viewsState.views}
             activeId={viewsState.activeId}
             onSelect={handleSelectView}
-            onCreate={handleCreateView}
           />
         </Enter>
       )}
@@ -535,14 +534,13 @@ export function DashboardCustomizer({
               </Button>
               {activeView && (
                 <>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-secondary-strong">
-                    <span className="max-sm:hidden">Editando «{activeView.name}»</span>
-                    <span className="sm:hidden">«{activeView.name}»</span>
-                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-secondary-strong max-sm:sr-only">Editando «{activeView.name}»</span>
+                  <span className="max-sm:flex-1 sm:hidden" aria-hidden="true" />
                   {viewsState && (
                     <ViewActionsMenu
                       views={viewsState.views}
                       active={activeView}
+                      onCreate={handleCreateView}
                       onRename={handleRenameView}
                       onRestore={handleRestoreView}
                       onDelete={handleDeleteView}
