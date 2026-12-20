@@ -516,3 +516,37 @@ test("dos ViewConflict seguidos rechazan con ViewConflict tras un solo reintento
   await assert.rejects(ensureViews(s, ctx), (e: unknown) => e instanceof ViewConflict);
   assert.equal(s.log.filter((e) => e === "begin").length, 2);
 });
+
+// F10: «Copia de la vista actual».
+test("F10 crear con copyOf clona widgets y pestañas de esa vista, sin compartir arrays", async () => {
+  const s = new MemoryStore();
+  const base = byName(await createView(s, ctx, { name: "Base", from: "ventas" }), "Base");
+  const r = await createView(s, ctx, { name: "Copia de Base", from: "empty", copyOf: base.id });
+  const copia = byName(r, "Copia de Base");
+  assert.deepEqual(copia.widgets, base.widgets);
+  assert.deepEqual(copia.tabs, base.tabs);
+  assert.equal(copia.preset, null);
+  const a = s.rows.find((x) => x.id === base.id);
+  const b = s.rows.find((x) => x.id === copia.id);
+  assert.notEqual(a?.widgets, b?.widgets);
+  assert.notEqual(a?.tabs, b?.tabs);
+});
+test("F10 copyOf admite una vista de partida aún sin guardar (preset:...)", async () => {
+  const s = new MemoryStore();
+  const r = await createView(s, ctx, { name: "Mi copia", from: "empty", copyOf: "preset:ventas" });
+  assert.deepEqual(byName(r, "Mi copia").widgets, startingLayout("ventas", TABS).widgets);
+});
+test("F10 copyOf desconocido da not-found y no crea nada", async () => {
+  const s = new MemoryStore();
+  await ensureViews(s, ctx);
+  const antes = s.rows.length;
+  assert.equal(await code(createView(s, ctx, { name: "Copia", from: "empty", copyOf: "no-existe" })), "not-found");
+  assert.equal(s.rows.length, antes);
+});
+test("F10 copiar respeta el límite y el nombre repetido", async () => {
+  const s = new MemoryStore();
+  const r = await ensureViews(s, ctx);
+  assert.equal(await code(createView(s, ctx, { name: "Ventas", from: "empty", copyOf: byName(r, "Ventas").id })), "name");
+  for (let i = 0; i < MAX_VIEWS - 3; i++) await createView(s, ctx, { name: `Extra ${i}`, from: "empty" });
+  assert.equal(await code(createView(s, ctx, { name: "Una más", from: "empty", copyOf: byName(r, "Ventas").id })), "limit");
+});

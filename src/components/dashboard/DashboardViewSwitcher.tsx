@@ -141,7 +141,7 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
         Vista activa: {active.name}
       </p>
 
-      <NewViewDialog open={creating} views={views} onClose={() => setCreating(false)} onSubmit={onCreate} />
+      <NewViewDialog open={creating} views={views} active={active} onClose={() => setCreating(false)} onSubmit={onCreate} />
       {confirm?.kind === "rename" && (
         <RenameDialog view={confirm.view} views={views} onClose={closePending} onSubmit={(name) => onRename(confirm.view.id, name)} />
       )}

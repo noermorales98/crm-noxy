@@ -4,7 +4,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Button, dialogLayerClass, useDialog } from "@/src/components/ui";
 import { input } from "@/src/lib/crm-ui";
-import { buildCreatePayload, maxViewsMessage } from "@/src/lib/view-menu-actions";
+import { buildCreatePayload, copyName, maxViewsMessage } from "@/src/lib/view-menu-actions";
 import {
   NAME_MAX_LENGTH,
   canCreateView,
@@ -16,32 +16,52 @@ import {
   type ViewResult,
 } from "@/src/lib/dashboard-views";
 
-const START_OPTIONS: { value: StartFrom; label: string; hint: string }[] = [
+type StartChoice = StartFrom | "copy";
+
+const START_OPTIONS: { value: StartChoice; label: string; hint: string }[] = [
   { value: "mi-dia", label: presetName("mi-dia"), hint: "Tareas, citas, seguimientos y cobros" },
   { value: "ventas", label: presetName("ventas"), hint: "Pipeline, cobros y cierres" },
   { value: "contenido", label: presetName("contenido"), hint: "Piezas de hoy, semana y edición" },
   { value: "empty", label: "Vacía", hint: "Sin widgets; agregas los que quieras" },
 ];
 
+/** La quinta opción (F10): copia de la vista que se está viendo. Solo existe si hay una vista activa. */
+function copyOption(active: DashboardViewDTO) {
+  return { value: "copy" as const, label: "Copia de la vista actual", hint: `Los mismos widgets y pestañas de «${active.name}»` };
+}
+
 type NewViewDialogProps = {
   open: boolean;
   views: DashboardViewDTO[];
+  /** Vista que se está viendo: es la que ofrece copiar la opción «Copia de la vista actual». */
+  active?: DashboardViewDTO;
   onClose: () => void;
   onSubmit: (input: { name: string; from: StartFrom }) => Promise<ViewResult | { error: string }>;
 };
 
 /** Diálogo para crear una vista: nombre y punto de partida. Los errores del servidor se muestran sin cerrarlo. */
-export function NewViewDialog({ open, views, onClose, onSubmit }: NewViewDialogProps) {
+export function NewViewDialog({ open, views, active, onClose, onSubmit }: NewViewDialogProps) {
   if (!open) return null;
-  return <NewViewDialogBody views={views} onClose={onClose} onSubmit={onSubmit} />;
+  return <NewViewDialogBody views={views} active={active} onClose={onClose} onSubmit={onSubmit} />;
 }
 
-function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps, "open">) {
+function NewViewDialogBody({ views, active, onClose, onSubmit }: Omit<NewViewDialogProps, "open">) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const errorId = useId();
   const [name, setName] = useState("");
-  const [from, setFrom] = useState<StartFrom>("mi-dia");
+  const [from, setFrom] = useState<StartChoice>("mi-dia");
+  // El nombre propuesto («Copia de X») solo se escribe si la persona aún no tecleó el suyo.
+  const [nameTouched, setNameTouched] = useState(false);
+  const options = active ? [...START_OPTIONS, copyOption(active)] : START_OPTIONS;
+
+  function choose(value: StartChoice) {
+    setFrom(value);
+    if (!active || nameTouched) return;
+    // El nombre propuesto sigue a la opción: «Copia de X» al elegir copia, y se retira si se cambia de opción.
+    if (value === "copy") setName(copyName(active.name));
+    else if (name === copyName(active.name)) setName("");
+  }
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useDialog(dialogRef, true, onClose);
@@ -59,7 +79,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
     setError(null);
     setBusy(true);
     try {
-      const result = await onSubmit(buildCreatePayload({ name: checked.name, from }));
+      const result = await onSubmit(from === "copy" && active ? buildCreatePayload({ name: checked.name, from: "empty", copyOf: active.id }) : buildCreatePayload({ name: checked.name, from: from === "copy" ? "empty" : from }));
       if ("error" in result) setError(result.error);
       else onClose();
     } catch {
@@ -103,7 +123,10 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
                 id={`${titleId}-name`}
                 value={name}
                 maxLength={NAME_MAX_LENGTH}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setNameTouched(event.target.value !== "");
+                  setName(event.target.value);
+                }}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
                 autoComplete="off"
@@ -121,7 +144,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-sm font-medium text-text-primary">Punto de partida</legend>
               <div className="grid grid-cols-2 gap-2">
-                {START_OPTIONS.map((option) => (
+                {options.map((option) => (
                   <label
                     key={option.value}
                     className="crm-press flex min-h-11 cursor-pointer items-start gap-2 rounded-control py-2 border border-line px-3 text-sm text-text-secondary-strong has-[:checked]:border-line has-[:checked]:bg-nav-active has-[:checked]:font-semibold has-[:checked]:text-[var(--nav-active-ink)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
@@ -131,7 +154,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
                       name={`${titleId}-from`}
                       value={option.value}
                       checked={from === option.value}
-                      onChange={() => setFrom(option.value)}
+                      onChange={() => choose(option.value)}
                       className="mt-0.5 size-4 min-h-0! min-w-0! shrink-0 accent-action-primary"
                     />
                     <span className="flex flex-col">

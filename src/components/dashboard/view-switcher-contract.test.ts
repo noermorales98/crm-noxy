@@ -51,7 +51,9 @@ test("el onConfirm de cada diálogo llama a su propio callback", () => {
 });
 
 test("el diálogo de nueva vista arma el cuerpo y el aviso de máximo con las funciones puras", () => {
-  assert.match(dialog, /buildCreatePayload\(\{ name: checked\.name, from \}\)/);
+  // El cuerpo sale siempre de la función pura; con «copia» (F10) lleva `copyOf` y `from: "empty"`.
+  assert.match(dialog, /buildCreatePayload\(\{ name: checked\.name, from: "empty", copyOf: active\.id \}\)/);
+  assert.match(dialog, /buildCreatePayload\(\{ name: checked\.name, from: from === "copy" \? "empty" : from \}\)/);
   assert.match(dialog, /\{maxViewsMessage\(\)\}/);
   assert.match(dialog, /NAME_MAX_LENGTH/);
   assert.doesNotMatch(both, /const NAME_MAX_LENGTH/);

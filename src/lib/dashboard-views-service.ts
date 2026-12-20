@@ -111,12 +111,14 @@ export async function ensureViews(store: ViewStore, ctx: Ctx): Promise<ViewResul
   return run(store, ctx, async () => {});
 }
 
-export async function createView(store: ViewStore, ctx: Ctx, input: { name: string; from: StartFrom }): Promise<ViewResult> {
+export async function createView(store: ViewStore, ctx: Ctx, input: { name: string; from: StartFrom; copyOf?: string }): Promise<ViewResult> {
   return run(store, ctx, async (tx, { views }) => {
     if (!canCreateView(views.length)) throw new ViewError("limit");
     const check = validateViewName(input.name, views);
     if (!check.ok) throw new ViewError("name", check.reason);
-    const layout = startingLayout(input.from, ctx.catalog.defaultTabs);
+    // Copia de una vista existente (F10): mismos widgets y pestañas, en arrays propios.
+    const source = input.copyOf ? findTarget(views, input.copyOf) : null;
+    const layout = source ? { widgets: [...source.widgets], tabs: [...source.tabs] } : startingLayout(input.from, ctx.catalog.defaultTabs);
     const position = views.reduce((max, v) => Math.max(max, v.position), -1) + 1;
     await tx.insertMany(ctx.userId, ctx.orgId, [
       { name: check.name, nameKey: nameKey(check.name), preset: null, widgets: layout.widgets, tabs: layout.tabs, position },

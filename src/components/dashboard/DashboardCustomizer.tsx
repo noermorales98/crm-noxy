@@ -307,8 +307,12 @@ export function DashboardCustomizer({
     scheduleRemember(id);
   }
 
-  async function handleCreateView(input: { name: string; from: StartFrom }) {
+  async function handleCreateView(input: { name: string; from: StartFrom; copyOf?: string }) {
     await flushPendingSave();
+    // Una copia sale de lo guardado: si el último guardado falló, copiaría un diseño distinto al que se ve.
+    if (input.copyOf && failedRef.current) {
+      return { error: "Los últimos cambios de esta vista no se guardaron. Pulsa «Reintentar» y copia de nuevo." };
+    }
     const seq = ++resSeq.current;
     const outcome = await viewsClient.create(input);
     if ("error" in outcome) return outcome;

@@ -51,3 +51,10 @@ test("id de vista: de 1 a 100 caracteres; PUT active usa el mismo id", () => {
   assert.ok(!valid(activeBodySchema, { id: "a".repeat(101) }));
   assert.ok(!valid(activeBodySchema, {}));
 });
+
+test("F10 createBodySchema admite copyOf opcional y lo acota", () => {
+  assert.ok(valid(createBodySchema, { name: "Copia", from: "empty", copyOf: "abc" }));
+  assert.ok(valid(createBodySchema, { name: "Copia", from: "empty" }));
+  assert.ok(!valid(createBodySchema, { name: "Copia", from: "empty", copyOf: "" }));
+  assert.ok(!valid(createBodySchema, { name: "Copia", from: "empty", copyOf: "x".repeat(101) }));
+});

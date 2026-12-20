@@ -26,3 +26,13 @@ test("buildCreatePayload recorta el nombre y respeta el punto de partida elegido
 test("maxViewsMessage usa MAX_VIEWS y no un número fijo", () => {
   assert.equal(maxViewsMessage(), `Llegaste al máximo de ${MAX_VIEWS} vistas. Borra una para crear otra.`);
 });
+
+test("F10 buildCreatePayload conserva copyOf solo cuando se pide una copia", () => {
+  assert.deepEqual(buildCreatePayload({ name: "Copia de X", from: "empty", copyOf: "v1" }), { name: "Copia de X", from: "empty", copyOf: "v1" });
+  assert.deepEqual(buildCreatePayload({ name: "Norte", from: "ventas" }), { name: "Norte", from: "ventas" });
+});
+test("F10 copyName propone «Copia de X» y se acorta para caber en el límite", async () => {
+  const { copyName } = await import("./view-menu-actions.ts");
+  assert.equal(copyName("Ventas"), "Copia de Ventas");
+  assert.ok(copyName("x".repeat(30)).length <= 30);
+});

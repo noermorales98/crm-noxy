@@ -75,7 +75,7 @@ async function failureFor(res: Response): Promise<ViewFailure> {
 }
 
 export type ViewsClient = {
-  create(input: { name: string; from: StartFrom }): Promise<ViewOutcome>;
+  create(input: { name: string; from: StartFrom; copyOf?: string }): Promise<ViewOutcome>;
   rename(id: string, name: string): Promise<ViewOutcome>;
   restore(id: string): Promise<ViewOutcome>;
   remove(id: string): Promise<ViewOutcome>;
