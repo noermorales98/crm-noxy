@@ -140,7 +140,7 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
     hora; el resto por fecha). Cada fila dice tipo, título, cuándo («vence ayer», «atrasada 2 d»,
     «12:00», «hoy») y lleva a su elemento.
   - Lo vencido se distingue con texto, no solo con color.
-  - Muestra como máximo cinco filas; si hay más, un enlace «Ver N más» por cada destino que tenga
+  - Muestra como máximo tres filas (cinco hasta 2026-12-20, ver Revisions); si hay más, un enlace «Ver N más» por cada destino que tenga
     filas ocultas.
   - Tareas y seguimientos llevan «Marcar hecho». Al pulsarlo, la fila sale de la lista, aparece un
     aviso con «Deshacer» y el cambio queda guardado.
@@ -174,8 +174,8 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
   aparece y el titular y la fecha del saludo siguen visibles.
 - Given una tarea asignada a otra persona, When abro Inicio, Then esa tarea no aparece en mi «Hoy».
 - Given un rol sin permiso de Contenido, When abre Inicio, Then no ve filas de contenido.
-- Given 8 elementos para hoy, When se abre Inicio, Then se ven 5 filas y enlaces «Ver N más» cuyos
-  números suman 3.
+- Given 8 elementos para hoy, When se abre Inicio, Then se ven 3 filas y enlaces «Ver N más» cuyos
+  números suman 5.
 - Given una tarea mía en «Hoy», When pulso «Marcar hecho», Then la fila desaparece, un aviso con
   `role="status"` ofrece «Deshacer», y al abrir Tareas la tarea figura como completada.
 - Given que acabo de marcar hecha una tarea, When pulso «Deshacer», Then la fila vuelve y la tarea
@@ -204,9 +204,10 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
 - **suposición tomada** — la franja de cifras se compone de los widgets de cifra de cada persona,
   elegidos como hoy. *Base:* decisión de la dueña, 2026-12-18; nadie pierde su personalización.
   *Riesgo:* quien tenga muchas cifras obtiene una franja larga.
-- **suposición tomada** — máximo cinco filas visibles. *Base:* cabe sin desplazarse a 375×812 bajo
-  el saludo y deja ver el inicio de las cifras. *Riesgo:* si el equipo suele tener más de cinco
-  vencidas, «Ver N más» se convierte en el camino principal.
+- **suposición tomada** — máximo tres filas visibles (eran cinco; revisada el 2026-12-20). *Base:* la
+  crítica F1 de Inicio mostró que cinco filas ocupaban el primer pliegue en las tres vistas; con tres
+  se ve el inicio de las cifras. *Riesgo:* si el equipo suele tener más de tres vencidas, «Ver N más»
+  se convierte en el camino principal.
 - **suposición tomada** — el aviso de «Deshacer» dura unos segundos y se puede alcanzar con
   teclado. *Base:* el CRM ya tiene avisos con acción «Deshacer» (`useToast`, 6 s; corregido el
   2026-12-18 al planificar). *Riesgo:* si ese aviso no es accesible con teclado, «Hoy» necesita su
@@ -235,3 +236,5 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
 - 2026-12-18 — tras `analyze` (F1, F12), enmienda aprobada por la dueña: se retira el criterio «un
   rol que puede ver Pipeline pero no editarlo no ve "Marcar hecho"» porque el CRM no separa ver de
   editar; la fila de contenido lleva al calendario de su cliente.
+- 2026-12-20: máximo de filas de cinco a tres, por la crítica F1 de Inicio (la franja ocupaba el primer
+  pliegue en las tres vistas); decidido por la dueña. Criterio de 8 elementos: 3 filas y «Ver N más» que suman 5.
