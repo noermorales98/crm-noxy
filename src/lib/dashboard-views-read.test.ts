@@ -4,7 +4,7 @@ import { readViews } from "./dashboard-views-read.ts";
 import type { Catalog, Ctx, ViewRow } from "./dashboard-views.ts";
 
 const TABS = ["latest_leads", "upcoming_appointments_list", "pending_tasks_list"];
-const WIDGETS = ["tasks_pending", "appointments_upcoming", "followups_overdue", "google_calendar_events", "followups_overdue_list"];
+const WIDGETS = ["tasks_pending", "appointments_upcoming", "followups_overdue", "payments_pending", "recent_activity"];
 const catalog: Catalog = {
   widgetIds: new Set([...WIDGETS, "pipeline_value", "closing_rate", "revenue_month", "payments_pending", "deals_by_stage", "recent_payments_widget", "campaigns_active", "projects_active", "client_payments_pending", "week_content", "latest_campaigns_widget", "recent_projects_widget", "mine"]),
   tabIds: new Set(TABS),

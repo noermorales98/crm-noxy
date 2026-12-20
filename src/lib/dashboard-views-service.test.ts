@@ -23,7 +23,7 @@ import {
 } from "./dashboard-views.ts";
 
 const TABS = ["latest_leads", "upcoming_appointments_list", "pending_tasks_list"];
-const WIDGETS = ["tasks_pending", "appointments_upcoming", "followups_overdue", "google_calendar_events", "followups_overdue_list"];
+const WIDGETS = ["tasks_pending", "appointments_upcoming", "followups_overdue", "payments_pending", "recent_activity"];
 const allWidgets = new Set<string>([
   ...startingLayout("mi-dia", TABS).widgets,
   ...startingLayout("ventas", TABS).widgets,

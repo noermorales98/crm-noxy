@@ -95,7 +95,7 @@ Diseños de partida (widgets existentes; los nombres son el `label` exacto del s
 
 | Vista | Cifras | Bajo la franja |
 |---|---|---|
-| Mi día | Tareas pendientes (KPI), Citas próximas (KPI), Seguimientos vencidos (KPI) | Próximos eventos (Google Calendar), Seguimientos vencidos (lista) |
+| Mi día | Tareas pendientes (KPI), Citas próximas (KPI), Seguimientos vencidos (KPI), Pagos por cobrar (KPI) | Actividad reciente |
 | Ventas | Pipeline activo, Tasa de cierre, Ingreso del mes, Pagos por cobrar | Deals por etapa, Seguimientos vencidos (lista), Pagos recientes (lista) |
 | Contenido | Piezas de hoy, Pendientes del mes, Calendarios activos | Publicaciones de la semana (nuevo), En edición (lista), Próximas piezas (lista) |
 
@@ -224,3 +224,5 @@ widgets de la tabla.
   «un Inicio distinto por rol», que queda aquí como decisión de la dueña, no por rol sino por persona.
 - 2026-12-20: el preset de Contenido pasa a widgets de contenido existentes por la crítica F4 de Inicio; decidido por la dueña al pedir los P1; las vistas ya guardadas no cambian, solo las virtuales y las nuevas «desde Contenido».
 - 2026-12-20: modo edición, por la crítica F16 y F17 de Inicio. Cambiar de vista (o crear, restaurar o borrar una) ya no cierra el modo «Personalizar»: sigue activo sobre la vista nueva y la fila de edición dice «Editando «<vista>»». Entrar en edición ya no abre solo el panel de agregar; se abre con «Agregar widgets o pestañas». Decidido por la dueña al pedir «Modo edición»; no cambia lo guardado.
+- 2026-12-20: el preset de «Mi día» cambia a cuatro cifras (tareas pendientes, citas próximas, seguimientos vencidos, pagos por cobrar) y «Actividad reciente», por la crítica F5 de Inicio: la lista de seguimientos vencidos y los eventos de Google repetían lo de «Hoy». Decidido por la dueña («sustitúyelo»). Solo cambian las vistas virtuales y las nuevas «desde Mi día»; las ya guardadas no se tocan.
+- 2026-12-20: modo edición, por las críticas F13 y F15 de Inicio; decididos por la dueña. Las cifras se editan sobre la misma rejilla y celda que se leen. «Listo» y el estado de guardado viven en una barra pegajosa arriba (no `fixed`); el encabezado solo ofrece «Personalizar» fuera de edición y el foco acompaña al botón.

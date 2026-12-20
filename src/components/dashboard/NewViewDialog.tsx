@@ -16,7 +16,7 @@ import {
 } from "@/src/lib/dashboard-views";
 
 const START_OPTIONS: { value: StartFrom; label: string; hint: string }[] = [
-  { value: "mi-dia", label: presetName("mi-dia"), hint: "Tareas, citas y seguimientos" },
+  { value: "mi-dia", label: presetName("mi-dia"), hint: "Tareas, citas, seguimientos y cobros" },
   { value: "ventas", label: presetName("ventas"), hint: "Pipeline, cobros y cierres" },
   { value: "contenido", label: presetName("contenido"), hint: "Piezas de hoy, semana y edición" },
   { value: "empty", label: "Vacía", hint: "Sin widgets; agregas los que quieras" },

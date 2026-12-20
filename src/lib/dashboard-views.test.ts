@@ -22,7 +22,7 @@ import {
 } from "./dashboard-views.ts";
 
 const TABS = ["resumen", "extra"] as const;
-const MI_DIA = ["tasks_pending", "appointments_upcoming", "followups_overdue", "google_calendar_events", "followups_overdue_list"];
+const MI_DIA = ["tasks_pending", "appointments_upcoming", "followups_overdue", "payments_pending", "recent_activity"];
 const VENTAS = ["pipeline_value", "closing_rate", "revenue_month", "payments_pending", "deals_by_stage", "followups_overdue_list", "recent_payments_widget"];
 const CONTENIDO = ["content_due_today", "content_pending_month", "content_calendars_active", "week_content", "content_in_editing", "content_upcoming"];
 

@@ -44,7 +44,8 @@ const PRESET_NAMES: Record<PresetKey, string> = { "mi-dia": "Mi día", ventas: "
 const PRESET_ORDER: readonly PresetKey[] = ["mi-dia", "ventas", "contenido"];
 
 const PRESET_WIDGETS: Record<PresetKey, readonly string[]> = {
-  "mi-dia": ["tasks_pending", "appointments_upcoming", "followups_overdue", "google_calendar_events", "followups_overdue_list"],
+  // «Hoy» ya lista tareas, citas, seguimientos y contenido del día: aquí van las cifras y lo que «Hoy» no tiene (F5).
+  "mi-dia": ["tasks_pending", "appointments_upcoming", "followups_overdue", "payments_pending", "recent_activity"],
   ventas: [
     "pipeline_value",
     "closing_rate",
