@@ -13,7 +13,7 @@ test("F9 el error de guardado sigue visible fuera del modo edición y ofrece rei
   assert.match(cust, /\(editMode \|\| saveStatus === "error"\)/);
   assert.match(cust, /Reintentar/);
   assert.match(cust, /function save\(/);
-  assert.match(cust, /onClick=\{\(\) => \{\s+void save\(\);/);
+  assert.match(cust, /onClick=\{\(\) => \{\s+retrySave\(\);/);
 });
 
 /** Cuerpo de una función declarada con `function nombre(`: de la llave de apertura a la de cierre al mismo nivel. */
@@ -32,23 +32,24 @@ function body(src: string, name: string): string {
 test("F9 el guardado pendiente se envía al desmontar, no se descarta", () => {
   assert.match(cust, /\n\s+keepalive,\n/);
   assert.match(cust, /if \(pendingSave\.current\) void saveRef\.current\(true\);/);
-  // commit marca el guardado como pendiente; save lo desmarca.
-  assert.match(body(cust, "commit"), /pendingSave\.current = true;/);
+  // commit programa el guardado (scheduleSave lo marca pendiente); save lo desmarca.
+  assert.match(body(cust, "commit"), /scheduleSave\(\);/);
+  assert.match(body(cust, "scheduleSave"), /pendingSave\.current = true;/);
   assert.match(body(cust, "save"), /pendingSave\.current = false;/);
 });
 
 test("F9 un envío viejo no pisa el estado de uno nuevo", () => {
-  const save = body(cust, "save");
-  assert.match(save, /const seq = \+\+saveSeq\.current;/);
-  assert.match(save, /if \(seq !== saveSeq\.current\) return;/);
-  assert.match(save, /if \(seq === saveSeq\.current\) setSaveStatus\("error"\);/);
+  const send = body(cust, "send");
+  assert.match(send, /const seq = \+\+saveSeq\.current;/);
+  assert.match(send, /if \(seq !== saveSeq\.current\) return;/);
+  assert.match(send, /const isLatest = seq === saveSeq\.current;/);
 });
 
 test("F9 la región viva está siempre montada y el foco no cae al cuerpo tras Deshacer o Reintentar", () => {
   assert.match(cust, /<p role="status" aria-live="polite" className="sr-only">/);
   assert.match(cust, /ref=\{statusRef\} tabIndex=\{-1\}/);
   assert.match(body(cust, "undoRemove"), /keepFocus\(\);/);
-  assert.match(cust, /void save\(\);\s+keepFocus\(\);/);
+  assert.match(cust, /retrySave\(\);\s+keepFocus\(\);/);
 });
 
 test("F10 cada «Quitar» ofrece Deshacer y repone en su puesto", () => {

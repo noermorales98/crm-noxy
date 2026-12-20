@@ -47,3 +47,10 @@ export function dbUnavailableUserMessage(error?: unknown): string {
   }
   return "No se pudo conectar con la base de datos. El CRM sigue disponible con datos limitados o en caché.";
 }
+
+/** Tabla (P2021) o columna (P2022) inexistente: el SQL de la migración aún no se aplicó. */
+export function isMissingSchemaError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === "P2021" || code === "P2022";
+}

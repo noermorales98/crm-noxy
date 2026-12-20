@@ -6,6 +6,9 @@ import LandingPage, { LANDING_DESCRIPTION, LANDING_TITLE } from "@/src/component
 import { auth } from "@/auth";
 import { isDbUnavailableError, withDbFallback } from "@/src/lib/db";
 import { WIDGET_MAP, DEFAULT_WIDGETS } from "@/src/lib/dashboardWidgets";
+import { readViews } from "@/src/lib/dashboard-views-read";
+import { createPrismaViewStore } from "@/src/lib/dashboard-views-store";
+import { pickActiveView, type Catalog } from "@/src/lib/dashboard-views";
 import { TAB_MAP, DEFAULT_TABS } from "@/src/lib/dashboardTabs";
 import { fetchDashboardData, organizationTimeZone, type DashboardData, type DataKey } from "@/src/lib/dashboardData";
 import { prisma } from "@/src/lib/db";
@@ -15,6 +18,13 @@ import type { TodayModel } from "@/src/lib/today";
 import { firstAllowedPath, hasPermission } from "@/src/lib/permissions";
 
 const EMPTY_DASHBOARD: DashboardData = {};
+
+const viewsCatalog: Catalog = {
+  widgetIds: new Set(Object.keys(WIDGET_MAP)),
+  tabIds: new Set(Object.keys(TAB_MAP)),
+  defaultWidgets: DEFAULT_WIDGETS,
+  defaultTabs: DEFAULT_TABS,
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const session = await auth();
@@ -74,20 +84,31 @@ export default async function Home() {
   // La zona de la organización decide el saludo (hora del día); si la consulta falla, se usa la de siempre.
   const timeZonePromise = organizationTimeZone(organizationId).then(notifyTimeZone, () => undefined);
 
-  const preferenceResult = await withDbFallback(
+  const preferencePromise = withDbFallback(
     `dashboard-pref:${userId}:${organizationId}`,
     () =>
       prisma.dashboardPreference.findUnique({
         where: { userId_organizationId: { userId, organizationId } },
+        // Sin pedir activeViewId: si el código llega antes que el SQL, esta lectura sigue funcionando.
+        select: { widgets: true, tabs: true },
       }),
     null,
   );
 
+  // Las vistas se leen fuera de withDbFallback (esquema ausente o base caída => views null) y en paralelo con la preferencia antigua.
+  const viewsPromise = readViews(
+    createPrismaViewStore(),
+    { userId, orgId: organizationId, catalog: viewsCatalog },
+    preferencePromise.then((r) => r.data),
+  );
+  const [preferenceResult, { views, activeId }] = await Promise.all([preferencePromise, viewsPromise]);
+
   const preference = preferenceResult.data;
-  const widgetIds = ((preference?.widgets as string[] | undefined) ?? DEFAULT_WIDGETS).filter(
+  const activeView = views ? pickActiveView(views, activeId) : null;
+  const widgetIds = (activeView?.widgets ?? (preference?.widgets as string[] | undefined) ?? DEFAULT_WIDGETS).filter(
     (id) => WIDGET_MAP[id],
   );
-  const tabIds = ((preference?.tabs as string[] | undefined) ?? DEFAULT_TABS).filter(
+  const tabIds = (activeView?.tabs ?? (preference?.tabs as string[] | undefined) ?? DEFAULT_TABS).filter(
     (id) => TAB_MAP[id],
   );
 
@@ -100,10 +121,11 @@ export default async function Home() {
   let dbDegraded = preferenceResult.dbError;
   let stale = preferenceResult.stale;
 
+  const canSeeContent = hasPermission(role, permissions, "content");
   try {
     const dash = await withDbFallback(
-      `dashboard-data:${organizationId}:${requiredKeys.slice().sort().join(",")}`,
-      () => fetchDashboardData(requiredKeys, organizationId, now),
+      `dashboard-data:${organizationId}:${requiredKeys.slice().sort().join(",")}:c${canSeeContent ? 1 : 0}`,
+      () => fetchDashboardData(requiredKeys, organizationId, now, { content: canSeeContent }),
       EMPTY_DASHBOARD,
     );
     data = dash.data;
@@ -120,7 +142,15 @@ export default async function Home() {
   return (
     <main className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden lg:gap-5 overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
       {dbDegraded && <DbUnavailableNotice stale={stale} compact />}
-      <DashboardCustomizer initialWidgets={widgetIds} initialTabs={tabIds} data={data} today={today} timeZone={timeZone} />
+      <DashboardCustomizer
+        initialWidgets={widgetIds}
+        initialTabs={tabIds}
+        data={data}
+        today={today}
+        timeZone={timeZone}
+        views={views}
+        activeViewId={activeId ?? undefined}
+      />
     </main>
   );
 }

@@ -55,3 +55,11 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 ## 6. Menores
 - [ ] Registro del día: `02-DOCS/raw/worklog/2026-12-18-inicio-hoy.md`.
 - [ ] La BD local es una copia del 2026-12-18; repetir la copia si hacen falta datos frescos.
+
+## Vistas editables (`inicio-vistas`, 2026-12-19)
+- [x] Spec, plan y tareas T001–T008 en la rama `inicio-vistas` (local). Ledger: [progress](sdd/progress/inicio-vistas.md); verificación: [informe](sdd/verifications/inicio-vistas-2026-12-19.md).
+- [ ] T009 cierre: revisión de cierre de toda la rama, `decisions.md` y wiki al día.
+- [ ] Tu aprobación para fusionar (tier 2: esquema y permisos) y aplicar `prisma/add_dashboard_views.sql` en producción ANTES de desplegar.
+- [ ] Probar en un móvil real (la emulación de 375 px del panel recorta) y con dos pestañas a la vez.
+- [ ] Decidir: crear una vista la abre sola (Q5); eslint da 627 errores frente a la línea base de 621 (Q7).
+

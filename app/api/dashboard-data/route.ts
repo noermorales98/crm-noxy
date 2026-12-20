@@ -20,7 +20,8 @@ export async function GET(req: Request) {
     if (keys.length === 0) return NextResponse.json({ error: "keys es requerido" }, { status: 400 });
     if (keys.length > 12) return NextResponse.json({ error: "Demasiadas claves" }, { status: 400 });
 
-    const data = await fetchDashboardData(keys, organizationId, new Date());
+    const canSeeContent = hasPermission(session.role, session.permissions, "content");
+    const data = await fetchDashboardData(keys, organizationId, new Date(), { content: canSeeContent });
     return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("GET /api/dashboard-data error:", error);

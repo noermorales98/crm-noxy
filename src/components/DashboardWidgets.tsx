@@ -61,7 +61,7 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
 
   return (
     <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
-      <div className="flex items-center overflow-x-auto border-b border-line px-2">
+      <div className="relative flex items-center overflow-x-auto border-b border-line px-2">
         {editMode ? (
           <DashboardTabsEdit tabIds={tabIds} onReorder={onReorder} onRemove={onRemove} />
         ) : (

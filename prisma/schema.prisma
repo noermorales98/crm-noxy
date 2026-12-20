@@ -25,6 +25,7 @@ model User {
   activityLogs  ActivityLog[]
   aiConversations AiConversation[]
   dashboardPreferences DashboardPreference[]
+  dashboardViews       DashboardView[]
   projectActivities ProjectActivity[]
 }
 
@@ -34,6 +35,8 @@ model DashboardPreference {
   organizationId String
   widgets        Json
   tabs           Json
+  // Vista de Inicio abierta por última vez. Sin relación a propósito: si la vista ya no existe, se usa la primera.
+  activeViewId   String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -41,6 +44,31 @@ model DashboardPreference {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+/// Vistas de Inicio de cada persona (Mi día, Ventas, Contenido y las que cree). Las de partida son virtuales
+/// hasta la primera acción que modifica algo; ver 02-DOCS/wiki/sdd/plans/inicio-vistas.md.
+model DashboardView {
+  id             String   @id @default(cuid())
+  userId         String
+  organizationId String
+  name           String   @db.VarChar(30)
+  /// Nombre sin acentos, en minúsculas y sin espacios de los extremos; evita duplicados.
+  nameKey        String   @db.VarChar(90)
+  /// 'mi-dia' | 'ventas' | 'contenido' cuando es una vista de partida; null si la creó la persona.
+  preset         String?  @db.VarChar(16)
+  widgets        Json
+  tabs           Json
+  position       Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId, nameKey])
+  @@index([userId, organizationId, position])
   @@index([organizationId])
 }
 
@@ -149,6 +177,7 @@ model Organization {
   digestSchedules       DigestSchedule[]
   googleCalendarReminderLogs GoogleCalendarReminderLog[]
   dashboardPreferences  DashboardPreference[]
+  dashboardViews        DashboardView[]
   projectActivities     ProjectActivity[]
   quotes                Quote[]
   quoteEvents           QuoteEvent[]

@@ -3,6 +3,9 @@ import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
 import { WIDGET_MAP, DEFAULT_WIDGETS } from "@/src/lib/dashboardWidgets";
 import { TAB_MAP, DEFAULT_TABS } from "@/src/lib/dashboardTabs";
+import { saveToActiveView } from "@/src/lib/dashboard-layout-write";
+import { createPrismaViewStore } from "@/src/lib/dashboard-views-store";
+import { viewsCatalog } from "@/app/api/dashboard-views/shared";
 
 export async function GET() {
   const session = await auth();
@@ -12,6 +15,7 @@ export async function GET() {
 
   const pref = await prisma.dashboardPreference.findUnique({
     where: { userId_organizationId: { userId: session.user.id, organizationId: session.currentOrganizationId } },
+    select: { widgets: true, tabs: true },
   });
 
   return NextResponse.json({
@@ -42,8 +46,20 @@ export async function PATCH(req: Request) {
 
   const userId = session.user.id;
   const organizationId = session.currentOrganizationId;
+
+  // Con vistas guardadas el diseño va a la vista activa; sin ellas (o sin la tabla) se sigue con el diseño antiguo.
+  // ?legacy=1: la página no pudo leer las vistas y trabaja con el diseño antiguo; no se vuelca sobre una vista real.
+  const legacyOnly = new URL(req.url).searchParams.get("legacy") === "1";
+  const savedInView = legacyOnly ? null : await saveToActiveView(
+    createPrismaViewStore(),
+    { userId, orgId: organizationId, catalog: viewsCatalog },
+    { widgets: widgets as string[] | undefined, tabs: tabs as string[] | undefined },
+  );
+  if (savedInView) return NextResponse.json(savedInView);
+
   const existing = await prisma.dashboardPreference.findUnique({
     where: { userId_organizationId: { userId, organizationId } },
+    select: { widgets: true, tabs: true },
   });
 
   const nextWidgets = widgets !== undefined ? widgets : (existing?.widgets as string[] | undefined) ?? DEFAULT_WIDGETS;
@@ -53,6 +69,7 @@ export async function PATCH(req: Request) {
     where: { userId_organizationId: { userId, organizationId } },
     update: { widgets: nextWidgets, tabs: nextTabs },
     create: { userId, organizationId, widgets: nextWidgets, tabs: nextTabs },
+    select: { widgets: true, tabs: true },
   });
 
   return NextResponse.json({ widgets: saved.widgets, tabs: saved.tabs });
