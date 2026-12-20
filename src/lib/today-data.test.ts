@@ -165,8 +165,8 @@ test("totales pasan a «Ver N más»", async () => {
   const rows = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, title: "T", dueDate: d(`2026-12-1${i}T15:00:00Z`) }));
   const { q } = fakeQueries({ tasks: async () => ({ rows, total: 14 }) });
   const m = await loadToday(ctx(), q);
-  assert.equal(m.rows.length, 5);
-  assert.equal(m.more.find((x) => x.source === "task")?.count, 9);
+  assert.equal(m.rows.length, 3);
+  assert.equal(m.more.find((x) => x.source === "task")?.count, 11);
 });
 
 test("estado vacío consulta la próxima cita; con filas no", async () => {
@@ -248,12 +248,12 @@ test("F3 si el CRM falla pero Google responde, las citas de Google no esconden e
   assert.deepEqual(m.failed.map((f) => f.source), ["appointment"]);
 });
 
-test("F3 los eventos de Google cuentan en «Ver N más»: 7 eventos y solo 5 filas dejan 2 por ver", async () => {
+test("F3 los eventos de Google cuentan en «Ver N más»: 7 eventos y, con el tope de 3 filas (crítica F1), dejan 4 por ver", async () => {
   const events = Array.from({ length: 7 }, (_, i) => appt(`g${i}`, `2026-12-18T${String(15 + i).padStart(2, "0")}:00:00Z`, "/appointments"));
   const { q } = fakeQueries({ googleEvents: async () => events });
   const m = await loadToday(ctx(), q);
-  assert.equal(m.rows.length, 5);
-  assert.deepEqual(m.more.map((x) => [x.source, x.count]), [["appointment", 2]]);
+  assert.equal(m.rows.length, 3);
+  assert.deepEqual(m.more.map((x) => [x.source, x.count]), [["appointment", 4]]);
 });
 
 test("F3 Google se consulta a la vez que las citas del CRM, no después (el tiempo límite no se suma)", async () => {

@@ -9,8 +9,11 @@ const base = (o: Partial<TodayInput> = {}): TodayInput => ({
   now: NOW, timeZone: TZ, totals: { tasks: 0, followUps: 0, content: 0, appointments: 0 }, failed: [], ...o,
 });
 
+/** Sin el tope de 3 filas: para las pruebas que miran orden, textos o enlaces de cuatro o más filas a la vez. */
+const wide = (o: Partial<TodayInput> = {}): TodayInput => base({ maxRows: 20, ...o });
+
 test("AC1: order task, task, content, appointment", () => {
-  const m = buildToday(base({
+  const m = buildToday(wide({
     tasks: [
       { id: "t2", title: "B", dueDate: d("2026-12-16T15:00:00Z") },
       { id: "t3", title: "A", dueDate: d("2026-12-15T15:00:00Z") },
@@ -51,30 +54,37 @@ test("content uses its UTC day as the day key", () => {
   assert.equal(m.rows[0].when, "atrasada 1 d");
 });
 
-test("cap 5 with 8 items: sum of more counts is 3, per-source counts use totals", () => {
+test("tope de 3 filas (crítica F1: «Hoy» ocupaba el primer pliegue) con 8 elementos: los «Ver N más» suman 5 y cada destino usa sus totales", () => {
   const tasks = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, title: "T", dueDate: d(`2026-12-1${i}T15:00:00Z`) }));
   const followUps = [
     { id: "f1", title: "F", followUpAt: d("2026-12-17T15:00:00Z") },
     { id: "f2", title: "F", followUpAt: d("2026-12-18T15:00:00Z") },
   ];
   const m = buildToday(base({ tasks, followUps, totals: { tasks: 6, followUps: 2, content: 0, appointments: 0 } }));
-  assert.equal(m.rows.length, 5);
-  assert.equal(m.more.reduce((n, x) => n + x.count, 0), 3);
+  assert.equal(m.rows.length, 3);
+  assert.equal(m.more.reduce((n, x) => n + x.count, 0), 5);
   const visibleTasks = m.rows.filter((r) => r.source === "task").length;
   const mt = m.more.find((x) => x.source === "task");
   assert.equal(mt?.count, 6 - visibleTasks);
   assert.equal(mt?.href, "/tasks");
 });
 
-test("more uses totals even when source arrays are truncated", () => {
+test("con tope de 3 filas, more uses totals even when source arrays are truncated", () => {
   const tasks = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, title: "T", dueDate: d("2026-12-10T15:00:00Z") }));
   const m = buildToday(base({ tasks, totals: { tasks: 20, followUps: 0, content: 0, appointments: 0 } }));
-  assert.equal(m.rows.length, 5);
-  assert.deepEqual(m.more, [{ source: "task", href: "/tasks", label: "Ver 15 más en Tareas", count: 15 }]);
+  assert.equal(m.rows.length, 3);
+  assert.deepEqual(m.more, [{ source: "task", href: "/tasks", label: "Ver 17 más en Tareas", count: 17 }]);
+});
+
+test("con tope de 3 filas (F1), exactamente 4 elementos muestran 3 filas y UN «Ver 1 más»", () => {
+  const tasks = Array.from({ length: 4 }, (_, i) => ({ id: `t${i}`, title: "T", dueDate: d(`2026-12-1${i}T15:00:00Z`) }));
+  const m = buildToday(base({ tasks, totals: { tasks: 4, followUps: 0, content: 0, appointments: 0 } }));
+  assert.equal(m.rows.length, 3);
+  assert.deepEqual(m.more, [{ source: "task", href: "/tasks", label: "Ver 1 más en Tareas", count: 1 }]);
 });
 
 test("more hrefs and labels per source", () => {
-  const m = buildToday(base({
+  const m = buildToday(wide({
     tasks: [{ id: "t", title: "T", dueDate: d("2026-12-01T15:00:00Z") }],
     followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-02T15:00:00Z") }],
     content: [{ id: "c", clientId: "k", title: "C", date: d("2026-12-03T00:00:00Z") }],
@@ -100,7 +110,7 @@ test("absent content source contributes no rows and no more", () => {
 });
 
 test("canComplete only for task and followUp", () => {
-  const m = buildToday(base({
+  const m = buildToday(wide({
     tasks: [{ id: "t", title: "T", dueDate: d("2026-12-18T15:00:00Z") }],
     followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-18T15:00:00Z") }],
     content: [{ id: "c", clientId: "k", title: "C", date: d("2026-12-10T00:00:00Z") }],
@@ -114,7 +124,7 @@ test("canComplete only for task and followUp", () => {
 });
 
 test("today ordering: appointments by time first, then the rest by source order, then id", () => {
-  const m = buildToday(base({
+  const m = buildToday(wide({
     tasks: [{ id: "tb", title: "T", dueDate: d("2026-12-18T15:00:00Z") }, { id: "ta", title: "T", dueDate: d("2026-12-18T16:00:00Z") }],
     followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-18T15:00:00Z") }],
     appointments: [
@@ -155,7 +165,7 @@ test("failed sources: labeled, and not empty", () => {
 });
 
 test("when texts: 'vence ayer', 'venció hace N d', 'hoy', 'atrasada N d'", () => {
-  const m = buildToday(base({
+  const m = buildToday(wide({
     tasks: [
       { id: "t1", title: "T", dueDate: d("2026-12-17T15:00:00Z") },
       { id: "t2", title: "T", dueDate: d("2026-12-14T15:00:00Z") },
@@ -210,7 +220,7 @@ test("F23 todayMoreTotal suma los elementos ocultos de todas las fuentes", () =>
 });
 
 test("F3 contenido y citas llevan etiqueta de acción; tareas y seguimientos no (ya se completan)", () => {
-  const m = buildToday(base({
+  const m = buildToday(wide({
     tasks: [{ id: "t", title: "T", dueDate: d("2026-12-17T15:00:00Z") }],
     followUps: [{ id: "f", title: "F", followUpAt: d("2026-12-17T15:00:00Z") }],
     content: [{ id: "c", clientId: "k", title: "P", date: d("2026-12-17T00:00:00Z") }],

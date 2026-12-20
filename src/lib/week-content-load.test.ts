@@ -32,7 +32,7 @@ test("AC15: sin permiso de Contenido no consulta ni devuelve nada", async () => 
 test("con permiso: filtra por organización, por la semana lunes–lunes, con orden y tope", async () => {
   const { calls, findMany } = fake([]);
   const out = await loadWeekContent({ ...base, access: { content: true }, findMany });
-  assert.deepEqual(out, { clients: [] });
+  assert.deepEqual(out, { clients: [], today: "2026-12-16" });
   assert.equal(calls.length, 1);
   const q = calls[0];
   assert.equal(q.where.organizationId, "org-1");
@@ -50,6 +50,7 @@ test("agrupa por cliente con su nombre, título, fecha ISO y estado", async () =
   ]);
   const out = await loadWeekContent({ ...base, access: { content: true }, findMany });
   assert.deepEqual(out, {
+    today: "2026-12-16",
     clients: [
       {
         clientId: "c1",

@@ -55,12 +55,12 @@ const PRESET_WIDGETS: Record<PresetKey, readonly string[]> = {
     "recent_payments_widget",
   ],
   contenido: [
-    "campaigns_active",
-    "projects_active",
-    "client_payments_pending",
+    "content_due_today",
+    "content_pending_month",
+    "content_calendars_active",
     "week_content",
-    "latest_campaigns_widget",
-    "recent_projects_widget",
+    "content_in_editing",
+    "content_upcoming",
   ],
 };
 

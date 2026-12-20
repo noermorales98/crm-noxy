@@ -59,6 +59,8 @@ export type WeekItemRow = {
 };
 export type WeekContentResult = {
   clients: { clientId: string; name: string; items: { id: string; title: string; date: string; publishStatus: string }[] }[];
+  /** Hoy en la zona de la organización (`YYYY-MM-DD`); sin permiso no viene. */
+  today?: string;
 };
 export type WeekFindMany = (args: {
   where: { organizationId: string; date: { gte: Date; lt: Date } };
@@ -82,6 +84,7 @@ export async function loadWeekContent(input: {
     take: 100,
   });
   return {
+    today: zonedDateKey(input.now, input.timeZone),
     clients: groupByClient(items).map((group) => ({
       clientId: group.clientId,
       name: group.items[0].client.name,
@@ -93,4 +96,42 @@ export async function loadWeekContent(input: {
       })),
     })),
   };
+}
+
+export type WeekWorst = "overdue" | "pending" | "published" | "none";
+export type ClientWeekSummary = { published: number; overdue: number; pending: number; worst: WeekWorst };
+
+/** Estado de «publicada» en `ContentItem.publishStatus` (pendiente | en_edicion | editado | aprobado | subido). */
+const PUBLISHED_STATUS = "subido";
+
+/**
+ * Resumen de la semana de un cliente. `todayKey` (`YYYY-MM-DD`) ya viene resuelto en la zona de la organización.
+ * Atrasada = fecha anterior a hoy y no subida; pendiente = hoy o futura y no subida; publicada = subida.
+ */
+export function summarizeClientWeek(pieces: { date: string; publishStatus: string }[], todayKey: string): ClientWeekSummary {
+  let published = 0;
+  let overdue = 0;
+  let pending = 0;
+  for (const piece of pieces) {
+    if (piece.publishStatus === PUBLISHED_STATUS) published += 1;
+    else if (piece.date.slice(0, 10) < todayKey) overdue += 1;
+    else pending += 1;
+  }
+  const worst: WeekWorst = overdue > 0 ? "overdue" : pending > 0 ? "pending" : published > 0 ? "published" : "none";
+  return { published, overdue, pending, worst };
+}
+
+/** Texto del resumen en partes; solo lo atrasado va en tono de peligro. */
+export function weekSummaryParts(summary: ClientWeekSummary): { text: string; tone: "muted" | "danger" }[] {
+  const parts: { text: string; tone: "muted" | "danger" }[] = [];
+  if (summary.published > 0) parts.push({ text: `${summary.published} ${summary.published === 1 ? "publicada" : "publicadas"}`, tone: "muted" });
+  if (summary.pending > 0) parts.push({ text: `${summary.pending} ${summary.pending === 1 ? "pendiente" : "pendientes"}`, tone: "muted" });
+  if (summary.overdue > 0) parts.push({ text: `${summary.overdue} ${summary.overdue === 1 ? "atrasada" : "atrasadas"}`, tone: "danger" });
+  return parts;
+}
+
+/** Puerta de permiso de Contenido: sin permiso devuelve el vacío y no ejecuta la consulta. */
+export async function loadIfContentAllowed<T>(access: { content: boolean }, empty: T, load: () => Promise<T>): Promise<T> {
+  if (!access.content) return empty;
+  return load();
 }

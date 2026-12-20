@@ -66,12 +66,12 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
   });
 
   return (
-    <div className="flex w-full items-center gap-2">
+    <div className="flex w-full flex-wrap items-center gap-2 sm:flex-nowrap">
       <div
         ref={rowRef}
         role="group"
         aria-label="Vistas de Inicio"
-        className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto pr-8 [-ms-overflow-style:none] [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex w-full min-w-0 flex-nowrap items-center gap-1.5 sm:w-auto sm:flex-1 overflow-x-auto pr-8 [-ms-overflow-style:none] [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {views.map((view) => {
           const selected = view.id === active.id;
@@ -93,17 +93,21 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
           );
         })}
       </div>
-      <button
-        ref={newButtonRef}
-        type="button"
-        onClick={() => setCreating(true)}
-        className={buttonClass({ variant: "secondary", size: "sm", className: "whitespace-nowrap" })}
-      >
-        <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
-        Nueva vista
-      </button>
-      <div ref={menuRef} className="shrink-0">
-        <ActionMenu label={`Acciones de la vista «${active.name}»`} items={items} portal />
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <button
+          ref={newButtonRef}
+          type="button"
+          aria-label="Nueva vista"
+          title="Nueva vista"
+          onClick={() => setCreating(true)}
+          className={buttonClass({ variant: "secondary", size: "sm", className: "whitespace-nowrap max-sm:w-11 max-sm:px-0" })}
+        >
+          <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
+          <span className="max-sm:sr-only">Nueva vista</span>
+        </button>
+        <div ref={menuRef} className="shrink-0">
+          <ActionMenu label={`Acciones de la vista «${active.name}»`} items={items} portal />
+        </div>
       </div>
       <p role="status" className="sr-only">
         Vista activa: {active.name}

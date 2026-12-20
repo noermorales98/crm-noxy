@@ -6,7 +6,7 @@ import { listGoogleCalendarEvents } from "@/src/lib/google-calendar";
 import { withoutKnownEvents } from "@/src/lib/calendar-agenda";
 import { loadMonthMetrics, type InProgressSales } from "@/src/lib/month-metrics";
 import { monthKeyInZone } from "@/src/lib/month-close";
-import { loadWeekContent, shiftDateKey, utcDayFromKey, zonedDateKey } from "@/src/lib/week-content";
+import { loadIfContentAllowed, loadWeekContent, shiftDateKey, utcDayFromKey, zonedDateKey } from "@/src/lib/week-content";
 import { notifyTimeZone } from "@/src/lib/notify-time";
 import { mergeStageGroups, moneyByCurrency, pendingMoney, sumMoney } from "@/src/lib/money-sum";
 import { GOOGLE_EVENTS_TIMEOUT_MS, googleEventsCache } from "@/src/lib/google-events-cache";
@@ -57,6 +57,7 @@ export interface ClientPaymentRow {
 }
 
 export interface WeekContentData {
+  today?: string;
   clients: {
     clientId: string;
     name: string;
@@ -559,51 +560,55 @@ export const DATA_FETCHERS: {
       })),
     };
   },
-  contentCalendarsCount: async (organizationId) => ({
-    contentCalendarsCount: await prisma.contentClient.count({
-      where: { organizationId, isActive: true },
-    }),
+  contentCalendarsCount: async (organizationId, _now, access) => ({
+    contentCalendarsCount: await loadIfContentAllowed(access, 0, () =>
+      prisma.contentClient.count({
+        where: { organizationId, isActive: true },
+      }),
+    ),
   }),
-  contentDueTodayCount: async (organizationId, now) => {
-    const today = zonedDateKey(now, await organizationTimeZone(organizationId));
-    return {
-      contentDueTodayCount: await prisma.contentItem.count({
+  contentDueTodayCount: async (organizationId, now, access) => ({
+    contentDueTodayCount: await loadIfContentAllowed(access, 0, async () => {
+      const today = zonedDateKey(now, await organizationTimeZone(organizationId));
+      return prisma.contentItem.count({
         where: {
           organizationId,
           date: { gte: utcDayFromKey(today), lt: utcDayFromKey(shiftDateKey(today, 1)) },
         },
-      }),
-    };
-  },
-  contentPendingMonthCount: async (organizationId, now) => {
-    const timeZone = await organizationTimeZone(organizationId);
-    const today = zonedDateKey(now, timeZone);
-    const [year, month] = today.split("-");
-    const monthStart = `${year}-${month}-01`;
-    const nextMonth = nextMonthKey(monthStart);
-    return {
-      contentPendingMonthCount: await prisma.contentItem.count({
+      });
+    }),
+  }),
+  contentPendingMonthCount: async (organizationId, now, access) => ({
+    contentPendingMonthCount: await loadIfContentAllowed(access, 0, async () => {
+      const timeZone = await organizationTimeZone(organizationId);
+      const today = zonedDateKey(now, timeZone);
+      const [year, month] = today.split("-");
+      const monthStart = `${year}-${month}-01`;
+      const nextMonth = nextMonthKey(monthStart);
+      return prisma.contentItem.count({
         where: {
           organizationId,
           publishStatus: "pendiente",
           date: { gte: utcDayFromKey(monthStart), lt: utcDayFromKey(nextMonth) },
         },
-      }),
-    };
-  },
-  contentUpcoming: async (organizationId, now) => {
-    const today = zonedDateKey(now, await organizationTimeZone(organizationId));
-    const items = await prisma.contentItem.findMany({
-      where: {
-        organizationId,
-        date: { gte: utcDayFromKey(today), lt: utcDayFromKey(shiftDateKey(today, 7)) },
-      },
-      orderBy: [{ date: "asc" }, { time: "asc" }],
-      take: 6,
-      select: contentPieceSelect,
-    });
-    return { contentUpcoming: items.map(toContentPieceRow) };
-  },
+      });
+    }),
+  }),
+  contentUpcoming: async (organizationId, now, access) => ({
+    contentUpcoming: await loadIfContentAllowed(access, [] as ContentPieceRow[], async () => {
+      const today = zonedDateKey(now, await organizationTimeZone(organizationId));
+      const items = await prisma.contentItem.findMany({
+        where: {
+          organizationId,
+          date: { gte: utcDayFromKey(today), lt: utcDayFromKey(shiftDateKey(today, 7)) },
+        },
+        orderBy: [{ date: "asc" }, { time: "asc" }],
+        take: 6,
+        select: contentPieceSelect,
+      });
+      return items.map(toContentPieceRow);
+    }),
+  }),
   weekContent: async (organizationId, now, access) => ({
     weekContent: await loadWeekContent({
       access,
@@ -617,15 +622,17 @@ export const DATA_FETCHERS: {
         }),
     }),
   }),
-  contentInEditing: async (organizationId) => {
-    const items = await prisma.contentItem.findMany({
-      where: { organizationId, publishStatus: "en_edicion" },
-      orderBy: [{ date: "asc" }, { time: "asc" }],
-      take: 6,
-      select: contentPieceSelect,
-    });
-    return { contentInEditing: items.map(toContentPieceRow) };
-  },
+  contentInEditing: async (organizationId, _now, access) => ({
+    contentInEditing: await loadIfContentAllowed(access, [] as ContentPieceRow[], async () => {
+      const items = await prisma.contentItem.findMany({
+        where: { organizationId, publishStatus: "en_edicion" },
+        orderBy: [{ date: "asc" }, { time: "asc" }],
+        take: 6,
+        select: contentPieceSelect,
+      });
+      return items.map(toContentPieceRow);
+    }),
+  }),
   companiesCount: async (organizationId) => ({
     companiesCount: await prisma.company.count({ where: { organizationId } }),
   }),

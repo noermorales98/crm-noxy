@@ -28,6 +28,7 @@ import { DetailTrigger, type RowDetail } from "@/src/components/dashboard/Detail
 import { DataList, EmptyState, type StatItem } from "@/src/components/ui";
 import { pickStageRows, stageBarWidths } from "@/src/lib/dashboard-stages";
 import { formatMoney, formatMoneyMap } from "@/src/lib/money-format";
+import { summarizeClientWeek, weekSummaryParts } from "@/src/lib/week-content";
 import { contentTypeLabel } from "@/src/lib/content-client-colors";
 import { publishStatusColor, publishStatusLabel } from "@/src/lib/content-publish";
 import type { ContentPieceRow, DashboardData, DataKey, LostDealRow, QuoteRow } from "@/src/lib/dashboardData";
@@ -724,16 +725,26 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           rows={d.weekContent?.clients ?? []}
           getKey={(client) => client.clientId}
           empty={<EmptyState title="No hay publicaciones esta semana" />}
-          renderRow={(client) => (
-            <Link href={`/contenido/${client.clientId}`} className="flex min-w-0 flex-1 items-center gap-3">
-              <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: DOT.green }} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-text-primary truncate">{client.name}</p>
-                <p className="text-xs text-text-secondary truncate">{client.items.map((item) => item.title || "Sin título").join(" · ")}</p>
-              </div>
-              <span className="text-xs text-text-secondary shrink-0">{client.items.length === 1 ? "1 pieza" : `${client.items.length} piezas`}</span>
-            </Link>
-          )}
+          renderRow={(client) => {
+            const summary = summarizeClientWeek(client.items, d.weekContent?.today ?? "");
+            const parts = weekSummaryParts(summary);
+            return (
+              <Link href={`/contenido/${client.clientId}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-text-primary truncate">{client.name}</p>
+                  <p className="text-xs text-text-secondary truncate">{client.items.map((item) => item.title || "Sin título").join(" · ")}</p>
+                </div>
+                <span className="shrink-0 text-xs text-text-secondary">
+                  {parts.map((part, index) => (
+                    <span key={part.text}>
+                      {index > 0 ? " · " : ""}
+                      <span className={part.tone === "danger" ? "font-medium text-danger" : undefined}>{part.text}</span>
+                    </span>
+                  ))}
+                </span>
+              </Link>
+            );
+          }}
         />
       </WidgetCard>
     ),

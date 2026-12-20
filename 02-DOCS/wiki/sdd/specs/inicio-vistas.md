@@ -97,7 +97,7 @@ Diseños de partida (widgets existentes; los nombres son el `label` exacto del s
 |---|---|---|
 | Mi día | Tareas pendientes (KPI), Citas próximas (KPI), Seguimientos vencidos (KPI) | Próximos eventos (Google Calendar), Seguimientos vencidos (lista) |
 | Ventas | Pipeline activo, Tasa de cierre, Ingreso del mes, Pagos por cobrar | Deals por etapa, Seguimientos vencidos (lista), Pagos recientes (lista) |
-| Contenido | Campañas activas, Proyectos en curso, Clientes con pago pendiente | Publicaciones de la semana (nuevo), Últimas campañas (lista), Proyectos recientes (lista) |
+| Contenido | Piezas de hoy, Pendientes del mes, Calendarios activos | Publicaciones de la semana (nuevo), En edición (lista), Próximas piezas (lista) |
 
 Las pestañas de la tabla de las tres vistas de partida son las que Inicio trae hoy por defecto. Qué widgets son cifras y cuáles van debajo sigue decidiéndolo el propio tipo de widget, como hoy: una vista no guarda esa partición aparte.
 
@@ -222,3 +222,4 @@ widgets de la tabla.
 - 2026-12-19 — Borrador. La dueña respondió: «Pasa a Mi día» (diseño actual), «La última que usó»,
   «Incluir el widget nuevo» y «Crear y renombrar». Esto revierte el no-objetivo de `inicio-hoy` sobre
   «un Inicio distinto por rol», que queda aquí como decisión de la dueña, no por rol sino por persona.
+- 2026-12-20: el preset de Contenido pasa a widgets de contenido existentes por la crítica F4 de Inicio; decidido por la dueña al pedir los P1; las vistas ya guardadas no cambian, solo las virtuales y las nuevas «desde Contenido».

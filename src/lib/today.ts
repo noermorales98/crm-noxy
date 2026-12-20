@@ -15,6 +15,8 @@ export type TodayInput = {
   totals: { tasks: number; followUps: number; content: number; appointments: number };
   failed: SourceKey[];
   nextAppointment?: ApptSrc;
+  /** Tope de filas visibles; por defecto 3 (crítica F1). Solo lo cambian las pruebas que miran más de tres filas a la vez. */
+  maxRows?: number;
 };
 export type TodayRow = {
   key: string; source: SourceKey; id: string; title: string; when: string;
@@ -29,7 +31,7 @@ export type TodayModel = {
   nextAppointment?: { title: string; when: string; href: string };
   failed: { source: SourceKey; label: string }[];
 };
-const MAX_ROWS = 5;
+const MAX_ROWS = 3;
 const SOURCE_ORDER: SourceKey[] = ["task", "followUp", "content", "appointment"];
 const SOURCE_LABEL: Record<SourceKey, string> = {
   task: "Tareas",
@@ -141,7 +143,7 @@ export function buildToday(input: TodayInput): TodayModel {
     return a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0;
   });
 
-  const rows = cands.slice(0, MAX_ROWS).map((c) => c.row);
+  const rows = cands.slice(0, input.maxRows ?? MAX_ROWS).map((c) => c.row);
   const arrays: Record<SourceKey, unknown[] | undefined> = {
     task: input.tasks,
     followUp: input.followUps,

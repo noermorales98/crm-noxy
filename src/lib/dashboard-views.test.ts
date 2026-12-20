@@ -24,7 +24,7 @@ import {
 const TABS = ["resumen", "extra"] as const;
 const MI_DIA = ["tasks_pending", "appointments_upcoming", "followups_overdue", "google_calendar_events", "followups_overdue_list"];
 const VENTAS = ["pipeline_value", "closing_rate", "revenue_month", "payments_pending", "deals_by_stage", "followups_overdue_list", "recent_payments_widget"];
-const CONTENIDO = ["campaigns_active", "projects_active", "client_payments_pending", "week_content", "latest_campaigns_widget", "recent_projects_widget"];
+const CONTENIDO = ["content_due_today", "content_pending_month", "content_calendars_active", "week_content", "content_in_editing", "content_upcoming"];
 
 const catalog: Catalog = {
   widgetIds: new Set([...MI_DIA, ...VENTAS, ...CONTENIDO]),

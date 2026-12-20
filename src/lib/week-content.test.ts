@@ -89,3 +89,64 @@ test("gateByPermission devuelve el valor solo con permiso", () => {
   assert.equal(gateByPermission(true, value, empty), value);
   assert.equal(gateByPermission(false, value, empty), empty);
 });
+
+import { loadIfContentAllowed, summarizeClientWeek, weekSummaryParts } from "./week-content.ts";
+
+const piece = (day: string, publishStatus: string) => ({ date: `${day}T00:00:00.000Z`, publishStatus });
+const TODAY = "2026-12-16";
+
+test("summarizeClientWeek: todo publicado (subido) no tiene peor estado de alarma", () => {
+  assert.deepEqual(summarizeClientWeek([piece("2026-12-14", "subido"), piece("2026-12-15", "subido")], TODAY), {
+    published: 2, overdue: 0, pending: 0, worst: "published",
+  });
+});
+
+test("summarizeClientWeek: una atrasada (fecha anterior a hoy y no subida) pone el peor en overdue", () => {
+  const r = summarizeClientWeek([piece("2026-12-14", "subido"), piece("2026-12-15", "pendiente")], TODAY);
+  assert.deepEqual(r, { published: 1, overdue: 1, pending: 0, worst: "overdue" });
+});
+
+test("summarizeClientWeek: mezcla de publicadas, atrasadas y pendientes", () => {
+  const r = summarizeClientWeek(
+    [piece("2026-12-14", "subido"), piece("2026-12-14", "subido"), piece("2026-12-15", "en_edicion"), piece("2026-12-18", "aprobado")],
+    TODAY,
+  );
+  assert.deepEqual(r, { published: 2, overdue: 1, pending: 1, worst: "overdue" });
+});
+
+test("summarizeClientWeek: sin piezas no hay estado", () => {
+  assert.deepEqual(summarizeClientWeek([], TODAY), { published: 0, overdue: 0, pending: 0, worst: "none" });
+});
+
+test("summarizeClientWeek: hoy cuenta como pendiente, no atrasada", () => {
+  const r = summarizeClientWeek([piece(TODAY, "pendiente")], TODAY);
+  assert.deepEqual(r, { published: 0, overdue: 0, pending: 1, worst: "pending" });
+});
+
+test("summarizeClientWeek: una pieza subida con fecha pasada no es atrasada; futura no subida es pendiente", () => {
+  const r = summarizeClientWeek([piece("2026-12-10", "subido"), piece("2026-12-19", "editado")], TODAY);
+  assert.deepEqual(r, { published: 1, overdue: 0, pending: 1, worst: "pending" });
+});
+
+test("weekSummaryParts: texto en español con singular/plural y tono de peligro solo en lo atrasado", () => {
+  assert.deepEqual(weekSummaryParts({ published: 2, overdue: 1, pending: 0, worst: "overdue" }), [
+    { text: "2 publicadas", tone: "muted" },
+    { text: "1 atrasada", tone: "danger" },
+  ]);
+  assert.deepEqual(weekSummaryParts({ published: 1, overdue: 2, pending: 3, worst: "overdue" }), [
+    { text: "1 publicada", tone: "muted" },
+    { text: "3 pendientes", tone: "muted" },
+    { text: "2 atrasadas", tone: "danger" },
+  ]);
+  assert.deepEqual(weekSummaryParts({ published: 0, overdue: 0, pending: 0, worst: "none" }), []);
+});
+
+test("loadIfContentAllowed: sin permiso devuelve el vacío y NO ejecuta la consulta; con permiso la ejecuta", async () => {
+  let calls = 0;
+  const load = async () => { calls += 1; return 7; };
+  assert.equal(await loadIfContentAllowed({ content: false }, 0, load), 0);
+  assert.deepEqual(await loadIfContentAllowed({ content: false }, [] as number[], async () => { calls += 1; return [1]; }), []);
+  assert.equal(calls, 0);
+  assert.equal(await loadIfContentAllowed({ content: true }, 0, load), 7);
+  assert.equal(calls, 1);
+});
