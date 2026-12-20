@@ -29,10 +29,15 @@ export function AiSchedulesPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/ai/schedules", { cache: "no-store" }).catch(() => null);
-    setItems(res?.ok ? ((await res.json()) as AiSchedule[]) : []);
-  }, []);
+  const load = useCallback(
+    () =>
+      fetch("/api/ai/schedules", { cache: "no-store" })
+        .catch(() => null)
+        .then(async (res) => {
+          setItems(res?.ok ? ((await res.json()) as AiSchedule[]) : []);
+        }),
+    [],
+  );
   useEffect(() => {
     void load();
   }, [load]);

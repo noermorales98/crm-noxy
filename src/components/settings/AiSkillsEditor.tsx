@@ -38,11 +38,16 @@ export function AiSkillsEditor() {
     }
   };
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/settings/ai-skills", { cache: "no-store" }).catch(() => null);
-    if (res?.ok) setSkills((await res.json()) as AiSkill[]);
-    else setSkills([]);
-  }, []);
+  const load = useCallback(
+    () =>
+      fetch("/api/settings/ai-skills", { cache: "no-store" })
+        .catch(() => null)
+        .then(async (res) => {
+          if (res?.ok) setSkills((await res.json()) as AiSkill[]);
+          else setSkills([]);
+        }),
+    [],
+  );
   useEffect(() => {
     void load();
   }, [load]);

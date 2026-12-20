@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
   const { searchParams } = new URL(req.url);
   const month = searchParams.get("month"); // YYYY-MM
-  let where: any = { clientId: id, organizationId: orgId };
+  const where: any = { clientId: id, organizationId: orgId };
   if (month && /^\d{4}-\d{2}$/.test(month)) {
     const [y, m] = month.split("-").map(Number);
     const from = new Date(Date.UTC(y, m - 1, 1));

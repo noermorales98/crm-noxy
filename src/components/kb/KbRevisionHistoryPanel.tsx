@@ -29,9 +29,16 @@ export default function KbRevisionHistoryPanel({
   const [revisions, setRevisions] = useState<KbRevisionListItem[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // Al abrir (o cambiar de página) se marca la carga durante el render, no dentro del efecto.
+  const loadKey = open ? pageId : null;
+  const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
+  if (loadKey !== prevLoadKey) {
+    setPrevLoadKey(loadKey);
+    if (loadKey !== null) setLoading(true);
+  }
+
   useEffect(() => {
     if (!open) return;
-    setLoading(true);
     fetch(`/api/kb/${pageId}/revisions`)
       .then((r) => (r.ok ? r.json() : { revisions: [] }))
       .then((data) => setRevisions(data.revisions ?? []))

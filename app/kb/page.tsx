@@ -53,20 +53,26 @@ export default function KbHomePage() {
     return () => resetState();
   }, []); // eslint-disable-line
 
-  const fetchPages = useCallback(async () => {
+  const loadPages = useCallback(
+    () =>
+      fetch("/api/kb?all=true")
+        .then(async (res) => {
+          if (res.ok) setPages(await res.json());
+          else setLoadError(true);
+        })
+        .catch(() => setLoadError(true))
+        .then(() => setLoading(false)),
+    [],
+  );
+
+  const fetchPages = useCallback(() => {
     setLoading(true);
     setLoadError(false);
-    try {
-      const res = await fetch("/api/kb?all=true");
-      if (res.ok) setPages(await res.json());
-      else setLoadError(true);
-    } catch {
-      setLoadError(true);
-    }
-    setLoading(false);
-  }, []);
+    return loadPages();
+  }, [loadPages]);
 
-  useEffect(() => { fetchPages(); }, [fetchPages]);
+  // La carga inicial parte de loading=true / loadError=false, no hace falta re-marcarlos.
+  useEffect(() => { void loadPages(); }, [loadPages]);
 
   const createPage = async (isFolder = false) => {
     setCreating(true);

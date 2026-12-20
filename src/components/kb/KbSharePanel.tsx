@@ -45,20 +45,23 @@ export default function KbSharePanel({
   const savedMeta = useRef({ publicTitle: "", shareTags: "" });
   const ref = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/kb/${pageId}/share`);
-    if (res.ok) {
-      const data = await res.json();
-      setShare(data.share);
-      const nextTitle = typeof data.publicTitle === "string" ? data.publicTitle : "";
-      const nextTags = typeof data.shareTags === "string" ? data.shareTags : "";
-      setPublicTitle(nextTitle);
-      setShareTags(nextTags);
-      setShareIcon(typeof data.shareIcon === "string" ? data.shareIcon : null);
-      setShareIconBg(typeof data.shareIconBg === "string" ? data.shareIconBg : DEFAULT_SHARE_ICON_BG);
-      savedMeta.current = { publicTitle: nextTitle, shareTags: nextTags };
-    }
-  }, [pageId]);
+  const load = useCallback(
+    () =>
+      fetch(`/api/kb/${pageId}/share`).then(async (res) => {
+        if (res.ok) {
+          const data = await res.json();
+          setShare(data.share);
+          const nextTitle = typeof data.publicTitle === "string" ? data.publicTitle : "";
+          const nextTags = typeof data.shareTags === "string" ? data.shareTags : "";
+          setPublicTitle(nextTitle);
+          setShareTags(nextTags);
+          setShareIcon(typeof data.shareIcon === "string" ? data.shareIcon : null);
+          setShareIconBg(typeof data.shareIconBg === "string" ? data.shareIconBg : DEFAULT_SHARE_ICON_BG);
+          savedMeta.current = { publicTitle: nextTitle, shareTags: nextTags };
+        }
+      }),
+    [pageId],
+  );
 
   useEffect(() => {
     if (open) load();

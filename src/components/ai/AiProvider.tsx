@@ -41,7 +41,8 @@ export function AiProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined') {
       const stored = sessionStorage.getItem('ai_conversation_id');
       if (stored) {
-        setConversationId(stored);
+        // Tras el primer render: el servidor y la hidratación ven siempre null.
+        queueMicrotask(() => setConversationId(stored));
       }
     }
   }, []);

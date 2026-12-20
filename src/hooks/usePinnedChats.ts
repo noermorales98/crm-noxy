@@ -17,7 +17,8 @@ function read(): string[] {
 export function usePinnedChats() {
   const [pinned, setPinned] = useState<string[]>([]);
   useEffect(() => {
-    setPinned(read());
+    // Tras el primer render: el servidor y la hidratación ven siempre la lista vacía.
+    queueMicrotask(() => setPinned(read()));
     const onStorage = (e: StorageEvent) => {
       if (e.key === KEY) setPinned(read());
     };

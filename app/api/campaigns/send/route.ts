@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     }
 
     // Build target criteria
-    let contactWhere: any = {
+    const contactWhere: any = {
       companyId: campaign.companyId,
       email: { not: null, notIn: [""] },
     };

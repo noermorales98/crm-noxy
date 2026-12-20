@@ -192,7 +192,8 @@ function ContactsContent() {
     { key: "actions", header: "Acciones", align: "right" as const, render: rowActions },
   ];
 
-  const mobileRowFor = (showCompany: boolean) => (c: ContactRow) => (
+  const mobileRowFor = (showCompany: boolean) => {
+  const renderMobileRow = (c: ContactRow) => (
     <>
       <ContactAvatar />
       <div className="min-w-0 flex-1">
@@ -209,6 +210,8 @@ function ContactsContent() {
       {rowActions(c)}
     </>
   );
+  return renderMobileRow;
+  };
   const mobileRow = mobileRowFor(true);
 
   const emptyContacts = (

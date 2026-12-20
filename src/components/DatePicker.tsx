@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -25,6 +25,8 @@ interface DatePickerProps {
   compact?: boolean;
 }
 
+const subscribeNoop = () => () => {};
+
 export default function DatePicker({
   value,
   onChange,
@@ -39,18 +41,17 @@ export default function DatePicker({
   const [viewDate, setViewDate] = useState(() =>
     value ? new Date(value + "T00:00:00") : new Date()
   );
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
+  const [prevValue, setPrevValue] = useState(value);
 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Only use portal after hydration
-  useEffect(() => { setMounted(true); }, []);
-
-  // Sync view when value changes externally
-  useEffect(() => {
+  // Sync view when value changes externally (adjust state during render)
+  if (value !== prevValue) {
+    setPrevValue(value);
     if (value) setViewDate(new Date(value + "T00:00:00"));
-  }, [value]);
+  }
 
   // Close on outside click
   useEffect(() => {
@@ -65,18 +66,6 @@ export default function DatePicker({
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
-  // Recalculate position on scroll/resize while open
-  useEffect(() => {
-    if (!open) return;
-    function recalc() { if (open) calcPos(); }
-    window.addEventListener("scroll", recalc, true);
-    window.addEventListener("resize", recalc);
-    return () => {
-      window.removeEventListener("scroll", recalc, true);
-      window.removeEventListener("resize", recalc);
-    };
-  }, [open]);
-
   function calcPos() {
     if (!buttonRef.current) return;
     const DROPDOWN_H = 348;
@@ -89,6 +78,18 @@ export default function DatePicker({
     const left = Math.max(8, Math.min(rawLeft, window.innerWidth - DROPDOWN_W - 8));
     setPos({ top, left, openUp });
   }
+
+  // Recalculate position on scroll/resize while open
+  useEffect(() => {
+    if (!open) return;
+    function recalc() { if (open) calcPos(); }
+    window.addEventListener("scroll", recalc, true);
+    window.addEventListener("resize", recalc);
+    return () => {
+      window.removeEventListener("scroll", recalc, true);
+      window.removeEventListener("resize", recalc);
+    };
+  }, [open]);
 
   function toggle() {
     if (!open) calcPos();

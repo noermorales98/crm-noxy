@@ -50,26 +50,32 @@ export default function KbSuggestionsReviewSidebar({
   const [missingAnchorIds, setMissingAnchorIds] = useState<Set<string>>(new Set());
   const [resolvingId, setResolvingId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/kb/${pageId}/suggestions`);
-    if (!res.ok) return;
-    const data: ReviewSuggestion[] = await res.json();
-    const pending = data.filter((s) => s.status === "PENDING");
-    setSuggestions(pending);
-    onPendingCountChange?.(pending.length);
-    setActiveSuggestionId((prev) => {
-      if (prev && pending.some((s) => s.id === prev)) return prev;
-      return pending[0]?.id ?? null;
-    });
-  }, [pageId, onPendingCountChange]);
+  const load = useCallback(
+    () =>
+      fetch(`/api/kb/${pageId}/suggestions`).then(async (res) => {
+        if (!res.ok) return;
+        const data: ReviewSuggestion[] = await res.json();
+        const pending = data.filter((s) => s.status === "PENDING");
+        setSuggestions(pending);
+        onPendingCountChange?.(pending.length);
+        setActiveSuggestionId((prev) => {
+          if (prev && pending.some((s) => s.id === prev)) return prev;
+          return pending[0]?.id ?? null;
+        });
+      }),
+    [pageId, onPendingCountChange],
+  );
 
   useEffect(() => {
     if (open) load();
   }, [open, load, markdownContent]);
 
-  useEffect(() => {
+  // Al cerrar se limpia la sugerencia activa durante el render, no dentro del efecto.
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
     if (!open) setActiveSuggestionId(null);
-  }, [open]);
+  }
 
   const resolve = async (suggestionId: string, action: "accept" | "reject") => {
     setResolvingId(suggestionId);

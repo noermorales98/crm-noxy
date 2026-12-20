@@ -23,10 +23,13 @@ export default function KbSuggestionsPanel({
   const [loading, setLoading] = useState(false);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/kb/${pageId}/suggestions`);
-    if (res.ok) setSuggestions(await res.json());
-  }, [pageId]);
+  const load = useCallback(
+    () =>
+      fetch(`/api/kb/${pageId}/suggestions`).then(async (res) => {
+        if (res.ok) setSuggestions(await res.json());
+      }),
+    [pageId],
+  );
 
   useEffect(() => {
     load();

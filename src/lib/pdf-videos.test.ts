@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';// @ts-ignore Node test runner requires the explicit .ts extension.
+import test from 'node:test';import assert from 'node:assert/strict';
 import { parseMetricNumber, extractJsonObject, normalizeVideoRows, buildPdfExtractionPrompt } from './pdf-videos.ts';
 
 test('parseMetricNumber entiende abreviaturas y separadores', () => {

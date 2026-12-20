@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-// @ts-ignore Node test runner requires the explicit .ts extension.
 import { followupTasks, shouldCloseSilentLead } from './lead-followup.ts';
 test('tres seguimientos con mensaje pendiente de aprobación', () => {
  const tasks = followupTasks({id:'d',title:'Video',contactId:'c',createdAt:new Date('2026-01-01T00:00:00Z')});

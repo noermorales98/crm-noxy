@@ -51,9 +51,13 @@ export default function ChatSettings() {
 
   // «Configurar» en el menú del sidebar lleva a ?ajustes=1 (también estando ya en ese chat): se abre el panel y se limpia la dirección.
   const wantsSettings = useSearchParams().get("ajustes") === "1";
+  const [prevWantsSettings, setPrevWantsSettings] = useState(false);
+  if (wantsSettings !== prevWantsSettings) {
+    setPrevWantsSettings(wantsSettings);
+    if (wantsSettings) setOpen(true);
+  }
   useEffect(() => {
     if (!wantsSettings) return;
-    setOpen(true);
     const url = new URL(window.location.href);
     url.searchParams.delete("ajustes");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);

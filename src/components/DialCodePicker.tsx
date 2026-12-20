@@ -61,7 +61,6 @@ export default function DialCodePicker({
 
   useEffect(() => {
     if (open) {
-      setSearch("");
       requestAnimationFrame(() => searchRef.current?.focus());
     }
   }, [open]);
@@ -85,7 +84,10 @@ export default function DialCodePicker({
         aria-label="Lada del número de teléfono"
         aria-expanded={open}
         aria-haspopup="listbox"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) setSearch("");
+          setOpen((v) => !v);
+        }}
         className="noxy-form-control flex items-center gap-2 text-left px-3"
       >
         <span className="truncate flex-1 text-sm font-medium">{label}</span>

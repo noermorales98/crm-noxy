@@ -17,10 +17,13 @@ export default function ProjectSharePanel({ projectId }: { projectId: string }) 
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/projects/${projectId}/share`);
-    if (res.ok) setShare(await res.json());
-  }, [projectId]);
+  const load = useCallback(
+    () =>
+      fetch(`/api/projects/${projectId}/share`).then(async (res) => {
+        if (res.ok) setShare(await res.json());
+      }),
+    [projectId],
+  );
 
   useEffect(() => {
     load();

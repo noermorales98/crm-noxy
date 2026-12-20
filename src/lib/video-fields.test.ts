@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';// @ts-ignore Node test runner requires the explicit .ts extension.
+import test from 'node:test';import assert from 'node:assert/strict';
 import { coerceVideoRow } from './video-fields.ts';
 
 test('fila válida con fecha corta y métricas enteras', () => {

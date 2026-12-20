@@ -60,15 +60,29 @@ export default function KbPageEditor() {
     return () => resetState();
   }, [id, resetState]);
 
-  const fetchPage = useCallback(async () => {
-    setLoading(true);
-    const res = await fetch(`/api/kb/${id}`);
-    if (res.status === 404) { setNotFound(true); setLoading(false); return; }
-    if (res.ok) setPage(await res.json());
-    setLoading(false);
-  }, [id]);
+  const loadPage = useCallback(
+    () =>
+      fetch(`/api/kb/${id}`).then(async (res) => {
+        if (res.status === 404) { setNotFound(true); setLoading(false); return; }
+        if (res.ok) setPage(await res.json());
+        setLoading(false);
+      }),
+    [id],
+  );
 
-  useEffect(() => { fetchPage(); }, [fetchPage]);
+  const fetchPage = useCallback(() => {
+    setLoading(true);
+    return loadPage();
+  }, [loadPage]);
+
+  // Al cambiar de id se vuelve a marcar la carga durante el render (no en el efecto).
+  const [loadedId, setLoadedId] = useState(id);
+  if (loadedId !== id) {
+    setLoadedId(id);
+    setLoading(true);
+  }
+
+  useEffect(() => { void loadPage(); }, [loadPage]);
 
   const { setPageContext } = useAi();
   useEffect(() => {

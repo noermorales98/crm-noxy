@@ -57,22 +57,25 @@ export default function ProjectsPage() {
     return () => setConfig({});
   }, [isLoading, projects.length]);
 
-  const fetchProjects = async () => {
+  const loadProjects = () =>
+    fetch("/api/projects")
+      .then(async (res) => {
+        const data = res.ok ? await res.json() : null;
+        if (Array.isArray(data)) setProjects(data);
+        else setLoadError(true);
+      })
+      .catch(() => setLoadError(true))
+      .then(() => setIsLoading(false));
+
+  const fetchProjects = () => {
     setIsLoading(true);
     setLoadError(false);
-    try {
-      const res = await fetch("/api/projects");
-      const data = res.ok ? await res.json() : null;
-      if (Array.isArray(data)) setProjects(data);
-      else setLoadError(true);
-    } catch {
-      setLoadError(true);
-    }
-    setIsLoading(false);
+    return loadProjects();
   };
 
+  // La carga inicial parte de isLoading=true / loadError=false, no hace falta re-marcarlos.
   useEffect(() => {
-    fetchProjects();
+    void loadProjects();
   }, []);
 
   const displayed = useMemo(() => {

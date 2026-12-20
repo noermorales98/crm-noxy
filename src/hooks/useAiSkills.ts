@@ -33,8 +33,10 @@ export function useAiSkills(enabled = true): AiSkill[] {
   useEffect(() => {
     if (!enabled) return;
     listeners.add(setSkills);
-    if (cache) setSkills(cache);
-    else void fetchSkills();
+    if (cache) {
+      const current = cache;
+      queueMicrotask(() => setSkills(current));
+    } else void fetchSkills();
     return () => {
       listeners.delete(setSkills);
     };

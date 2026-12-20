@@ -18,6 +18,7 @@ export default async function ProjectLayout({
   if (!session?.user) return <div>Access Denied</div>;
   const currentOrganizationId = (session as { currentOrganizationId?: string }).currentOrganizationId;
 
+  let loaded;
   try {
     const project = await prisma.project.findUnique({
       where: { id, organizationId: currentOrganizationId },
@@ -50,30 +51,7 @@ export default async function ProjectLayout({
             },
           });
 
-    return (
-      <>
-        <AiPageContext context={{ page: "project", id: project.id, label: project.name }} />
-        <ProjectHeaderSetter
-          projectId={project.id}
-          projectName={project.name}
-          initial={{
-            companyId: project.companyId,
-            contactId: project.contactId,
-            clientId: project.clientId,
-            emailAccountCompanyId: project.emailAccountCompanyId,
-          }}
-        />
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-app">
-          <ProjectWorkspaceHeader
-            project={project}
-            tasksCount={project._count.tasks}
-            docsCount={docsCount}
-            submissionsCount={submissionsCount}
-          />
-          {children}
-        </div>
-      </>
-    );
+    loaded = { project, docsCount, submissionsCount };
   } catch (error) {
     if (!isDbUnavailableError(error)) throw error;
     return (
@@ -87,4 +65,30 @@ export default async function ProjectLayout({
       </div>
     );
   }
+
+  const { project, docsCount, submissionsCount } = loaded;
+  return (
+    <>
+      <AiPageContext context={{ page: "project", id: project.id, label: project.name }} />
+      <ProjectHeaderSetter
+        projectId={project.id}
+        projectName={project.name}
+        initial={{
+          companyId: project.companyId,
+          contactId: project.contactId,
+          clientId: project.clientId,
+          emailAccountCompanyId: project.emailAccountCompanyId,
+        }}
+      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-app">
+        <ProjectWorkspaceHeader
+          project={project}
+          tasksCount={project._count.tasks}
+          docsCount={docsCount}
+          submissionsCount={submissionsCount}
+        />
+        {children}
+      </div>
+    </>
+  );
 }

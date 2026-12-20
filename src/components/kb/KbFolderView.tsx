@@ -45,7 +45,7 @@ interface Props {
   iconColor: string | null;
   iconBg: string | null;
   folderStats: KbFolderStats;
-  children: ChildRow[];
+  childRows: ChildRow[];
   tree: KbTreeNodeDto[];
   ancestors?: Array<{ id: string; title: string }>;
   onTitleChange: (title: string) => void;
@@ -74,7 +74,7 @@ export default function KbFolderView({
   iconColor,
   iconBg,
   folderStats,
-  children,
+  childRows,
   tree,
   ancestors = [],
   onTitleChange,
@@ -232,13 +232,13 @@ export default function KbFolderView({
       <section aria-labelledby="kb-folder-contenido" className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
         <header className="flex min-h-14 items-center gap-2 border-b border-line px-4 sm:px-5">
           <h2 id="kb-folder-contenido" className="text-base font-semibold text-text-primary">En esta carpeta</h2>
-          <span className="rounded-full bg-surface-sidebar px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary">{children.length}</span>
+          <span className="rounded-full bg-surface-sidebar px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary">{childRows.length}</span>
         </header>
-        {children.length === 0 ? (
+        {childRows.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-text-secondary">Esta carpeta está vacía. Crea una página o una subcarpeta.</p>
         ) : (
           <ul className="divide-y divide-line">
-            {children.map((c) => (
+            {childRows.map((c) => (
               <li key={c.id} className="flex items-center gap-1 pr-2">
                 <Link
                   href={`/kb/${c.id}`}

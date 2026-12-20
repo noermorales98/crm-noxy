@@ -32,7 +32,7 @@ export function useCreateIntent(kind: string, open: () => void, ready = true) {
     if (url.searchParams.get(CREATE_PARAM) === kind) {
       url.searchParams.delete(CREATE_PARAM);
       window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-      setPending(true);
+      queueMicrotask(() => setPending(true));
     }
     const onCreate = (event: Event) => {
       if ((event as CustomEvent<string>).detail === kind) setPending(true);
@@ -43,7 +43,9 @@ export function useCreateIntent(kind: string, open: () => void, ready = true) {
 
   useEffect(() => {
     if (!pending || !ready) return;
-    setPending(false);
-    openRef.current();
+    queueMicrotask(() => {
+      setPending(false);
+      openRef.current();
+    });
   }, [pending, ready]);
 }

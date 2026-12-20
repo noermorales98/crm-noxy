@@ -22,7 +22,8 @@ export function SoundProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const initial = readStoredPreference();
-    setEnabled(initial);
+    // Tras el primer render: el servidor y la hidratación ven siempre «activado».
+    queueMicrotask(() => setEnabled(initial));
     setCuelumeEnabled(initial);
   }, []);
 

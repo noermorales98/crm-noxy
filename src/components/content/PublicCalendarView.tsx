@@ -28,8 +28,15 @@ export default function PublicCalendarView({
 
   const monthParam = `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`;
 
-  const load = useCallback(() => {
+  // Al cambiar de mes (o token) se marca la carga durante el render, no dentro del efecto.
+  const requestKey = `${token}|${monthParam}`;
+  const [loadedKey, setLoadedKey] = useState(requestKey);
+  if (loadedKey !== requestKey) {
+    setLoadedKey(requestKey);
     setLoading(true);
+  }
+
+  const load = useCallback(() => {
     fetch(`/api/public/content/${token}?month=${monthParam}`)
       .then((r) => {
         if (!r.ok) throw new Error();

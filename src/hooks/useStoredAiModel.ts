@@ -13,10 +13,11 @@ export function useStoredAiModel() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const next = normalizeModelId(raw === UNAVAILABLE_FREE_MODEL ? null : raw);
-      setModelIdState(next);
+      // Tras el primer render: el servidor y la hidratación ven siempre el modelo por defecto.
+      queueMicrotask(() => setModelIdState(next));
       if (raw && raw !== next) localStorage.setItem(STORAGE_KEY, next);
     } catch {
-      setModelIdState(DEFAULT_MODEL_ID);
+      queueMicrotask(() => setModelIdState(DEFAULT_MODEL_ID));
     }
   }, []);
 

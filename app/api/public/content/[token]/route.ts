@@ -12,7 +12,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
 
   const { searchParams } = new URL(req.url);
   const month = searchParams.get("month"); // YYYY-MM
-  let where: any = { clientId: client.id };
+  const where: any = { clientId: client.id };
   if (month && /^\d{4}-\d{2}$/.test(month)) {
     const [y, m] = month.split("-").map(Number);
     where.date = { gte: new Date(Date.UTC(y, m - 1, 1)), lt: new Date(Date.UTC(y, m, 1)) };
