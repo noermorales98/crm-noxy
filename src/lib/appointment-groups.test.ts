@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay } from "./appointment-groups.ts";
+import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, todaySummary } from "./appointment-groups.ts";
 import { utcToZonedParts, zonedDateTimeToUtc } from "./manual-appointment.ts";
 
 const at = (iso: string, status = "CONFIRMED", minutes = 30) => ({
@@ -58,4 +58,40 @@ test("a late-evening appointment belongs to its local day, not to the UTC day", 
   // 23:30 en Cancún del 15 de nov = 04:30 UTC del 16
   const groups = groupAppointmentsByDay([at("2026-11-16T04:30:00Z")], TZ, NOW, "asc");
   assert.equal(groups[0].label, "Hoy");
+});
+
+test("needsResult marks confirmed appointments that already ended", () => {
+  assert.equal(needsResult(at("2026-11-14T15:00:00Z"), NOW), true);
+  assert.equal(needsResult(at("2026-11-16T15:00:00Z"), NOW), false, "future");
+  assert.equal(needsResult(at("2026-11-14T15:00:00Z", "COMPLETED"), NOW), false);
+  assert.equal(needsResult(at("2026-11-14T15:00:00Z", "NO_SHOW"), NOW), false);
+});
+
+test("«No asistió» goes to Anteriores, even if the date is still ahead", () => {
+  const list = [at("2026-11-14T15:00:00Z", "NO_SHOW"), at("2026-11-20T15:00:00Z", "NO_SHOW")];
+  assert.equal(filterAppointments(list, "past", NOW).length, 2);
+  assert.equal(filterAppointments(list, "upcoming", NOW).length, 0);
+});
+
+test("todaySummary counts what is left today and names the next appointment", () => {
+  const list = [
+    { ...at("2026-11-15T14:00:00Z"), guestName: "Pasada" }, // hoy 09:00, ya terminó
+    { ...at("2026-11-15T18:00:00Z"), guestName: "Ana" }, // hoy 13:00
+    { ...at("2026-11-15T21:00:00Z"), guestName: "Luis" }, // hoy 16:00
+    { ...at("2026-11-16T15:00:00Z"), guestName: "Mañana" },
+  ];
+  assert.deepEqual(todaySummary(list, TZ, NOW), { today: 2, next: { startTime: "2026-11-15T18:00:00Z", who: "Ana", day: "Hoy" } });
+  assert.deepEqual(todaySummary([], TZ, NOW), { today: 0, next: null });
+});
+
+test("searchAppointments ignores accents and case and looks at person, title, type and email", () => {
+  const list = [
+    { id: "1", guestName: "José Pérez", guestEmail: "jose@x.com", title: null, appointmentType: { name: "Llamada" } },
+    { id: "2", guestName: "Ana", guestEmail: "ana@x.com", title: "Revisión de marca", appointmentType: null },
+  ];
+  assert.deepEqual(searchAppointments(list, "jose").map((r) => r.id), ["1"]);
+  assert.deepEqual(searchAppointments(list, "REVISION").map((r) => r.id), ["2"]);
+  assert.deepEqual(searchAppointments(list, "llamada").map((r) => r.id), ["1"]);
+  assert.deepEqual(searchAppointments(list, "ana@").map((r) => r.id), ["2"]);
+  assert.equal(searchAppointments(list, "  ").length, 2, "an empty search shows everything");
 });

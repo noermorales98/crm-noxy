@@ -133,7 +133,7 @@ export default function AppointmentNavbar({ appointmentId, title }: Props) {
         <div className="flex min-w-0 flex-1 items-center gap-1">
           <Link
             href="/appointments"
-            className="-ml-1 flex size-10 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary sm:size-8"
+            className="-ml-1 flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-8 lg:min-h-0! lg:min-w-0!"
             title="Volver a las citas"
             aria-label="Volver a las citas"
           >

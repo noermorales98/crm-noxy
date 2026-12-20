@@ -10,10 +10,15 @@ type ConfirmOptions = {
   confirmText?: string;
   cancelText?: string;
   variant?: "danger" | "warning" | "info";
+  /** Casilla opcional bajo el texto (p. ej. «Avisar por correo»); su valor vuelve en `confirmDetailed`. */
+  checkbox?: { label: string; defaultChecked?: boolean };
 };
+
+type ConfirmResult = { confirmed: boolean; checked: boolean };
 
 type ConfirmContextType = {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
+  confirmDetailed: (options: ConfirmOptions) => Promise<ConfirmResult>;
 };
 
 const ConfirmContext = createContext<ConfirmContextType | undefined>(undefined);
@@ -22,28 +27,35 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
 
-  const resolver = useRef<((value: boolean) => void) | null>(null);
+  const [checked, setChecked] = useState(false);
 
-  const confirm = useCallback((opts: ConfirmOptions) => {
+  const resolver = useRef<((value: ConfirmResult) => void) | null>(null);
+  const checkedRef = useRef(false);
+
+  const confirmDetailed = useCallback((opts: ConfirmOptions) => {
     setOptions(opts);
+    checkedRef.current = opts.checkbox?.defaultChecked ?? false;
+    setChecked(checkedRef.current);
     setIsOpen(true);
-    return new Promise<boolean>((resolve) => {
+    return new Promise<ConfirmResult>((resolve) => {
       resolver.current = resolve;
     });
   }, []);
 
+  const confirm = useCallback(async (opts: ConfirmOptions) => (await confirmDetailed(opts)).confirmed, [confirmDetailed]);
+
   const handleConfirm = () => {
     setIsOpen(false);
-    if (resolver.current) resolver.current(true);
+    if (resolver.current) resolver.current({ confirmed: true, checked: checkedRef.current });
   };
 
   const handleCancel = () => {
     setIsOpen(false);
-    if (resolver.current) resolver.current(false);
+    if (resolver.current) resolver.current({ confirmed: false, checked: false });
   };
 
   return (
-    <ConfirmContext.Provider value={{ confirm }}>
+    <ConfirmContext.Provider value={{ confirm, confirmDetailed }}>
       {children}
       {isOpen && options && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/20 p-4">
@@ -64,6 +76,20 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 <p className="text-[15px] text-text-secondary mt-2 leading-relaxed">
                   {options.description}
                 </p>
+                {options.checkbox && (
+                  <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) => {
+                        checkedRef.current = event.target.checked;
+                        setChecked(event.target.checked);
+                      }}
+                      className="size-4"
+                    />
+                    {options.checkbox.label}
+                  </label>
+                )}
               </div>
             </div>
             <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-border-subtle">

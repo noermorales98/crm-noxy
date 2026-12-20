@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
-import { syncAppointmentToCalendar } from "@/src/lib/google-calendar";
+import { deleteGoogleCalendarEvent, syncAppointmentToCalendar } from "@/src/lib/google-calendar";
+import { sendEmail } from "@/src/lib/email";
+import { buildCancellationEmail, hasEmail } from "@/src/lib/appointment-cancel-email";
 import { buildManualAppointment, resolveTimezone, utcToZonedParts } from "@/src/lib/manual-appointment";
 import { contactAfterDealLink, readLinkChange } from "@/src/lib/appointment-links";
 
-const STATUSES = ["CONFIRMED", "COMPLETED", "CANCELLED"];
+const STATUSES = ["CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"];
 
 /** Detalle de una cita de la organización, con su tipo, contacto y lead. */
 export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
@@ -32,6 +34,8 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
 /**
  * Cambia el estado (`{ status }`) o edita/reprograma la cita (fecha, hora, duración, título, tipo, persona, notas).
  * Los campos que no se envían se conservan. Al cambiar de fecha u hora se reinician los recordatorios.
+ * Al cancelar (`status: "CANCELLED"`) se borra el evento de Google Calendar y, con `notifyGuest: true` y un correo
+ * válido, se avisa al invitado (con `replyTo` de quien cancela); la respuesta trae `guestNotified` y `googleRemoved`. Al reactivar se vuelve a crear el evento.
  */
 export async function PATCH(req: Request, context: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -54,6 +58,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     if (!STATUSES.includes(body.status)) return NextResponse.json({ error: "Estado no válido" }, { status: 400 });
     data.status = body.status;
   }
+  const cancelling = body.status === "CANCELLED" && existing.status !== "CANCELLED";
+  const reopening = body.status === "CONFIRMED" && existing.status === "CANCELLED";
 
   const editing = ["title", "appointmentTypeId", "date", "time", "durationMinutes", "guestName", "guestEmail", "guestPhone", "notes"].some((key) => body[key] !== undefined);
   let overlaps = 0;
@@ -136,7 +142,30 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   });
 
   // Google Calendar nunca debe hacer fallar el cambio: la cita ya está guardada.
-  if (editing && updated.status !== "CANCELLED") {
+  // El evento de Google ya no corresponde a una cita cancelada: se borra y solo entonces se olvida su id,
+  // para que un fallo no deje el evento huérfano sin forma de reintentarlo.
+  let googleRemoved = true;
+  if (cancelling && existing.googleEventId) {
+    googleRemoved = await deleteGoogleCalendarEvent(organizationId, existing.googleEventId).catch(() => false);
+    if (googleRemoved) await prisma.appointment.update({ where: { id }, data: { googleEventId: null } });
+  }
+
+  let guestNotified = false;
+  if (cancelling && body.notifyGuest === true && hasEmail(updated.guestEmail)) {
+    const mail = buildCancellationEmail({
+      guestName: updated.guestName,
+      title: updated.title ?? updated.appointmentType?.name ?? "Cita",
+      startTime: updated.startTime,
+      timezone: updated.timezone || "America/Mexico_City",
+    });
+    try {
+      guestNotified = (await sendEmail({ to: updated.guestEmail.trim(), ...mail, replyTo: session.user.email ?? undefined })) === true;
+    } catch (error) {
+      console.error("[appointments] Cancellation email error:", error);
+    }
+  }
+
+  if ((editing || reopening) && updated.status !== "CANCELLED") {
     syncAppointmentToCalendar(organizationId, {
       id: updated.id,
       startTime: updated.startTime,
@@ -153,7 +182,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       .catch((error) => console.error("[appointments] Google Calendar sync error:", error));
   }
 
-  return NextResponse.json({ ...updated, overlaps, rescheduled });
+  return NextResponse.json({ ...updated, overlaps, rescheduled, guestNotified, googleRemoved });
 }
 
 export async function DELETE(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -177,6 +206,11 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     await prisma.appointment.delete({
       where: { id }
     });
+
+    // Sin la cita, su evento de Google Calendar tampoco debe quedarse.
+    if (appointment.googleEventId) {
+      await deleteGoogleCalendarEvent(session.currentOrganizationId, appointment.googleEventId).catch((error) => console.error("[appointments] Google Calendar delete error:", error));
+    }
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

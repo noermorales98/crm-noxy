@@ -109,20 +109,23 @@ export async function syncAppointmentToCalendar(
   }
 }
 
+/** Borra el evento. Devuelve `true` si ya no existe (borrado, inexistente o sin Google conectado) y `false` si falló. */
 export async function deleteGoogleCalendarEvent(
   organizationId: string,
   eventId: string
-): Promise<void> {
+): Promise<boolean> {
   const client = await getCalendarClient(organizationId);
-  if (!client) return;
+  if (!client) return true;
 
   const { calendar, calendarId } = client;
   try {
     await calendar.events.delete({ calendarId, eventId });
     googleEventsCache.invalidate(organizationId);
+    return true;
   } catch (err) {
-    if (isMissingGoogleEvent(err)) return;
+    if (isMissingGoogleEvent(err)) return true;
     console.error("[google-calendar] Failed to delete event:", err);
+    return false;
   }
 }
 

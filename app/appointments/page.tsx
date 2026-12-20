@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -11,6 +11,7 @@ import {
   Delete02Icon,
   Mail01Icon,
   Note01Icon,
+  Search01Icon,
   PencilEdit01Icon,
   CallIcon,
   Undo02Icon,
@@ -20,7 +21,8 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { ManualAppointmentDialog, type EditableAppointment } from "@/src/components/ManualAppointmentDialog";
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
-import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, type AppointmentTab } from "@/src/lib/appointment-groups";
+import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, todaySummary, type AppointmentTab } from "@/src/lib/appointment-groups";
+import { hasEmail } from "@/src/lib/appointment-cancel-email";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
@@ -29,8 +31,11 @@ type AppointmentRow = EditableAppointment & {
   appointmentType: { id: string; name?: string | null; color?: string | null } | null;
 };
 
-const STATUS_TONES: Record<string, ChipTone> = { CONFIRMED: "neutral", COMPLETED: "done", CANCELLED: "late" };
-const STATUS_LABELS: Record<string, string> = { CONFIRMED: "Confirmada", COMPLETED: "Completada", CANCELLED: "Cancelada" };
+const STATUS_TONES: Record<string, ChipTone> = { CONFIRMED: "neutral", COMPLETED: "done", CANCELLED: "late", NO_SHOW: "warn" };
+const STATUS_LABELS: Record<string, string> = { CONFIRMED: "Confirmada", COMPLETED: "Completada", CANCELLED: "Cancelada", NO_SHOW: "No asistió" };
+
+/** La lista abre con las citas de los últimos 90 días en adelante; las más antiguas se piden aparte. */
+const WINDOW_DAYS = 90;
 
 const TABS: { key: AppointmentTab; label: string }[] = [
   { key: "all", label: "Todas" },
@@ -48,20 +53,23 @@ const EMPTY: Record<AppointmentTab, { title: string; body: string }> = {
 
 const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+const inputCls = "w-full min-h-11 rounded-control border border-line bg-surface-elevated px-3 text-sm text-text-primary placeholder:text-text-secondary lg:min-h-10";
 const minutesBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
 
 export default function AppointmentsPage() {
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [tab, setTab] = useState<AppointmentTab>("all");
+  const [tab, setTab] = useState<AppointmentTab>("upcoming");
+  const [search, setSearch] = useState("");
+  const [fullHistory, setFullHistory] = useState(false);
   const [showNew, setShowNew] = useState(false);
   useCreateIntent("cita", () => setShowNew(true));
   const [editing, setEditing] = useState<AppointmentRow | null>(null);
   // Solo la primera carga (sin datos todavía) muestra el esqueleto; una recarga no hace parpadear la cabecera.
   const firstLoad = isLoading && appointments.length === 0 && !loadError;
   const { addToast } = useToast();
-  const { confirm } = useConfirm();
+  const { confirmDetailed, confirm } = useConfirm();
   const { setConfig, resetState } = useHeader();
   const router = useRouter();
 
@@ -70,15 +78,21 @@ export default function AppointmentsPage() {
   const counts = useMemo(() => appointmentTabCounts(appointments, now), [appointments, now]);
 
   // `refresh`: recarga tras una acción; si falla, la lista ya cargada se queda y se avisa con un toast.
+  const latestRequest = useRef(0);
   const fetchAppointments = useCallback(
     async ({ refresh = false }: { refresh?: boolean } = {}) => {
+      const request = ++latestRequest.current;
       setIsLoading(true);
       if (!refresh) setLoadError(false);
       let ok = false;
       try {
-        const res = await fetch("/api/appointments");
+        const from = fullHistory ? "" : `?from=${encodeURIComponent(new Date(Date.now() - WINDOW_DAYS * 86_400_000).toISOString())}`;
+        const res = await fetch(`/api/appointments${from}`);
         if (res.ok) {
-          setAppointments(await res.json());
+          const rows = await res.json();
+          // Una respuesta vieja (p. ej. la ventana de 90 días) no pisa a la más reciente.
+          if (request !== latestRequest.current) return;
+          setAppointments(rows);
           setLoadError(false);
           ok = true;
         }
@@ -91,7 +105,7 @@ export default function AppointmentsPage() {
       }
       setIsLoading(false);
     },
-    [addToast],
+    [addToast, fullHistory],
   );
 
   useEffect(() => {
@@ -109,30 +123,37 @@ export default function AppointmentsPage() {
     void fetchAppointments();
   }, [fetchAppointments]);
 
-  const updateStatus = async (id: string, status: string, done: string) => {
+  const updateStatus = async (id: string, status: string, done: string, extra: Record<string, unknown> = {}) => {
     try {
       const res = await fetch(`/api/appointments/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, ...extra }),
       });
-      if (!res.ok) return addToast("No se pudo actualizar la cita.", "error");
-      addToast(done, "success");
+      const data = await res.json().catch(() => null);
+      if (!res.ok) return addToast(data?.error ? `No se pudo actualizar la cita: ${data.error}` : "No se pudo actualizar la cita. Inténtalo de nuevo.", "error");
+      const problems = [
+        extra.notifyGuest && data?.guestNotified === false ? "No se pudo enviar el aviso por correo." : "",
+        data?.googleRemoved === false ? "No se pudo quitar el evento de Google Calendar: bórralo allí a mano." : "",
+      ].filter(Boolean);
+      addToast(problems.length ? `${done} ${problems.join(" ")}` : done, problems.length ? "warning" : "success");
     } catch {
-      return addToast("Error de red.", "error");
+      return addToast("Sin conexión. Revisa tu internet y vuelve a intentarlo.", "error");
     }
     void fetchAppointments({ refresh: true });
   };
 
   const cancelAppointment = async (appt: AppointmentRow) => {
-    const ok = await confirm({
+    const canNotify = hasEmail(appt.guestEmail);
+    const { confirmed, checked } = await confirmDetailed({
       title: "Cancelar cita",
-      description: `La cita con ${appt.guestName} quedará como cancelada y su horario se libera. Podrás reactivarla después.`,
+      description: `La cita con ${appt.guestName} quedará como cancelada, se libera su horario y se quita de tu Google Calendar si estaba allí. ${canNotify ? "Si no marcas el aviso, el invitado no se entera." : "No hay correo del invitado: tendrás que avisarle por otro medio."} Podrás reactivarla después.`,
       confirmText: "Cancelar cita",
       cancelText: "Conservar",
       variant: "warning",
+      checkbox: canNotify ? { label: `Avisar a ${appt.guestName} por correo` } : undefined,
     });
-    if (ok) void updateStatus(appt.id, "CANCELLED", "Cita cancelada y horario liberado.");
+    if (confirmed) void updateStatus(appt.id, "CANCELLED", "Cita cancelada y horario liberado.", { notifyGuest: canNotify && checked });
   };
 
   const deleteAppointment = async (appt: AppointmentRow) => {
@@ -149,9 +170,9 @@ export default function AppointmentsPage() {
       if (res.ok) {
         addToast("Cita eliminada y horario liberado.", "success");
         void fetchAppointments({ refresh: true });
-      } else addToast("Error al eliminar.", "error");
+      } else addToast("No se pudo eliminar la cita. Inténtalo de nuevo.", "error");
     } catch {
-      addToast("Error de red.", "error");
+      addToast("Sin conexión. Revisa tu internet y vuelve a intentarlo.", "error");
     }
   };
 
@@ -183,7 +204,7 @@ export default function AppointmentsPage() {
   };
 
   const renderRow = (appt: AppointmentRow) => {
-    const isOver = new Date(appt.endTime) < now;
+    const isOver = needsResult(appt, now);
     const title = appt.title?.trim() || appt.appointmentType?.name || "Cita";
     const person = appt.guestName && appt.guestName !== appt.title ? appt.guestName : null;
     const accent = appt.appointmentType?.color || "var(--color-line)";
@@ -199,19 +220,19 @@ export default function AppointmentsPage() {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link href={`/appointments/${appt.id}`} className="truncate text-sm font-semibold text-text-primary hover:underline focus-visible:underline">{title}</Link>
             {!appt.appointmentType && <Chip>Apartado</Chip>}
-            {appt.status === "CONFIRMED" && isOver ? <Chip tone="neutral">Falta registrar resultado</Chip> : <Chip tone={STATUS_TONES[appt.status] ?? "neutral"}>{STATUS_LABELS[appt.status] ?? appt.status}</Chip>}
+            {isOver ? <Chip tone="warn">Falta registrar resultado</Chip> : <Chip tone={STATUS_TONES[appt.status] ?? "neutral"}>{STATUS_LABELS[appt.status] ?? appt.status}</Chip>}
           </div>
           {details && <p className="mt-0.5 truncate text-sm text-text-secondary">{details}</p>}
           {(appt.guestEmail || appt.guestPhone) && (
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-secondary">
               {appt.guestPhone && (
-                <a href={`tel:${appt.guestPhone}`} className="inline-flex items-center gap-1 tabular-nums hover:text-text-primary">
+                <a href={`tel:${appt.guestPhone}`} className="inline-flex min-h-11 items-center gap-1 tabular-nums hover:text-text-primary lg:min-h-0">
                   <HugeiconsIcon icon={CallIcon} size={12} />
                   {appt.guestPhone}
                 </a>
               )}
               {appt.guestEmail && (
-                <a href={`mailto:${appt.guestEmail}`} className="inline-flex min-w-0 items-center gap-1 hover:text-text-primary">
+                <a href={`mailto:${appt.guestEmail}`} className="inline-flex min-h-11 min-w-0 items-center gap-1 hover:text-text-primary lg:min-h-0">
                   <HugeiconsIcon icon={Mail01Icon} size={12} />
                   <span className="truncate">{appt.guestEmail}</span>
                 </a>
@@ -219,6 +240,12 @@ export default function AppointmentsPage() {
             </p>
           )}
           {appt.notes && <p className="mt-1 line-clamp-2 text-sm text-text-secondary">{appt.notes}</p>}
+          {isOver && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => void updateStatus(appt.id, "COMPLETED", "Cita completada.")}>Se hizo</Button>
+              <Button size="sm" variant="secondary" onClick={() => void updateStatus(appt.id, "NO_SHOW", "Marcada como «No asistió».")}>No asistió</Button>
+            </div>
+          )}
         </div>
 
         <ActionMenu label={`Acciones de la cita «${title}»`} items={menuFor(appt)} />
@@ -226,9 +253,13 @@ export default function AppointmentsPage() {
     );
   };
 
-  const visible = filterAppointments(appointments, tab, now);
+  const visible = searchAppointments(filterAppointments(appointments, tab, now), search);
   const groups = groupAppointmentsByDay(visible, browserTimezone(), now, tab === "upcoming" ? "asc" : "desc");
-  const todayCount = tab === "upcoming" ? (groups.find((group) => group.label === "Hoy")?.items.length ?? 0) : 0;
+  const summary = useMemo(() => todaySummary(appointments, browserTimezone(), now), [appointments, now]);
+  const subtitle = summary.next
+    ? `${summary.today > 0 ? `${summary.today} ${summary.today === 1 ? "cita hoy" : "citas hoy"} · ` : ""}siguiente ${summary.next.day === "Hoy" ? "" : `${summary.next.day.toLowerCase()} `}a las ${clock(summary.next.startTime)}${summary.next.who ? ` con ${summary.next.who}` : ""}`
+    : `${counts.upcoming} próximas`;
+  const partial = !fullHistory;
 
   return (
     <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
@@ -237,7 +268,7 @@ export default function AppointmentsPage() {
           <PageHeader
             subtitleOnMobile
           title="Citas"
-            subtitle={firstLoad ? "Cargando citas…" : todayCount > 0 ? `${todayCount} ${todayCount === 1 ? "cita hoy" : "citas hoy"} · ${counts.upcoming} próximas` : `${counts.upcoming} próximas`}
+            subtitle={firstLoad ? "Cargando citas…" : subtitle}
             actions={
               <Button
                 type="button"
@@ -251,12 +282,25 @@ export default function AppointmentsPage() {
         </Enter>
         <Enter index={1}>
           <FilterBar
+            search={
+              <div className="relative">
+                <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Buscar citas"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar por persona, título o correo"
+                  className={`${inputCls} pl-9`}
+                />
+              </div>
+            }
             segments={
               <Segmented
                 label="Vista de las citas"
                 value={tab}
                 onChange={(value) => setTab(value as AppointmentTab)}
-                options={TABS.map((item) => ({ value: item.key, label: `${item.label} · ${counts[item.key]}` }))}
+                options={TABS.map((item) => ({ value: item.key, label: `${item.label} · ${counts[item.key]}${partial && item.key !== "upcoming" ? "+" : ""}` }))}
               />
             }
           />
@@ -272,7 +316,7 @@ export default function AppointmentsPage() {
             </div>
           ) : groups.length === 0 ? (
             <div className="rounded-surface border border-line bg-surface-elevated">
-              <EmptyState title={EMPTY[tab].title} body={EMPTY[tab].body} />
+              {search.trim() ? <EmptyState title="Sin resultados" body={`Ninguna cita coincide con «${search.trim()}» en esta vista.`} /> : <EmptyState title={EMPTY[tab].title} body={EMPTY[tab].body} />}
             </div>
           ) : (
             <div className="flex flex-col gap-6">
@@ -293,6 +337,11 @@ export default function AppointmentsPage() {
                   </div>
                 </section>
               ))}
+            </div>
+          )}
+          {partial && tab !== "upcoming" && !firstLoad && !loadError && (
+            <div className="mt-4 flex justify-center">
+              <Button variant="secondary" onClick={() => setFullHistory(true)}>Cargar citas de hace más de {WINDOW_DAYS} días</Button>
             </div>
           )}
         </Enter>

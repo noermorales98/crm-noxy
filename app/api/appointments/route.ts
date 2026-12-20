@@ -12,11 +12,15 @@ export async function GET(req: Request) {
   }
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
+  // `from`: solo citas que empiezan desde esa fecha (la lista abre con una ventana de 90 días y pide el resto aparte).
+  const fromParam = searchParams.get("from");
+  const from = fromParam ? new Date(fromParam) : null;
 
   const appointments = await prisma.appointment.findMany({
     where: {
       organizationId: session.currentOrganizationId,
-      ...(status ? { status } : {})
+      ...(status ? { status } : {}),
+      ...(from && !Number.isNaN(from.getTime()) ? { startTime: { gte: from } } : {}),
     },
     include: {
       appointmentType: { select: { name: true, duration: true, color: true } },

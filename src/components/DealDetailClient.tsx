@@ -1273,7 +1273,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                           <div className="flex items-center gap-2 mb-0.5">
                             <span className="text-xs font-bold text-text-primary">{appt.title?.trim() || appt.appointmentType?.name || "Cita"}</span>
                             <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${isCancelled ? "bg-red-50 text-red-500" : isPast ? "bg-surface-sidebar text-text-secondary" : "bg-emerald-50 text-emerald-700"}`}>
-                              {isCancelled ? "Cancelada" : isPast ? "Pasada" : "Confirmada"}
+                              {isCancelled ? "Cancelada" : appt.status === "NO_SHOW" ? "No asistió" : isPast ? "Pasada" : "Confirmada"}
                             </span>
                           </div>
                           <p className="text-xs text-text-secondary">

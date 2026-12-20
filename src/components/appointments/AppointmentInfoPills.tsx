@@ -3,8 +3,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Briefcase01Icon, Calendar03Icon, Call02Icon, Clock01Icon, Location01Icon, Mail01Icon, User02Icon } from "@hugeicons/core-free-icons";
 import { Chip, type ChipTone } from "@/src/components/ui";
 
-const STATUS_TONES: Record<string, ChipTone> = { CONFIRMED: "neutral", COMPLETED: "done", CANCELLED: "late" };
-const STATUS_LABELS: Record<string, string> = { CONFIRMED: "Confirmada", COMPLETED: "Completada", CANCELLED: "Cancelada" };
+const STATUS_TONES: Record<string, ChipTone> = { CONFIRMED: "neutral", COMPLETED: "done", CANCELLED: "late", NO_SHOW: "warn" };
+const STATUS_LABELS: Record<string, string> = { CONFIRMED: "Confirmada", COMPLETED: "Completada", CANCELLED: "Cancelada", NO_SHOW: "No asistió" };
 
 // El marco del producto fuerza 44 px a todo enlace: se anula con min-h-0!/min-w-0!.
 const PILL = "inline-flex h-6 min-h-0! min-w-0! max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface-app px-2.5 text-xs text-text-secondary-strong";

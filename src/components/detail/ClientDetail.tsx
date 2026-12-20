@@ -172,7 +172,7 @@ export default function ClientDetail({ client, deals, quotes, appointments, summ
                       {new Date(appointment.startTime).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                     </span>
                   </span>
-                  <Chip tone={appointment.status === "CANCELLED" ? "late" : "neutral"}>{appointment.status === "CANCELLED" ? "Cancelada" : appointment.status === "COMPLETED" ? "Completada" : "Confirmada"}</Chip>
+                  <Chip tone={appointment.status === "CANCELLED" ? "late" : appointment.status === "NO_SHOW" ? "warn" : "neutral"}>{appointment.status === "CANCELLED" ? "Cancelada" : appointment.status === "COMPLETED" ? "Completada" : appointment.status === "NO_SHOW" ? "No asistió" : "Confirmada"}</Chip>
                 </>
               )}
             />

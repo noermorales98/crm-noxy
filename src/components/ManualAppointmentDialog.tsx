@@ -192,7 +192,7 @@ export function ManualAppointmentDialog({
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h3 id="manual-appointment-title" className="text-base font-semibold text-text-primary">{editing ? "Editar cita" : "Nueva cita"}</h3>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-9 min-h-0! min-w-0! items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover lg:size-9 lg:min-h-0! lg:min-w-0!">
             <HugeiconsIcon icon={Cancel01Icon} size={18} />
           </button>
         </div>
