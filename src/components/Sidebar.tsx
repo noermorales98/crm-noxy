@@ -463,7 +463,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         </Link>
       );
     }
-    // En Correo, la carpeta abierta (p. ej. «Bandeja de entrada») ya marca dónde estás: el elemento padre no repite la pastilla.
+    // En Correo, la carpeta abierta (p. ej. «Entrada») ya marca dónde estás: el elemento padre no repite la pastilla.
     const childMarksPage = section === "mail" && !onAssistant && item.href === CONTEXT_OWNER_HREF.mail;
     return (
       <NavLeaf

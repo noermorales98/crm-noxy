@@ -23,7 +23,7 @@ interface EmailDetail extends EmailListItem {
 }
 
 const FOLDERS = [
-  { key: "inbox", label: "Bandeja de entrada", icon: Mail01Icon },
+  { key: "inbox", label: "Entrada", icon: Mail01Icon },
   { key: "sent", label: "Enviados", icon: SentIcon },
   { key: "archived", label: "Archivados", icon: Archive01Icon },
   { key: "spam", label: "Spam", icon: SpamIcon },

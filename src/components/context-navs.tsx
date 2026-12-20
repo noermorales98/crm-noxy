@@ -23,7 +23,7 @@ import { ICON_SIZE, ICON_IDLE, branchActionClass, sectionLabelClass, navItemClas
 type EmailCompany = { id: string; name: string; smtpHost: string | null; imapHost: string | null };
 
 const EMAIL_FOLDERS = [
-  { key: "inbox" as const, label: "Bandeja de entrada", icon: InboxIcon },
+  { key: "inbox" as const, label: "Entrada", icon: InboxIcon },
   { key: "sent" as const, label: "Enviados", icon: SentIcon },
   { key: "drafts" as const, label: "Borradores", icon: PencilEdit01Icon },
   { key: "archived" as const, label: "Archivados", icon: Archive01Icon },

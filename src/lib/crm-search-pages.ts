@@ -29,7 +29,7 @@ export const CRM_SEARCH_PAGES: CrmSearchPage[] = [
   { id: "nav-cotizacion-config", title: "Configuración de cotizaciones", subtitle: "Cotizaciones", href: "/cotizaciones/configuracion", keywords: ["configuracion cotizaciones", "plantilla", "folio", "impuestos"] },
   { id: "nav-forms", title: "Formularios", subtitle: "Ventas", href: "/forms", keywords: ["formularios", "forms", "form", "registros", "leads"] },
   // Espacios
-  { id: "nav-emails", title: "Correo", subtitle: "Bandeja de entrada", href: "/emails", keywords: ["correo", "emails", "mail", "bandeja", "redactar", "programar"] },
+  { id: "nav-emails", title: "Correo", subtitle: "Entrada", href: "/emails", keywords: ["correo", "emails", "mail", "bandeja", "redactar", "programar"] },
   { id: "nav-campaigns", title: "Campañas", subtitle: "Correo", href: "/campaigns", keywords: ["campañas", "campaigns", "email marketing", "envios masivos"] },
   { id: "nav-kb", title: "Docs", subtitle: "Documentos", href: "/kb", keywords: ["docs", "documentos", "kb", "knowledge", "notas", "wiki"] },
   { id: "nav-assistant", title: "Asistente IA", href: "/assistant", keywords: ["asistente", "assistant", "ia", "ai", "chat", "inteligencia artificial"] },

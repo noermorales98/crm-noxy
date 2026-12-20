@@ -104,7 +104,7 @@ type EmailDetail = EmailSummary & {
 type Folder = "inbox" | "sent" | "drafts" | "archived" | "spam";
 
 const FOLDERS: { key: Folder; label: string; icon: React.ReactNode }[] = [
-  { key: "inbox", label: "Bandeja de entrada", icon: <HugeiconsIcon icon={InboxIcon} size={15} /> },
+  { key: "inbox", label: "Entrada", icon: <HugeiconsIcon icon={InboxIcon} size={15} /> },
   { key: "sent", label: "Enviados", icon: <HugeiconsIcon icon={SentIcon} size={15} /> },
   { key: "drafts", label: "Borradores", icon: <HugeiconsIcon icon={PencilEdit01Icon} size={15} /> },
   { key: "archived", label: "Archivados", icon: <HugeiconsIcon icon={Archive01Icon} size={15} /> },
@@ -152,7 +152,7 @@ function EmailsPageInner() {
         {
           key: "folder",
           icon: InboxIcon,
-          label: `Carpeta: ${FOLDERS.find((f) => f.key === folder)?.label ?? "Bandeja de entrada"}`,
+          label: `Carpeta: ${FOLDERS.find((f) => f.key === folder)?.label ?? "Entrada"}`,
           compactOnly: true,
           menu: FOLDERS.map((f) => ({ label: f.label, onClick: () => emailCtx.setFolder(f.key) })),
         },
