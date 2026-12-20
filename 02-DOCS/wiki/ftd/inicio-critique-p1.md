@@ -60,3 +60,10 @@ Quedan F5–F35 (19 P2 y 9 P3, menos F35 que era falso positivo). Siguiente cand
 - Revisor de contexto fresco (tier 1): Approved. Detalle menor corregido: un comentario viejo decía «Subir/Bajar».
 - Controles: 2009 pruebas pasan, `tsc` limpio, eslint 581.
 - Pendiente a propósito: F13 (editar las cifras sobre la StatStrip) y F15 (barra fija con «Listo» y estado) son decisiones de diseño, no arreglos. Al salir de edición «Hoy» se vuelve a montar y repite su animación de entrada (cosmético).
+
+## «Hoy» y puntos de las listas: F21 y F20 (2026-12-20)
+- F21: la cabecera de «Hoy» ya no dice «3 elementos» (genérico) sino lo que se ve: «3 atrasadas · 2 más», «1 atrasada · 2 para hoy · 3 más». Lo oculto se llama «más» porque solo se sabe si es atrasado lo de las filas visibles. Navegador: «3 atrasadas · 2 más» a 1280 y 390 px, sin desborde (el texto cabe en 115 px). Sustituye a `todayCountLabel` (F23 anterior); su prueba pasó a `todaySummaryLabel`, no se debilitó.
+- F20: `ListRow` admite filas sin punto. Seis listas pierden el punto fijo sin significado (últimos contactos, campañas, proyectos, actividad reciente, eventos de Google, cotizaciones abiertas). Se conservan los que dicen algo: estado de la pieza, color del tipo de cita, pagado o no, y las listas de un solo estado (pendientes, vencidos, perdidos). `widget-dots-contract.test.ts` (3).
+- Controles: 2012 pruebas pasan, `tsc` limpio, eslint 581, `rsc risk` tier 1.
+- F22 (3 filas de la misma clienta) **no se tocó**: agrupar cambia el modelo de «Hoy» y qué cuenta como una fila. En los datos reales de la prueba las tres filas son piezas distintas de Angie Lomeli, atrasadas 7, 4 y 3 días. Queda como decisión de la dueña.
+- Hallazgo ajeno: hay una segunda `<section aria-labelledby="today-heading">` dentro de un `div` con `hidden` (display none, 0 de alto), ya existente. No afecta a lo visible; sí duplica el `id` en el DOM.
