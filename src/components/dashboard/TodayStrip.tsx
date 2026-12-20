@@ -8,7 +8,7 @@ import { Tick02Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { Button, buttonClass, cn } from "@/src/components/ui";
 import { initialState, NOT_SAVED, reduce, visibleRows, type UndoInfo } from "@/src/lib/today-actions";
-import { todayCountLabel, todayMoreTotal, type TodayModel, type TodayRow } from "@/src/lib/today";
+import { todayMoreTotal, todaySummaryLabel, type TodayModel, type TodayRow } from "@/src/lib/today";
 
 const UNDO_WINDOW_MS = 6000;
 // Columna de acción: ancho fijo desde 640 px, para que el cuándo quede en la misma línea con o sin acción.
@@ -177,7 +177,7 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
   return (
     <div ref={rootRef} onFocus={(e) => (lastFocused.current = e.target as HTMLElement)}>
       <TodayHeader headingRef={headingRef} // Con una fuente fallida el total sería incompleto y engañoso: no se muestra.
-        count={model.failed.length > 0 ? undefined : todayCountLabel(rows.length, todayMoreTotal(model.more))} />
+        count={model.failed.length > 0 ? undefined : todaySummaryLabel(rows, todayMoreTotal(model.more))} />
       <div role="status" aria-live="polite" className="flex min-h-0 flex-wrap items-center gap-3 px-3.5 text-sm text-text-secondary sm:px-5">
         {state.notice && <span key={state.noticeSeq} className={cn("py-2", state.notice === NOT_SAVED && "font-semibold text-danger")}>{state.notice}</span>}
         {last && (

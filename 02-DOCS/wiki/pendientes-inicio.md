@@ -69,6 +69,7 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] Los 4 P1 de la crítica (F1–F4), hechos 2026-12-20 en `621decf`; detalle y evidencia en [ftd/inicio-critique-p1](ftd/inicio-critique-p1.md). F35 era el indicador de desarrollo de Next, no un defecto.
 - [x] F6, F7, F8 (`cb1e90d`) y F9, F11 y los textos de F10 (siguiente commit), con evidencia en [ftd/inicio-critique-p1](ftd/inicio-critique-p1.md).
 - [x] Modo edición: F12, F14 (flechas), F16, F17 y F30. Quedan F13 y F15, que son decisiones de diseño.
+- [x] «Hoy» y puntos: F21 (cabecera con atrasadas / para hoy / más) y F20 (puntos solo donde significan). Queda F22 (agrupar por clienta) como decisión.
 - [ ] F10 «Copia de la vista actual» es una función nueva y pide decisión: ¿duplicar una vista entra?
 - [ ] Quedan P2/P3 de esa crítica (F5, F12–F17, F20, F22, F24, F26, F30 entre los P2); `aprobado` cuenta como pendiente en «Publicaciones de la semana», decide si no debe contar como atrasado.
 - [ ] Probar a mano lo que tocó el arreglo de eslint y no se vio en navegador: `PermissionGate` (ya no muestra contenido un instante antes de redirigir), `ChatSettings` con `?ajustes=1`, `useCreateIntent`, paneles de KB y de IA. Sí se vio: `/kb`, `/projects`, `/contacts`, el selector de fecha de Tareas.

@@ -171,11 +171,18 @@ export function buildToday(input: TodayInput): TodayModel {
   };
 }
 
-/** Total que se ve en la cabecera de «Hoy»: «3 elementos», o «5 de 8» si hay más de los visibles. Vacío si no hay nada. */
-export function todayCountLabel(shown: number, extra: number): string {
-  if (extra > 0) return `${shown} de ${shown + extra}`;
-  if (shown === 0) return "";
-  return shown === 1 ? "1 elemento" : `${shown} elementos`;
+/**
+ * Resumen de la cabecera de «Hoy»: «1 atrasada · 2 para hoy · 3 más». Cuenta lo visible; lo oculto se dice «más»
+ * porque no se sabe si es atrasado (solo se sabe lo de las filas que se ven). Vacío si no hay nada.
+ */
+export function todaySummaryLabel(rows: { overdue: boolean }[], extra: number): string {
+  const late = rows.filter((r) => r.overdue).length;
+  const today = rows.length - late;
+  const parts: string[] = [];
+  if (late > 0) parts.push(late === 1 ? "1 atrasada" : `${late} atrasadas`);
+  if (today > 0) parts.push(`${today} para hoy`);
+  if (extra > 0) parts.push(`${extra} más`);
+  return parts.join(" · ");
 }
 
 /** Cuántos elementos quedan fuera de las filas visibles (suma de los «Ver N más en…»). */

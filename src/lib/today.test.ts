@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildToday, todayCountLabel, todayMoreTotal, type TodayInput } from "./today.ts";
+import { buildToday, todayMoreTotal, todaySummaryLabel, type TodayInput } from "./today.ts";
 
 const TZ = "America/Cancun"; // UTC-5 todo el año
 const d = (iso: string) => new Date(iso);
@@ -206,12 +206,19 @@ test("tareas solo con fecha en una zona al este de UTC (Madrid) también cuentan
   assert.deepEqual(m.rows.map((r) => [r.id, r.overdue, r.when]), [["ayer", true, "vence ayer"], ["hoy", false, "hoy"]]);
 });
 
-test("F23 el total de la cabecera: singular, plural, «N de M» y vacío", () => {
-  assert.equal(todayCountLabel(1, 0), "1 elemento");
-  assert.equal(todayCountLabel(3, 0), "3 elementos");
-  assert.equal(todayCountLabel(5, 3), "5 de 8");
-  assert.equal(todayCountLabel(0, 0), "");
-  assert.equal(todayCountLabel(0, 2), "0 de 2");
+test("F21 la cabecera resume lo que se ve: atrasadas, para hoy y «más»; vacía si no hay nada", () => {
+  const late = { overdue: true };
+  const now = { overdue: false };
+  assert.equal(todaySummaryLabel([], 0), "");
+  assert.equal(todaySummaryLabel([late], 0), "1 atrasada");
+  assert.equal(todaySummaryLabel([late, late, late], 0), "3 atrasadas");
+  assert.equal(todaySummaryLabel([now], 0), "1 para hoy");
+  assert.equal(todaySummaryLabel([now, now], 0), "2 para hoy");
+  assert.equal(todaySummaryLabel([late, now, now], 0), "1 atrasada · 2 para hoy");
+  // Si todo lo visible es atrasado, lo oculto puede serlo o no: se dice «más», no se adivina.
+  assert.equal(todaySummaryLabel([late, late, late], 2), "3 atrasadas · 2 más");
+  assert.equal(todaySummaryLabel([late, now, now], 3), "1 atrasada · 2 para hoy · 3 más");
+  assert.equal(todaySummaryLabel([], 2), "2 más");
 });
 
 test("F23 todayMoreTotal suma los elementos ocultos de todas las fuentes", () => {

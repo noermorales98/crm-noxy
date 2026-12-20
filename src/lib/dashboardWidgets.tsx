@@ -155,10 +155,10 @@ function ContentPieceRows({ items, empty }: { items: ContentPieceRow[]; empty: s
   );
 }
 
-function ListRow({ dotColor, title, subtitle, right, detail }: { dotColor: string; title: string; subtitle?: string; right?: string; detail?: RowDetail }) {
+function ListRow({ dotColor, title, subtitle, right, detail }: { dotColor?: string; title: string; subtitle?: string; right?: string; detail?: RowDetail }) {
   const content = (
     <>
-      <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: dotColor }} />
+      {dotColor && <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: dotColor }} />}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-text-primary truncate">{title}</p>
         {subtitle && <p className="text-xs text-text-secondary truncate">{subtitle}</p>}
@@ -352,7 +352,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const contacts = d.latestContacts ?? [];
       return (
         <WidgetCard title="Últimos contactos" href="/contacts">
-          <DataList rows={contacts} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor={DOT.green} title={`${c.firstName} ${c.lastName ?? ""}`} subtitle={c.email ?? "Sin email"} right={shortDate(new Date(c.createdAt))} detail={{ title: fullName(c), subtitle: c.email ?? undefined, fields: [{ label: "Correo", value: c.email }, { label: "Teléfono", value: c.phone }, { label: "Origen", value: c.source }, { label: "Registrado", value: longDate(new Date(c.createdAt)) }], href: `/contacts/${c.id}`, hrefLabel: "Abrir contacto" }} />} empty={<EmptyState title="No hay contactos registrados" />} />
+          <DataList rows={contacts} getKey={(c) => c.id} renderRow={(c) => <ListRow title={`${c.firstName} ${c.lastName ?? ""}`} subtitle={c.email ?? "Sin email"} right={shortDate(new Date(c.createdAt))} detail={{ title: fullName(c), subtitle: c.email ?? undefined, fields: [{ label: "Correo", value: c.email }, { label: "Teléfono", value: c.phone }, { label: "Origen", value: c.source }, { label: "Registrado", value: longDate(new Date(c.createdAt)) }], href: `/contacts/${c.id}`, hrefLabel: "Abrir contacto" }} />} empty={<EmptyState title="No hay contactos registrados" />} />
         </WidgetCard>
       );
     },
@@ -439,7 +439,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const campaigns = d.latestCampaigns ?? [];
       return (
         <WidgetCard title="Últimas campañas" href="/campaigns">
-          <DataList rows={campaigns} getKey={(c) => c.id} renderRow={(c) => <ListRow dotColor={DOT.red} title={c.subject} subtitle={campaignStatusLabel(c.status)} right={shortDate(new Date(c.createdAt))} detail={{ title: c.subject, fields: [{ label: "Estado", value: campaignStatusLabel(c.status) }, { label: "Creada", value: longDate(new Date(c.createdAt)) }], href: "/campaigns", hrefLabel: "Abrir campañas" }} />} empty={<EmptyState title="No hay campañas creadas" />} />
+          <DataList rows={campaigns} getKey={(c) => c.id} renderRow={(c) => <ListRow title={c.subject} subtitle={campaignStatusLabel(c.status)} right={shortDate(new Date(c.createdAt))} detail={{ title: c.subject, fields: [{ label: "Estado", value: campaignStatusLabel(c.status) }, { label: "Creada", value: longDate(new Date(c.createdAt)) }], href: "/campaigns", hrefLabel: "Abrir campañas" }} />} empty={<EmptyState title="No hay campañas creadas" />} />
         </WidgetCard>
       );
     },
@@ -455,7 +455,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const projects = d.recentProjects ?? [];
       return (
         <WidgetCard title="Proyectos recientes" href="/projects">
-          <DataList rows={projects} getKey={(p) => p.id} renderRow={(p) => <ListRow dotColor={DOT.green} title={p.name} subtitle={p.description ?? undefined} right={shortDate(new Date(p.createdAt))} detail={{ title: p.name, fields: [{ label: "Descripción", value: p.description }, { label: "Creado", value: longDate(new Date(p.createdAt)) }], href: `/projects/${p.id}`, hrefLabel: "Abrir proyecto" }} />} empty={<EmptyState title="No hay proyectos creados" />} />
+          <DataList rows={projects} getKey={(p) => p.id} renderRow={(p) => <ListRow title={p.name} subtitle={p.description ?? undefined} right={shortDate(new Date(p.createdAt))} detail={{ title: p.name, fields: [{ label: "Descripción", value: p.description }, { label: "Creado", value: longDate(new Date(p.createdAt)) }], href: `/projects/${p.id}`, hrefLabel: "Abrir proyecto" }} />} empty={<EmptyState title="No hay proyectos creados" />} />
         </WidgetCard>
       );
     },
@@ -516,7 +516,6 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       return (
         <WidgetCard title="Actividad reciente" href="/pipeline">
           <DataList rows={activity} getKey={(a) => a.id} renderRow={(a) => <ListRow
-                dotColor={DOT.blue}
                 title={a.description}
                 subtitle={`${a.deal?.title ?? ""}${a.createdBy?.name ? ` · ${a.createdBy.name}` : ""}`}
                 right={formatDistanceToNow(new Date(a.createdAt), { addSuffix: true, locale: es })}
@@ -610,7 +609,6 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
               getKey={(e) => e.id}
               renderRow={(e) => (
                 <ListRow
-                  dotColor={DOT.blue}
                   title={e.summary}
                   subtitle={e.location ?? undefined}
                   right={`${shortDate(new Date(e.start))} ${format(new Date(e.start), "h:mm a", { locale: es })}`}
@@ -982,7 +980,6 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           getKey={(q) => q.id}
           renderRow={(q) => (
             <ListRow
-              dotColor={DOT.blue}
               title={q.folio}
               subtitle={`${q.clientName} · ${QUOTE_STATUS_LABEL[q.status] ?? q.status}`}
               right={formatMoney(q.total, q.currency)}

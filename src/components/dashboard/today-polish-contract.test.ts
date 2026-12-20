@@ -26,9 +26,9 @@ test("F24 en pantallas pequeñas «Marcar hecho» es solo un icono de 44 px; des
   assert.match(strip, /<span className="max-sm:sr-only">Marcar hecho<\/span>/, "texto visible desde 640 px");
 });
 
-test("F23 la cabecera muestra el total de lo visible más lo oculto, y no lo muestra si una fuente falló", () => {
-  assert.match(strip, /todayCountLabel\(rows\.length, todayMoreTotal\(model\.more\)\)/);
-  assert.match(strip, /model\.failed\.length > 0 \? undefined : todayCountLabel/);
+test("F21 la cabecera resume lo visible más lo oculto, y no lo muestra si una fuente falló", () => {
+  assert.match(strip, /todaySummaryLabel\(rows, todayMoreTotal\(model\.more\)\)/);
+  assert.match(strip, /model\.failed\.length > 0 \? undefined : todaySummaryLabel/);
 });
 
 test("F27 los fallos de carga ofrecen «Reintentar» con estado de espera", () => {
