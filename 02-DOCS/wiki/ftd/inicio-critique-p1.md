@@ -117,3 +117,12 @@ Decidido por la dueña con las tres recomendaciones: solo en el diálogo de «Nu
 - Controles: 2063 pruebas pasan, eslint 581, `rsc risk` tier 1.
 - Nota local (no es un fallo del código): «Cannot read properties of undefined (reading 'findMany')» en `dashboard-views-store.ts` sale cuando el servidor de desarrollo sigue con un cliente de Prisma anterior; el cliente en disco ya tiene `dashboardView`. Se arregla reiniciando `npm run dev` (tras `npx prisma generate`).
 - Revisor de contexto fresco: autorización y validación limpias (`copyOf` ajeno da `not-found`; la ruta toma usuario y organización de la sesión). Dos hallazgos corregidos: (1) copiar con un guardado fallido pendiente copiaba el diseño viejo, ahora da el error «Los últimos cambios de esta vista no se guardaron…» sin cerrar el diálogo; (2) «Copia de X» se quedaba al cambiar de opción, ahora se retira. Sin corregir: rama defensiva sin `active` (no ocurre hoy).
+
+## Selector de vistas simplificado (2026-12-20)
+Petición de la dueña tras verlo: «ese borde negro feo», «no estás llevando el UI correcto», «no pongas el menú de 3 puntos al lado de la seleccionada; unifícalo en Personalizar».
+- La vista elegida pierde el anillo y el borde oscuro (F6): ahora `border-transparent bg-nav-active font-semibold` (se distingue por relleno y peso, como el resto de la navegación). Las pruebas F6 y F7 se revisaron a propósito: contradecían esta decisión.
+- El menú ⋯ (Renombrar, Restaurar diseño inicial, Borrar) ya no está junto a la pestaña: vive en `ViewActionsMenu.tsx`, dentro de la barra pegajosa de edición («Agregar | Editando «X» | ⋯ | Listo»). Fuera de «Personalizar» no hay acciones de vista; «Nueva vista» sigue visible.
+- Los diálogos de renombrar, restaurar y borrar se movieron tal cual (portal, botones al fondo en móvil, aviso de qué se pierde). El selector queda con solo píldoras, «Nueva vista» y los atajos `[` `]`.
+- En móvil la barra muestra «Agregar | «Mi día» | ⋯ | Listo» (sin la palabra «Editando») para que el nombre se lea; el texto completo se conserva a partir de `sm`.
+- Navegador: 1280 px sin borde ni ⋯ fuera de edición; en edición el menú está en la barra y abre sus tres acciones; el aviso de borrar sale completo; el foco vuelve al ⋯; al pulsar «Listo» el menú desaparece. 390 px: una fila de 62 px, ⋯ de 44×44, sin desborde.
+- Pruebas: `view-actions-contract.test.ts` (3, rojas antes). 2068 pasan, eslint 581, `rsc risk` tier 1.
