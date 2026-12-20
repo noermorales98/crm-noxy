@@ -127,3 +127,10 @@ Petición de la dueña tras verlo: «ese borde negro feo», «no estás llevando
 - Navegador: 1280 px sin borde ni ⋯ fuera de edición; en edición el menú está en la barra y abre sus tres acciones; el aviso de borrar sale completo; el foco vuelve al ⋯; al pulsar «Listo» el menú desaparece. 390 px: una fila de 62 px, ⋯ de 44×44, sin desborde.
 - Pruebas: `view-actions-contract.test.ts` (3, rojas antes). 2068 pasan, eslint 581, `rsc risk` tier 1.
 - Revisor de contexto fresco: Approved. Notas sin bloqueo: renombrar y borrar ya solo se hacen editando (decisión de producto), y la prueba nueva localiza la barra con una ventana fija de caracteres.
+
+## «Nueva vista» unificada en «Personalizar» (2026-12-20)
+Petición de la dueña: «igual esta sección de nueva vista, unifícalo en personalizar».
+- El botón «Nueva vista» sale del selector, que queda solo con las píldoras (y desaparece la segunda línea con el «+» que ocupaba el móvil). Es la primera acción del menú ⋯ de la barra de edición: «Nueva vista · Renombrar · Restaurar diseño inicial · Borrar».
+- El diálogo de crear (con «Copia de la vista actual», F10) se monta en `ViewActionsMenu` y recibe la vista que se edita; `handleCreateView` se pasa ahora a `ViewActionsMenu`, no al selector.
+- En móvil la barra pierde el texto «Editando «X»» (la píldora elegida ya se ve resaltada encima): «Agregar · ⋯ · Listo» en una fila de 62 px, sin desborde. Desde `sm` el texto sigue.
+- Navegador (1280 y 390 px): el menú lista las 4 acciones; crear «Copia de Mi día» abre la copia y sigue en edición; borrar la copia vuelve a las 3 vistas. Pruebas: 2070 pasan, eslint 581, `rsc risk` tier 1.
