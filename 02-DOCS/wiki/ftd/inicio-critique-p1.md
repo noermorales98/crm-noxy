@@ -134,3 +134,4 @@ Petición de la dueña: «igual esta sección de nueva vista, unifícalo en pers
 - El diálogo de crear (con «Copia de la vista actual», F10) se monta en `ViewActionsMenu` y recibe la vista que se edita; `handleCreateView` se pasa ahora a `ViewActionsMenu`, no al selector.
 - En móvil la barra pierde el texto «Editando «X»» (la píldora elegida ya se ve resaltada encima): «Agregar · ⋯ · Listo» en una fila de 62 px, sin desborde. Desde `sm` el texto sigue.
 - Navegador (1280 y 390 px): el menú lista las 4 acciones; crear «Copia de Mi día» abre la copia y sigue en edición; borrar la copia vuelve a las 3 vistas. Pruebas: 2070 pasan, eslint 581, `rsc risk` tier 1.
+- Revisor de contexto fresco: Approved. Aplicada su nota menor: en móvil «Editando «X»» pasa a `sr-only` (no ocupa sitio pero los lectores de pantalla lo siguen leyendo).
