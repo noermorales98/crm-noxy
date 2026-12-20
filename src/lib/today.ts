@@ -3,7 +3,7 @@ import { taskDayKey } from "./task-due.ts";
 export type SourceKey = "task" | "followUp" | "content" | "appointment";
 export type TaskSrc = { id: string; title: string; dueDate: Date };
 export type FollowUpSrc = { id: string; title: string; followUpAt: Date };
-export type ContentSrc = { id: string; clientId: string; title: string; date: Date };
+export type ContentSrc = { id: string; clientId: string; title: string; date: Date; /** Nombre de la clienta, para el título de la fila cuando se agrupan varias piezas suyas. */ clientName?: string };
 export type ApptSrc = { id: string; title: string; startTime: Date; endTime: Date; /** Enlace propio (eventos de Google, que no tienen ficha); por defecto /appointments/<id>. */ href?: string };
 export type TodayInput = {
   now: Date;
@@ -23,6 +23,8 @@ export type TodayRow = {
   overdue: boolean; sortAt: Date; href: string; canComplete: boolean;
   /** Texto de la acción en línea para las filas que no se completan desde «Hoy». */
   actionLabel?: string;
+  /** Solo en filas agrupadas: cuántas piezas representa (F22). Sin valor, la fila es un solo elemento. */
+  count?: number;
 };
 export type TodayModel = {
   rows: TodayRow[];
@@ -127,7 +129,40 @@ export function buildToday(input: TodayInput): TodayModel {
 
   for (const t of input.tasks ?? []) push("task", t.id, t.title, taskDayKey(t.dueDate, timeZone), t.dueDate, `/tasks?task=${t.id}`);
   for (const f of input.followUps ?? []) push("followUp", f.id, f.title, dayKeyIn(f.followUpAt, timeZone), f.followUpAt, `/pipeline/${f.id}`);
-  for (const c of input.content ?? []) push("content", c.id, c.title, c.date.toISOString().slice(0, 10), c.date, `/contenido/${c.clientId}`);
+  // F22: las piezas de una misma clienta son una sola fila («Angie · 3 piezas»); una sola pieza sigue siendo su fila.
+  const byClient = new Map<string, ContentSrc[]>();
+  for (const c of input.content ?? []) {
+    if (todayN - dayNumber(c.date.toISOString().slice(0, 10)) < 0) continue; // de un día posterior: no es de hoy
+    byClient.set(c.clientId, [...(byClient.get(c.clientId) ?? []), c]);
+  }
+  for (const [clientId, pieces] of byClient) {
+    if (pieces.length === 1) {
+      const c = pieces[0];
+      push("content", c.id, c.title, c.date.toISOString().slice(0, 10), c.date, `/contenido/${c.clientId}`);
+      continue;
+    }
+    const oldest = pieces.reduce((a, b) => (b.date < a.date ? b : a));
+    const dayKey = oldest.date.toISOString().slice(0, 10);
+    const days = todayN - dayNumber(dayKey);
+    const overdue = days > 0;
+    cands.push({
+      dayKey,
+      group: overdue ? 0 : 2,
+      row: {
+        key: `content:client:${clientId}`,
+        source: "content",
+        id: clientId,
+        title: `${oldest.clientName ?? ""}${oldest.clientName ? " · " : ""}${pieces.length} piezas`,
+        when: overdue ? overdueWhen("content", days) : "hoy",
+        overdue,
+        sortAt: oldest.date,
+        href: `/contenido/${clientId}`,
+        canComplete: false,
+        actionLabel: "Abrir clienta",
+        count: pieces.length,
+      },
+    });
+  }
   for (const a of input.appointments ?? []) push("appointment", a.id, a.title, dayKeyIn(a.startTime, timeZone), a.startTime, a.href ?? `/appointments/${a.id}`);
 
   const srcRank = (s: SourceKey) => SOURCE_ORDER.indexOf(s);
@@ -153,7 +188,7 @@ export function buildToday(input: TodayInput): TodayModel {
   const more: TodayModel["more"] = [];
   for (const source of SOURCE_ORDER) {
     if (arrays[source] === undefined) continue;
-    const visible = rows.filter((r) => r.source === source).length;
+    const visible = rows.filter((r) => r.source === source).reduce((n, r) => n + (r.count ?? 1), 0);
     const count = input.totals[TOTAL_KEY[source]] - visible;
     if (count > 0) {
       more.push({ source, href: SOURCE_HREF[source], label: `Ver ${count} más en ${SOURCE_LABEL[source]}`, count });
@@ -175,9 +210,10 @@ export function buildToday(input: TodayInput): TodayModel {
  * Resumen de la cabecera de «Hoy»: «1 atrasada · 2 para hoy · 3 más». Cuenta lo visible; lo oculto se dice «más»
  * porque no se sabe si es atrasado (solo se sabe lo de las filas que se ven). Vacío si no hay nada.
  */
-export function todaySummaryLabel(rows: { overdue: boolean }[], extra: number): string {
-  const late = rows.filter((r) => r.overdue).length;
-  const today = rows.length - late;
+export function todaySummaryLabel(rows: { overdue: boolean; count?: number }[], extra: number): string {
+  const n = (r: { count?: number }) => r.count ?? 1; // una fila agrupada (F22) son varias piezas
+  const late = rows.filter((r) => r.overdue).reduce((t, r) => t + n(r), 0);
+  const today = rows.reduce((t, r) => t + n(r), 0) - late;
   const parts: string[] = [];
   if (late > 0) parts.push(late === 1 ? "1 atrasada" : `${late} atrasadas`);
   if (today > 0) parts.push(`${today} para hoy`);

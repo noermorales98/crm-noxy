@@ -154,7 +154,7 @@ export const prismaTodayQueries: TodayQueries = {
       prisma.contentItem.count({ where }),
     ]);
     return {
-      rows: rows.map((c) => ({ id: c.id, clientId: c.clientId, title: `${c.client.name} — ${c.title}`, date: c.date })),
+      rows: rows.map((c) => ({ id: c.id, clientId: c.clientId, clientName: c.client.name, title: `${c.client.name} — ${c.title}`, date: c.date })),
       total,
     };
   },

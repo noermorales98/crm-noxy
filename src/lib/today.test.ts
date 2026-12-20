@@ -254,3 +254,64 @@ test("F3 la acción de un evento de Google no promete una cita: «Ver agenda»",
   }));
   assert.equal(m.rows[0].actionLabel, "Ver agenda");
 });
+
+// F22 (decidido por la dueña): las piezas de contenido de una misma clienta se agrupan en una sola fila.
+const piece = (id: string, clientId: string, day: string, clientName = "Angie Lomeli") =>
+  ({ id, clientId, clientName, title: `${clientName} — ${id}`, date: d(`${day}T00:00:00Z`) });
+
+test("F22 dos o más piezas de la misma clienta son una fila con el atraso mayor y el enlace a la clienta", () => {
+  const m = buildToday(base({
+    content: [piece("a", "cl1", "2026-12-11"), piece("b", "cl1", "2026-12-15"), piece("c", "cl2", "2026-12-17", "Rosa Díaz")],
+    totals: { tasks: 0, followUps: 0, content: 3, appointments: 0 },
+  }));
+  assert.equal(m.rows.length, 2);
+  const g = m.rows[0];
+  assert.equal(g.key, "content:client:cl1");
+  assert.equal(g.title, "Angie Lomeli · 2 piezas");
+  assert.equal(g.when, "atrasada 7 d");
+  assert.equal(g.overdue, true);
+  assert.equal(g.count, 2);
+  assert.equal(g.href, "/contenido/cl1");
+  assert.equal(g.canComplete, false);
+  assert.equal(g.actionLabel, "Abrir clienta");
+  assert.equal(m.rows[1].key, "content:c"); // una sola pieza: fila normal, sin agrupar
+  assert.equal(m.rows[1].count, undefined);
+  assert.deepEqual(m.more, []);
+});
+
+test("F22 «Ver N más» cuenta piezas, no filas: una fila agrupada de 3 descuenta 3", () => {
+  const m = buildToday(base({
+    content: [piece("a", "cl1", "2026-12-11"), piece("b", "cl1", "2026-12-15"), piece("c", "cl1", "2026-12-17")],
+    totals: { tasks: 0, followUps: 0, content: 8, appointments: 0 },
+  }));
+  assert.equal(m.rows.length, 1);
+  assert.equal(m.more[0].count, 5);
+  assert.equal(m.more[0].label, "Ver 5 más en Contenido");
+});
+
+test("F22 un grupo solo de hoy dice «hoy» y no es atrasado; sin nombre de clienta usa «N piezas»", () => {
+  const m = buildToday(base({
+    content: [
+      { id: "a", clientId: "cl1", title: "x", date: d("2026-12-18T00:00:00Z") },
+      { id: "b", clientId: "cl1", title: "y", date: d("2026-12-18T00:00:00Z") },
+    ],
+    totals: { tasks: 0, followUps: 0, content: 2, appointments: 0 },
+  }));
+  assert.equal(m.rows[0].title, "2 piezas");
+  assert.equal(m.rows[0].when, "hoy");
+  assert.equal(m.rows[0].overdue, false);
+});
+
+test("F22 el grupo cuenta como una fila del tope de tres y no desplaza lo demás", () => {
+  const m = buildToday(base({
+    tasks: [{ id: "t", title: "T", dueDate: d("2026-12-10T20:00:00Z") }],
+    content: [piece("a", "cl1", "2026-12-11"), piece("b", "cl1", "2026-12-12"), piece("c", "cl1", "2026-12-13")],
+    appointments: [{ id: "p", title: "Cita", startTime: d("2026-12-18T16:00:00Z"), endTime: d("2026-12-18T17:00:00Z") }],
+    totals: { tasks: 1, followUps: 0, content: 3, appointments: 1 },
+  }));
+  assert.deepEqual(m.rows.map((r) => r.source), ["task", "content", "appointment"]);
+});
+
+test("F22 el resumen de la cabecera cuenta piezas de las filas agrupadas", () => {
+  assert.equal(todaySummaryLabel([{ overdue: true, count: 3 }, { overdue: false }], 0), "3 atrasadas · 1 para hoy");
+});
