@@ -126,3 +126,4 @@ Petición de la dueña tras verlo: «ese borde negro feo», «no estás llevando
 - En móvil la barra muestra «Agregar | «Mi día» | ⋯ | Listo» (sin la palabra «Editando») para que el nombre se lea; el texto completo se conserva a partir de `sm`.
 - Navegador: 1280 px sin borde ni ⋯ fuera de edición; en edición el menú está en la barra y abre sus tres acciones; el aviso de borrar sale completo; el foco vuelve al ⋯; al pulsar «Listo» el menú desaparece. 390 px: una fila de 62 px, ⋯ de 44×44, sin desborde.
 - Pruebas: `view-actions-contract.test.ts` (3, rojas antes). 2068 pasan, eslint 581, `rsc risk` tier 1.
+- Revisor de contexto fresco: Approved. Notas sin bloqueo: renombrar y borrar ya solo se hacen editando (decisión de producto), y la prueba nueva localiza la barra con una ventana fija de caracteres.
