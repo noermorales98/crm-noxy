@@ -26,6 +26,12 @@ type Unassigned = { id: string; title: string | null; startedAt: string | null; 
 
 const when = (value: string | null) =>
   value ? new Date(value).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+/** Solo la hora si la nota es del día de la cita (ese día ya está en las pastillas); si es de otro día, con el día. */
+const noteTime = (value: string, appointmentStart?: string) => {
+  const d = new Date(value);
+  const sameDay = appointmentStart ? new Date(appointmentStart).toDateString() === d.toDateString() : false;
+  return sameDay ? d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" }) : when(value);
+};
 
 /** Un enlace de nota solo se abre si es http(s): nada de `javascript:` ni `data:`. */
 const safeHref = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
@@ -119,7 +125,7 @@ const iconBtn =
   "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-9";
 
 /** Notas de la reunión de una cita (Granola, Notion o escritas a mano), en markdown con el estilo de `/kb`. Son el centro de la pantalla. */
-export function AppointmentMeetingPanel({ appointmentId }: { appointmentId: string }) {
+export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appointmentStart }: { appointmentId: string; upcoming?: boolean; appointmentStart?: string }) {
   const { addToast } = useToast();
   const { confirm } = useConfirm();
 
@@ -274,14 +280,21 @@ export function AppointmentMeetingPanel({ appointmentId }: { appointmentId: stri
       {notes === null ? (
         <p className="text-sm text-text-secondary" role="status">Cargando…</p>
       ) : loadError ? (
-        <p role="alert" className="text-sm text-danger">No se pudo cargar la reunión.</p>
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
+          <p>No se pudieron cargar las notas de la reunión.</p>
+          <button type="button" className={smallBtn} onClick={() => { setNotes(null); void load(); }}>Reintentar</button>
+        </div>
       ) : notes.length === 0 ? (
         adding === null && (
           <div className="flex flex-col items-center gap-3 rounded-surface bg-surface-elevated px-6 py-10 text-center">
             <HugeiconsIcon icon={PencilEdit01Icon} size={26} aria-hidden="true" className="text-text-secondary" />
-            <p className="text-sm font-semibold text-text-primary">Aún no hay notas de esta reunión</p>
+            <p className="text-sm font-semibold text-text-primary">{upcoming ? "La reunión aún no termina" : "Aún no hay notas de esta reunión"}</p>
             <p className="max-w-[44ch] text-xs text-text-secondary">
-              {unassigned.length > 0 ? "Hay sesiones de Granola sin asignar: vincula la de esta reunión, o escribe una nota." : "Sincroniza Granola para traer la sesión de esta reunión, o escribe una nota."}
+              {upcoming
+                ? "Las notas aparecen aquí al terminar, si la grabas con Granola. Mientras, puedes escribir lo que quieras preparar."
+                : unassigned.length > 0
+                  ? "Hay sesiones de Granola sin asignar: vincula la de esta reunión, o escribe una nota."
+                  : "Sincroniza Granola para traer la sesión de esta reunión, o escribe una nota."}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
               <button type="button" className={smallBtn} onClick={syncNow} disabled={busy === "sync"}>
@@ -302,16 +315,26 @@ export function AppointmentMeetingPanel({ appointmentId }: { appointmentId: stri
               const editable = note.source !== "GRANOLA";
               return (
                 <article key={note.id} aria-label={note.title ?? "Nota"} className="group/note space-y-3">
-                  {note.title && <h2 className="text-base font-semibold leading-snug text-text-primary">{note.title}</h2>}
-
+                  {/* Origen arriba y título debajo: el título encabeza el texto que sigue, como en un documento. */}
                   <div className="flex items-center gap-2 text-xs text-text-secondary">
                     <SourceLabel source={note.source} />
-                    {note.startedAt && <span>· {when(note.startedAt)}</span>}
+                    {note.startedAt && (
+                      <span className="whitespace-nowrap tabular-nums" title={when(note.startedAt)}>
+                        · {noteTime(note.startedAt, appointmentStart)}
+                      </span>
+                    )}
                     <span className="flex-1" />
                     {safeHref(note.url) && (
-                      <a href={safeHref(note.url)!} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-xs font-medium text-action-ink hover:underline lg:min-h-9">
+                      <a
+                        href={safeHref(note.url)!}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Abrir en ${NOTE_SOURCE_INFO[note.source].label}`}
+                        className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 text-xs font-medium text-action-ink hover:underline lg:min-h-9"
+                      >
                         <HugeiconsIcon icon={Link01Icon} size={12} aria-hidden="true" />
-                        Abrir en {NOTE_SOURCE_INFO[note.source].label}
+                        <span className="sm:hidden">Abrir</span>
+                        <span className="hidden sm:inline">Abrir en {NOTE_SOURCE_INFO[note.source].label}</span>
                       </a>
                     )}
                     {editable && editingId !== note.id && (
@@ -325,6 +348,7 @@ export function AppointmentMeetingPanel({ appointmentId }: { appointmentId: stri
                       </>
                     )}
                   </div>
+                  {note.title && <h2 className="text-lg font-semibold leading-snug text-text-primary">{note.title}</h2>}
 
                   {editingId === note.id ? (
                     <div className="rounded-surface bg-surface-elevated p-4">

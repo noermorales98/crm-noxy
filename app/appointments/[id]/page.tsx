@@ -2,7 +2,8 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Cancel01Icon, CheckmarkCircle01Icon, Delete02Icon, PencilEdit01Icon, Undo02Icon, UserRemove01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowDown01Icon, Cancel01Icon, CheckmarkCircle01Icon, Delete02Icon, PencilEdit01Icon, Undo02Icon, UserRemove01Icon } from "@hugeicons/core-free-icons";
 import AppointmentInfoPills from "@/src/components/appointments/AppointmentInfoPills";
 import AppointmentNavbar, { type AppointmentMenuAction } from "@/src/components/appointments/AppointmentNavbar";
 import { useAppointmentStatus } from "@/src/components/appointments/useAppointmentStatus";
@@ -52,6 +53,7 @@ export default function AppointmentPage() {
   const [attempt, setAttempt] = useState(0);
   const loadedId = useRef<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [suggestionCount, setSuggestionCount] = useState(0);
   const router = useRouter();
   // Recargar tras un cambio no vuelve a mostrar el esqueleto: la cita se queda a la vista mientras llega la nueva.
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
@@ -85,6 +87,8 @@ export default function AppointmentPage() {
   // «Ahora» se fija al llegar la cita: el aviso «Falta registrar resultado» y las acciones se calculan contra ese instante.
   const now = useMemo(() => new Date(), [appointment]); // eslint-disable-line react-hooks/exhaustive-deps
   const pending = appointment ? needsResult(appointment, now) : false;
+  // Solo una cita confirmada que aún no termina tendrá reunión: una cancelada no ofrece unirse ni promete notas.
+  const upcoming = appointment ? appointment.status === "CONFIRMED" && new Date(appointment.endTime) > now : false;
   const statusActions = appointment ? statusActionsFor(appointment, now) : [];
   const runStatus = (action: StatusAction) => {
     if (!appointment) return;
@@ -144,6 +148,7 @@ export default function AppointmentPage() {
               <AppointmentInfoPills
                 status={appointment.status}
                 needsResult={pending}
+                canJoin={upcoming}
                 date={day(appointment.startTime)}
                 time={`${clock(appointment.startTime)} – ${clock(appointment.endTime)}`}
                 person={
@@ -180,25 +185,36 @@ export default function AppointmentPage() {
               </div>
             )}
 
+            {/* En móvil las sugerencias quedan bajo notas que pueden ser larguísimas: un salto las deja a la vista. */}
+            {suggestionCount > 0 && (
+              <a
+                href="#suggestions"
+                className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-action-ink hover:underline lg:hidden"
+              >
+                {suggestionCount === 1 ? "1 sugerencia de la IA por revisar" : `${suggestionCount} sugerencias de la IA por revisar`}
+                <HugeiconsIcon icon={ArrowDown01Icon} size={14} aria-hidden="true" />
+              </a>
+            )}
+
             {appointment.notes && (
               <section aria-labelledby="appointment-description" className="mt-4">
                 <h2 id="appointment-description" className="mb-1.5 text-xs font-semibold text-text-secondary">Descripción</h2>
-                <div className="rounded-surface bg-surface-elevated p-4 text-sm text-text-secondary">
+                <div className="rounded-surface bg-surface-elevated p-4">
                   <KbMarkdown content={appointment.notes} allowImages={false} className="kb-compact" />
                 </div>
               </section>
             )}
 
             <div className="mt-4">
-              <AppointmentMeetingPanel appointmentId={appointment.id} />
+              <AppointmentMeetingPanel appointmentId={appointment.id} upcoming={upcoming} appointmentStart={appointment.startTime} />
             </div>
           </>
         )}
       </div>
       </div>
       {state === "ready" && appointment && (
-        <aside aria-label="Sugerencias" className="shrink-0 border-t border-line bg-surface-elevated lg:w-[22rem] lg:overflow-y-auto lg:border-l lg:border-t-0">
-          <AppointmentSuggestions appointmentId={appointment.id} />
+        <aside id="suggestions" aria-label="Sugerencias" className="shrink-0 scroll-mt-4 border-t border-line bg-surface-elevated lg:w-[22rem] lg:overflow-y-auto lg:border-l lg:border-t-0">
+          <AppointmentSuggestions appointmentId={appointment.id} onPendingCount={setSuggestionCount} />
         </aside>
       )}
       </div>

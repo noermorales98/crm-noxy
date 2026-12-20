@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Chip, type ChipTone } from "@/src/components/ui";
+import { Chip } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
 import { onAppointmentAction, reportAppointmentBusy } from "@/src/lib/appointment-actions";
 import { modelFromTarget, readSuggestionModel, storeSuggestionModel } from "@/src/lib/suggestion-model";
+import { formatDueDate, groupByKind, localToday, resultHref } from "@/src/lib/appointment-detail";
 
 type Suggestion = {
   id: string;
@@ -13,29 +15,44 @@ type Suggestion = {
   detail: string | null;
   payload: Record<string, unknown>;
   status: "PENDING" | "ACCEPTED" | "DISMISSED";
+  resultType?: string | null;
+  resultId?: string | null;
 };
 
 const TYPE_LABEL: Record<Suggestion["type"], string> = { TASK: "Tarea", APPOINTMENT: "Cita de seguimiento", CONTACT: "Contacto nuevo", SUGGESTION: "Recomendación" };
-const TYPE_TONE: Record<Suggestion["type"], ChipTone> = { TASK: "neutral", APPOINTMENT: "hot", CONTACT: "done", SUGGESTION: "neutral" };
-const ADD_LABEL: Record<Suggestion["type"], string> = { TASK: "Agregar tarea", APPOINTMENT: "Agendar cita", CONTACT: "Crear contacto", SUGGESTION: "Aceptar" };
+const GROUP_LABEL: Record<Suggestion["type"], string> = { TASK: "Tareas", APPOINTMENT: "Citas de seguimiento", CONTACT: "Contactos nuevos", SUGGESTION: "Recomendaciones" };
+// Una recomendación no crea nada en el CRM: aceptarla solo la da por leída.
+const ADD_LABEL: Record<Suggestion["type"], string> = { TASK: "Agregar tarea", APPOINTMENT: "Agendar cita", CONTACT: "Crear contacto", SUGGESTION: "Entendido" };
+const RESULT_LABEL: Record<string, string> = { Task: "Abrir la tarea", Appointment: "Abrir la cita", Contact: "Abrir el contacto" };
 
+const quietBtn =
+  "crm-press inline-flex min-h-11 items-center rounded-control px-3 text-xs font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary disabled:opacity-50 lg:h-8 lg:min-h-0!";
 const smallBtn =
   "crm-press inline-flex min-h-11 items-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:h-8 lg:min-h-0!";
-const primaryBtn =
-  "crm-press inline-flex min-h-11 items-center rounded-control bg-action-primary px-3 text-xs font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:h-8 lg:min-h-0!";
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
-function facts(s: Suggestion): string[] {
+/** Datos de la sugerencia en una línea, con fechas legibles; `overdue` marca una fecha que ya pasó. */
+function facts(s: Suggestion, today: string): { line: string; overdue: boolean } | null {
   const p = s.payload;
-  if (s.type === "TASK") return text(p.dueDate) ? [`Fecha límite: ${text(p.dueDate)}`] : [];
-  if (s.type === "APPOINTMENT") return [`${text(p.date) ?? ""} · ${text(p.time) ?? ""} · ${typeof p.durationMinutes === "number" ? p.durationMinutes : 30} min`];
-  if (s.type === "CONTACT") return [text(p.email), text(p.phone), text(p.company)].filter((v): v is string => Boolean(v));
-  return [];
+  if (s.type === "TASK") {
+    const due = text(p.dueDate) ? formatDueDate(text(p.dueDate)!, today) : null;
+    return due ? { line: due.overdue ? `Vencía el ${due.label}` : `Para el ${due.label}`, overdue: due.overdue } : null;
+  }
+  if (s.type === "APPOINTMENT") {
+    const date = text(p.date) ? formatDueDate(text(p.date)!, today) : null;
+    const parts = [date?.label ?? text(p.date), text(p.time), `${typeof p.durationMinutes === "number" ? p.durationMinutes : 30} min`].filter(Boolean);
+    return { line: date?.overdue ? `Ya pasó: ${parts.join(" · ")}` : parts.join(" · "), overdue: Boolean(date?.overdue) };
+  }
+  if (s.type === "CONTACT") {
+    const line = [text(p.email), text(p.phone), text(p.company)].filter(Boolean).join(" · ");
+    return line ? { line, overdue: false } : null;
+  }
+  return null;
 }
 
 /** Sugerencias de la IA para la cita: se listan, y el usuario decide cuáles agregar al CRM y cuáles descartar. */
-export function AppointmentSuggestions({ appointmentId }: { appointmentId: string }) {
+export function AppointmentSuggestions({ appointmentId, onPendingCount }: { appointmentId: string; onPendingCount?: (count: number) => void }) {
   const { addToast } = useToast();
   const [items, setItems] = useState<Suggestion[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -152,9 +169,18 @@ export function AppointmentSuggestions({ appointmentId }: { appointmentId: strin
 
   const pending = (items ?? []).filter((s) => s.status === "PENDING");
   const decided = (items ?? []).filter((s) => s.status !== "PENDING");
+  const today = localToday();
+  // La página muestra el recuento en móvil, donde el panel queda debajo de las notas.
+  useEffect(() => {
+    onPendingCount?.(pending.length);
+    return () => onPendingCount?.(0); // al cambiar de cita no queda el número de la anterior
+  }, [pending.length, onPendingCount]);
 
   return (
-    <section aria-label="Sugerencias de la IA" className="space-y-3 p-4">
+    <section aria-labelledby="suggestions-title" className="space-y-3 p-4 pb-24">
+      <h2 id="suggestions-title" className="text-sm font-semibold text-text-primary">
+        Sugerencias de la IA{pending.length > 0 && <span className="font-normal text-text-secondary"> · {pending.length} por revisar</span>}
+      </h2>
       {busy === "generate" ? (
         <p role="status" className="flex items-center gap-2 text-xs font-medium text-action-ink">
           <span aria-hidden="true" className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
@@ -182,26 +208,46 @@ export function AppointmentSuggestions({ appointmentId }: { appointmentId: strin
       {items === null ? (
         <p className="text-sm text-text-secondary">Cargando…</p>
       ) : loadError ? (
-        <p role="alert" className="text-sm text-danger">No se pudieron cargar las sugerencias.</p>
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
+          <p>No se pudieron cargar las sugerencias.</p>
+          <button type="button" className={smallBtn} onClick={() => void load()}>Reintentar</button>
+        </div>
       ) : pending.length === 0 ? (
         <p className="text-sm text-text-secondary">{items.length ? "No quedan sugerencias pendientes." : "Aún no hay sugerencias. Se crean solas al agregar una nota, o con «Sugerir con IA», arriba."}</p>
       ) : (
-        <ul className="divide-y divide-line">
-          {pending.map((s) => (
-            <li key={s.id} className="space-y-2 py-3">
-              <div className="min-w-0 space-y-1">
-                <Chip tone={TYPE_TONE[s.type]}>{TYPE_LABEL[s.type]}</Chip>
-                <p className="text-sm font-semibold leading-snug text-text-primary">{s.title}</p>
-                {s.detail && <p className="text-xs leading-relaxed text-text-secondary">{s.detail}</p>}
-                {facts(s).length > 0 && <p className="text-xs text-text-secondary">{facts(s).join(" · ")}</p>}
-              </div>
-              <div className="flex gap-2">
-                <button type="button" className={primaryBtn} disabled={busy !== null} onClick={() => decide(s, "accept")}>{ADD_LABEL[s.type]}</button>
-                <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => decide(s, "dismiss")}>Descartar</button>
-              </div>
-            </li>
+        // Agrupadas por tipo: el tipo se dice una vez en el subtítulo, no en cada sugerencia.
+        <div className="space-y-4">
+          {groupByKind(pending).map((group) => (
+            <section key={group.type} aria-labelledby={`suggestions-${group.type}`}>
+              <h3 id={`suggestions-${group.type}`} className="text-xs font-semibold text-text-secondary">
+                {GROUP_LABEL[group.type]} · {group.items.length}
+              </h3>
+              <ul className="divide-y divide-line">
+                {group.items.map((s) => {
+                  const info = facts(s, today);
+                  return (
+                    <li key={s.id} className="space-y-2 py-3">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-semibold leading-snug text-text-primary">{s.title}</p>
+                        {s.detail && <p className="text-xs leading-relaxed text-text-secondary">{s.detail}</p>}
+                        {info && <p className={`text-xs tabular-nums ${info.overdue ? "font-medium text-danger" : "text-text-secondary"}`}>{info.line}</p>}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {/* Una cita sugerida con fecha pasada no se puede agendar: el servidor la rechaza. Se dice antes de pulsar. */}
+                        {s.type === "APPOINTMENT" && info?.overdue ? (
+                          <span className="text-xs text-text-secondary">Descártala o agéndala a mano.</span>
+                        ) : (
+                          <button type="button" className={smallBtn} disabled={busy !== null} onClick={() => decide(s, "accept")}>{ADD_LABEL[s.type]}</button>
+                        )}
+                        <button type="button" className={quietBtn} disabled={busy !== null} onClick={() => decide(s, "dismiss")}>Descartar</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
 
       {decided.length > 0 && (
@@ -210,8 +256,13 @@ export function AppointmentSuggestions({ appointmentId }: { appointmentId: strin
           <ul className="mt-2 space-y-1">
             {decided.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-                <Chip tone={s.status === "ACCEPTED" ? "done" : "neutral"}>{s.status === "ACCEPTED" ? "Agregada" : "Descartada"}</Chip>
-                <span className="min-w-0 truncate">{TYPE_LABEL[s.type]}: {s.title}</span>
+                <Chip tone={s.status === "ACCEPTED" ? "done" : "neutral"}>{s.status === "DISMISSED" ? "Descartada" : s.type === "SUGGESTION" ? "Leída" : "Agregada"}</Chip>
+                <span className="min-w-0 flex-1 truncate">{TYPE_LABEL[s.type]}: {s.title}</span>
+                {s.status === "ACCEPTED" && resultHref(s.resultType, s.resultId) && (
+                  <Link href={resultHref(s.resultType, s.resultId)!} className="inline-flex min-h-11 items-center text-xs font-medium text-action-ink hover:underline lg:min-h-0">
+                    {RESULT_LABEL[s.resultType ?? ""] ?? "Abrir"}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

@@ -249,7 +249,7 @@ export async function acceptSuggestion(
           message = "Contacto creado.";
         }
       } else {
-        message = "Recomendación marcada como aceptada.";
+        message = "Recomendación marcada como leída.";
       }
 
       await tx.appointmentSuggestion.update({ where: { id: suggestion.id }, data: { resultType, resultId } });

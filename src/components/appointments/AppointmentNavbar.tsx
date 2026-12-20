@@ -20,9 +20,9 @@ import { useToast } from "@/src/context/ToastContext";
 import { DEFAULT_MODEL_TARGET, readSuggestionModel, storeSuggestionModel, type SuggestionModelOption } from "@/src/lib/suggestion-model";
 import { onAppointmentBusy, onLinkedGranola, requestAppointmentAction, type AppointmentAction, type LinkedGranola } from "@/src/lib/appointment-actions";
 
-// Misma escala que la barra de /kb/:id: botones de 32 px y un solo radio. El marco fuerza 44 px a todo botón: se anula con min-h-0!/min-w-0!.
+// Misma escala que la barra de /kb/:id en escritorio: botones de 32 px y un solo radio. En móvil miden 44 px para el dedo.
 const TOOL =
-  "crm-press inline-flex h-8 min-h-0! min-w-0! shrink-0 items-center justify-center gap-1.5 rounded-control px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 motion-reduce:transition-none";
+  "crm-press inline-flex h-11 min-w-11 shrink-0 lg:h-8 lg:min-h-0! lg:min-w-0! items-center justify-center gap-1.5 rounded-control px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 motion-reduce:transition-none";
 const QUIET = `${TOOL} text-text-secondary hover:bg-nav-hover hover:text-text-primary`;
 const PRIMARY = `${TOOL} bg-action-primary text-action-primary-foreground hover:bg-action-secondary`;
 const ITEM = "flex w-full min-h-0! items-start gap-3 px-3 py-2.5 text-left outline-none transition-colors hover:bg-nav-hover focus-visible:bg-nav-hover disabled:opacity-50";
