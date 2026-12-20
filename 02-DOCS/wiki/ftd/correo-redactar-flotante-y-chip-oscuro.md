@@ -20,7 +20,9 @@ Tres peticiones de la dueña (2026-12-20): (1) el menú de carpetas de Correo, a
 ## Evidence
 - Navegador (antes de que la dueña pidiera no seguir verificando): menú centrado con desfase 0 px a 390 px, cierra al elegir y al hacer scroll; botón a 16 px del borde y 88 px del fondo en 390 y 768, oculto con `display: none` en 1280 (la barra lateral conserva «Redactar»); con el redactor abierto el botón no se pinta encima; chip en oscuro `rgb(16,185,129)` con texto `rgb(11,11,24)`.
 - Tras el último ajuste (mantener el botón montado con el diálogo abierto, y el color) no se repitió la verificación visual del botón: solo pruebas de contrato.
-- Revisor de contexto limpio: hallazgo medio (foco perdido al cerrar el redactor) corregido; dos bajos aceptados: el observer sobre `body` y el cierre del menú con cualquier scroll.
+- Botón flotante en oscuro (petición posterior): blanco con icono negro, con `bg-text-primary text-surface-app` (sigue al tema; contraste icono/botón ≥ 4,5 probado en los 18 temas claros y oscuros). Sombra = overlay de DESIGN.md.
+- Segundo revisor: Approved; notas menores aplicadas (anillo de foco con `ring-offset-surface-app`, comentarios). Queda fuera de alcance, anterior a este cambio: `editorial.css:162` pinta lima fijo con `color: var(--text)`, que sería casi blanco si el modo oscuro llegara a esa vista.
+- Revisor de contexto limpio (primero): hallazgo medio (foco perdido al cerrar el redactor) corregido; dos bajos aceptados: el observer sobre `body` y el cierre del menú con cualquier scroll.
 
 ## Next
 Nada pendiente. Sin push (la dueña lo pedirá).
