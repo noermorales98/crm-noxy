@@ -31,3 +31,11 @@ Corregir F1–F4 de `.impeccable/critique/2026-12-20T01-01-05Z__app-page-tsx.md`
 
 ## Next
 Quedan F5–F35 (19 P2 y 9 P3, menos F35 que era falso positivo). Siguiente candidato: F6 (contraste de la píldora seleccionada) y F7/F8 (menú ⋯).
+
+## F6, F7 y F8 (2026-12-20)
+- F6: la píldora activa lleva borde y anillo interior con `--nav-active-ink`. Medido en el navegador: anillo 12,47:1 frente al fondo de la página (el borde de las inactivas es 1,31:1); texto sobre la píldora 10,5:1.
+- F7: el ⋯ va dentro de la celda de la vista activa, a 2 px de su píldora, y el menú abre con «Vista «Mi día»» como encabezado no interactivo. A 390 px las tres píldoras siguen cabiendo sin desplazamiento (353 de 353) y sin desbordamiento horizontal.
+- F8: `ActionMenu` admite `menuClassName` (por defecto `w-52`); el de vistas usa `w-60` y «Restaurar diseño inicial» ya no se corta. Esc cierra y devuelve el foco al ⋯.
+- Revisor de contexto fresco (tier 1): encontró un fallo real que introducía F7: con el ⋯ cerca del borde izquierdo el menú (anclado por la derecha) salía de la pantalla (medido: borde izquierdo en −107 px). Arreglado: tras abrir, si el borde queda a menos de 8 px, se ancla a 8 px. Medido después: borde izquierdo en 8 px.
+- Controles: 2000 pruebas pasan, `tsc` limpio, eslint 581 errores.
+- No verificado: tras reescribir el arreglo sin `setState` (la regla de React lo impedía) no volví a abrir el navegador; las pruebas de contrato sí pasan. Tampoco probé ⋯ con una vista renombrada muy larga ni con 8 vistas.
