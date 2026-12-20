@@ -148,12 +148,12 @@ export function AiFloatingBubble() {
     };
   }, []);
 
-  // El «¡Hola!» del agente de la pantalla: una vez por agente y sesión, nunca con el panel abierto.
+  // El «¡Hola!» del agente de la pantalla: una sola vez por agente y persona (se recuerda en el navegador), nunca con el panel abierto.
   useEffect(() => {
     if (isOpen) return;
     const key = `agent-hello-${screenAgent.id}`;
     try {
-      if (sessionStorage.getItem(key)) return;
+      if (localStorage.getItem(key)) return;
     } catch {
       return;
     }
@@ -161,7 +161,7 @@ export function AiFloatingBubble() {
     const t = setTimeout(() => {
       if (document.hidden) return;
       try {
-        sessionStorage.setItem(key, "1");
+        localStorage.setItem(key, "1");
       } catch {}
       setHello(screenAgent.id);
       setSay(true);

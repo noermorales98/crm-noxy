@@ -87,3 +87,9 @@ Las cuatro decisiones son de la dueña: «agrúpalo por clienta», «sustitúyel
 - **F29 no se hizo.** La regla global de `app/globals.css` (popups ≤1023 px a pantalla completa) ya existe y, con la capa bajo la cabecera, la cápsula inferior tapa el borde: pegar los botones al fondo los dejaba ocultos (lo probé y lo revertí). Pide una decisión global (sacar los diálogos a un portal).
 - Pruebas: la de «borrar y restaurar piden confirmación» ahora mira el texto en `deleteViewMessage`. 2048 pruebas pasan, eslint 581, `tsc` solo falla en `.next` generado, `rsc risk` tier 1.
 - Revisor de contexto fresco: 1 defecto medio corregido (F33 no funcionaba con AltGr/Option de teclados españoles; ahora solo se descarta Cmd y Ctrl sin AltGr) y 1 bajo (se ignora la repetición de tecla). Quedan anotados, sin cambio: al volver a una vista con fallo hay un instante sin aviso hasta que termina la lectura (ya era así), y el atajo solo se anuncia con `title`.
+
+## F28, F34 y F23 (2026-12-20)
+- F28: el «¡Hola!» de Sunny se recuerda en `localStorage` (antes `sessionStorage`): sale una sola vez por agente y navegador, no en cada sesión. `hello-once-contract.test.ts` (2; la primera falló en rojo antes del cambio). Sin almacenamiento disponible no saluda. Limitación: es por navegador, no por cuenta.
+- F34: ya cubierto en código, las filas de «Publicaciones de la semana» llevan `min-h-11` (cambio de los P1). No lo medí de nuevo en el navegador a 390 px.
+- F23: cubierto por decisiones anteriores, el titular es solo el saludo y la fecha, y el resumen vive en la cabecera de «Hoy» (F21). Se cierra sin cambios.
+- Siguen abiertos: F29 (global) y F10 (función nueva).
