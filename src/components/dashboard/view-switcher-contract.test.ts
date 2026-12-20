@@ -8,7 +8,8 @@ const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"
 const read = (p: string) => strip(readFileSync(new URL(p, import.meta.url), "utf8"));
 const switcher = read("./DashboardViewSwitcher.tsx");
 const dialog = read("./NewViewDialog.tsx");
-const both = switcher + dialog;
+const menu = read("./ViewActionsMenu.tsx");
+const both = switcher + menu + dialog;
 
 test("la fila del selector se desplaza dentro de sí misma y el nombre no se parte", () => {
   assert.match(switcher, /overflow-x-auto/);
@@ -33,7 +34,7 @@ test("cada botón del selector mide 44 px de alto, no parte el nombre y marca la
 
 /** El diálogo de confirmación de una acción, desde su condición hasta el cierre `/>`. */
 const dialogBlock = (kind: string): string => {
-  const m = switcher.match(new RegExp(`confirm\\?\\.kind === "${kind}" && \\([\\s\\S]*?\\/>`));
+  const m = menu.match(new RegExp(`confirm\\?\\.kind === "${kind}" && \\([\\s\\S]*?\\/>`));
   assert.ok(m, `existe el diálogo de ${kind}`);
   return m[0];
 };
@@ -66,24 +67,24 @@ test("el nombre de la vista nunca se trunca ni se inyecta como HTML", () => {
 });
 
 test("el menú ⋯ usa las acciones puras: restaurar solo con preset y borrar solo si canDeleteView", () => {
-  assert.match(switcher, /<ActionMenu/);
-  assert.match(switcher, /viewMenuActions\(active, views\.length\)/);
+  assert.match(menu, /<ActionMenu/);
+  assert.match(menu, /viewMenuActions\(active, views\.length\)/);
   const lib = readFileSync(new URL("../../lib/view-menu-actions.ts", import.meta.url), "utf8");
   assert.match(lib, /view\.preset !== null/);
   assert.match(lib, /canDeleteView\(count\)/);
-  assert.match(switcher, /tone: "danger"/);
+  assert.match(menu, /tone: "danger"/);
 });
 
 test("borrar y restaurar piden confirmación antes de llamar al callback", () => {
-  assert.match(switcher, /¿Borrar la vista «/);
+  assert.match(menu, /¿Borrar la vista «/);
   // El aviso de borrar lo arma `deleteViewMessage` (F31) y siempre dice que no se puede deshacer.
-  assert.match(switcher, /deleteViewMessage\(confirm\.view,/);
+  assert.match(menu, /deleteViewMessage\(confirm\.view,/);
   assert.match(readFileSync(new URL("../../lib/dashboard-view-delete.ts", import.meta.url), "utf8"), /Esta acción no se puede deshacer\./);
-  assert.match(switcher, /Se perderán los cambios de esta vista/);
-  assert.match(switcher, /Cancelar/);
+  assert.match(menu, /Se perderán los cambios de esta vista/);
+  assert.match(menu, /Cancelar/);
   // el menú solo abre la confirmación; el callback se llama al confirmar.
-  assert.match(switcher, /setConfirm\(\{ kind: "delete"/);
-  assert.match(switcher, /setConfirm\(\{ kind: "restore"/);
+  assert.match(menu, /setConfirm\(\{ kind: "delete"/);
+  assert.match(menu, /setConfirm\(\{ kind: "restore"/);
 });
 
 test("los diálogos son modales con foco gestionado y la capa común", () => {
@@ -97,7 +98,7 @@ test("los diálogos son modales con foco gestionado y la capa común", () => {
 
 test("los avisos se anuncian con role=alert o role=status", () => {
   assert.match(dialog, /role="alert"/);
-  assert.match(switcher, /role="alert"|role="status"/);
+  assert.match(menu, /role="alert"|role="status"/);
 });
 
 test("la validación y los límites vienen de dashboard-views, sin números fijos", () => {
@@ -107,9 +108,9 @@ test("la validación y los límites vienen de dashboard-views, sin números fijo
   assert.match(dialog, /maxViewsMessage\(\)/);
   assert.doesNotMatch(dialog, /Llegaste al máximo/);
   assert.match(dialog, /from "@\/src\/lib\/dashboard-views"/);
-  assert.match(switcher, /validateViewName\(/);
+  assert.match(menu, /validateViewName\(/);
   assert.match(dialog, /maxLength=\{NAME_MAX_LENGTH\}/);
-  assert.match(switcher, /maxLength=\{NAME_MAX_LENGTH\}/);
+  assert.match(menu, /maxLength=\{NAME_MAX_LENGTH\}/);
   assert.doesNotMatch(dialog, /máximo de 8|\b8 vistas/);
 });
 
@@ -122,7 +123,7 @@ test("los cuatro puntos de partida salen de presetName y «Vacía»", () => {
 
 test("el mensaje del servidor se muestra y el diálogo no se cierra con error", () => {
   assert.match(dialog, /"error" in result/);
-  assert.match(switcher, /"error" in result/);
+  assert.match(menu, /"error" in result/);
 });
 
 test("sin any", () => {
@@ -168,32 +169,29 @@ test("si la fila desborda sigue la máscara y la vista elegida se acerca a la vi
 // Crítica de Inicio 2026-12-20: F6 (selección con 3:1), F7 (⋯ pegado a la vista que afecta) y F8 (texto cortado).
 const actionMenu = read("../ui/ActionMenu.tsx");
 
-test("F6 · la píldora seleccionada se distingue por un anillo con la tinta activa del tema, sin mover nada", () => {
-  assert.match(viewButton, /selected\s*\?\s*"[^"]*ring-1[^"]*ring-inset[^"]*ring-\[var\(--nav-active-ink\)\]/);
-  assert.match(viewButton, /selected\s*\?\s*"[^"]*border-\[var\(--nav-active-ink\)\]/);
+// Revisado por petición de la dueña (2026-12-20): sin borde negro ni anillo; la vista elegida se distingue por relleno y peso.
+test("F6 · la píldora seleccionada se distingue por relleno y peso, sin borde oscuro ni anillo", () => {
+  assert.match(viewButton, /selected\s*\?\s*"[^"]*border-transparent[^"]*bg-nav-active[^"]*font-semibold/);
+  assert.doesNotMatch(viewButton, /ring-1|ring-inset|border-\[var\(--nav-active-ink\)\]/);
 });
 
 /** El contenedor de cada vista: la píldora y, solo en la activa, su menú. */
 const viewCell = (): string => switcher.match(/<div[^>]*key=\{viewKey\(view\)\}[\s\S]*?<\/button>[\s\S]*?<\/div>/)?.[0] ?? "";
 
-test("F7 · el ⋯ va dentro de la celda de la vista activa y no suelto a la derecha", () => {
-  assert.ok(viewCell(), "cada vista va en un contenedor con key={viewKey(view)}");
-  assert.match(viewCell(), /selected && \(/);
-  assert.match(viewCell(), /<ActionMenu/);
-  assert.equal((switcher.match(/<ActionMenu/g) ?? []).length, 1);
-  const rightGroup = switcher.match(/className="ml-auto flex shrink-0 items-center gap-2"[\s\S]*?<\/button>\s*<\/div>/);
-  assert.ok(rightGroup, "existe el grupo de la derecha con «Nueva vista»");
-  assert.doesNotMatch(rightGroup[0], /ActionMenu/);
+// Revisado por petición de la dueña (2026-12-20): el ⋯ ya no va pegado a la pestaña; vive en la barra de «Personalizar».
+test("F7 · el selector no pinta el ⋯ junto a ninguna vista; el menú existe una sola vez, en ViewActionsMenu", () => {
+  assert.doesNotMatch(switcher, /ActionMenu/);
+  assert.equal((menu.match(/<ActionMenu/g) ?? []).length, 1);
 });
 
 test("F7 · el menú abre con el nombre de la vista como encabezado", () => {
-  assert.match(switcher, /header=\{`Vista «\$\{active\.name\}»`\}/);
+  assert.match(menu, /header=\{`Vista «\$\{active\.name\}»`\}/);
   assert.match(actionMenu, /header\?: string/);
   assert.match(actionMenu, /role="presentation"/);
 });
 
 test("F8 · el menú de vistas es más ancho y el ActionMenu admite su propio ancho", () => {
-  assert.match(switcher, /menuClassName="w-60"/);
+  assert.match(menu, /menuClassName="w-60"/);
   assert.match(actionMenu, /menuClassName\?: string/);
   assert.match(actionMenu, /menuClassName \?\? "w-52"/);
   assert.doesNotMatch(actionMenu, /"crm-floating-menu w-52 /);
@@ -213,7 +211,7 @@ test("F10 · cada punto de partida dice qué trae", () => {
 });
 
 test("F11 · el error va pegado bajo el campo de nombre, con borde de peligro, en crear y en renombrar", () => {
-  for (const [nombre, fuente] of [["NewViewDialog", dialog], ["RenameDialog", switcher]] as const) {
+  for (const [nombre, fuente] of [["NewViewDialog", dialog], ["RenameDialog", menu]] as const) {
     assert.match(fuente, /aria-invalid:border-danger/, `${nombre}: el campo inválido se marca con borde de peligro`);
     const error = fuente.indexOf("<p id={errorId}");
     const contador = fuente.indexOf("{name.length}/{NAME_MAX_LENGTH}");
@@ -232,5 +230,5 @@ test("F9 · el radio del punto de partida no hereda los 44 px mínimos; la tarje
 
 test("F11 · el borde de peligro gana a la regla del tema (importante)", () => {
   assert.match(dialog, /aria-invalid:border-danger!/);
-  assert.match(switcher, /aria-invalid:border-danger!/);
+  assert.match(menu, /aria-invalid:border-danger!/);
 });

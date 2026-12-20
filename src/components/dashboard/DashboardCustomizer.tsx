@@ -17,6 +17,7 @@ import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
 import { TodayStrip } from "@/src/components/dashboard/TodayStrip";
 import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
 import { DashboardViewSwitcher } from "@/src/components/dashboard/DashboardViewSwitcher";
+import { ViewActionsMenu } from "@/src/components/dashboard/ViewActionsMenu";
 import { DashboardTabsTable } from "@/src/components/DashboardWidgets";
 import type { DashboardData } from "@/src/lib/dashboardData";
 import type { TodayModel } from "@/src/lib/today";
@@ -494,9 +495,6 @@ export function DashboardCustomizer({
             activeId={viewsState.activeId}
             onSelect={handleSelectView}
             onCreate={handleCreateView}
-            onRename={handleRenameView}
-            onRestore={handleRestoreView}
-            onDelete={handleDeleteView}
           />
         </Enter>
       )}
@@ -536,7 +534,21 @@ export function DashboardCustomizer({
                 <span className="sm:hidden">Agregar</span>
               </Button>
               {activeView && (
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-secondary-strong">Editando «{activeView.name}»</span>
+                <>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-secondary-strong">
+                    <span className="max-sm:hidden">Editando «{activeView.name}»</span>
+                    <span className="sm:hidden">«{activeView.name}»</span>
+                  </span>
+                  {viewsState && (
+                    <ViewActionsMenu
+                      views={viewsState.views}
+                      active={activeView}
+                      onRename={handleRenameView}
+                      onRestore={handleRestoreView}
+                      onDelete={handleDeleteView}
+                    />
+                  )}
+                </>
               )}
               <Button id="dashboard-listo" variant="secondary" className="ml-auto" onClick={handleToggleEditMode}>
                 <HugeiconsIcon icon={CheckmarkCircle01Icon} size={16} />

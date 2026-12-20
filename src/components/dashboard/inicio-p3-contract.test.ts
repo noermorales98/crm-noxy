@@ -9,6 +9,7 @@ const grid = read("./DashboardGrid.tsx");
 const gridEdit = read("./DashboardGridEdit.tsx");
 const customizer = read("./DashboardCustomizer.tsx");
 const switcher = read("./DashboardViewSwitcher.tsx");
+const menu = read("./ViewActionsMenu.tsx");
 const newView = read("./NewViewDialog.tsx");
 const picker = read("./WidgetPicker.tsx");
 const table = read("../DashboardWidgets.tsx");
@@ -51,18 +52,18 @@ test("F26 un widget o pestaña cuya lectura falló dice «No se pudo cargar», n
 });
 
 test("F29 los diálogos de las vistas salen a un portal en body y en móvil pegan sus botones al fondo", () => {
-  for (const src of [switcher, newView]) {
+  for (const src of [menu, newView]) {
     assert.match(src, /createPortal\(/);
     assert.match(src, /document\.body/);
   }
-  assert.equal((switcher.match(/max-sm:mt-auto/g) ?? []).length, 2, "renombrar y confirmar");
+  assert.equal((menu.match(/max-sm:mt-auto/g) ?? []).length, 2, "renombrar y confirmar");
   assert.ok((newView.match(/max-sm:mt-auto/g) ?? []).length >= 2, "nueva vista y su aviso de límite");
-  for (const src of [switcher, newView]) assert.match(src, /<form onSubmit=\{submit\} className="flex flex-1 flex-col gap-4"/);
+  for (const src of [menu, newView]) assert.match(src, /<form onSubmit=\{submit\} className="flex flex-1 flex-col gap-4"/);
 });
 
 test("F31 «Borrar la vista» dice qué se pierde y cómo recuperarlo", () => {
-  assert.match(switcher, /deleteViewMessage\(confirm\.view,/);
-  assert.doesNotMatch(switcher, /message="Esta acción no se puede deshacer\."/);
+  assert.match(menu, /deleteViewMessage\(confirm\.view,/);
+  assert.doesNotMatch(menu, /message="Esta acción no se puede deshacer\."/);
 });
 
 test("F33 «[» y «]» cambian de vista, sin robar teclas a quien escribe ni con un diálogo abierto, y el title lo dice", () => {
