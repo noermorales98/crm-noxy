@@ -29,21 +29,21 @@ export function firstName(name: string | null | undefined): string {
   return (name ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
-function localHour(now: Date, timeZone: string): number {
-  const hour = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" }).format(now);
+function localHour(now: Date, zone: string): number {
+  const hour = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now);
   return Number(hour) % 24;
 }
 
-export function dayPart(now: Date, timeZone: string = DEFAULT_TIME_ZONE): DayPart {
-  const hour = localHour(now, timeZone);
+export function dayPart(now: Date, zone: string = DEFAULT_TIME_ZONE): DayPart {
+  const hour = localHour(now, zone);
   if (hour < 5) return "madrugada";
   if (hour < 12) return "manana";
   if (hour < 19) return "tarde";
   return "noche";
 }
 
-function dayKey(now: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+function dayKey(now: Date, zone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
 function seededIndex(seed: string, length: number): number {
@@ -58,8 +58,8 @@ export function greetingFor(input: GreetingInput): Greeting {
   const { now, sexo, overdueTasks, pendingToday, totalPending, nextAppointment } = input;
   const overdueContent = input.overdueContent ?? 0;
   const name = firstName(input.name);
-  const timeZone = input.timeZone ?? DEFAULT_TIME_ZONE;
-  const part = dayPart(now, timeZone);
+  const zone = input.timeZone ?? DEFAULT_TIME_ZONE;
+  const part = dayPart(now, zone);
   const awake = sexo === "FEMENINO" ? "despierta" : "despierto";
   const pools: Record<DayPart, string[]> = {
     madrugada: [`Aún ${awake}`, "Trabajando de madrugada"],
@@ -68,7 +68,7 @@ export function greetingFor(input: GreetingInput): Greeting {
     noche: ["Buenas noches", "Cerrando el día", "Aún por aquí"],
   };
   const pool = pools[part];
-  const phrase = pool[seededIndex(`${dayKey(now, timeZone)}|${name}`, pool.length)];
+  const phrase = pool[seededIndex(`${dayKey(now, zone)}|${name}`, pool.length)];
   const headline = name ? `${phrase}, ${name}` : phrase;
 
   let status: string;
@@ -88,8 +88,8 @@ export function greetingFor(input: GreetingInput): Greeting {
     status = "Estás al día: sin pendientes por ahora.";
   }
 
-  const weekday = new Intl.DateTimeFormat("es-MX", { timeZone, weekday: "long", day: "numeric", month: "long" }).format(now);
-  const dow = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(now);
+  const weekday = new Intl.DateTimeFormat("es-MX", { timeZone: zone, weekday: "long", day: "numeric", month: "long" }).format(now);
+  const dow = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" }).format(now);
   const touch = dow === "Mon" ? " · empieza la semana" : dow === "Fri" ? " · último empujón de la semana" : "";
   const kicker = weekday.charAt(0).toUpperCase() + weekday.slice(1) + touch;
 

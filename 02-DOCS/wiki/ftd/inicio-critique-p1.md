@@ -100,3 +100,10 @@ Las cuatro decisiones son de la dueña: «agrúpalo por clienta», «sustitúyel
 - Revisor de contexto fresco: Approved. Su observación (falta altura en móvil) no aplica: la regla global de `app/globals.css` fija `height: 100%` bajo 1024 px.
 - Alcance: solo estos cuatro diálogos. El resto de diálogos de la app conservan el problema de la capa bajo la cápsula; arreglarlos es el mismo cambio (portal) en cada uno.
 - Controles: 2051 pruebas pasan, eslint 581, `rsc risk` tier 1.
+
+## Error de producción «timeZone is not defined» (2026-12-20)
+- Síntoma: solo en el Inicio, pantalla «Algo salió mal». No salía en desarrollo.
+- Causa: el minificador de Next (build de producción) inlinó `dayKey` dentro de `greetingFor` y dejó `{timeZone, …}` (propiedad abreviada) sin renombrar el parámetro, así que quedaba un `timeZone` sin declarar. Encontrado en el chunk compilado del saludo.
+- Arreglo: `src/lib/dashboard-greeting.ts` usa `timeZone: zone` explícito y sin abreviar. Prueba `dashboard-greeting-minify-contract.test.ts` (roja antes del cambio).
+- Evidencia: `next build` antes del arreglo: chunk con `{timeZone,year:…}` suelto; después: 0 apariciones abreviadas en todos los chunks de cliente. No pude abrir la app de producción local (fallo de configuración de auth del worktree), así que la confirmación final es el build, no la pantalla.
+- Sin revisor de contexto fresco: es un renombrado de variables sin cambio de lógica, cubierto por las 11 pruebas del saludo y por el build.
