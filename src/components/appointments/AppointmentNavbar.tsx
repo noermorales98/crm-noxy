@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AiIdeaIcon,
@@ -27,15 +27,27 @@ const QUIET = `${TOOL} text-text-secondary hover:bg-nav-hover hover:text-text-pr
 const PRIMARY = `${TOOL} bg-action-primary text-action-primary-foreground hover:bg-action-secondary`;
 const ITEM = "flex w-full min-h-0! items-start gap-3 px-3 py-2.5 text-left outline-none transition-colors hover:bg-nav-hover focus-visible:bg-nav-hover disabled:opacity-50";
 
+/** Acción de la cita para el menú ⋯ (editar, cambiar estado, eliminar). `danger` la pinta en rojo. */
+export type AppointmentMenuAction = { key: string; icon: typeof NoteAddIcon; title: string; hint?: string; danger?: boolean; onSelect: () => void };
+
 type Props = {
   appointmentId: string;
   title: string;
+  /** Acciones sobre la cita misma; van primero en «Más acciones», bajo «Cita». */
+  appointmentActions?: AppointmentMenuAction[];
 };
 
 /** Menú desplegable de la barra: se cierra al hacer clic fuera, con Escape o al elegir una opción. */
 function Menu({ label, trigger, triggerClass = QUIET, panelClass = "", title = label, children }: { label: string; trigger: ReactNode; triggerClass?: string; panelClass?: string; title?: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerId = useId();
+  // Al elegir, el foco vuelve al botón antes de que la opción se desmonte: si la opción abre un diálogo,
+  // el diálogo lo toma como origen y al cerrarse devuelve el foco aquí, no al inicio de la página.
+  const closeAndRefocus = () => {
+    document.getElementById(triggerId)?.focus();
+    setOpen(false);
+  };
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
@@ -49,12 +61,12 @@ function Menu({ label, trigger, triggerClass = QUIET, panelClass = "", title = l
   }, [open]);
   return (
     <div ref={ref} className="relative">
-      <button type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={title} onClick={() => setOpen((v) => !v)}>
+      <button id={triggerId} type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={title} onClick={() => setOpen((v) => !v)}>
         {trigger}
       </button>
       {open && (
         <div role="menu" className={`crm-floating-menu absolute right-0 top-full z-50 mt-1 w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-surface border border-line bg-surface-elevated py-1 ${panelClass}`}>
-          {children(() => setOpen(false))}
+          {children(closeAndRefocus)}
         </div>
       )}
     </div>
@@ -65,12 +77,12 @@ function GroupLabel({ children }: { children: string }) {
   return <p className="px-3 pb-1 pt-2.5 text-xs font-semibold text-text-secondary">{children}</p>;
 }
 
-function Item({ icon, title, hint, onClick, disabled }: { icon: typeof NoteAddIcon; title: string; hint?: string; onClick: () => void; disabled?: boolean }) {
+function Item({ icon, title, hint, onClick, disabled, danger }: { icon: typeof NoteAddIcon; title: string; hint?: string; onClick: () => void; disabled?: boolean; danger?: boolean }) {
   return (
     <button type="button" role="menuitem" className={ITEM} onClick={onClick} disabled={disabled}>
-      <HugeiconsIcon icon={icon} size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-text-secondary-strong" />
+      <HugeiconsIcon icon={icon} size={16} aria-hidden="true" className={`mt-0.5 shrink-0 ${danger ? "text-danger" : "text-text-secondary-strong"}`} />
       <span className="min-w-0">
-        <span className="block text-sm font-medium text-text-primary">{title}</span>
+        <span className={`block text-sm font-medium ${danger ? "text-danger" : "text-text-primary"}`}>{title}</span>
         {hint && <span className="mt-0.5 block text-xs leading-snug text-text-secondary">{hint}</span>}
       </span>
     </button>
@@ -80,10 +92,11 @@ function Item({ icon, title, hint, onClick, disabled }: { icon: typeof NoteAddIc
 /**
  * Barra de la cita, con el diseño de la de /kb/:id: el título (con ‹ para volver a las citas). Los datos de la cita van
  * debajo, fuera de la barra (`AppointmentInfoPills`). A la derecha: «Acciones» (nota, Notion y Granola
- * explicadas), «Sugerir con IA», «Preguntar a la IA» y un menú ⋯ con lo demás (desvincular, copiar enlace).
+ * explicadas), «Sugerir con IA», «Preguntar a la IA» y un menú ⋯ con lo demás: primero lo de la cita (editar, estado,
+ * eliminar, con lo destructivo al final y en rojo) y después desvincular notas y copiar el enlace.
  * Cada acción le pide el trabajo a su panel por el bus de acciones.
  */
-export default function AppointmentNavbar({ appointmentId, title }: Props) {
+export default function AppointmentNavbar({ appointmentId, title, appointmentActions = [] }: Props) {
   const { addToast } = useToast();
   const [busy, setBusy] = useState<Partial<Record<AppointmentAction, boolean>>>({});
   const [linked, setLinked] = useState<LinkedGranola[]>([]);
@@ -211,6 +224,11 @@ export default function AppointmentNavbar({ appointmentId, title }: Props) {
           <Menu label="Más acciones" trigger={<HugeiconsIcon icon={MoreHorizontalIcon} size={16} aria-hidden="true" />}>
             {(close) => (
               <>
+                {appointmentActions.length > 0 && <GroupLabel>Cita</GroupLabel>}
+                {appointmentActions.map((action) => (
+                  <Item key={action.key} icon={action.icon} title={action.title} hint={action.hint} danger={action.danger} onClick={() => (close(), action.onSelect())} />
+                ))}
+                {appointmentActions.length > 0 && <GroupLabel>Notas y enlace</GroupLabel>}
                 {linked.map((note) => (
                   <Item
                     key={note.id}

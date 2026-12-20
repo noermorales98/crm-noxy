@@ -17,8 +17,7 @@ test("F1/F2: Citas abre en «Próximas» y el subtítulo nombra la siguiente cit
 
 test("F4: «Falta registrar resultado» es un aviso con «Se hizo» y «No asistió» a la vista", () => {
   assert.match(page, /<Chip tone="warn">Falta registrar resultado<\/Chip>/);
-  assert.match(page, />Se hizo<\/Button>/);
-  assert.match(page, />No asistió<\/Button>/);
+  assert.match(page, /statusActionsFor\(appt, now\)[\s\S]{0,120}action\.key === "complete" \|\| action\.key === "no_show"/);
   assert.match(patch, /STATUSES = \["CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"\]/);
 });
 
@@ -38,8 +37,10 @@ test("F9: cancelar borra el evento de Google, avisa solo si se marca la casilla 
   assert.match(code("../lib/google-calendar.ts"), /deleteGoogleCalendarEvent\([\s\S]{0,120}Promise<boolean>/);
   assert.match(patch, /body\.notifyGuest === true && hasEmail\(updated\.guestEmail\)/);
   assert.match(patch, /\(editing \|\| reopening\) && updated\.status !== "CANCELLED"/, "reactivar vuelve a crear el evento");
-  assert.match(page, /checkbox: canNotify \? \{ label: `Avisar a \$\{appt\.guestName\} por correo` \}/);
-  assert.match(page, /Google Calendar/);
+  const hook = code("../components/appointments/useAppointmentStatus.ts");
+  assert.match(hook, /checkbox: canNotify \? \{ label: `Avisar a \$\{appt\.guestName\} por correo` \}/);
+  assert.match(hook, /Google Calendar/);
+  assert.match(page, /useAppointmentStatus\(refreshAfterChange\)/);
   assert.match(confirm, /confirmDetailed/);
   assert.doesNotMatch(confirm, /defaultChecked \?\? true/, "la casilla de aviso nunca llega marcada");
 });
@@ -64,4 +65,36 @@ test("«No asistió» se nombra igual en el detalle de la cita, del cliente, del
 test("una respuesta vieja de la lista no pisa a la más reciente", () => {
   assert.match(page, /const request = \+\+latestRequest\.current/);
   assert.match(page, /if \(request !== latestRequest\.current\) return/);
+});
+
+test("F8: el detalle de la cita deja editar, cambiar el estado y eliminar sin volver a la lista", () => {
+  const detail = code("../../app/appointments/[id]/page.tsx");
+  assert.match(detail, /appointmentActions=\{menuActions\}/);
+  assert.match(detail, /title: "Editar o reprogramar"/);
+  assert.match(detail, /statusActions\.map\(\(action\) => \(\{ key: action\.key/);
+  assert.match(detail, /remove\(appointment\)\.then\(\(gone\) => gone && router\.push\("\/appointments"\)\)/);
+  assert.match(detail, /<ManualAppointmentDialog open=\{editing\} appointment=\{appointment\}/);
+  assert.match(detail, /needsResult=\{pending\}/);
+  assert.match(detail, /Esta cita ya pasó\. ¿Cómo terminó\?/);
+  assert.match(code("../components/appointments/AppointmentInfoPills.tsx"), /needsResult \? <Chip tone="warn">Falta registrar resultado<\/Chip>/);
+  const navbar = code("../components/appointments/AppointmentNavbar.tsx");
+  assert.match(navbar, /<GroupLabel>Cita<\/GroupLabel>/);
+  assert.match(navbar, /danger \? "text-danger" : "text-text-primary"/);
+});
+
+test("F15: la descripción tiene su título en el detalle, igual que el campo del diálogo", () => {
+  const detail = code("../../app/appointments/[id]/page.tsx");
+  assert.match(detail, /<h2 id="appointment-description"[^>]*>Descripción<\/h2>/);
+  assert.match(code("../components/ManualAppointmentDialog.tsx"), /Descripción \(opcional\)/);
+  assert.match(page, /label: "Abrir la cita"/);
+});
+
+test("F8: el foco no se pierde: vuelve al botón del menú y, tras registrar el resultado, a las pastillas", () => {
+  const navbar = code("../components/appointments/AppointmentNavbar.tsx");
+  assert.match(navbar, /document\.getElementById\(triggerId\)\?\.focus\(\);\s*setOpen\(false\);/);
+  assert.match(navbar, /\{children\(closeAndRefocus\)\}/);
+  const detail = code("../../app/appointments/[id]/page.tsx");
+  assert.match(detail, /document\.getElementById\("appointment-info"\)\?\.focus\(\);\s*runStatus\(action\)/);
+  assert.match(code("../components/appointments/AppointmentInfoPills.tsx"), /id="appointment-info" tabIndex=\{-1\}/);
+  assert.match(detail, /current === "ready" && loadedId\.current === id \? current : "loading"/, "otra cita pasa por el esqueleto");
 });

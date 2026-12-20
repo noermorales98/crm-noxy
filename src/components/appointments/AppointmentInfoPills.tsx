@@ -12,6 +12,8 @@ const PILL_LINK = `${PILL} font-medium outline-none hover:bg-nav-hover hover:tex
 
 type Props = {
   status: string;
+  /** La cita ya terminó y nadie registró si se hizo: el estado se muestra como aviso. */
+  needsResult?: boolean;
   /** Día y horario, ya formateados, cada uno en su pastilla. */
   date: string;
   time: string;
@@ -42,10 +44,10 @@ function Pill({ icon, href, children, className = "" }: { icon?: typeof User02Ic
 }
 
 /** Datos de la cita en pastillas redondas, justo debajo de la barra: estado, persona, deal, fecha, hora, tipo, lugar, correo y teléfono. */
-export default function AppointmentInfoPills({ status, date, time, person, deal, details }: Props) {
+export default function AppointmentInfoPills({ status, needsResult = false, date, time, person, deal, details }: Props) {
   return (
-    <div aria-label="Datos de la cita" className="flex flex-wrap items-center gap-1.5">
-      <Chip tone={STATUS_TONES[status] ?? "neutral"}>{STATUS_LABELS[status] ?? status}</Chip>
+    <div id="appointment-info" tabIndex={-1} aria-label="Datos de la cita" className="flex flex-wrap items-center gap-1.5 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-focus">
+      {needsResult ? <Chip tone="warn">Falta registrar resultado</Chip> : <Chip tone={STATUS_TONES[status] ?? "neutral"}>{STATUS_LABELS[status] ?? status}</Chip>}
       <Pill icon={User02Icon} href={person.href} className="max-w-[16rem]">{person.name}</Pill>
       {deal && <Pill icon={Briefcase01Icon} href={deal.href} className="max-w-[16rem]">{deal.title}</Pill>}
       <Pill icon={Calendar03Icon} className="tabular-nums">{date}</Pill>

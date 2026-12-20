@@ -77,3 +77,25 @@ export function todaySummary<T extends Timed & { guestName?: string | null; titl
   const who = first ? (first.guestName?.trim() || first.title?.trim() || "") : "";
   return { today: todays.length, next: first ? { startTime: first.startTime, who, day: dayLabel(utcToZonedParts(new Date(first.startTime), timeZone).date, today) } : null };
 }
+
+export type StatusAction = { key: "complete" | "no_show" | "cancel" | "reopen"; label: string; status: string; done: string; tone?: "danger" };
+
+/**
+ * Acciones de estado que tiene una cita, en orden y con las mismas palabras en la lista y en el detalle.
+ * Una cita que ya pasó sin resultado ofrece «Se hizo» y «No asistió»; «Cancelar cita» va al final y en rojo.
+ */
+export function statusActionsFor(appt: { status: string; endTime: string }, now = new Date()): StatusAction[] {
+  const cancel: StatusAction = { key: "cancel", label: "Cancelar cita", status: "CANCELLED", done: "Cita cancelada y horario liberado.", tone: "danger" };
+  if (appt.status === "CONFIRMED") {
+    return needsResult(appt, now)
+      ? [
+          { key: "complete", label: "Se hizo", status: "COMPLETED", done: "Cita completada." },
+          { key: "no_show", label: "No asistió", status: "NO_SHOW", done: "Marcada como «No asistió»." },
+          cancel,
+        ]
+      : [{ key: "complete", label: "Marcar como completada", status: "COMPLETED", done: "Cita completada." }, cancel];
+  }
+  return [
+    { key: "reopen", label: appt.status === "CANCELLED" ? "Reactivar cita" : "Reabrir cita", status: "CONFIRMED", done: appt.status === "CANCELLED" ? "Cita reactivada." : "Cita reabierta." },
+  ];
+}

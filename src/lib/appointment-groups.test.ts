@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, todaySummary } from "./appointment-groups.ts";
+import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, statusActionsFor, todaySummary } from "./appointment-groups.ts";
 import { utcToZonedParts, zonedDateTimeToUtc } from "./manual-appointment.ts";
 
 const at = (iso: string, status = "CONFIRMED", minutes = 30) => ({
@@ -94,4 +94,14 @@ test("searchAppointments ignores accents and case and looks at person, title, ty
   assert.deepEqual(searchAppointments(list, "llamada").map((r) => r.id), ["1"]);
   assert.deepEqual(searchAppointments(list, "ana@").map((r) => r.id), ["2"]);
   assert.equal(searchAppointments(list, "  ").length, 2, "an empty search shows everything");
+});
+
+test("statusActionsFor offers the right status actions for each moment of an appointment", () => {
+  const keys = (row: { status: string; endTime: string }) => statusActionsFor(row, NOW).map((a) => a.label);
+  assert.deepEqual(keys(at("2026-11-14T15:00:00Z")), ["Se hizo", "No asistió", "Cancelar cita"], "ended without a result");
+  assert.deepEqual(keys(at("2026-11-16T15:00:00Z")), ["Marcar como completada", "Cancelar cita"], "still ahead");
+  assert.deepEqual(keys(at("2026-11-14T15:00:00Z", "CANCELLED")), ["Reactivar cita"]);
+  assert.deepEqual(keys(at("2026-11-14T15:00:00Z", "COMPLETED")), ["Reabrir cita"]);
+  assert.deepEqual(keys(at("2026-11-14T15:00:00Z", "NO_SHOW")), ["Reabrir cita"]);
+  assert.equal(statusActionsFor(at("2026-11-16T15:00:00Z"), NOW).at(-1)?.tone, "danger", "cancel goes last, in red");
 });

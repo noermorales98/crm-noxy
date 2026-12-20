@@ -15,14 +15,14 @@ import {
   PencilEdit01Icon,
   CallIcon,
   Undo02Icon,
+  UserRemove01Icon,
 } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
-import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { ManualAppointmentDialog, type EditableAppointment } from "@/src/components/ManualAppointmentDialog";
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
-import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, todaySummary, type AppointmentTab } from "@/src/lib/appointment-groups";
-import { hasEmail } from "@/src/lib/appointment-cancel-email";
+import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, statusActionsFor, todaySummary, type AppointmentTab, type StatusAction } from "@/src/lib/appointment-groups";
+import { useAppointmentStatus } from "@/src/components/appointments/useAppointmentStatus";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
@@ -69,7 +69,6 @@ export default function AppointmentsPage() {
   // Solo la primera carga (sin datos todavía) muestra el esqueleto; una recarga no hace parpadear la cabecera.
   const firstLoad = isLoading && appointments.length === 0 && !loadError;
   const { addToast } = useToast();
-  const { confirmDetailed, confirm } = useConfirm();
   const { setConfig, resetState } = useHeader();
   const router = useRouter();
 
@@ -123,85 +122,19 @@ export default function AppointmentsPage() {
     void fetchAppointments();
   }, [fetchAppointments]);
 
-  const updateStatus = async (id: string, status: string, done: string, extra: Record<string, unknown> = {}) => {
-    try {
-      const res = await fetch(`/api/appointments/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, ...extra }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) return addToast(data?.error ? `No se pudo actualizar la cita: ${data.error}` : "No se pudo actualizar la cita. Inténtalo de nuevo.", "error");
-      const problems = [
-        extra.notifyGuest && data?.guestNotified === false ? "No se pudo enviar el aviso por correo." : "",
-        data?.googleRemoved === false ? "No se pudo quitar el evento de Google Calendar: bórralo allí a mano." : "",
-      ].filter(Boolean);
-      addToast(problems.length ? `${done} ${problems.join(" ")}` : done, problems.length ? "warning" : "success");
-    } catch {
-      return addToast("Sin conexión. Revisa tu internet y vuelve a intentarlo.", "error");
-    }
-    void fetchAppointments({ refresh: true });
-  };
-
-  const cancelAppointment = async (appt: AppointmentRow) => {
-    const canNotify = hasEmail(appt.guestEmail);
-    const { confirmed, checked } = await confirmDetailed({
-      title: "Cancelar cita",
-      description: `La cita con ${appt.guestName} quedará como cancelada, se libera su horario y se quita de tu Google Calendar si estaba allí. ${canNotify ? "Si no marcas el aviso, el invitado no se entera." : "No hay correo del invitado: tendrás que avisarle por otro medio."} Podrás reactivarla después.`,
-      confirmText: "Cancelar cita",
-      cancelText: "Conservar",
-      variant: "warning",
-      checkbox: canNotify ? { label: `Avisar a ${appt.guestName} por correo` } : undefined,
-    });
-    if (confirmed) void updateStatus(appt.id, "CANCELLED", "Cita cancelada y horario liberado.", { notifyGuest: canNotify && checked });
-  };
-
-  const deleteAppointment = async (appt: AppointmentRow) => {
-    const ok = await confirm({
-      title: "Eliminar cita",
-      description: "¿Eliminar esta cita permanentemente? No se puede deshacer; se liberará el horario.",
-      confirmText: "Eliminar",
-      cancelText: "Conservar",
-      variant: "danger",
-    });
-    if (!ok) return;
-    try {
-      const res = await fetch(`/api/appointments/${appt.id}`, { method: "DELETE" });
-      if (res.ok) {
-        addToast("Cita eliminada y horario liberado.", "success");
-        void fetchAppointments({ refresh: true });
-      } else addToast("No se pudo eliminar la cita. Inténtalo de nuevo.", "error");
-    } catch {
-      addToast("Sin conexión. Revisa tu internet y vuelve a intentarlo.", "error");
-    }
-  };
+  const refreshAfterChange = useCallback(() => void fetchAppointments({ refresh: true }), [fetchAppointments]);
+  const { setStatus, cancel, remove } = useAppointmentStatus(refreshAfterChange);
 
   // Todas las acciones viven en un menú; las destructivas (cancelar, eliminar) van al final, en rojo y con confirmación.
-  const menuFor = (appt: AppointmentRow): ActionMenuItem[] => {
-    const edit: ActionMenuItem = { key: "edit", label: "Editar o reprogramar", icon: PencilEdit01Icon, onSelect: () => setEditing(appt) };
-    const notes: ActionMenuItem = { key: "meeting", label: "Abrir cita, notas y sugerencias", icon: Note01Icon, onSelect: () => router.push(`/appointments/${appt.id}`) };
-    const remove: ActionMenuItem = { key: "delete", label: "Eliminar", icon: Delete02Icon, tone: "danger", onSelect: () => void deleteAppointment(appt) };
-    if (appt.status === "CONFIRMED") {
-      return [
-        edit,
-        notes,
-        { key: "complete", label: "Marcar como completada", icon: CheckmarkCircle01Icon, onSelect: () => void updateStatus(appt.id, "COMPLETED", "Cita completada.") },
-        { key: "cancel", label: "Cancelar cita", icon: Cancel01Icon, tone: "danger", onSelect: () => void cancelAppointment(appt) },
-        remove,
-      ];
-    }
-    return [
-      edit,
-      notes,
-      {
-        key: "reopen",
-        label: appt.status === "CANCELLED" ? "Reactivar cita" : "Reabrir cita",
-        icon: Undo02Icon,
-        onSelect: () => void updateStatus(appt.id, "CONFIRMED", "Cita reactivada."),
-      },
-      remove,
-    ];
-  };
+  const STATUS_ICONS = { complete: CheckmarkCircle01Icon, no_show: UserRemove01Icon, cancel: Cancel01Icon, reopen: Undo02Icon } as const;
+  const runStatus = (appt: AppointmentRow, action: StatusAction) =>
+    action.key === "cancel" ? void cancel(appt) : void setStatus(appt.id, action.status, action.done);
+  const menuFor = (appt: AppointmentRow): ActionMenuItem[] => [
+    { key: "edit", label: "Editar o reprogramar", icon: PencilEdit01Icon, onSelect: () => setEditing(appt) },
+    { key: "meeting", label: "Abrir la cita", icon: Note01Icon, onSelect: () => router.push(`/appointments/${appt.id}`) },
+    ...statusActionsFor(appt, now).map((action): ActionMenuItem => ({ key: action.key, label: action.label, icon: STATUS_ICONS[action.key], tone: action.tone, onSelect: () => runStatus(appt, action) })),
+    { key: "delete", label: "Eliminar", icon: Delete02Icon, tone: "danger", onSelect: () => void remove(appt).then((gone) => gone && refreshAfterChange()) },
+  ];
 
   const renderRow = (appt: AppointmentRow) => {
     const isOver = needsResult(appt, now);
@@ -242,8 +175,11 @@ export default function AppointmentsPage() {
           {appt.notes && <p className="mt-1 line-clamp-2 text-sm text-text-secondary">{appt.notes}</p>}
           {isOver && (
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => void updateStatus(appt.id, "COMPLETED", "Cita completada.")}>Se hizo</Button>
-              <Button size="sm" variant="secondary" onClick={() => void updateStatus(appt.id, "NO_SHOW", "Marcada como «No asistió».")}>No asistió</Button>
+              {statusActionsFor(appt, now)
+                .filter((action) => action.key === "complete" || action.key === "no_show")
+                .map((action) => (
+                  <Button key={action.key} size="sm" variant="secondary" onClick={() => runStatus(appt, action)}>{action.label}</Button>
+                ))}
             </div>
           )}
         </div>
