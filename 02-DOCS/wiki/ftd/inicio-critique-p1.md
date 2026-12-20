@@ -39,3 +39,12 @@ Quedan F5–F35 (19 P2 y 9 P3, menos F35 que era falso positivo). Siguiente cand
 - Revisor de contexto fresco (tier 1): encontró un fallo real que introducía F7: con el ⋯ cerca del borde izquierdo el menú (anclado por la derecha) salía de la pantalla (medido: borde izquierdo en −107 px). Arreglado: tras abrir, si el borde queda a menos de 8 px, se ancla a 8 px. Medido después: borde izquierdo en 8 px.
 - Controles: 2000 pruebas pasan, `tsc` limpio, eslint 581 errores.
 - No verificado: tras reescribir el arreglo sin `setState` (la regla de React lo impedía) no volví a abrir el navegador; las pruebas de contrato sí pasan. Tampoco probé ⋯ con una vista renombrada muy larga ni con 8 vistas.
+
+## F9, F10 (textos) y F11 (2026-12-20)
+- F9: los radios del punto de partida medían 44×44 por la regla global `.noxy-product-frame :is(button, input, …)` de `src/styles/crm-framed.css`. Con `min-h-0! min-w-0!` miden 16×16 (medido a 1280 y a 390 px); la tarjeta entera (199×70 en escritorio, 171×70 en móvil) sigue siendo el objetivo táctil. No toqué la regla global, para no cambiar otros radios del producto.
+- F10 (parte de textos): cada punto de partida dice qué trae, según los widgets reales de su diseño. Sin desbordamiento a 390 px.
+- F10 pendiente, a propósito: «Copia de la vista actual» es una función nueva (duplicar una vista), no un arreglo; pide decisión de spec.
+- F11: el error va bajo el campo de nombre, en la fila del contador, en crear y en renombrar. El borde de peligro necesitó `!`: una regla del tema sin capa pisaba la utilidad (medido: borde `rgb(180,35,24)`, el token de peligro).
+- Revisor de contexto fresco (tier 1): Approved, sin hallazgos.
+- Controles: 2004 pruebas pasan, `tsc` limpio, eslint 581.
+- Aviso «1 Issue» del overlay de desarrollo durante la prueba: es el `invalid_request` de Google Calendar en la cuenta local, ajeno a este cambio.
