@@ -107,7 +107,7 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
       >
         <div className="sticky top-0 z-10 border-b border-line bg-surface-elevated px-5 py-4">
           <div className="flex items-center justify-between">
-            <h2 id="widget-picker-title" className="text-sm font-semibold text-text-primary">Agregar al dashboard</h2>
+            <h2 id="widget-picker-title" className="text-sm font-semibold text-text-primary">Agregar a Inicio</h2>
             <button onClick={onClose} className="text-text-secondary hover:text-text-primary" aria-label="Cerrar">
               <HugeiconsIcon icon={Cancel01Icon} size={18} />
             </button>
@@ -190,7 +190,7 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
                             className="mt-3 w-full"
                           >
                             <HugeiconsIcon icon={Add01Icon} size={16} />
-                            Agregar al inicio
+                            Agregar a Inicio
                           </Button>
                         </div>
                       )}

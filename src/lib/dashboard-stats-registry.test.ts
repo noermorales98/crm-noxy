@@ -46,9 +46,9 @@ test("los 3 widgets de alerta propagan flag y alert en su stat()", () => {
 const STAT_LABELS: Record<string, { label: string; panel: string }> = {
   campaigns_active: { label: "Campañas activas", panel: "Campañas activas" },
   projects_active: { label: "Proyectos en curso", panel: "Proyectos en curso" },
-  tasks_pending: { label: "Tareas pendientes", panel: "Tareas pendientes (KPI)" },
+  tasks_pending: { label: "Tareas pendientes", panel: "Tareas pendientes (cifra)" },
   vault_clients: { label: "Clientes en Bóveda", panel: "Clientes en Bóveda" },
-  followups_overdue: { label: "Seguimientos vencidos", panel: "Seguimientos vencidos (KPI)" },
+  followups_overdue: { label: "Seguimientos vencidos", panel: "Seguimientos vencidos (cifra)" },
 };
 
 for (const [id, { label, panel }] of Object.entries(STAT_LABELS)) {

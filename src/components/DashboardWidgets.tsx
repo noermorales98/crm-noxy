@@ -6,7 +6,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { TAB_MAP } from "@/src/lib/dashboardTabs";
 import { nextTabIndex } from "@/src/lib/tab-keys";
-import { Button, EmptyState } from "@/src/components/ui";
+import { Button, EmptyState, ErrorState } from "@/src/components/ui";
+import { widgetLoadFailed } from "@/src/lib/widget-failure";
 import type { DashboardData } from "@/src/lib/dashboardData";
 
 // El arrastre (@hello-pangea/dnd) solo se descarga al pulsar «Personalizar».
@@ -23,9 +24,11 @@ interface DashboardTabsTableProps {
   onRemove: (id: string) => void;
   /** Abre el panel para agregar pestañas; la tabla vacía lo ofrece en edición. */
   onAdd?: () => void;
+  /** Claves de datos cuya lectura falló: su pestaña dice «No se pudo cargar» en vez de una tabla vacía (F26). */
+  failedKeys?: string[];
 }
 
-export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove, onAdd }: DashboardTabsTableProps) {
+export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove, onAdd, failedKeys = [] }: DashboardTabsTableProps) {
   const tabs = tabIds.map((id) => TAB_MAP[id]).filter(Boolean);
   const [activeTab, setActiveTab] = useState<string | undefined>(tabs[0]?.id);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -77,7 +80,7 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
         {editMode ? (
           <DashboardTabsEdit tabIds={tabIds} onReorder={onReorder} onRemove={onRemove} />
         ) : (
-          <div role="tablist" aria-label="Tablas del dashboard" className="flex items-center">
+          <div role="tablist" aria-label="Tablas de Inicio" className="flex items-center">
             {tabs.map((tab, index) => {
               const count = tab.count(data);
               return (
@@ -128,7 +131,13 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
 
       {!editMode && (
         <div role="tabpanel" id={panelId} aria-labelledby={`${uid}-tab-${activeTabData.id}`} className="crm-table-scroll">
-          <div className="crm-table-min">{activeTabData.render(data)}</div>
+          <div className="crm-table-min">
+            {widgetLoadFailed([activeTabData.dataKey], failedKeys, data as Record<string, unknown>) ? (
+              <ErrorState title={`No se pudo cargar ${activeTabData.label.toLowerCase()}`} />
+            ) : (
+              activeTabData.render(data)
+            )}
+          </div>
         </div>
       )}
     </div>

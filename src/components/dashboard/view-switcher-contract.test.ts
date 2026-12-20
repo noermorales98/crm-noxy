@@ -74,7 +74,9 @@ test("el menú ⋯ usa las acciones puras: restaurar solo con preset y borrar so
 
 test("borrar y restaurar piden confirmación antes de llamar al callback", () => {
   assert.match(switcher, /¿Borrar la vista «/);
-  assert.match(switcher, /Esta acción no se puede deshacer\./);
+  // El aviso de borrar lo arma `deleteViewMessage` (F31) y siempre dice que no se puede deshacer.
+  assert.match(switcher, /deleteViewMessage\(confirm\.view,/);
+  assert.match(readFileSync(new URL("../../lib/dashboard-view-delete.ts", import.meta.url), "utf8"), /Esta acción no se puede deshacer\./);
   assert.match(switcher, /Se perderán los cambios de esta vista/);
   assert.match(switcher, /Cancelar/);
   // el menú solo abre la confirmación; el callback se llama al confirmar.

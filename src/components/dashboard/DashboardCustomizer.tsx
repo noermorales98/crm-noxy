@@ -269,15 +269,17 @@ export function DashboardCustomizer({
   }
 
   const dataSeq = useRef(0);
-  const [dataFailed, setDataFailed] = useState(false);
+  // Claves cuya lectura falló en la última petición: los widgets que las usan dicen «No se pudo cargar» (F26).
+  const [failedKeys, setFailedKeys] = useState<string[]>([]);
+  const dataFailed = failedKeys.length > 0;
   /** Pide solo los datos que faltan, en tandas de 12; si alguna tanda falla se avisa y «Reintentar» pide solo lo que falta. */
   async function loadViewData(view: { widgets: string[]; tabs: string[] }) {
     const seq = ++dataSeq.current;
     const keys = missingDataKeys(view.widgets, dataRef.current, WIDGET_MAP, view.tabs, TAB_MAP);
-    const { data: received, failedKeys } = await loadDataKeys((url, init) => fetch(url, init), keys);
+    const { data: received, failedKeys: failed } = await loadDataKeys((url, init) => fetch(url, init), keys);
     if (Object.keys(received).length > 0) handleMergeData(received as DashboardData);
     // Solo la última petición decide el aviso: una vista anterior no lo enciende ni lo apaga.
-    if (seq === dataSeq.current) setDataFailed(failedKeys.length > 0);
+    if (seq === dataSeq.current) setFailedKeys(failed);
   }
 
   /** Pone en pantalla el diseño de una vista; si se estaba editando, se sigue editando la nueva. */
@@ -581,6 +583,7 @@ export function DashboardCustomizer({
           editMode={editMode}
           onReorder={handleReorderWidgets}
           onRemove={handleRemoveWidget}
+          failedKeys={failedKeys}
         />
       </Enter>
       <Enter index={4}>
@@ -591,6 +594,7 @@ export function DashboardCustomizer({
           onReorder={handleReorderTabs}
           onRemove={handleRemoveTab}
           onAdd={() => setPickerOpen(true)}
+          failedKeys={failedKeys}
         />
       </Enter>
       {editMode && pickerOpen && (

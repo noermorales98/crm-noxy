@@ -58,3 +58,32 @@ export function moveId(ids: string[], index: number, delta: -1 | 1): string[] {
   [next[index], next[to]] = [next[to], next[index]];
   return next;
 }
+
+export type SpanSize = "sm" | "md" | "lg";
+
+/** Cuántas columnas ocupa cada tamaño: en 2 columnas (móvil) y en 4 (desde xl). */
+const BASE_SPAN: Record<SpanSize, number> = { sm: 1, md: 2, lg: 2 };
+const XL_SPAN: Record<SpanSize, number> = { sm: 1, md: 2, lg: 4 };
+
+/** Coloca las tarjetas fila a fila; la que precede a un hueco (o cierra la última fila) se estira para llenarlo. */
+function fillRows(spans: number[], cols: number): number[] {
+  const out = spans.map((s) => Math.min(s, cols));
+  let used = 0;
+  let last = -1;
+  out.forEach((s, i) => {
+    if (used + s > cols) {
+      if (used < cols && last >= 0) out[last] += cols - used;
+      used = 0;
+    }
+    used += s;
+    last = i;
+    if (used === cols) used = 0;
+  });
+  if (used > 0 && used < cols && last >= 0) out[last] += cols - used;
+  return out;
+}
+
+/** Reparto de columnas de la rejilla de widgets, sin huecos (F24): `base` para 2 columnas y `xl` para 4. */
+export function widgetSpans(sizes: SpanSize[]): { base: number[]; xl: number[] } {
+  return { base: fillRows(sizes.map((z) => BASE_SPAN[z]), 2), xl: fillRows(sizes.map((z) => XL_SPAN[z]), 4) };
+}

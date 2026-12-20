@@ -95,7 +95,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
   },
   {
     id: "upcoming_appointments_list",
-    label: "Próximas Citas",
+    label: "Próximas citas",
     icon: Calendar01Icon,
     href: "/appointments",
     dataKey: "upcomingAppointments",
@@ -129,7 +129,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
   },
   {
     id: "pending_tasks_list",
-    label: "Tareas Pendientes",
+    label: "Tareas pendientes",
     icon: Task01Icon,
     href: "/tasks",
     dataKey: "pendingTasks",
@@ -161,7 +161,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
   },
   {
     id: "recent_deals",
-    label: "Deals Recientes",
+    label: "Deals recientes",
     icon: DollarCircleIcon,
     href: "/pipeline",
     dataKey: "recentDeals",
@@ -192,7 +192,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
   },
   {
     id: "recent_payments_list",
-    label: "Pagos Recientes",
+    label: "Pagos recientes",
     icon: Money02Icon,
     href: "/pipeline",
     dataKey: "recentPayments",
@@ -225,7 +225,7 @@ export const TAB_REGISTRY: TabDefinition[] = [
   },
   {
     id: "recent_projects_list",
-    label: "Proyectos Recientes",
+    label: "Proyectos recientes",
     icon: FolderKanbanIcon,
     href: "/projects",
     dataKey: "recentProjects",

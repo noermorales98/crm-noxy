@@ -117,3 +117,21 @@ test("moveId no modifica la lista original", () => {
   moveId(ids, 0, 1);
   assert.deepEqual(ids, ["a", "b"]);
 });
+
+// F24: cada fila de la rejilla de widgets queda llena; la tarjeta que precede a un hueco se estira.
+import { widgetSpans } from "./dashboard-layout.ts";
+test("F24 una sola tarjeta pequeña ocupa toda la fila (2 columnas y 4 desde xl)", () => {
+  assert.deepEqual(widgetSpans(["sm"]), { base: [2], xl: [4] });
+});
+test("F24 tres pequeñas: la última se estira en la fila incompleta", () => {
+  assert.deepEqual(widgetSpans(["sm", "sm", "sm"]), { base: [1, 1, 2], xl: [1, 1, 2] });
+});
+test("F24 una mediana que no cabe estira a la anterior para no dejar hueco", () => {
+  assert.deepEqual(widgetSpans(["sm", "md", "sm"]), { base: [2, 2, 2], xl: [1, 2, 1] });
+});
+test("F24 una grande de ancho completo cierra la fila anterior", () => {
+  assert.deepEqual(widgetSpans(["md", "sm", "lg", "sm"]), { base: [2, 2, 2, 2], xl: [2, 2, 4, 4] });
+});
+test("F24 sin tarjetas no hay reparto", () => {
+  assert.deepEqual(widgetSpans([]), { base: [], xl: [] });
+});

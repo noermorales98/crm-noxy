@@ -6,8 +6,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 import { cn, iconButtonClass, StatCell, statGridClass, statSpanClass } from "@/src/components/ui";
 import { statLayout } from "@/src/lib/stat-layout";
-import { WIDGET_MAP, widgetSizeClass, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
-import { moveInGroup, reorderInGroup, splitWidgets, type WidgetGroup } from "@/src/lib/dashboard-layout";
+import { WIDGET_MAP, widgetSpanClass, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
+import { moveInGroup, reorderInGroup, splitWidgets, widgetSpans, type WidgetGroup } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
 import { DRAG_INSTRUCTIONS, endMessage, moveMessage, startMessage, updateMessage } from "@/src/lib/dashboard-drag-messages";
 
@@ -107,6 +107,7 @@ function EditGroup({
 }) {
   const headingId = `dashboard-edit-${group}`;
   const statsLayout = statLayout(ids.length);
+  const spans = widgetSpans(ids.map((id) => WIDGET_MAP[id].size));
   // Anuncio para lector de pantalla tras mover antes/después: al moverse la tarjeta, el botón cambia de sitio y no hay otro aviso.
   const [announcement, setAnnouncement] = useState("");
   function move(index: number, delta: -1 | 1) {
@@ -157,7 +158,7 @@ function EditGroup({
                         <div
                           ref={dragProvided.innerRef}
                           {...dragProvided.draggableProps}
-                          className={`${widgetSizeClass(w.size)} relative group ${dragSnapshot.isDragging ? "z-10" : ""}`}
+                          className={`${widgetSpanClass(spans.base[index], spans.xl[index])} relative group ${dragSnapshot.isDragging ? "z-10" : ""}`}
                         >
                           <div className="absolute inset-0 rounded-surface ring-2 ring-action-ink/20 pointer-events-none" />
                           <EditControls w={w} index={index} ids={ids} move={move} onRemove={onRemove} handleProps={dragProvided.dragHandleProps} className="absolute inset-x-2 top-2 z-20" />

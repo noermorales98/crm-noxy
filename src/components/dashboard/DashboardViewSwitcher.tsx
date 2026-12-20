@@ -16,6 +16,9 @@ import {
   type ViewResult,
 } from "@/src/lib/dashboard-views";
 import { viewKey } from "@/src/lib/dashboard-views-state";
+import { deleteViewMessage } from "@/src/lib/dashboard-view-delete";
+import { stepView } from "@/src/lib/dashboard-view-keys";
+import { WIDGET_MAP } from "@/src/lib/dashboardWidgets";
 import { viewMenuActions } from "@/src/lib/view-menu-actions";
 import { NewViewDialog } from "./NewViewDialog";
 
@@ -51,6 +54,25 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
     row.scrollTo({ left: selected.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2, behavior: "smooth" });
   }, [activeId]);
 
+  // «[» y «]» pasan a la vista anterior y a la siguiente (F33). No se meten con quien escribe, con un atajo del sistema ni con un diálogo abierto.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.metaKey) return;
+      // En teclados españoles, alemanes o franceses «[» y «]» salen con AltGr u Option: `e.key` ya viene resuelto.
+      // Se descarta Ctrl solo (atajos del navegador), no Ctrl+Alt de AltGr.
+      if (e.ctrlKey && !e.getModifierState("AltGraph")) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const next = stepView(views.map((v) => v.id), active.id, e.key);
+      if (!next) return;
+      e.preventDefault();
+      onSelect(next);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [views, active.id, onSelect]);
+
   // El menú se cierra al elegir una acción: al terminar el diálogo, el foco vuelve a su botón «⋯».
   function closePending() {
     setConfirm(null);
@@ -71,6 +93,8 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
         ref={rowRef}
         role="group"
         aria-label="Vistas de Inicio"
+        title="Cambiar de vista: [ anterior · ] siguiente"
+        aria-keyshortcuts="[ ]"
         className="flex w-full min-w-0 flex-nowrap items-center gap-1.5 sm:w-auto sm:flex-1 overflow-x-auto pr-8 [-ms-overflow-style:none] [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {views.map((view) => {
@@ -132,7 +156,7 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
       {confirm?.kind === "delete" && (
         <ConfirmDialog
           title={`¿Borrar la vista «${confirm.view.name}»?`}
-          message="Esta acción no se puede deshacer."
+          message={deleteViewMessage(confirm.view, (id) => (WIDGET_MAP[id]?.label ?? id).replace(/ \(cifra\)$/, ""))}
           confirmLabel="Borrar"
           danger
           onClose={closePending}

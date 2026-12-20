@@ -16,7 +16,7 @@ const widgetCard = read("./WidgetCard.tsx");
 const widgetsLib = read("../../lib/dashboardWidgets.tsx");
 const tabsLib = read("../../lib/dashboardTabs.tsx");
 
-test("#1 el panel «Agregar al dashboard» es un diálogo modal con foco y Escape", () => {
+test("#1 el panel «Agregar a Inicio» es un diálogo modal con foco y Escape", () => {
   assert.match(picker, /useDialog\(dialogRef, true, onClose\)/);
   // El ref va en el mismo elemento que role="dialog" y aria-modal.
   assert.match(picker, /<div\s+ref=\{dialogRef\}\s+role="dialog"\s+aria-modal="true"/);

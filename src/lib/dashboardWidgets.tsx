@@ -199,7 +199,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
   },
   {
     id: "appointments_upcoming",
-    label: "Citas próximas (KPI)",
+    label: "Citas próximas (cifra)",
     category: "Citas",
     icon: CalendarCheckIn01Icon,
     size: "sm",
@@ -212,7 +212,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
   },
   {
     id: "tasks_pending",
-    label: "Tareas pendientes (KPI)",
+    label: "Tareas pendientes (cifra)",
     category: "Tareas",
     icon: Task01Icon,
     size: "sm",
@@ -303,7 +303,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
   },
   {
     id: "followups_overdue",
-    label: "Seguimientos vencidos (KPI)",
+    label: "Seguimientos vencidos (cifra)",
     category: "Ventas",
     icon: CalendarCheckIn01Icon,
     size: "sm",
@@ -1012,6 +1012,15 @@ export const DEFAULT_WIDGETS: string[] = [
   "followups_overdue_list",
   "client_payments_list",
 ];
+
+// Literales completos para que Tailwind los vea.
+const BASE_COL: Record<number, string> = { 1: "col-span-1", 2: "col-span-2" };
+const XL_COL: Record<number, string> = { 1: "xl:col-span-1", 2: "xl:col-span-2", 3: "xl:col-span-3", 4: "xl:col-span-4" };
+
+/** Clases de columna de una tarjeta según `widgetSpans`: la fila llena en 2 columnas y en 4 desde xl (F24). */
+export function widgetSpanClass(base: number, xl: number): string {
+  return `${BASE_COL[base] ?? "col-span-1"} ${XL_COL[xl] ?? "xl:col-span-1"}`;
+}
 
 export function widgetSizeClass(size: WidgetSize) {
   switch (size) {

@@ -71,7 +71,10 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] Modo edición: F12, F14 (flechas), F16, F17 y F30. Quedan F13 y F15, que son decisiones de diseño.
 - [x] «Hoy» y puntos: F21 (cabecera con atrasadas / para hoy / más) y F20 (puntos solo donde significan). Queda F22 (agrupar por clienta) como decisión.
 - [x] F22 (agrupar por clienta), F5 (Mi día sustituye lo repetido), F13 (cifras editadas sobre la franja) y F15 (barra pegajosa con Listo y estado).
+- [x] 2026-12-20: aplicado `prisma/add_dashboard_views.sql` en producción (por orden de la dueña) y subido `main` (`220acd5..dead190`).
+- [x] P3 y P2 restantes: F18, F19, F24, F26, F31 y F33 (ver [ftd/inicio-critique-p1](ftd/inicio-critique-p1.md)).
+- [ ] Decisiones de la dueña: F23 (saludo del h1), F28 (burbuja de Sunny: una vez por persona) y F29 (diálogos en hoja inferior en móvil; hoy la regla global de `app/globals.css` los pone a pantalla completa y la cápsula inferior tapa su borde, así que cambiarlo es global, no de las vistas).
 - [ ] F10 «Copia de la vista actual» es una función nueva y pide decisión: ¿duplicar una vista entra?
-- [ ] Quedan P2/P3 de esa crítica (F5, F12–F17, F20, F22, F24, F26, F30 entre los P2); `aprobado` cuenta como pendiente en «Publicaciones de la semana», decide si no debe contar como atrasado.
+- [ ] Quedan de esa crítica F23, F28, F29 y F34 (por comprobar); `aprobado` cuenta como pendiente en «Publicaciones de la semana», decide si no debe contar como atrasado.
 - [ ] Probar a mano lo que tocó el arreglo de eslint y no se vio en navegador: `PermissionGate` (ya no muestra contenido un instante antes de redirigir), `ChatSettings` con `?ajustes=1`, `useCreateIntent`, paneles de KB y de IA. Sí se vio: `/kb`, `/projects`, `/contacts`, el selector de fecha de Tareas.
 
