@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { Button, dialogLayerClass, useDialog } from "@/src/components/ui";
 import { input } from "@/src/lib/crm-ui";
 import { buildCreatePayload, maxViewsMessage } from "@/src/lib/view-menu-actions";
@@ -68,7 +69,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
     }
   }
 
-  return (
+  return createPortal(
     <div className={`${dialogLayerClass} flex items-center justify-center p-4`}>
       <div className="absolute inset-0 bg-brand-obsidian/10" onClick={onClose} />
       <div
@@ -86,14 +87,14 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
             <p role="status" className="text-sm text-text-secondary-strong">
               {maxViewsMessage()}
             </p>
-            <div className="flex justify-end">
+            <div className="flex justify-end max-sm:mt-auto max-sm:mb-4">
               <Button variant="secondary" onClick={onClose}>
                 Cerrar
               </Button>
             </div>
           </>
         ) : (
-          <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <form onSubmit={submit} className="flex flex-1 flex-col gap-4" noValidate>
             <div className="flex flex-col gap-1.5">
               <label htmlFor={`${titleId}-name`} className="text-sm font-medium text-text-primary">
                 Nombre
@@ -141,7 +142,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
                 ))}
               </div>
             </fieldset>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 max-sm:mt-auto max-sm:mb-4">
               <Button variant="secondary" onClick={onClose}>
                 Cancelar
               </Button>
@@ -152,6 +153,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -93,3 +93,10 @@ Las cuatro decisiones son de la dueña: «agrúpalo por clienta», «sustitúyel
 - F34: ya cubierto en código, las filas de «Publicaciones de la semana» llevan `min-h-11` (cambio de los P1). No lo medí de nuevo en el navegador a 390 px.
 - F23: cubierto por decisiones anteriores, el titular es solo el saludo y la fecha, y el resumen vive en la cabecera de «Hoy» (F21). Se cierra sin cambios.
 - Siguen abiertos: F29 (global) y F10 (función nueva).
+
+## F29 (2026-12-20)
+- Los diálogos de las vistas (nueva, renombrar, restaurar, borrar) salen a un portal en `document.body`: así dejan de quedar bajo la cabecera y la cápsula inferior no tapa su borde. En móvil sus botones van pegados al fondo (`max-sm:mt-auto`, con 16 px de aire).
+- Navegador a 390 px: diálogo de 0 a 800 px, «Cancelar» y «Crear vista» en 756–800 y pulsables (`elementFromPoint` da el botón).
+- Revisor de contexto fresco: Approved. Su observación (falta altura en móvil) no aplica: la regla global de `app/globals.css` fija `height: 100%` bajo 1024 px.
+- Alcance: solo estos cuatro diálogos. El resto de diálogos de la app conservan el problema de la capa bajo la cápsula; arreglarlos es el mismo cambio (portal) en cada uno.
+- Controles: 2051 pruebas pasan, eslint 581, `rsc risk` tier 1.

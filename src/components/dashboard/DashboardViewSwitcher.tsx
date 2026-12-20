@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, Delete02Icon, Edit01Icon, RefreshIcon } from "@hugeicons/core-free-icons";
 import { ActionMenu, Button, cn, dialogLayerClass, useDialog, type ActionMenuItem } from "@/src/components/ui";
@@ -168,7 +169,7 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
 }
 
 function DialogShell({ titleId, dialogRef, children }: { titleId: string; dialogRef: React.RefObject<HTMLDivElement | null>; children: React.ReactNode }) {
-  return (
+  return createPortal(
     <div className={`${dialogLayerClass} flex items-center justify-center p-4`}>
       <div className="absolute inset-0 bg-brand-obsidian/10" />
       <div
@@ -180,7 +181,8 @@ function DialogShell({ titleId, dialogRef, children }: { titleId: string; dialog
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -229,7 +231,7 @@ function RenameDialog({
       <h2 id={titleId} className="text-base font-semibold text-text-primary">
         Renombrar vista
       </h2>
-      <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={submit} className="flex flex-1 flex-col gap-4" noValidate>
         <div className="flex flex-col gap-1.5">
           <label htmlFor={`${titleId}-name`} className="text-sm font-medium text-text-primary">
             Nombre
@@ -253,7 +255,7 @@ function RenameDialog({
             </p>
           </div>
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 max-sm:mt-auto max-sm:mb-4">
           <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
@@ -311,7 +313,7 @@ function ConfirmDialog({
       <p role="alert" className="min-h-5 text-sm text-danger">
         {error}
       </p>
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-2 max-sm:mt-auto max-sm:mb-4">
         <Button variant="secondary" onClick={onClose}>
           Cancelar
         </Button>
