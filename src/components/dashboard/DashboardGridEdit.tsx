@@ -1,11 +1,12 @@
 "use client";
 
-import { DragDropContext, Droppable, Draggable, type DragStart, type DragUpdate, type DropResult, type ResponderProvided } from "@hello-pangea/dnd";
+import { DragDropContext, Droppable, Draggable, type DraggableProvidedDragHandleProps, type DragStart, type DragUpdate, type DropResult, type ResponderProvided } from "@hello-pangea/dnd";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
-import { iconButtonClass } from "@/src/components/ui";
-import { WIDGET_MAP, widgetSizeClass } from "@/src/lib/dashboardWidgets";
+import { cn, iconButtonClass, StatCell, statGridClass, statSpanClass } from "@/src/components/ui";
+import { statLayout } from "@/src/lib/stat-layout";
+import { WIDGET_MAP, widgetSizeClass, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
 import { moveInGroup, reorderInGroup, splitWidgets, type WidgetGroup } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
 import { DRAG_INSTRUCTIONS, endMessage, moveMessage, startMessage, updateMessage } from "@/src/lib/dashboard-drag-messages";
@@ -105,6 +106,7 @@ function EditGroup({
   empty: string;
 }) {
   const headingId = `dashboard-edit-${group}`;
+  const statsLayout = statLayout(ids.length);
   // Anuncio para lector de pantalla tras mover antes/después: al moverse la tarjeta, el botón cambia de sitio y no hay otro aviso.
   const [announcement, setAnnouncement] = useState("");
   function move(index: number, delta: -1 | 1) {
@@ -126,59 +128,43 @@ function EditGroup({
       ) : (
         <Droppable droppableId={group} direction="horizontal">
           {(provided) => (
-            <div ref={provided.innerRef} {...provided.droppableProps} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <div
+              ref={provided.innerRef}
+              {...provided.droppableProps}
+              className={group === "stats" ? statGridClass(statsLayout.lgCols) : "grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"}
+            >
               {ids.map((id, index) => {
                 const w = WIDGET_MAP[id];
                 return (
                   <Draggable key={w.id} draggableId={w.id} index={index}>
-                    {(dragProvided, dragSnapshot) => (
-                      <div
-                        ref={dragProvided.innerRef}
-                        {...dragProvided.draggableProps}
-                        className={`${widgetSizeClass(w.size)} relative group ${dragSnapshot.isDragging ? "z-10" : ""}`}
-                      >
-                        <div className="absolute inset-0 rounded-surface ring-2 ring-action-ink/20 pointer-events-none" />
-                        {/* Una sola fila. En móvil el asa se oculta (los botones de la barra miden 44 px por la regla táctil global): «antes» y «después» ya reordenan y, con ella, la fila no cabe en una tarjeta de ~160 px. */}
-                        <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1">
-                          <div
-                            {...dragProvided.dragHandleProps}
-                            className={iconButtonClass({ variant: "outlined", className: "cursor-grab active:cursor-grabbing max-sm:hidden" })}
-                            aria-label={`Mover ${w.label}`}
-                          >
-                            <HugeiconsIcon icon={DragDropVerticalIcon} size={14} />
+                    {(dragProvided, dragSnapshot) =>
+                      group === "stats" ? (
+                        // F13: las cifras se editan sobre la misma rejilla y la misma celda que se leen, con los controles dentro.
+                        <div
+                          ref={dragProvided.innerRef}
+                          {...dragProvided.draggableProps}
+                          className={cn("relative bg-surface-elevated", statSpanClass(statsLayout.baseSpans[index], statsLayout.lgSpans[index]), dragSnapshot.isDragging && "z-10")}
+                        >
+                          <div className="pointer-events-none absolute inset-0 ring-1 ring-inset ring-action-ink/30" />
+                          <EditControls w={w} index={index} ids={ids} move={move} onRemove={onRemove} handleProps={dragProvided.dragHandleProps} className="relative z-20 px-2 pt-2" />
+                          <div inert className="pointer-events-none opacity-90">
+                            <dl>
+                              <StatCell item={w.stat?.(data) ?? { label: w.label, value: "—" }} plain />
+                            </dl>
                           </div>
-                          <div className="flex gap-1">
-                            <button
-                              type="button"
-                              onClick={() => move(index, -1)}
-                              aria-disabled={index === 0}
-                              className={iconButtonClass({ variant: "outlined" })}
-                              aria-label={`Mover ${w.label} antes`}
-                            >
-                              <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => move(index, 1)}
-                              aria-disabled={index === ids.length - 1}
-                              className={iconButtonClass({ variant: "outlined" })}
-                              aria-label={`Mover ${w.label} después`}
-                            >
-                              <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => onRemove(w.id)}
-                            className={iconButtonClass({ variant: "outlined", tone: "danger" })}
-                            aria-label={`Quitar ${w.label}`}
-                          >
-                            <HugeiconsIcon icon={Cancel01Icon} size={14} />
-                          </button>
                         </div>
-                        <div inert className="pointer-events-none h-full pt-12 opacity-90">{w.render(data)}</div>
-                      </div>
-                    )}
+                      ) : (
+                        <div
+                          ref={dragProvided.innerRef}
+                          {...dragProvided.draggableProps}
+                          className={`${widgetSizeClass(w.size)} relative group ${dragSnapshot.isDragging ? "z-10" : ""}`}
+                        >
+                          <div className="absolute inset-0 rounded-surface ring-2 ring-action-ink/20 pointer-events-none" />
+                          <EditControls w={w} index={index} ids={ids} move={move} onRemove={onRemove} handleProps={dragProvided.dragHandleProps} className="absolute inset-x-2 top-2 z-20" />
+                          <div inert className="pointer-events-none h-full pt-12 opacity-90">{w.render(data)}</div>
+                        </div>
+                      )
+                    }
                   </Draggable>
                 );
               })}
@@ -188,5 +174,67 @@ function EditGroup({
         </Droppable>
       )}
     </section>
+  );
+}
+
+/**
+ * Una sola fila de controles por tarjeta o celda. En móvil el asa se oculta (los botones miden 44 px por la regla táctil global):
+ * «antes» y «después» ya reordenan y, con ella, la fila no cabe en una tarjeta de ~160 px.
+ */
+function EditControls({
+  w,
+  index,
+  ids,
+  move,
+  onRemove,
+  handleProps,
+  className,
+}: {
+  w: WidgetDefinition;
+  index: number;
+  ids: string[];
+  move: (index: number, delta: -1 | 1) => void;
+  onRemove: (id: string) => void;
+  handleProps: DraggableProvidedDragHandleProps | null | undefined;
+  className: string;
+}) {
+  return (
+    <div className={cn("flex items-center justify-between gap-1", className)}>
+      <div
+        {...handleProps}
+        className={iconButtonClass({ variant: "outlined", className: "cursor-grab active:cursor-grabbing max-sm:hidden" })}
+        aria-label={`Mover ${w.label}`}
+      >
+        <HugeiconsIcon icon={DragDropVerticalIcon} size={14} />
+      </div>
+      <div className="flex gap-1">
+        <button
+          type="button"
+          onClick={() => move(index, -1)}
+          aria-disabled={index === 0}
+          className={iconButtonClass({ variant: "outlined" })}
+          aria-label={`Mover ${w.label} antes`}
+        >
+          <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={() => move(index, 1)}
+          aria-disabled={index === ids.length - 1}
+          className={iconButtonClass({ variant: "outlined" })}
+          aria-label={`Mover ${w.label} después`}
+        >
+          <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => onRemove(w.id)}
+        className={iconButtonClass({ variant: "outlined", tone: "danger" })}
+        aria-label={`Quitar ${w.label}`}
+      >
+        <HugeiconsIcon icon={Cancel01Icon} size={14} />
+      </button>
+    </div>
   );
 }

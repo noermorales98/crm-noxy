@@ -181,7 +181,8 @@ test("StatStrip is a definition list with tabular numbers, 2→4 columns, tone a
   assert.match(src, /tone\?\s*:\s*["']up["']\s*\|\s*["']down["']/, "tone: up | down");
   assert.match(src, /flag\?\s*:\s*string/, "flag?: string");
   // Se usan en el JSX devuelto (por propiedad o desestructurados), no solo en el tipo de props.
-  const start = src.search(/export (?:function|const) StatStrip\b/);
+  // La celda (StatCell) es la que pinta cada cifra y la franja solo la reparte: se busca desde la celda.
+  const start = src.search(/export (?:function|const) StatCell\b/);
   const render = src.slice(src.indexOf("return", start));
   assert.match(render, /\bflag\b/, "flag is used in the render");
   assert.match(render, /\btone\b/, "tone is used in the render");

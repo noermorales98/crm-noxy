@@ -12,10 +12,13 @@ const code = strip.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm,
 
 test("F20 la rejilla usa gap-px sobre fondo de línea y el reparto de statLayout, aplicado a cada celda", () => {
   assert.match(code, /statLayout\(items\.length\)/);
-  assert.match(code, /<dl className=\{cn\("[^"]*\bgap-px\b[^"]*\bbg-line\b[^"]*", LG_COLS\[lgCols\]\)\}/, "rejilla con gap-px, bg-line y columnas de lg");
+  // La rejilla se arma en `statGridClass` (la comparte la edición de Inicio, F13) y la franja la aplica a su <dl>.
+  assert.match(code, /<dl className=\{statGridClass\(lgCols\)\}/, "la franja usa la rejilla compartida");
+  assert.match(code, /cn\("[^"]*\bgap-px\b[^"]*\bbg-line\b[^"]*", LG_COLS\[lgCols\]\)/, "rejilla con gap-px, bg-line y columnas de lg");
   assert.match(code, /\bborder border-line\b/, "borde exterior");
-  assert.match(code, /BASE_SPAN\[baseSpans\[index\]\]/);
-  assert.match(code, /LG_SPAN\[lgSpans\[index\]\]/);
+  assert.match(code, /statSpanClass\(baseSpans\[index\], lgSpans\[index\]\)/, "cada celda recibe su reparto");
+  assert.match(code, /BASE_SPAN\[baseSpan\]/);
+  assert.match(code, /LG_SPAN\[lgSpan\]/);
   // Los divisores ya no dependen de border-l / border-t por celda.
   assert.doesNotMatch(code, /\bborder-l\b|\bborder-t\b|index % 2|index % 4/);
   // Sin cifras no se pinta una caja vacía.

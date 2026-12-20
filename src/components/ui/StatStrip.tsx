@@ -41,51 +41,67 @@ const BASE_SPAN: Record<number, string> = { 1: "", 2: "col-span-2" };
 // `lg:col-span-1` es explícito: sin él, el `col-span-2` de móvil se heredaría en escritorio y rompería la fila.
 const LG_SPAN: Record<number, string> = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3", 4: "lg:col-span-4", 5: "lg:col-span-5" };
 
+/** Clases de la rejilla de la franja (divisores de 1 px). La comparte la edición de Inicio para que editar se vea como leer. */
+export function statGridClass(lgCols: number): string {
+  return cn("grid grid-cols-2 gap-px overflow-hidden rounded-surface border border-line bg-line", LG_COLS[lgCols]);
+}
+
+/** Cuántas columnas ocupa una celda en móvil y en escritorio (statLayout). */
+export function statSpanClass(baseSpan: number, lgSpan: number): string {
+  return cn(BASE_SPAN[baseSpan], LG_SPAN[lgSpan]);
+}
+
+/** Una celda de la franja. Sin `className` de reparto: quien la coloca (lectura o edición) decide su ancho. */
+export function StatCell({ item, className, plain }: { item: StatItem; className?: string; plain?: boolean }) {
+  const { label, value, delta, tone, flag, alert, href } = item;
+  return (
+    <div
+      className={cn(
+        "relative min-w-0 bg-surface-elevated px-3.5 py-3 sm:px-5 sm:py-4",
+        className,
+        !plain && href && "hover:bg-nav-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-focus",
+      )}
+    >
+      {/* Con enlace, el enlace ya se llama «etiqueta: valor»: el dt se oculta para que no se lea dos veces. */}
+      <dt aria-hidden={href ? true : undefined} className="text-xs font-semibold text-text-secondary">
+        {label}
+      </dt>
+      <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl font-semibold leading-tight tracking-[-0.02em] tabular-nums text-text-primary">
+        <span className={cn("min-w-0 break-words", alert && "text-danger")}>
+          {href ? (
+            // El enlace cubre toda la celda (after:inset-0); el nombre accesible es «<etiqueta>: <valor>», una sola vez.
+            <Link href={href} aria-label={linkName(label, value)} data-focus-on-parent className="after:absolute after:inset-0">
+              {renderValue(value)}
+            </Link>
+          ) : (
+            renderValue(value)
+          )}
+        </span>
+        {delta && (
+          <span
+            className={cn(
+              "text-xs font-semibold tracking-normal",
+              tone === "down" ? "text-danger" : tone === "up" ? "text-success" : "text-text-secondary",
+            )}
+          >
+            {delta}
+          </span>
+        )}
+        {flag && <Chip tone="hot">{flag}</Chip>}
+      </dd>
+    </div>
+  );
+}
+
 export function StatStrip({ items }: StatStripProps) {
   if (items.length === 0) return null;
   const { lgCols, baseSpans, lgSpans } = statLayout(items.length);
   return (
     // Divisores: la rejilla es de color de línea y cada celda de color de tarjeta, separadas 1px (gap-px). Así la línea es continua
     // aunque las celdas tengan alturas distintas, y la última celda se estira (statLayout) para no dejar huecos.
-    <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-surface border border-line bg-line", LG_COLS[lgCols])}>
-      {items.map(({ label, value, delta, tone, flag, alert, href }, index) => (
-        <div
-          key={`${index}-${label}`}
-          className={cn(
-            "relative min-w-0 bg-surface-elevated px-3.5 py-3 sm:px-5 sm:py-4",
-            BASE_SPAN[baseSpans[index]],
-            LG_SPAN[lgSpans[index]],
-            href && "hover:bg-nav-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-focus",
-          )}
-        >
-          {/* Con enlace, el enlace ya se llama «etiqueta: valor»: el dt se oculta para que no se lea dos veces. */}
-          <dt aria-hidden={href ? true : undefined} className="text-xs font-semibold text-text-secondary">
-            {label}
-          </dt>
-          <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl font-semibold leading-tight tracking-[-0.02em] tabular-nums text-text-primary">
-            <span className={cn("min-w-0 break-words", alert && "text-danger")}>
-              {href ? (
-                // El enlace cubre toda la celda (after:inset-0); el nombre accesible es «<etiqueta>: <valor>», una sola vez.
-                <Link href={href} aria-label={linkName(label, value)} data-focus-on-parent className="after:absolute after:inset-0">
-                  {renderValue(value)}
-                </Link>
-              ) : (
-                renderValue(value)
-              )}
-            </span>
-            {delta && (
-              <span
-                className={cn(
-                  "text-xs font-semibold tracking-normal",
-                  tone === "down" ? "text-danger" : tone === "up" ? "text-success" : "text-text-secondary",
-                )}
-              >
-                {delta}
-              </span>
-            )}
-            {flag && <Chip tone="hot">{flag}</Chip>}
-          </dd>
-        </div>
+    <dl className={statGridClass(lgCols)}>
+      {items.map((item, index) => (
+        <StatCell key={`${index}-${item.label}`} item={item} className={statSpanClass(baseSpans[index], lgSpans[index])} />
       ))}
     </dl>
   );

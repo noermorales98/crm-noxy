@@ -431,6 +431,14 @@ export function DashboardCustomizer({
     setPickerOpen(false);
   }
 
+  // El botón que se pulsa cambia de sitio (encabezado → barra y vuelta): el foco lo sigue para no perderse en el body.
+  const prevEditMode = useRef(editMode);
+  useEffect(() => {
+    if (prevEditMode.current === editMode) return;
+    prevEditMode.current = editMode;
+    document.getElementById(editMode ? "dashboard-listo" : "dashboard-personalizar")?.focus();
+  }, [editMode]);
+
   const activeView = viewsState ? pickActiveView(viewsState.views, viewsState.activeId) : null;
   const notice = failureNotice(failedSave, viewsState?.views ?? [], viewsState?.activeId ?? "");
 
@@ -462,12 +470,14 @@ export function DashboardCustomizer({
             </span>
           }
           actions={
+            // «Listo» vive en la barra de edición (F15), que baja con la página: el encabezado solo ofrece entrar.
             // En móvil «Personalizar» es un botón de icono (44 px) para no quitarle ancho al saludo; el texto queda para lectores.
-            // «Listo» conserva su texto: es la salida del modo edición y un icono suelto sería ambiguo.
-            <Button variant="secondary" className={cn(!editMode && "max-sm:w-11 max-sm:px-0")} onClick={handleToggleEditMode} aria-pressed={editMode}>
-              <HugeiconsIcon icon={editMode ? CheckmarkCircle01Icon : PencilEdit01Icon} size={16} />
-              <span className={cn(!editMode && "max-sm:sr-only")}>{editMode ? "Listo" : "Personalizar"}</span>
-            </Button>
+            !editMode && (
+              <Button id="dashboard-personalizar" variant="secondary" className="max-sm:w-11 max-sm:px-0" onClick={handleToggleEditMode}>
+                <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
+                <span className="max-sm:sr-only">Personalizar</span>
+              </Button>
+            )
           }
         />
       </Enter>
@@ -509,19 +519,26 @@ export function DashboardCustomizer({
         {saveStatus === "error" ? notice : removed ? `Quitaste ${removed.label}` : saveStatus === "saved" ? "Guardado" : ""}
       </p>
       {(editMode || saveStatus === "error") && (
-        <div className="-mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          {editMode ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Button type="button" onClick={() => setPickerOpen(true)}>
+        // Barra pegajosa (F15): «Listo» y el estado de guardado siguen a la vista aunque la página sea larga. Sin posición fija
+        // para no competir con la burbuja del asistente ni con la barra inferior; z-30 la deja sobre los controles de las tarjetas (z-20).
+        <div className="sticky top-2 z-30 -mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-surface border border-line bg-surface-elevated px-3 py-2 shadow-sm">
+          {editMode && (
+            <>
+              <Button type="button" aria-label="Agregar widgets o pestañas" onClick={() => setPickerOpen(true)}>
                 <HugeiconsIcon icon={Add01Icon} size={16} />
-                Agregar widgets o pestañas
+                <span className="max-sm:hidden">Agregar widgets o pestañas</span>
+                <span className="sm:hidden">Agregar</span>
               </Button>
-              {activeView && <span className="text-sm font-medium text-text-secondary-strong">Editando «{activeView.name}»</span>}
-            </div>
-          ) : (
-            <span />
+              {activeView && (
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-secondary-strong">Editando «{activeView.name}»</span>
+              )}
+              <Button id="dashboard-listo" variant="secondary" className="ml-auto" onClick={handleToggleEditMode}>
+                <HugeiconsIcon icon={CheckmarkCircle01Icon} size={16} />
+                Listo
+              </Button>
+            </>
           )}
-          <div ref={statusRef} tabIndex={-1} className="flex flex-wrap items-center gap-2 text-sm outline-none">
+          <div ref={statusRef} tabIndex={-1} className="flex w-full flex-wrap items-center gap-2 text-sm outline-none empty:hidden">
             {removed && (
               <>
                 <span className="text-text-secondary">Quitaste «{removed.label}»</span>
