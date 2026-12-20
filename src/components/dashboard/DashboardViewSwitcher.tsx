@@ -218,15 +218,17 @@ function RenameDialog({
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? errorId : undefined}
             autoComplete="off"
-            className={input}
+            className={`${input} aria-invalid:border-danger!`}
           />
-          <p className="text-right text-xs text-text-secondary">
-            {name.length}/{NAME_MAX_LENGTH}
-          </p>
+          <div className="flex items-start justify-between gap-3">
+            <p id={errorId} role="alert" className="min-h-5 text-sm text-danger">
+              {error}
+            </p>
+            <p className="shrink-0 text-xs text-text-secondary">
+              {name.length}/{NAME_MAX_LENGTH}
+            </p>
+          </div>
         </div>
-        <p id={errorId} role="alert" className="min-h-5 text-sm text-danger">
-          {error}
-        </p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Cancelar

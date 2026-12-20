@@ -15,11 +15,11 @@ import {
   type ViewResult,
 } from "@/src/lib/dashboard-views";
 
-const START_OPTIONS: { value: StartFrom; label: string }[] = [
-  { value: "mi-dia", label: presetName("mi-dia") },
-  { value: "ventas", label: presetName("ventas") },
-  { value: "contenido", label: presetName("contenido") },
-  { value: "empty", label: "Vacía" },
+const START_OPTIONS: { value: StartFrom; label: string; hint: string }[] = [
+  { value: "mi-dia", label: presetName("mi-dia"), hint: "Tareas, citas y seguimientos" },
+  { value: "ventas", label: presetName("ventas"), hint: "Pipeline, cobros y cierres" },
+  { value: "contenido", label: presetName("contenido"), hint: "Piezas de hoy, semana y edición" },
+  { value: "empty", label: "Vacía", hint: "Sin widgets; agregas los que quieras" },
 ];
 
 type NewViewDialogProps = {
@@ -106,11 +106,16 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
                 autoComplete="off"
-                className={input}
+                className={`${input} aria-invalid:border-danger!`}
               />
-              <p className="text-right text-xs text-text-secondary">
-                {name.length}/{NAME_MAX_LENGTH}
-              </p>
+              <div className="flex items-start justify-between gap-3">
+                <p id={errorId} role="alert" className="min-h-5 text-sm text-danger">
+                  {error}
+                </p>
+                <p className="shrink-0 text-xs text-text-secondary">
+                  {name.length}/{NAME_MAX_LENGTH}
+                </p>
+              </div>
             </div>
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-sm font-medium text-text-primary">Punto de partida</legend>
@@ -118,7 +123,7 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
                 {START_OPTIONS.map((option) => (
                   <label
                     key={option.value}
-                    className="crm-press flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line px-3 text-sm text-text-secondary-strong has-[:checked]:border-line has-[:checked]:bg-nav-active has-[:checked]:font-semibold has-[:checked]:text-[var(--nav-active-ink)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
+                    className="crm-press flex min-h-11 cursor-pointer items-start gap-2 rounded-control py-2 border border-line px-3 text-sm text-text-secondary-strong has-[:checked]:border-line has-[:checked]:bg-nav-active has-[:checked]:font-semibold has-[:checked]:text-[var(--nav-active-ink)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus"
                   >
                     <input
                       type="radio"
@@ -126,16 +131,16 @@ function NewViewDialogBody({ views, onClose, onSubmit }: Omit<NewViewDialogProps
                       value={option.value}
                       checked={from === option.value}
                       onChange={() => setFrom(option.value)}
-                      className="size-4 accent-action-primary"
+                      className="mt-0.5 size-4 min-h-0! min-w-0! shrink-0 accent-action-primary"
                     />
-                    <span className="whitespace-nowrap">{option.label}</span>
+                    <span className="flex flex-col">
+                      <span className="whitespace-nowrap">{option.label}</span>
+                      <span className="text-xs font-normal text-text-secondary">{option.hint}</span>
+                    </span>
                   </label>
                 ))}
               </div>
             </fieldset>
-            <p id={errorId} role="alert" className="min-h-5 text-sm text-danger">
-              {error}
-            </p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={onClose}>
                 Cancelar

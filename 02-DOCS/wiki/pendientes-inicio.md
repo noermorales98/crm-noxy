@@ -67,6 +67,8 @@ Informe: [audit 2026-12-18](../../.impeccable/audit/2026-12-18T16-36-17Z__app-pa
 - [x] eslint: con el comando de la constitución (`npx eslint app src auth.ts auth.config.ts middleware.ts`) hay 581 errores (antes 620, línea base 621). Los 627 que se vieron antes venían de otro comando que contaba `.claude`, `.rsc` y `scripts`. Quedan solo `no-explicit-any` (581, en cientos de archivos). Commit `035f56b`. La constitución sigue diciendo 621: bajarla a 581 es una enmienda que decides tú.
 - [x] `/impeccable critique` de Inicio con las vistas: **23/40** (P0 0 · P1 4 · P2 19 · P3 9), snapshot `.impeccable/critique/2026-12-20T01-01-05Z__app-page-tsx.md`. Anteriores: 22, 27, 27, 25.
 - [x] Los 4 P1 de la crítica (F1–F4), hechos 2026-12-20 en `621decf`; detalle y evidencia en [ftd/inicio-critique-p1](ftd/inicio-critique-p1.md). F35 era el indicador de desarrollo de Next, no un defecto.
-- [ ] Quedan 19 P2 y 8 P3 de esa crítica (F5–F33 y F34); `aprobado` cuenta como pendiente en «Publicaciones de la semana», decide si no debe contar como atrasado.
+- [x] F6, F7, F8 (`cb1e90d`) y F9, F11 y los textos de F10 (siguiente commit), con evidencia en [ftd/inicio-critique-p1](ftd/inicio-critique-p1.md).
+- [ ] F10 «Copia de la vista actual» es una función nueva y pide decisión: ¿duplicar una vista entra?
+- [ ] Quedan P2/P3 de esa crítica (F5, F12–F17, F20, F22, F24, F26, F30 entre los P2); `aprobado` cuenta como pendiente en «Publicaciones de la semana», decide si no debe contar como atrasado.
 - [ ] Probar a mano lo que tocó el arreglo de eslint y no se vio en navegador: `PermissionGate` (ya no muestra contenido un instante antes de redirigir), `ChatSettings` con `?ajustes=1`, `useCreateIntent`, paneles de KB y de IA. Sí se vio: `/kb`, `/projects`, `/contacts`, el selector de fecha de Tareas.
 

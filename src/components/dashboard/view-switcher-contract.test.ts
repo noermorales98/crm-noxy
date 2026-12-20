@@ -201,3 +201,32 @@ test("F7 · si el disparador queda cerca del borde izquierdo, el menú en portal
   assert.match(actionMenu, /getBoundingClientRect\(\)\.left\s*>=\s*8\) return/);
   assert.match(actionMenu, /style\.left = "8px"/);
 });
+
+// Crítica de Inicio 2026-12-20: F10 (opciones con descripción) y F11 (error junto al campo).
+test("F10 · cada punto de partida dice qué trae", () => {
+  assert.equal((dialog.match(/hint: "/g) ?? []).length, 4);
+  assert.match(dialog, /\{option\.hint\}/);
+});
+
+test("F11 · el error va pegado bajo el campo de nombre, con borde de peligro, en crear y en renombrar", () => {
+  for (const [nombre, fuente] of [["NewViewDialog", dialog], ["RenameDialog", switcher]] as const) {
+    assert.match(fuente, /aria-invalid:border-danger/, `${nombre}: el campo inválido se marca con borde de peligro`);
+    const error = fuente.indexOf("<p id={errorId}");
+    const contador = fuente.indexOf("{name.length}/{NAME_MAX_LENGTH}");
+    assert.ok(error > 0 && contador > 0, `${nombre}: existen el error y el contador`);
+    assert.ok(error < contador, `${nombre}: el error va antes que el contador, en la misma fila bajo el campo`);
+  }
+  assert.doesNotMatch(dialog, /<\/fieldset>\s*<p id=\{errorId\}/, "el error ya no va tras el punto de partida");
+});
+
+test("F9 · el radio del punto de partida no hereda los 44 px mínimos; la tarjeta entera sigue siendo el objetivo táctil", () => {
+  const radio = dialog.match(/<input\s+type="radio"[\s\S]*?\/>/)?.[0] ?? "";
+  assert.match(radio, /min-h-0!/);
+  assert.match(radio, /min-w-0!/);
+  assert.match(dialog, /<label[\s\S]*?min-h-11[\s\S]*?type="radio"/);
+});
+
+test("F11 · el borde de peligro gana a la regla del tema (importante)", () => {
+  assert.match(dialog, /aria-invalid:border-danger!/);
+  assert.match(switcher, /aria-invalid:border-danger!/);
+});
