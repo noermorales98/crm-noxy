@@ -223,3 +223,4 @@ widgets de la tabla.
   «Incluir el widget nuevo» y «Crear y renombrar». Esto revierte el no-objetivo de `inicio-hoy` sobre
   «un Inicio distinto por rol», que queda aquí como decisión de la dueña, no por rol sino por persona.
 - 2026-12-20: el preset de Contenido pasa a widgets de contenido existentes por la crítica F4 de Inicio; decidido por la dueña al pedir los P1; las vistas ya guardadas no cambian, solo las virtuales y las nuevas «desde Contenido».
+- 2026-12-20: modo edición, por la crítica F16 y F17 de Inicio. Cambiar de vista (o crear, restaurar o borrar una) ya no cierra el modo «Personalizar»: sigue activo sobre la vista nueva y la fila de edición dice «Editando «<vista>»». Entrar en edición ya no abre solo el panel de agregar; se abre con «Agregar widgets o pestañas». Decidido por la dueña al pedir «Modo edición»; no cambia lo guardado.

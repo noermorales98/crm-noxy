@@ -238,3 +238,4 @@ La referencia aprobada es este boceto. La comprobación compara capturas reales 
   editar; la fila de contenido lleva al calendario de su cliente.
 - 2026-12-20: máximo de filas de cinco a tres, por la crítica F1 de Inicio (la franja ocupaba el primer
   pliegue en las tres vistas); decidido por la dueña. Criterio de 8 elementos: 3 filas y «Ver N más» que suman 5.
+- 2026-12-20: «Hoy» no se pinta mientras se edita («Personalizar»), por la crítica F30 de Inicio (empujaba lo editable de 244 a 588 px); vuelve al pulsar «Listo». Decidido por la dueña al pedir «Modo edición». No cambia el contenido de la franja.

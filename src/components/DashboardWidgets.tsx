@@ -6,7 +6,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { TAB_MAP } from "@/src/lib/dashboardTabs";
 import { nextTabIndex } from "@/src/lib/tab-keys";
-import { EmptyState } from "@/src/components/ui";
+import { Button, EmptyState } from "@/src/components/ui";
 import type { DashboardData } from "@/src/lib/dashboardData";
 
 // El arrastre (@hello-pangea/dnd) solo se descarga al pulsar «Personalizar».
@@ -21,9 +21,11 @@ interface DashboardTabsTableProps {
   editMode: boolean;
   onReorder: (nextIds: string[]) => void;
   onRemove: (id: string) => void;
+  /** Abre el panel para agregar pestañas; la tabla vacía lo ofrece en edición. */
+  onAdd?: () => void;
 }
 
-export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove }: DashboardTabsTableProps) {
+export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove, onAdd }: DashboardTabsTableProps) {
   const tabs = tabIds.map((id) => TAB_MAP[id]).filter(Boolean);
   const [activeTab, setActiveTab] = useState<string | undefined>(tabs[0]?.id);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -52,7 +54,17 @@ export function DashboardTabsTable({ tabIds, data, editMode, onReorder, onRemove
   if (tabs.length === 0) {
     return (
       <div className="rounded-surface border border-line bg-surface-elevated">
-        <EmptyState title="No hay pestañas en la tabla" body="Pulsa «Personalizar» para agregar las que necesites." />
+        <EmptyState
+          title="No hay pestañas en la tabla"
+          body="Agrega las que necesites."
+          action={
+            onAdd ? (
+              <Button type="button" variant="secondary" onClick={onAdd}>
+                Agregar pestañas
+              </Button>
+            ) : undefined
+          }
+        />
       </div>
     );
   }

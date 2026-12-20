@@ -43,10 +43,10 @@ test("F17 el cierre del detalle mide 44 px y las acciones quedan fijas al pie", 
   assert.match(dialog, /sticky bottom-0[^"]*border-t/, "las acciones no quedan fijas al pie del diálogo");
 });
 
-test("F15 en móvil la barra de edición no lleva el asa: Subir, Bajar y Quitar caben en la tarjeta", () => {
+test("F15 en móvil la barra de edición no lleva el asa: Mover antes, Mover después y Quitar caben en la tarjeta", () => {
   const grid = read("./DashboardGrid.tsx") + read("./DashboardGridEdit.tsx");
   const handle = grid.slice(grid.indexOf("dragHandleProps") - 50, grid.indexOf("`Mover ${w.label}`") + 30);
   assert.match(handle, /max-sm:hidden/, "el asa sigue ocupando 44 px en móvil");
-  assert.match(grid, /`Subir \$\{w\.label\}`/);
-  assert.match(grid, /`Bajar \$\{w\.label\}`/);
+  assert.match(grid, /`Mover \$\{w\.label\} antes`/);
+  assert.match(grid, /`Mover \$\{w\.label\} después`/);
 });

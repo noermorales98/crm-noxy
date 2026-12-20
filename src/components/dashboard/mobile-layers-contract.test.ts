@@ -28,12 +28,12 @@ test("#7 el botón de agregar no es fijo: no compite con la burbuja del asistent
   assert.match(customizer, /onClick=\{\(\) => setPickerOpen\(true\)\}/, "sigue abriendo el panel");
 });
 
-test("F11 cada tarjeta en edición tiene Subir y Bajar cableados a su grupo y a su sentido", () => {
-  // Cada botón es un bloque <button …>: el de Subir lleva -1 y el de Bajar +1, sin cruzarse.
+test("F11 cada tarjeta en edición tiene «antes» y «después» cableados a su grupo y a su sentido", () => {
+  // Cada botón es un bloque <button …>: el de «antes» lleva -1 y el de «después» +1, sin cruzarse.
   const buttons = grid.split("<button").slice(1).map((b) => b.slice(0, b.indexOf("</button>")));
-  const up = buttons.find((b) => b.includes("`Subir ${w.label}`"));
-  const down = buttons.find((b) => b.includes("`Bajar ${w.label}`"));
-  assert.ok(up && down, "faltan los botones Subir y Bajar");
+  const up = buttons.find((b) => b.includes("`Mover ${w.label} antes`"));
+  const down = buttons.find((b) => b.includes("`Mover ${w.label} después`"));
+  assert.ok(up && down, "faltan los botones antes y después");
   assert.match(up!, /move\(index, -1\)/);
   assert.match(up!, /aria-disabled=\{index === 0\}/);
   assert.match(down!, /move\(index, 1\)/);

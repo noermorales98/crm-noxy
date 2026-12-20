@@ -48,3 +48,15 @@ Quedan F5–F35 (19 P2 y 9 P3, menos F35 que era falso positivo). Siguiente cand
 - Revisor de contexto fresco (tier 1): Approved, sin hallazgos.
 - Controles: 2004 pruebas pasan, `tsc` limpio, eslint 581.
 - Aviso «1 Issue» del overlay de desarrollo durante la prueba: es el `invalid_request` de Google Calendar en la cuenta local, ajeno a este cambio.
+
+## Modo edición: F12, F14 (flechas), F16, F17 y F30 (2026-12-20)
+- F17: entrar en «Personalizar» ya no abre el panel; se abre con «Agregar widgets o pestañas». Navegador: sin diálogo abierto al entrar (1280 y 390 px).
+- F30: «Hoy» se oculta mientras se edita. Lo editable empieza en y=244 a 1280 px (antes 588) y en y=359 a 390 px.
+- F16: la fila de edición dice «Editando «Mi día»» y, al cambiar a «Ventas» o crear una vista nueva con la edición activa, el modo sigue activo y el rótulo cambia. El «Deshacer», el panel abierto y lo pendiente se limpian o se envían a la vista vieja, como antes (lo confirmó el revisor leyendo `showView`, `flushPendingSave` y `retrySave`).
+- F12: la tabla vacía en edición (comprobada con una vista «Vacía» creada en la prueba) dice «Agrega las que necesites.» y ofrece «Agregar pestañas», que abre el panel. El texto «Pulsa Personalizar» era siempre incorrecto: esa rama solo se pinta en edición.
+- F14, parcial: flechas ← → con nombres «Mover X antes» y «Mover X después» (la rejilla es horizontal). A 390 px las tres acciones de cada tarjeta miden 44×44 con 19 px entre «después» y «Quitar»; ese hueco no cambió, no es una separación nueva.
+- Pruebas previas revisadas por decisión explícita, no debilitadas: `customizer-views-contract` (ya no sale de edición al cambiar de vista) y `mobile-fixes`/`mobile-layers` (nombres «antes/después»). Nuevas: `edit-mode-contract.test.ts` (5).
+- Specs: `inicio-vistas.md` (F16, F17) e `inicio-hoy.md` (F30) con entrada en `## Revisions`.
+- Revisor de contexto fresco (tier 1): Approved. Detalle menor corregido: un comentario viejo decía «Subir/Bajar».
+- Controles: 2009 pruebas pasan, `tsc` limpio, eslint 581.
+- Pendiente a propósito: F13 (editar las cifras sobre la StatStrip) y F15 (barra fija con «Listo» y estado) son decisiones de diseño, no arreglos. Al salir de edición «Hoy» se vuelve a montar y repite su animación de entrada (cosmético).

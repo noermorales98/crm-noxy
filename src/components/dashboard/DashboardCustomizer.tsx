@@ -280,7 +280,7 @@ export function DashboardCustomizer({
     if (seq === dataSeq.current) setDataFailed(failedKeys.length > 0);
   }
 
-  /** Pone en pantalla el diseño de una vista y sale del modo edición. */
+  /** Pone en pantalla el diseño de una vista; si se estaba editando, se sigue editando la nueva. */
   function showView(view: DashboardViewDTO) {
     widgetsRef.current = view.widgets;
     tabsRef.current = view.tabs;
@@ -288,7 +288,7 @@ export function DashboardCustomizer({
     setTabs(view.tabs);
     if (removedTimeout.current) clearTimeout(removedTimeout.current);
     setRemoved(null);
-    setEditMode(false);
+    // La edición no se cierra al cambiar de vista (F16): «Editando «X»» dice cuál se está editando.
     setPickerOpen(false);
     void loadViewData(view);
   }
@@ -427,9 +427,11 @@ export function DashboardCustomizer({
       setRemoved(null);
     }
     setEditMode(next);
-    setPickerOpen(next);
+    // El panel no se abre solo (F17): tapa lo que se va a editar; se abre con «Agregar widgets o pestañas».
+    setPickerOpen(false);
   }
 
+  const activeView = viewsState ? pickActiveView(viewsState.views, viewsState.activeId) : null;
   const notice = failureNotice(failedSave, viewsState?.views ?? [], viewsState?.activeId ?? "");
 
   return (
@@ -509,10 +511,13 @@ export function DashboardCustomizer({
       {(editMode || saveStatus === "error") && (
         <div className="-mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {editMode ? (
-            <Button type="button" onClick={() => setPickerOpen(true)}>
-              <HugeiconsIcon icon={Add01Icon} size={16} />
-              Agregar widgets o pestañas
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Button type="button" onClick={() => setPickerOpen(true)}>
+                <HugeiconsIcon icon={Add01Icon} size={16} />
+                Agregar widgets o pestañas
+              </Button>
+              {activeView && <span className="text-sm font-medium text-text-secondary-strong">Editando «{activeView.name}»</span>}
+            </div>
           ) : (
             <span />
           )}
@@ -546,9 +551,12 @@ export function DashboardCustomizer({
           </div>
         </div>
       )}
-      <Enter index={2}>
-        <TodayStrip model={today} />
-      </Enter>
+      {/* Mientras se edita, «Hoy» se oculta: empujaba lo editable a más de 500 px (F30). */}
+      {!editMode && (
+        <Enter index={2}>
+          <TodayStrip model={today} />
+        </Enter>
+      )}
       <Enter index={3}>
         <DashboardGrid
           widgetIds={widgets}
@@ -559,7 +567,14 @@ export function DashboardCustomizer({
         />
       </Enter>
       <Enter index={4}>
-        <DashboardTabsTable tabIds={tabs} data={data} editMode={editMode} onReorder={handleReorderTabs} onRemove={handleRemoveTab} />
+        <DashboardTabsTable
+          tabIds={tabs}
+          data={data}
+          editMode={editMode}
+          onReorder={handleReorderTabs}
+          onRemove={handleRemoveTab}
+          onAdd={() => setPickerOpen(true)}
+        />
       </Enter>
       {editMode && pickerOpen && (
         <WidgetPicker

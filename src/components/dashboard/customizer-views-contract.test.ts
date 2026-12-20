@@ -88,9 +88,9 @@ test("al mostrar una vista se piden sus datos y, si falla, aparece «Reintentar�
   assert.match(fnBody("loadViewData"), /loadDataKeys\(/);
 });
 
-test("cambiar de vista vacía lo pendiente, sale de edición y no recarga la página", () => {
+test("cambiar de vista vacía lo pendiente, mantiene la edición (F16 de la crítica) y no recarga la página", () => {
   assert.match(fnBody("handleSelectView"), /void flushPendingSave\(\);\s*const next = \{ \.\.\.current, activeId: id \}/);
-  assert.match(src, /setEditMode\(false\)/);
+  assert.doesNotMatch(fnBody("showView"), /setEditMode\(false\)/);
   assert.doesNotMatch(src, /router\.refresh\(\)|useRouter|location\.reload/);
 });
 

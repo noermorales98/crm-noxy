@@ -3,7 +3,7 @@
 import { DragDropContext, Droppable, Draggable, type DragStart, type DragUpdate, type DropResult, type ResponderProvided } from "@hello-pangea/dnd";
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 import { iconButtonClass } from "@/src/components/ui";
 import { WIDGET_MAP, widgetSizeClass } from "@/src/lib/dashboardWidgets";
 import { moveInGroup, reorderInGroup, splitWidgets, type WidgetGroup } from "@/src/lib/dashboard-layout";
@@ -100,12 +100,12 @@ function EditGroup({
   ids: string[];
   data: DashboardData;
   onRemove: (id: string) => void;
-  /** Alternativa a arrastrar (táctil, teclado): sube o baja un puesto dentro del grupo. */
+  /** Alternativa a arrastrar (táctil, teclado): mueve un puesto antes o después dentro del grupo. */
   onMove: (index: number, delta: -1 | 1) => void;
   empty: string;
 }) {
   const headingId = `dashboard-edit-${group}`;
-  // Anuncio para lector de pantalla tras Subir/Bajar: al moverse la tarjeta, el botón cambia de sitio y no hay otro aviso.
+  // Anuncio para lector de pantalla tras mover antes/después: al moverse la tarjeta, el botón cambia de sitio y no hay otro aviso.
   const [announcement, setAnnouncement] = useState("");
   function move(index: number, delta: -1 | 1) {
     const to = index + delta;
@@ -138,7 +138,7 @@ function EditGroup({
                         className={`${widgetSizeClass(w.size)} relative group ${dragSnapshot.isDragging ? "z-10" : ""}`}
                       >
                         <div className="absolute inset-0 rounded-surface ring-2 ring-action-ink/20 pointer-events-none" />
-                        {/* Una sola fila. En móvil el asa se oculta (los botones de la barra miden 44 px por la regla táctil global): Subir/Bajar ya reordenan y, con ella, la fila no cabe en una tarjeta de ~160 px. */}
+                        {/* Una sola fila. En móvil el asa se oculta (los botones de la barra miden 44 px por la regla táctil global): «antes» y «después» ya reordenan y, con ella, la fila no cabe en una tarjeta de ~160 px. */}
                         <div className="absolute inset-x-2 top-2 z-20 flex items-center justify-between gap-1">
                           <div
                             {...dragProvided.dragHandleProps}
@@ -153,18 +153,18 @@ function EditGroup({
                               onClick={() => move(index, -1)}
                               aria-disabled={index === 0}
                               className={iconButtonClass({ variant: "outlined" })}
-                              aria-label={`Subir ${w.label}`}
+                              aria-label={`Mover ${w.label} antes`}
                             >
-                              <HugeiconsIcon icon={ArrowUp01Icon} size={14} />
+                              <HugeiconsIcon icon={ArrowLeft01Icon} size={14} />
                             </button>
                             <button
                               type="button"
                               onClick={() => move(index, 1)}
                               aria-disabled={index === ids.length - 1}
                               className={iconButtonClass({ variant: "outlined" })}
-                              aria-label={`Bajar ${w.label}`}
+                              aria-label={`Mover ${w.label} después`}
                             >
-                              <HugeiconsIcon icon={ArrowDown01Icon} size={14} />
+                              <HugeiconsIcon icon={ArrowRight01Icon} size={14} />
                             </button>
                           </div>
                           <button
