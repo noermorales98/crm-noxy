@@ -130,3 +130,36 @@ test("every theme's primary action reads as enabled: it never reuses the seconda
     assert.notEqual(primary, theme.tokens.textPlaceholder.toLowerCase(), `${theme.id}: primary equals placeholder`);
   }
 });
+
+// Tema oscuro (petición de la dueña, 2026-12-20): el lima chillón (#C8FE37) cansa sobre fondo oscuro y el texto del chip
+// salía blanco sobre lima. En oscuro el resalte es el verde de las barras de pipeline y el texto del chip es Obsidiana (DESIGN.md: «siempre con Obsidiana»).
+import { darkTheme } from "./crm-themes.ts";
+import { readFileSync } from "node:fs";
+
+const BRIGHT_LIME = "#C8FE37";
+const OBSIDIAN_INK = "#0B0B18";
+
+test("en tema oscuro el resalte es el verde de las barras de pipeline (no el lima chillón), con texto obsidiana legible", () => {
+  const light = resolveCrmTheme(DEFAULT_CRM_THEME_ID);
+  assert.equal(light.tokens.highlight, BRIGHT_LIME);
+  for (const theme of CRM_THEMES) {
+    const dark = darkTheme(theme).tokens.highlight;
+    assert.equal(dark, "#10B981", `${theme.id}: no es el verde de las barras de pipeline`);
+    assert.ok(contrastRatio(OBSIDIAN_INK, dark) >= 7, `${theme.id}: contraste obsidiana/lima oscuro ${contrastRatio(OBSIDIAN_INK, dark).toFixed(2)} < 7`);
+    assert.ok(contrastRatio(OBSIDIAN_INK, dark) < contrastRatio(OBSIDIAN_INK, BRIGHT_LIME), `${theme.id}: no es más apagado`);
+  }
+});
+
+test("el chip de énfasis (lima) lleva siempre texto obsidiana, no el color de texto del tema", () => {
+  const chip = readFileSync(new URL("../components/ui/Chip.tsx", import.meta.url), "utf8");
+  assert.match(chip, /hot: "bg-highlight text-brand-obsidian"/);
+});
+
+test("el botón flotante (fondo texto-primario, icono fondo-de-la-app) se lee en todos los temas, claros y oscuros", () => {
+  for (const theme of CRM_THEMES) {
+    for (const t of [theme, darkTheme(theme)]) {
+      const ratio = contrastRatio(t.tokens.surfaceApp, t.tokens.textPrimary);
+      assert.ok(ratio >= 4.5, `${t.id}${t.isDark ? " (oscuro)" : ""}: icono/botón ${ratio.toFixed(2)} < 4.5`);
+    }
+  }
+});

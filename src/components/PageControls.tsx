@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { centeredMenuTop } from "@/src/lib/menu-placement";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
@@ -195,7 +197,20 @@ function FilterMenu() {
  */
 function ActionButton({ action, segment = false }: { action: HeaderAction; segment?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Sin barra lateral el menú se centra en la pantalla (si no, se sale por la izquierda); con ella, queda anclado al botón.
+  const [centeredTop, setCenteredTop] = useState<number | null>(null);
   const ref = useOutsideClose(open, () => setOpen(false));
+  // El menú centrado es `fixed` con el `top` del clic: si la página se desplaza o cambia de tamaño se separaría del botón. Se cierra.
+  useEffect(() => {
+    if (!open || centeredTop === null) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, centeredTop]);
   const hide = segment ? "" : [action.hideOnMobile ? "max-sm:hidden" : "", action.compactOnly ? "lg:hidden" : ""].filter(Boolean).join(" ");
   const cls = segment
     ? `${SEGMENT} ${SEGMENT_IDLE} disabled:opacity-50`
@@ -205,11 +220,18 @@ function ActionButton({ action, segment = false }: { action: HeaderAction; segme
   if (action.menu?.length) {
     return (
       <div className={`relative ${hide}`} ref={ref}>
-        <button type="button" onClick={() => setOpen((value) => !value)} disabled={action.disabled} aria-haspopup="menu" aria-expanded={open} aria-label={action.label} title={action.label} className={cls}>
+        <button type="button" onClick={(event) => {
+            setCenteredTop(centeredMenuTop(event.currentTarget.getBoundingClientRect().bottom, window.innerWidth));
+            setOpen((value) => !value);
+          }} disabled={action.disabled} aria-haspopup="menu" aria-expanded={open} aria-label={action.label} title={action.label} className={cls}>
           {icon}
         </button>
         {open && (
-          <div role="menu" className={`${MENU} right-0 w-56 py-1`}>
+          <div
+            role="menu"
+            className={centeredTop === null ? `${MENU} right-0 w-56 py-1` : "crm-floating-menu fixed left-1/2 -translate-x-1/2 z-[80] w-[min(14rem,calc(100vw-2rem))] rounded-surface border border-line bg-surface-elevated py-1"}
+            style={centeredTop === null ? undefined : { top: centeredTop }}
+          >
             {action.menu.map((item) => (
               <button
                 key={item.label}
@@ -243,6 +265,47 @@ function ActionButton({ action, segment = false }: { action: HeaderAction; segme
     </button>
   );
   return segment ? <div className="flex">{button}</div> : button;
+}
+
+/**
+ * Acción principal flotante: botón circular fijo abajo a la derecha, por encima del contenido. Negro con icono claro en
+ * tema claro y blanco con icono negro en oscuro (usa los colores del tema: texto primario y fondo de la app). Se oculta mientras
+ * haya un diálogo modal abierto (como el redactor de correo): invisible e inerte, pero montado.
+ * Va en un portal en `body` para que ningún ancestro con transform rompa `position: fixed`. Solo sin barra lateral
+ * (< 1024 px) y no se pinta mientras la barra de la página está oculta (p. ej. al leer un correo).
+ */
+const MODAL = '[role="dialog"][aria-modal="true"]';
+const subscribeNothing = () => () => {};
+// Un diálogo modal (el redactor, un aviso) queda en un contexto de apilamiento propio y un botón en `body` lo superaría
+// sea cual sea su z-index: mientras haya uno abierto, el botón flotante se vuelve invisible e inerte. No se desmonta:
+// useDialog devuelve el foco al elemento que lo abrió y ese elemento tiene que seguir en el DOM al cerrar.
+function subscribeModalOpen(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
+const isModalOpen = () => Boolean(document.querySelector(MODAL));
+
+function FloatingAction({ action }: { action: HeaderAction }) {
+  const { config } = useHeader();
+  const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const modalOpen = useSyncExternalStore(subscribeModalOpen, isModalOpen, () => false);
+  if (!mounted || config.hideBarOnMobile) return null;
+  return createPortal(
+    <button
+      type="button"
+      onClick={action.onClick}
+      disabled={action.disabled}
+      aria-label={action.label}
+      title={action.label}
+      aria-hidden={modalOpen || undefined}
+      tabIndex={modalOpen ? -1 : undefined}
+      className={`${modalOpen ? "pointer-events-none opacity-0 " : ""}fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-[45] grid size-14 place-items-center rounded-full bg-text-primary text-surface-app shadow-[0_8px_8px_rgb(11_11_24/0.10)] outline-none transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-app active:scale-95 disabled:opacity-50 motion-reduce:transition-none lg:hidden`}
+    >
+      <HugeiconsIcon icon={action.icon} size={22} aria-hidden="true" />
+    </button>,
+    document.body,
+  );
 }
 
 type Range = "mobile" | "tablet" | "desktop";
@@ -300,7 +363,7 @@ export default function PageControls() {
     ...(config.sortOptions?.length ? [{ key: "sort", node: (k: string) => <SortMenu key={k} />, in: everywhere() }] : []),
     ...(config.filterGroups?.length ? [{ key: "filter", node: (k: string) => <FilterMenu key={k} />, in: everywhere() }] : []),
     ...(config.actions ?? [])
-      .filter((action) => !action.active)
+      .filter((action) => !action.active && !action.floating)
       .map((action) => {
         const visible = new Set<Range>(RANGES.filter((r) => !(action.hideOnMobile && r === "mobile") && !(action.compactOnly && r === "desktop")));
         return { key: `a-${action.key}`, node: (k: string) => <ActionButton key={k} action={action} segment />, in: visible };
@@ -309,8 +372,11 @@ export default function PageControls() {
   return (
     <div className="flex flex-wrap items-center gap-2" data-page-controls>
       <ControlGroups segments={segments} />
-      {config.actions?.filter((action) => action.active).map((action) => (
+      {config.actions?.filter((action) => action.active && !action.floating).map((action) => (
         <ActionButton key={action.key} action={action} />
+      ))}
+      {config.actions?.filter((action) => action.floating).map((action) => (
+        <FloatingAction key={action.key} action={action} />
       ))}
       {config.addButton && (
         <button

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
-// DESIGN.md · Chips: Lavanda para neutral, Lima para énfasis (siempre con Obsidiana).
+// DESIGN.md · Chips: Lavanda para neutral, resalte (--highlight) para énfasis, siempre con Obsidiana: lima en tema claro y el verde de pipeline en oscuro.
 const TONES = {
   neutral: "border border-line text-text-secondary-strong",
-  hot: "bg-highlight text-text-primary",
+  hot: "bg-highlight text-brand-obsidian",
   late: "bg-danger-soft text-danger",
   done: "bg-success-soft text-success",
   warn: "bg-warning-soft text-warning",

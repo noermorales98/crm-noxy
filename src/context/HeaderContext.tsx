@@ -34,6 +34,8 @@ export interface HeaderAction {
   hideOnMobile?: boolean;
   /** Solo por debajo de 1024px, donde no hay barra lateral (p. ej. «Redactar» y la carpeta del correo). */
   compactOnly?: boolean;
+  /** Botón circular negro fijo abajo a la derecha (por debajo de 1024px), fuera de la barra: la acción principal de la pantalla (p. ej. «Redactar»). */
+  floating?: boolean;
   menu?: HeaderActionMenuItem[];
 }
 

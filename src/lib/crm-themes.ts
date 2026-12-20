@@ -51,6 +51,8 @@ const INDIGO = "#3545D6";
 const DISCORD = "#5363EE";
 const MEMORY = "#7F96F9";
 const LIME = "#C8FE37";
+/** Resalte en tema oscuro: el lima de marca deslumbra sobre fondo oscuro; se usa el mismo verde que las barras de «Deals por etapa» (#10B981), que se lee con tinta Obsidiana (≥ 7:1). */
+const DARK_HIGHLIGHT = "#10B981";
 const JASMINE = "#F5F6FB";
 const LAVENDER = "#EBEDFA";
 const WHITE = "#FFFFFF";
@@ -633,7 +635,7 @@ export function darkTheme(theme: CrmThemeDefinition): CrmThemeDefinition {
       actionPrimaryForeground: foreground,
       actionSecondary: mixHex(actionPrimary, "#FFFFFF", 0.18),
       focus: actionPrimary,
-      highlight: LIME,
+      highlight: DARK_HIGHLIGHT,
     },
   };
 }

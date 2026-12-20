@@ -244,7 +244,7 @@ test("Chip tones map to tokens: hot Lima+Obsidiana, late danger, done success, n
   const tone = (name: string) =>
     src.match(new RegExp(`["']?\\b${name}["']?\\s*:\\s*([^,}\\n]+)`))?.[1] ?? "";
   assert.match(tone("hot"), /\bbg-highlight\b/);
-  assert.match(tone("hot"), /\btext-text-primary\b/);
+  assert.match(tone("hot"), /\btext-brand-obsidian\b/); // Obsidiana fija: `text-text-primary` se vuelve blanco en tema oscuro
   assert.match(tone("late"), /\bbg-danger-soft\b/);
   assert.match(tone("late"), /\btext-danger\b/);
   assert.match(tone("done"), /\bbg-success-soft\b/);

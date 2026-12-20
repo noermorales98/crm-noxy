@@ -148,7 +148,7 @@ function EmailsPageInner() {
       hideBarOnMobile: Boolean(selectedEmail),
       actions: [
         // Sin barra lateral (móvil y tableta): redactar y cambiar de carpeta desde la cabecera.
-        { key: "compose", icon: PencilEdit01Icon, label: "Redactar", active: true, compactOnly: true, onClick: () => openNewComposeRef.current() },
+        { key: "compose", icon: PencilEdit01Icon, label: "Redactar", active: true, compactOnly: true, floating: true, onClick: () => openNewComposeRef.current() },
         {
           key: "folder",
           icon: InboxIcon,
