@@ -76,20 +76,26 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
         {views.map((view) => {
           const selected = view.id === active.id;
           return (
-            <button
-              key={viewKey(view)}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => onSelect(view.id)}
-              className={cn(
-                "crm-press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9",
-                selected
-                  ? "border-line bg-nav-active font-semibold text-[var(--nav-active-ink)]"
-                  : "border-line bg-surface-elevated font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary",
+            <div key={viewKey(view)} className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onSelect(view.id)}
+                className={cn(
+                  "crm-press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9",
+                  selected
+                    ? "border-[var(--nav-active-ink)] bg-nav-active font-semibold text-[var(--nav-active-ink)] ring-1 ring-inset ring-[var(--nav-active-ink)]"
+                    : "border-line bg-surface-elevated font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary",
+                )}
+              >
+                {view.name}
+              </button>
+              {selected && (
+                <div ref={menuRef} className="shrink-0">
+                  <ActionMenu label={`Acciones de la vista «${active.name}»`} header={`Vista «${active.name}»`} menuClassName="w-60" items={items} portal />
+                </div>
               )}
-            >
-              {view.name}
-            </button>
+            </div>
           );
         })}
       </div>
@@ -105,9 +111,6 @@ export function DashboardViewSwitcher({ views, activeId, onSelect, onCreate, onR
           <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
           <span className="max-sm:sr-only">Nueva vista</span>
         </button>
-        <div ref={menuRef} className="shrink-0">
-          <ActionMenu label={`Acciones de la vista «${active.name}»`} items={items} portal />
-        </div>
       </div>
       <p role="status" className="sr-only">
         Vista activa: {active.name}

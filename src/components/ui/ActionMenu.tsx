@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, MoreHorizontalIcon } from "@hugeicons/core-free-icons";
@@ -24,13 +24,17 @@ type ActionMenuProps = {
   portal?: boolean;
   /** Si se da, el botón dice este texto (p. ej. «Acciones») en vez de mostrar solo «⋯». */
   triggerLabel?: string;
+  /** Texto fijo sobre las acciones, p. ej. el nombre de la vista a la que afectan. No es una acción. */
+  header?: string;
+  /** Ancho del menú; por defecto `w-52`. Un nombre largo de acción pide más. */
+  menuClassName?: string;
 };
 
 /**
  * Menú de acciones de una fila: un solo botón «⋯» que despliega las acciones. Las destructivas van al final,
  * separadas y en rojo, para no tocarlas por error. Flechas, Inicio/Fin, Esc y clic fuera funcionan como en un menú nativo.
  */
-export function ActionMenu({ label, items, portal = false, triggerLabel }: ActionMenuProps) {
+export function ActionMenu({ label, items, portal = false, triggerLabel, header, menuClassName }: ActionMenuProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -56,6 +60,15 @@ export function ActionMenu({ label, items, portal = false, triggerLabel }: Actio
       window.removeEventListener("scroll", onMove, true);
     };
   }, [open, portal]);
+
+  // Con el disparador cerca del borde izquierdo, el menú anclado por la derecha se saldría de la pantalla: se ancla a 8 px del borde.
+  useLayoutEffect(() => {
+    if (!open || !portal || !pos) return;
+    const menu = menuRef.current;
+    if (!menu || menu.getBoundingClientRect().left >= 8) return;
+    menu.style.right = "auto";
+    menu.style.left = "8px";
+  }, [open, portal, pos]);
 
   // Al abrir, el foco entra en la primera acción disponible.
   useEffect(() => {
@@ -131,11 +144,17 @@ export function ActionMenu({ label, items, portal = false, triggerLabel }: Actio
           aria-label={label}
           onKeyDown={onKeyDown}
           className={cn(
-            "crm-floating-menu w-52 rounded-surface border border-line bg-surface-elevated p-1",
+            "crm-floating-menu rounded-surface border border-line bg-surface-elevated p-1",
+            menuClassName ?? "w-52",
             portal ? "fixed z-[100]" : cn("absolute right-0 z-30", upward ? "bottom-full mb-1" : "top-full mt-1"),
           )}
           style={portal && pos ? pos : undefined}
         >
+          {header && (
+            <div role="presentation" className="truncate px-2.5 pb-1 pt-1.5 text-xs font-medium text-text-secondary-strong">
+              {header}
+            </div>
+          )}
           {items.map((item, index) => (
             <div key={item.key}>
               {index === firstDanger && index > 0 && <div role="separator" className="my-1 border-t border-line" />}
@@ -167,11 +186,17 @@ export function ActionMenu({ label, items, portal = false, triggerLabel }: Actio
           aria-label={label}
           onKeyDown={onKeyDown}
           className={cn(
-            "crm-floating-menu w-52 rounded-surface border border-line bg-surface-elevated p-1",
+            "crm-floating-menu rounded-surface border border-line bg-surface-elevated p-1",
+            menuClassName ?? "w-52",
             portal ? "fixed z-[100]" : cn("absolute right-0 z-30", upward ? "bottom-full mb-1" : "top-full mt-1"),
           )}
           style={portal && pos ? pos : undefined}
         >
+          {header && (
+            <div role="presentation" className="truncate px-2.5 pb-1 pt-1.5 text-xs font-medium text-text-secondary-strong">
+              {header}
+            </div>
+          )}
           {items.map((item, index) => (
             <div key={item.key}>
               {index === firstDanger && index > 0 && <div role="separator" className="my-1 border-t border-line" />}

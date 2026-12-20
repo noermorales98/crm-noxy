@@ -150,7 +150,7 @@ test("«Nueva vista» es un botón de solo icono de 44×44 por debajo de sm y co
 test("por debajo de sm la fila de píldoras ocupa su línea entera y no cede ancho a los botones", () => {
   assert.match(switcher, /className="flex w-full flex-wrap items-center gap-2 sm:flex-nowrap"/);
   assert.match(switcher, /role="group"[\s\S]*?className="[^"]*\bw-full\b[^"]*\bsm:w-auto\b[^"]*\bsm:flex-1\b/);
-  // «+» y ⋯ comparten un grupo a la derecha
+  // «+» va solo en un grupo a la derecha; el ⋯ viaja con la vista activa (F7)
   assert.match(switcher, /className="ml-auto flex shrink-0 items-center gap-2"/);
 });
 
@@ -159,4 +159,45 @@ test("si la fila desborda sigue la máscara y la vista elegida se acerca a la vi
   assert.match(switcher, /mask-image:linear-gradient/);
   assert.match(switcher, /querySelector<HTMLElement>\('\[aria-pressed="true"\]'\)/);
   assert.match(switcher, /row\.scrollTo\(/);
+});
+
+// Crítica de Inicio 2026-12-20: F6 (selección con 3:1), F7 (⋯ pegado a la vista que afecta) y F8 (texto cortado).
+const actionMenu = read("../ui/ActionMenu.tsx");
+
+test("F6 · la píldora seleccionada se distingue por un anillo con la tinta activa del tema, sin mover nada", () => {
+  assert.match(viewButton, /selected\s*\?\s*"[^"]*ring-1[^"]*ring-inset[^"]*ring-\[var\(--nav-active-ink\)\]/);
+  assert.match(viewButton, /selected\s*\?\s*"[^"]*border-\[var\(--nav-active-ink\)\]/);
+});
+
+/** El contenedor de cada vista: la píldora y, solo en la activa, su menú. */
+const viewCell = (): string => switcher.match(/<div[^>]*key=\{viewKey\(view\)\}[\s\S]*?<\/button>[\s\S]*?<\/div>/)?.[0] ?? "";
+
+test("F7 · el ⋯ va dentro de la celda de la vista activa y no suelto a la derecha", () => {
+  assert.ok(viewCell(), "cada vista va en un contenedor con key={viewKey(view)}");
+  assert.match(viewCell(), /selected && \(/);
+  assert.match(viewCell(), /<ActionMenu/);
+  assert.equal((switcher.match(/<ActionMenu/g) ?? []).length, 1);
+  const rightGroup = switcher.match(/className="ml-auto flex shrink-0 items-center gap-2"[\s\S]*?<\/button>\s*<\/div>/);
+  assert.ok(rightGroup, "existe el grupo de la derecha con «Nueva vista»");
+  assert.doesNotMatch(rightGroup[0], /ActionMenu/);
+});
+
+test("F7 · el menú abre con el nombre de la vista como encabezado", () => {
+  assert.match(switcher, /header=\{`Vista «\$\{active\.name\}»`\}/);
+  assert.match(actionMenu, /header\?: string/);
+  assert.match(actionMenu, /role="presentation"/);
+});
+
+test("F8 · el menú de vistas es más ancho y el ActionMenu admite su propio ancho", () => {
+  assert.match(switcher, /menuClassName="w-60"/);
+  assert.match(actionMenu, /menuClassName\?: string/);
+  assert.match(actionMenu, /menuClassName \?\? "w-52"/);
+  assert.doesNotMatch(actionMenu, /"crm-floating-menu w-52 /);
+});
+
+
+test("F7 · si el disparador queda cerca del borde izquierdo, el menú en portal se ancla a la izquierda y no se sale de la pantalla", () => {
+  assert.match(actionMenu, /useLayoutEffect/);
+  assert.match(actionMenu, /getBoundingClientRect\(\)\.left\s*>=\s*8\) return/);
+  assert.match(actionMenu, /style\.left = "8px"/);
 });
