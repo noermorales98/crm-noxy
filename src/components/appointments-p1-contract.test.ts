@@ -51,13 +51,13 @@ test("F9: eliminar una cita también quita su evento de Google", () => {
 
 test("F19/F20: cerrar, volver y llamar/escribir miden 44 px en móvil", () => {
   assert.match(code("../components/ManualAppointmentDialog.tsx"), /aria-label="Cerrar" className="flex size-11 [^"]*lg:size-9/);
-  assert.match(code("../components/appointments/AppointmentNavbar.tsx"), /className="-ml-1 flex size-11 [^"]*lg:size-8/);
+  assert.match(code("../components/appointments/AppointmentHeader.tsx"), /className="-ml-2 inline-flex min-h-11 [^"]*lg:min-h-8"/);
   assert.match(page, /href=\{`tel:\$\{appt\.guestPhone\}`\} className="inline-flex min-h-11 [^"]*lg:min-h-0"/);
   assert.match(page, /href=\{`mailto:\$\{appt\.guestEmail\}`\} className="inline-flex min-h-11 [^"]*lg:min-h-0"/);
 });
 
 test("«No asistió» se nombra igual en el detalle de la cita, del cliente, del contacto y del deal", () => {
-  for (const file of ["../components/appointments/AppointmentInfoPills.tsx", "../components/detail/ClientDetail.tsx", "../components/detail/ContactDetail.tsx", "../components/DealDetailClient.tsx"]) {
+  for (const file of ["../components/appointments/AppointmentHeader.tsx", "../components/detail/ClientDetail.tsx", "../components/detail/ContactDetail.tsx", "../components/DealDetailClient.tsx"]) {
     assert.match(code(file), /No asistió/, file);
   }
 });
@@ -76,25 +76,25 @@ test("F8: el detalle de la cita deja editar, cambiar el estado y eliminar sin vo
   assert.match(detail, /<ManualAppointmentDialog open=\{editing\} appointment=\{appointment\}/);
   assert.match(detail, /needsResult=\{pending\}/);
   assert.match(detail, /Esta cita ya pasó\. ¿Cómo terminó\?/);
-  assert.match(code("../components/appointments/AppointmentInfoPills.tsx"), /needsResult \? <Chip tone="warn">Falta registrar resultado<\/Chip>/);
-  const navbar = code("../components/appointments/AppointmentNavbar.tsx");
+  const navbar = code("../components/appointments/AppointmentHeader.tsx");
+  assert.match(navbar, /needsResult \? <Chip tone="warn">Falta registrar resultado<\/Chip>/);
   assert.match(navbar, /<GroupLabel>Cita<\/GroupLabel>/);
   assert.match(navbar, /danger \? "text-danger" : "text-text-primary"/);
 });
 
-test("F15: la descripción tiene su título en el detalle, igual que el campo del diálogo", () => {
+test("F15: la descripción se nombra en el detalle (fase «Antes» · descripción), igual que el campo del diálogo", () => {
   const detail = code("../../app/appointments/[id]/page.tsx");
-  assert.match(detail, /<h2 id="appointment-description"[^>]*>Descripción<\/h2>/);
+  assert.match(detail, /name="Antes"[^>]*context=\{upcoming \? "preparación" : "descripción"\}/);
   assert.match(code("../components/ManualAppointmentDialog.tsx"), /Descripción \(opcional\)/);
   assert.match(page, /label: "Abrir la cita"/);
 });
 
-test("F8: el foco no se pierde: vuelve al botón del menú y, tras registrar el resultado, a las pastillas", () => {
-  const navbar = code("../components/appointments/AppointmentNavbar.tsx");
+test("F8: el foco no se pierde: vuelve al botón del menú y, tras registrar el resultado, a los datos de la cita", () => {
+  const navbar = code("../components/appointments/AppointmentHeader.tsx");
   assert.match(navbar, /document\.getElementById\(triggerId\)\?\.focus\(\);\s*setOpen\(false\);/);
   assert.match(navbar, /\{children\(closeAndRefocus\)\}/);
   const detail = code("../../app/appointments/[id]/page.tsx");
   assert.match(detail, /document\.getElementById\("appointment-info"\)\?\.focus\(\);\s*runStatus\(action\)/);
-  assert.match(code("../components/appointments/AppointmentInfoPills.tsx"), /id="appointment-info" tabIndex=\{-1\}/);
+  assert.match(navbar, /id="appointment-info" tabIndex=\{-1\}/);
   assert.match(detail, /current === "ready" && loadedId\.current === id \? current : "loading"/, "otra cita pasa por el esqueleto");
 });

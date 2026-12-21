@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Delete02Icon, Link01Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowRight01Icon, Delete02Icon, Link01Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon } from "@hugeicons/core-free-icons";
 import { Segmented } from "@/src/components/ui";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { extractMarkdownTitle } from "@/src/lib/markdown-title";
+import { outlineNote } from "@/src/lib/note-outline";
 import { NOTE_SOURCE_INFO, countBySource, filterNotes, onAppointmentAction, reportAppointmentBusy, reportLinkedGranola, showUnassignedSessions, type NoteSource } from "@/src/lib/appointment-actions";
 
 type Item = { id: string; text: string; taskId: string | null; task: { id: string; title: string; isCompleted: boolean } | null };
@@ -121,11 +122,93 @@ function SourceLabel({ source }: { source: NoteSource }) {
   );
 }
 
+/**
+ * Una nota resumida: la introducción y una sección a la vez, con el índice de las demás para cambiar de sección, y
+ * «Leer nota completa» para verla entera. Una nota sin secciones o corta se ve completa desde el principio.
+ */
+function NoteBody({ markdown }: { markdown: string }) {
+  const outline = useMemo(() => outlineNote(markdown), [markdown]);
+  const [full, setFull] = useState(false);
+  const [current, setCurrent] = useState(0);
+  // Al cambiar entre resumida y completa el botón se rehace: el foco pasa al botón nuevo y no se pierde en la página.
+  const toggleId = useId();
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    document.getElementById(toggleId)?.focus();
+  }, [full, toggleId]);
+  const toggle = (value: boolean) => {
+    moved.current = true;
+    setFull(value);
+  };
+  const short = outline.sections.length < 2 && markdown.length < 1200;
+  if (short || full) {
+    return (
+      <div className="space-y-3">
+        <KbMarkdown content={markdown} allowImages={false} className="kb-compact" />
+        {!short && (
+          <button id={toggleId} type="button" className={readBtn} onClick={() => toggle(false)}>
+            Ver resumida
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (outline.sections.length === 0) {
+    return (
+      <div className="space-y-3">
+        <div className="relative max-h-64 overflow-hidden" inert>
+          <KbMarkdown content={markdown} allowImages={false} className="kb-compact" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface-elevated" />
+        </div>
+        <button id={toggleId} type="button" className={readBtn} onClick={() => toggle(true)}>
+          Leer nota completa
+          <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+  const section = outline.sections[Math.min(current, outline.sections.length - 1)];
+  return (
+    <div className="space-y-3">
+      {outline.intro && current === 0 && <KbMarkdown content={outline.intro} allowImages={false} className="kb-compact" />}
+      <div>
+        <h4 className="text-sm font-semibold text-text-primary">{section.title}</h4>
+        {section.body ? <KbMarkdown content={section.body} allowImages={false} className="kb-compact" /> : <p className="text-sm text-text-secondary">Sección vacía.</p>}
+      </div>
+      {/* Índice como pestañas de texto, sin borde ni cuentas: la sección abierta va en el color de acción. */}
+      <nav aria-label="Secciones de la nota" className="flex flex-wrap gap-x-4 border-t border-line pt-2">
+        {outline.sections.map((s, i) => (
+          <button
+            key={s.id}
+            type="button"
+            aria-current={i === current ? "true" : undefined}
+            onClick={() => setCurrent(i)}
+            className={`inline-flex min-h-11 items-center rounded-control text-xs outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8 ${
+              i === current ? "font-semibold text-action-ink" : "font-medium text-text-secondary"
+            }`}
+          >
+            {s.title}
+          </button>
+        ))}
+      </nav>
+      <button id={toggleId} type="button" className={readBtn} onClick={() => toggle(true)}>
+        Leer nota completa
+        <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+const readBtn =
+  "crm-press -ml-2 inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm font-semibold text-action-ink outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9";
+
 const iconBtn =
   "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-9";
 
 /** Notas de la reunión de una cita (Granola, Notion o escritas a mano), en markdown con el estilo de `/kb`. Son el centro de la pantalla. */
-export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appointmentStart }: { appointmentId: string; upcoming?: boolean; appointmentStart?: string }) {
+export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appointmentStart, onNotesCount }: { appointmentId: string; upcoming?: boolean; appointmentStart?: string; onNotesCount?: (notes: { count: number; sources: NoteSource[] } | null) => void }) {
   const { addToast } = useToast();
   const { confirm } = useConfirm();
 
@@ -243,13 +326,18 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
     reportLinkedGranola((notes ?? []).filter((n) => n.source === "GRANOLA").map((n) => ({ id: n.id, title: n.title })));
   }, [notes]);
   useEffect(() => () => reportLinkedGranola([]), []);
+  // La página sabe así si hay notas (para ofrecer «Sugerir pasos») y cuál es su origen; al cambiar de cita vuelve a «sin saber».
+  useEffect(() => {
+    onNotesCount?.(notes && !loadError ? { count: notes.length, sources: [...new Set(notes.map((n) => n.source))] } : null);
+  }, [notes, loadError, onNotesCount]);
+  useEffect(() => () => onNotesCount?.(null), [onNotesCount]);
 
   const counts = countBySource(notes ?? []);
   const sourcesPresent = (Object.keys(counts) as NoteSource[]).filter((k) => counts[k] > 0);
   const visible = filterNotes(notes ?? [], filter);
 
   return (
-    <section aria-label="Notas de la reunión" className="space-y-6">
+    <div className="space-y-4">
       {sourcesPresent.length > 1 && (
         <Segmented
           label="Origen de las notas"
@@ -286,8 +374,7 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
         </div>
       ) : notes.length === 0 ? (
         adding === null && (
-          <div className="flex flex-col items-center gap-3 rounded-surface bg-surface-elevated px-6 py-10 text-center">
-            <HugeiconsIcon icon={PencilEdit01Icon} size={26} aria-hidden="true" className="text-text-secondary" />
+          <div className="flex flex-col items-start gap-2 rounded-surface border border-line bg-surface-elevated p-4">
             <p className="text-sm font-semibold text-text-primary">{upcoming ? "La reunión aún no termina" : "Aún no hay notas de esta reunión"}</p>
             <p className="max-w-[44ch] text-xs text-text-secondary">
               {upcoming
@@ -296,11 +383,13 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
                   ? "Hay sesiones de Granola sin asignar: vincula la de esta reunión, o escribe una nota."
                   : "Sincroniza Granola para traer la sesión de esta reunión, o escribe una nota."}
             </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <button type="button" className={smallBtn} onClick={syncNow} disabled={busy === "sync"}>
-                <HugeiconsIcon icon={ReloadIcon} size={14} aria-hidden="true" className={`mr-1.5 ${busy === "sync" ? "animate-spin motion-reduce:animate-none" : ""}`} />
-                {busy === "sync" ? "Sincronizando…" : "Sincronizar Granola"}
-              </button>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {!upcoming && (
+                <button type="button" className={smallBtn} onClick={syncNow} disabled={busy === "sync"}>
+                  <HugeiconsIcon icon={ReloadIcon} size={14} aria-hidden="true" className={`mr-1.5 ${busy === "sync" ? "animate-spin motion-reduce:animate-none" : ""}`} />
+                  {busy === "sync" ? "Sincronizando…" : "Sincronizar Granola"}
+                </button>
+              )}
               <button type="button" className={smallBtn} onClick={openWrite}>
                 <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" className="mr-1.5" />
                 Escribir una nota
@@ -310,11 +399,11 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
         )
       ) : (
         <>
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-4">
             {visible.map((note) => {
               const editable = note.source !== "GRANOLA";
               return (
-                <article key={note.id} aria-label={note.title ?? "Nota"} className="group/note space-y-3">
+                <article key={note.id} aria-label={note.title ?? "Nota"} className="group/note space-y-3 rounded-surface border border-line bg-surface-elevated p-4 sm:p-5">
                   {/* Origen arriba y título debajo: el título encabeza el texto que sigue, como en un documento. */}
                   <div className="flex items-center gap-2 text-xs text-text-secondary">
                     <SourceLabel source={note.source} />
@@ -348,15 +437,15 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
                       </>
                     )}
                   </div>
-                  {note.title && <h2 className="text-lg font-semibold leading-snug text-text-primary">{note.title}</h2>}
+                  {note.title && <h3 className="text-base font-semibold leading-snug text-text-primary">{note.title}</h3>}
 
                   {editingId === note.id ? (
-                    <div className="rounded-surface bg-surface-elevated p-4">
+                    <div>
                       <NoteEditor draftText={draftText} setDraftText={setDraftText} draftTitle={draftTitle} setDraftTitle={setDraftTitle} onCancel={() => setEditingId(null)} onSave={() => saveEdit(note)} busy={busy === "save"} showTitleField />
                     </div>
                   ) : (
                     <div>
-                      {note.summary ? <KbMarkdown content={note.summary} allowImages={false} className="kb-compact" /> : <p className="text-sm text-text-secondary">Sin contenido.</p>}
+                      {note.summary ? <NoteBody key={note.summary} markdown={note.summary} /> : <p className="text-sm text-text-secondary">Sin contenido.</p>}
                     </div>
                   )}
 
@@ -381,9 +470,10 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
         </>
       )}
 
-      {notes !== null && !loadError && unassigned.length > 0 && showUnassignedSessions(notes) && (
+      {/* Antes de la reunión no se ofrece vincular sesiones: aún no hay ninguna que sea de esta cita. */}
+      {!upcoming && notes !== null && !loadError && unassigned.length > 0 && showUnassignedSessions(notes) && (
         <section aria-label="Sesiones de Granola sin asignar" className="space-y-2">
-          <h2 className="text-xs font-semibold text-text-secondary">Sesiones de Granola sin asignar</h2>
+          <h3 className="text-xs font-semibold text-text-secondary">Sesiones de Granola sin asignar</h3>
           <ul className="divide-y divide-line rounded-surface bg-surface-elevated">
             {unassigned.map((note) => (
               <li key={note.id} className="flex items-center gap-3 px-4 py-2">
@@ -402,6 +492,6 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
           </ul>
         </section>
       )}
-    </section>
+    </div>
   );
 }
