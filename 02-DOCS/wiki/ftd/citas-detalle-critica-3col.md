@@ -134,3 +134,10 @@ Lista de comprobación. Entre paréntesis, la prueba observada.
 - [x] **F11.** Una tarea vencida muestra «Agregar hoy» y su `title` lo explica. El servidor recibe `dueToday` y pone la fecha de hoy en la zona de la organización; el alta en bloque hace lo mismo (contrato y navegador: «Recibir prólogo» → «Agregar hoy»).
 
 **Controles:** npm test 2134/0 · tsc limpio · eslint 581 (la línea base) · rsc risk nivel 1 · móvil 375: 0 objetivos de menos de 44 px y sin desbordamiento.
+- **Revisor de nivel 1:** pidió cambios (2 should-fix y 2 nits). Apliqué los cuatro:
+  - El «Deshacer» de «Quitar» vuelve a agregar la tarea vencida con fecha de hoy.
+  - Si otra acción está en curso, `decide` avisa.
+  - El nombre accesible de «Agregar hoy» contiene el texto visible (WCAG 2.5.3).
+  - «Descartar» lleva `aria-busy`.
+  - El servidor solo aplica `dueToday` si la fecha guardada ya pasó en la zona de la organización.
+- **Después de los arreglos:** npm test 2134/0, tsc limpio y lint limpio.
