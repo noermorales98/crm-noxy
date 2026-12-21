@@ -110,3 +110,9 @@ La dueña pidió «Sí, los tres P2». La crítica está en `.impeccable/critiqu
 - **1440:** sin cambios. Volver y h1 visibles. Subrayado de «Granola» 3,73:1 (antes 2,46:1).
 - **Sin ver en el navegador:** «Quitar». Esta cita no tiene tareas agregadas (solo una cita de seguimiento), así que lo cubre el contrato.
 - **Controles:** npm test 2133 pasan / 0 fallan · tsc limpio · eslint 581 · rsc risk nivel 1.
+- **Revisor de nivel 1:** aprobado. Apliqué su should-fix: la barra móvil la pone la página, no la cabecera. Así también hay «volver» mientras carga, si falla o si la cita no existe. Lo comprobé: /appointments/no-existe-123 muestra «‹ Cita».
+- **Nit aplicado:** «Quitar» exige `resultId`.
+- **Nits que quedan:**
+  - En un detalle, la barra móvil no tiene el botón del menú; se llega desde «Más» en la barra inferior.
+  - Tras «Quitar», el foco no vuelve al resumen.
+- **Después de los arreglos:** npm test 2133/0 · tsc limpio · eslint 581.
