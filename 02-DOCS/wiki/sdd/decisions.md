@@ -262,3 +262,13 @@ Context   — La vista activa se guarda en `DashboardPreference.activeViewId`.
 Options    — (a) columna sin FK; (b) FK con borrado en cascada.
 Decision   — (a). Nunca se confía en ese id: siempre se resuelve entre las vistas propias y un id ajeno o colgante cae a la primera.
 Why        — Evita acoplar el borrado de vistas a la preferencia antigua y mantiene el SQL de despliegue pequeño y reversible.
+
+## 2026-12-20 — Detalle de cita como línea Antes · Reunión · Después  (feature: cita-detalle-rediseno)
+Context   — La dueña rechazó el detalle tras la crítica 23/40: nota como muro, barra con cuatro acciones, datos en pastillas.
+Options    — Mesa de seguimiento (tablero) · Antes · Reunión · Después (riel) · Ficha y documento (tres columnas).
+Decision   — Antes · Reunión · Después, elegida por la dueña entre tres bocetos con datos reales.
+Why        — Sirve antes y después de la reunión con la misma página; pone los pasos por decidir primero sin perder la nota.
+
+## 2026-12-20 — «Agregar las N tareas» incluye las vencidas; «Preguntar a la IA» va en «Más»  (feature: cita-detalle-rediseno)
+Decision   — Confirmado por la dueña. Aceptar en bloque se hace tarea por tarea y se detiene en el primer error.
+Why        — Una tarea vencida sigue siendo trabajo pendiente; una sola acción principal en la cabecera.
