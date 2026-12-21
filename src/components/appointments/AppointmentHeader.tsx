@@ -9,19 +9,16 @@ import {
   ArrowDown01Icon,
   ArrowLeft01Icon,
   Copy01Icon,
-  MoreHorizontalIcon,
   Notion01Icon,
   NoteAddIcon,
   ReloadIcon,
   Unlink01Icon,
-  Video01Icon,
 } from "@hugeicons/core-free-icons";
 import { useAiPageContext } from "@/src/components/ai/AskAiButton";
-import { buttonClass, Chip, type ChipTone } from "@/src/components/ui";
+import { buttonClass } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
 import { useAi } from "@/src/hooks/useAi";
 import { suggestedQuestions } from "@/src/lib/ai-ask";
-import { linkHost, meetingLink } from "@/src/lib/appointment-detail";
 import { DEFAULT_MODEL_TARGET, readSuggestionModel, storeSuggestionModel, type SuggestionModelOption } from "@/src/lib/suggestion-model";
 import { onAppointmentBusy, onLinkedGranola, requestAppointmentAction, type AppointmentAction, type LinkedGranola } from "@/src/lib/appointment-actions";
 
@@ -29,11 +26,6 @@ import { onAppointmentBusy, onLinkedGranola, requestAppointmentAction, type Appo
 const SECONDARY = buttonClass({ variant: "secondary" });
 const PRIMARY = buttonClass({ variant: "primary" });
 const ITEM = "flex w-full min-h-11 items-start gap-3 px-3 py-2.5 text-left outline-none transition-colors hover:bg-nav-hover focus-visible:bg-nav-hover disabled:opacity-50 lg:min-h-0!";
-// En móvil cada enlace de los datos ocupa 44 px de alto para el dedo; en escritorio es texto en línea.
-const LINK = "inline-flex min-h-11 max-w-full items-center font-medium text-action-ink outline-none hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:inline lg:min-h-0";
-
-const STATUS_TONES: Record<string, ChipTone> = { CONFIRMED: "neutral", COMPLETED: "done", CANCELLED: "late", NO_SHOW: "warn" };
-const STATUS_LABELS: Record<string, string> = { CONFIRMED: "Confirmada", COMPLETED: "Completada", CANCELLED: "Cancelada", NO_SHOW: "No asistió" };
 
 /** Acción de la cita para «Más» (editar, cambiar estado, eliminar). `danger` la pinta en rojo. */
 export type AppointmentMenuAction = { key: string; icon: typeof NoteAddIcon; title: string; hint?: string; danger?: boolean; onSelect: () => void };
@@ -41,15 +33,6 @@ export type AppointmentMenuAction = { key: string; icon: typeof NoteAddIcon; tit
 type Props = {
   appointmentId: string;
   title: string;
-  status: string;
-  /** La cita ya terminó y nadie registró si se hizo: el estado se muestra como aviso. */
-  needsResult?: boolean;
-  /** La cita está confirmada y aún no termina: un lugar que es enlace se ofrece para unirse. */
-  canJoin?: boolean;
-  when: string;
-  person: { name: string; href?: string };
-  deal?: { title: string; href: string } | null;
-  details: { typeName: string | null; location: string | null; email: string | null; phone: string | null };
   /** Acciones sobre la cita misma; van primero en «Más», bajo «Cita». */
   appointmentActions?: AppointmentMenuAction[];
   /** Contenedor de la página: cabecera y cuerpo comparten columna (mismos bordes izquierdo y derecho). */
@@ -57,7 +40,7 @@ type Props = {
 };
 
 /** Menú desplegable: se cierra al hacer clic fuera, con Escape o al elegir una opción. */
-function Menu({ label, trigger, triggerClass = SECONDARY, panelClass = "", title = label, align = "right", children }: { label: string; trigger: ReactNode; triggerClass?: string; panelClass?: string; title?: string; align?: "left" | "right"; children: (close: () => void) => ReactNode }) {
+function Menu({ label, trigger, triggerClass = SECONDARY, panelClass = "", title = label, children }: { label: string; trigger: ReactNode; triggerClass?: string; panelClass?: string; title?: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerId = useId();
@@ -79,12 +62,13 @@ function Menu({ label, trigger, triggerClass = SECONDARY, panelClass = "", title
     };
   }, [open]);
   return (
-    <div ref={ref} className="relative">
+    // En móvil el panel se ancla a la fila de botones (que ocupa el ancho), no al botón: así no se sale por un lado.
+    <div ref={ref} className="sm:relative">
       <button id={triggerId} type="button" className={triggerClass} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={title} onClick={() => setOpen((v) => !v)}>
         {trigger}
       </button>
       {open && (
-        <div role="menu" className={`crm-floating-menu absolute ${align === "left" ? "left-0 lg:left-auto lg:right-0" : "right-0"} top-full z-50 mt-1 max-h-[70vh] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-surface border border-line bg-surface-elevated py-1 ${panelClass}`}>
+        <div role="menu" className={`crm-floating-menu absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] sm:left-auto sm:right-0 sm:w-80 overflow-y-auto rounded-surface border border-line bg-surface-elevated py-1 ${panelClass}`}>
           {children(closeAndRefocus)}
         </div>
       )}
@@ -108,31 +92,13 @@ function Item({ icon, title, hint, onClick, disabled, danger }: { icon: typeof N
   );
 }
 
-/** Un dato de la cita: etiqueta pequeña y valor, sin pastilla. */
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-center gap-1.5 lg:items-baseline">
-      <dt className="shrink-0 text-xs text-text-secondary">{label}</dt>
-      <dd className="min-w-0 text-sm text-text-primary lg:truncate">{children}</dd>
-    </div>
-  );
-}
-
 /**
- * Cabecera de la cita: volver a «Citas agendadas», el título con su estado y, debajo, los datos como etiqueta y valor.
- * A la derecha una sola acción principal, «Sugerir pasos» (con elección de modelo), y «Más» con todo lo demás: la cita
- * (editar, estado, eliminar, con lo destructivo al final y en rojo), las notas, preguntar a la IA y copiar el enlace.
- * Las acciones de notas y sugerencias se le piden a su panel por el bus de acciones.
+ * «Sugerir pasos» con elección de modelo: la IA lee las notas y propone tareas, citas y contactos. Va en la columna de
+ * «Siguientes pasos»; pide la generación a su panel por el bus de acciones.
  */
-export default function AppointmentHeader({ appointmentId, title, status, needsResult = false, canJoin = false, when, person, deal, details, appointmentActions = [], container }: Props) {
-  const { addToast } = useToast();
-  const { ask, open: openAssistant } = useAi();
-  useAiPageContext({ page: "appointment", id: appointmentId, label: title });
-  const [busy, setBusy] = useState<Partial<Record<AppointmentAction, boolean>>>({});
-  const [linked, setLinked] = useState<LinkedGranola[]>([]);
-  useEffect(() => onAppointmentBusy((action, value) => setBusy((b) => ({ ...b, [action]: value }))), []);
-  useEffect(() => onLinkedGranola(setLinked), []);
-
+export function SuggestStepsMenu({ triggerClass, compact = false }: { triggerClass: string; compact?: boolean }) {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => onAppointmentBusy((action, value) => action === "generate" && setBusy(value)), []);
   // Modelos para «Sugerir pasos». Si el último elegido ya no existe (se ocultó o se retiró), se vuelve al predeterminado.
   const [models, setModels] = useState<SuggestionModelOption[]>([]);
   const [chosen, setChosen] = useState("");
@@ -159,6 +125,66 @@ export default function AppointmentHeader({ appointmentId, title, status, needsR
     requestAppointmentAction("generate", modelId || DEFAULT_MODEL_TARGET);
   };
   const groups = Array.from(new Set(models.map((m) => m.group)));
+  return (
+    <Menu
+      label={busy ? "Leyendo las notas…" : compact ? "Volver a sugerir pasos" : "Sugerir pasos"}
+      title="La IA lee las notas y propone tareas, citas y contactos. Elige con qué modelo."
+      triggerClass={triggerClass}
+      panelClass="max-h-[26rem]"
+      trigger={
+        <>
+          <HugeiconsIcon icon={AiIdeaIcon} size={16} aria-hidden="true" className={busy ? "animate-spin motion-reduce:animate-none" : undefined} />
+          {!compact && (busy ? "Leyendo…" : "Sugerir pasos")}
+          <HugeiconsIcon icon={ArrowDown01Icon} size={12} aria-hidden="true" />
+        </>
+      }
+    >
+      {(close) => (
+        <>
+          <GroupLabel>Modelo de IA</GroupLabel>
+          <Item
+            icon={AiIdeaIcon}
+            title={chosen === "" ? "Predeterminado · último usado" : "Predeterminado"}
+            hint="El que está en Ajustes › Modelos de IA."
+            disabled={busy}
+            onClick={() => (close(), generateWith(""))}
+          />
+          {groups.map((group) => (
+            <div key={group}>
+              <GroupLabel>{group}</GroupLabel>
+              {models
+                .filter((m) => m.group === group)
+                .map((m) => (
+                  <Item
+                    key={m.id}
+                    icon={AiIdeaIcon}
+                    title={`${m.name}${chosen === m.id ? " · último usado" : ""}`}
+                    hint={m.tags?.join(" · ")}
+                    disabled={busy}
+                    onClick={() => (close(), generateWith(m.id))}
+                  />
+                ))}
+            </div>
+          ))}
+        </>
+      )}
+    </Menu>
+  );
+}
+
+/**
+ * Cabecera fina de la cita: volver a «Citas agendadas», el título y, a la derecha, «Preguntar a la IA» (la acción
+ * principal, con preguntas sugeridas) y «Más» con la cita (editar, estado, eliminar, con lo destructivo al final y en
+ * rojo), las notas y copiar el enlace. Los datos de la cita van en su columna, no aquí.
+ */
+export default function AppointmentHeader({ appointmentId, title, appointmentActions = [], container }: Props) {
+  const { addToast } = useToast();
+  const { ask, open: openAssistant } = useAi();
+  useAiPageContext({ page: "appointment", id: appointmentId, label: title });
+  const [busy, setBusy] = useState<Partial<Record<AppointmentAction, boolean>>>({});
+  const [linked, setLinked] = useState<LinkedGranola[]>([]);
+  useEffect(() => onAppointmentBusy((action, value) => setBusy((b) => ({ ...b, [action]: value }))), []);
+  useEffect(() => onLinkedGranola(setLinked), []);
 
   const copyLink = async () => {
     try {
@@ -169,103 +195,39 @@ export default function AppointmentHeader({ appointmentId, title, status, needsR
     }
   };
 
-  const link = details.location ? meetingLink(details.location) : null;
-  const external = (href: string) => (href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {});
-
   return (
     <header className="crm-safe-top shrink-0 border-b border-line bg-surface-elevated">
-      <div className={`${container} flex flex-col gap-3 pb-4 pt-3 lg:flex-row lg:items-start lg:gap-6`}>
-        <div className="min-w-0 flex-1">
-          <Link
-            href="/appointments"
-            className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8"
-          >
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={14} aria-hidden="true" />
-            Citas agendadas
-          </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="min-w-0 text-2xl! font-semibold leading-tight tracking-tight text-text-primary">{title}</h1>
-            {needsResult ? <Chip tone="warn">Falta registrar resultado</Chip> : <Chip tone={STATUS_TONES[status] ?? "neutral"}>{STATUS_LABELS[status] ?? status}</Chip>}
-          </div>
-          <dl id="appointment-info" tabIndex={-1} aria-label="Datos de la cita" className="mt-2.5 flex flex-col gap-x-5 lg:flex-row lg:flex-wrap lg:gap-y-1.5 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-focus">
-            <Field label="Con">{person.href ? <Link href={person.href} className={LINK}>{person.name}</Link> : person.name}</Field>
-            {deal && (
-              <Field label="Deal">
-                <Link href={deal.href} className={LINK}>{deal.title}</Link>
-              </Field>
-            )}
-            <Field label="Cuándo">
-              <span className="tabular-nums">{when}</span>
-            </Field>
-            {details.typeName && <Field label="Tipo">{details.typeName}</Field>}
-            {details.location && (
-              <Field label="Dónde">
-                {/* Un lugar que es un enlace se abre con su dominio a la vista; solo una cita confirmada que no ha terminado dice «Unirse». */}
-                {link ? (
-                  <a href={link} {...external(link)} className={`${LINK} inline-flex items-center gap-1`}>
-                    <HugeiconsIcon icon={Video01Icon} size={14} aria-hidden="true" />
-                    {canJoin ? `Unirse · ${linkHost(link)}` : linkHost(link)}
-                  </a>
-                ) : (
-                  details.location
-                )}
-              </Field>
-            )}
-            {details.email && (
-              <Field label="Correo">
-                <a href={`mailto:${details.email}`} className={LINK}>{details.email}</a>
-              </Field>
-            )}
-            {details.phone && (
-              <Field label="Teléfono">
-                <a href={`tel:${details.phone}`} className={`${LINK} tabular-nums`}>{details.phone}</a>
-              </Field>
-            )}
-          </dl>
-        </div>
+      <div className={`${container} flex flex-wrap items-center gap-x-3 gap-y-2 py-3`}>
+        <Link
+          href="/appointments"
+          aria-label="Volver a Citas agendadas"
+          title="Citas agendadas"
+          className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-9"
+        >
+          <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
+        </Link>
+        <h1 className="min-w-0 flex-1 text-xl! font-semibold leading-tight tracking-tight text-text-primary">{title}</h1>
 
-        <div className="flex w-full shrink-0 items-center justify-between gap-2 lg:w-auto lg:justify-start lg:pt-12">
+        <div className="relative flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
           <Menu
-            label={busy.generate ? "Leyendo las notas…" : "Sugerir pasos"}
-            title="La IA lee las notas y propone tareas, citas y contactos. Elige con qué modelo."
+            label="Preguntar a la IA"
+            title="Pregunta a la IA del CRM sobre esta cita, su nota y sus pasos."
             triggerClass={PRIMARY}
-            panelClass="max-h-[26rem]"
-            align="left"
             trigger={
               <>
-                <HugeiconsIcon icon={AiIdeaIcon} size={16} aria-hidden="true" className={busy.generate ? "animate-spin motion-reduce:animate-none" : undefined} />
-                {busy.generate ? "Leyendo…" : "Sugerir pasos"}
-                <HugeiconsIcon icon={ArrowDown01Icon} size={12} aria-hidden="true" />
+                <HugeiconsIcon icon={AiMagicIcon} size={16} aria-hidden="true" />
+                Preguntar a la IA
               </>
             }
           >
             {(close) => (
               <>
-                <GroupLabel>Modelo de IA</GroupLabel>
-                <Item
-                  icon={AiIdeaIcon}
-                  title={chosen === "" ? "Predeterminado · último usado" : "Predeterminado"}
-                  hint="El que está en Ajustes › Modelos de IA."
-                  disabled={Boolean(busy.generate)}
-                  onClick={() => (close(), generateWith(""))}
-                />
-                {groups.map((group) => (
-                  <div key={group}>
-                    <GroupLabel>{group}</GroupLabel>
-                    {models
-                      .filter((m) => m.group === group)
-                      .map((m) => (
-                        <Item
-                          key={m.id}
-                          icon={AiIdeaIcon}
-                          title={`${m.name}${chosen === m.id ? " · último usado" : ""}`}
-                          hint={m.tags?.join(" · ")}
-                          disabled={Boolean(busy.generate)}
-                          onClick={() => (close(), generateWith(m.id))}
-                        />
-                      ))}
-                  </div>
+                <GroupLabel>Preguntas sugeridas</GroupLabel>
+                {suggestedQuestions("appointment").map((q) => (
+                  <Item key={q} icon={AiMagicIcon} title={q} onClick={() => (close(), ask(q))} />
                 ))}
+                <div className="my-1 border-t border-line" />
+                <Item icon={AiMagicIcon} title="Escribir mi propia pregunta…" onClick={() => (close(), openAssistant())} />
               </>
             )}
           </Menu>
@@ -274,8 +236,8 @@ export default function AppointmentHeader({ appointmentId, title, status, needsR
             label="Más acciones"
             trigger={
               <>
-                <HugeiconsIcon icon={MoreHorizontalIcon} size={16} aria-hidden="true" />
                 Más
+                <HugeiconsIcon icon={ArrowDown01Icon} size={12} aria-hidden="true" />
               </>
             }
           >
@@ -298,11 +260,6 @@ export default function AppointmentHeader({ appointmentId, title, status, needsR
                     onClick={() => (close(), requestAppointmentAction("unlink", note.id))}
                   />
                 ))}
-                <GroupLabel>Preguntar a la IA</GroupLabel>
-                {suggestedQuestions("appointment").map((q) => (
-                  <Item key={q} icon={AiMagicIcon} title={q} onClick={() => (close(), ask(q))} />
-                ))}
-                <Item icon={AiMagicIcon} title="Escribir mi propia pregunta…" onClick={() => (close(), openAssistant())} />
                 <div className="my-1 border-t border-line" />
                 <Item icon={Copy01Icon} title="Copiar enlace de la cita" onClick={() => (close(), void copyLink())} />
               </>

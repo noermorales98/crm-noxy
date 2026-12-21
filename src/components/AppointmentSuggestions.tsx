@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AiIdeaIcon, Alert02Icon, Calendar03Icon, CheckmarkCircle01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, Calendar03Icon, CheckmarkCircle01Icon } from "@hugeicons/core-free-icons";
 import { buttonClass } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
 import { onAppointmentAction, reportAppointmentBusy } from "@/src/lib/appointment-actions";
@@ -32,7 +32,7 @@ const addBtn = buttonClass({ variant: "secondary", size: "sm" });
 const quietBtn =
   "crm-press inline-flex min-h-11 shrink-0 items-center rounded-control px-2.5 text-xs font-medium text-text-secondary outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 lg:h-8 lg:min-h-0!";
 const linkBtn =
-  "crm-press inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-sm font-semibold text-action-ink outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 lg:min-h-9";
+  "crm-press -mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-xs font-semibold text-action-ink outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 lg:min-h-9";
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
@@ -233,25 +233,29 @@ export type SuggestionsState = ReturnType<typeof useAppointmentSuggestions>;
 
 function Row({ s, state, today }: { s: Suggestion; state: SuggestionsState; today: string }) {
   const info = when(s, today);
+  // Una cita sugerida con fecha pasada no se agenda: se descarta o se agenda a mano.
+  const blocked = s.type === "APPOINTMENT" && Boolean(info?.overdue);
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-4 py-2.5 first:border-t-0 sm:flex-nowrap">
-      <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-        <p className="text-sm font-medium leading-snug text-text-primary">{s.title}</p>
-        {s.detail && <p className="line-clamp-1 text-xs text-text-secondary" title={s.detail}>{s.detail}</p>}
-      </div>
-      {info && (
-        <span className={`inline-flex shrink-0 items-center gap-1 text-xs tabular-nums ${info.overdue ? "font-medium text-danger" : "text-text-secondary"}`}>
-          {info.overdue && <HugeiconsIcon icon={Alert02Icon} size={12} aria-hidden="true" />}
-          {info.line}
-        </span>
-      )}
-      <div className="flex shrink-0 items-center gap-1 max-sm:ml-auto">
-        <button type="button" className={addBtn} disabled={state.busy !== null} onClick={() => state.decide(s, "accept")} aria-label={`${ADD_LABEL[s.type]}: ${s.title}`}>
-          {ADD_LABEL[s.type]}
-        </button>
+    <li className="border-t border-line px-4 py-3 first:border-t-0">
+      <p className="text-sm font-medium leading-snug text-text-primary">{s.title}</p>
+      {s.detail && <p className="mt-0.5 line-clamp-2 text-xs text-text-secondary" title={s.detail}>{s.detail}</p>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+        {info ? (
+          <span className={`inline-flex min-w-0 flex-1 items-center gap-1 text-xs tabular-nums ${info.overdue ? "font-medium text-danger" : "text-text-secondary"}`}>
+            <HugeiconsIcon icon={info.overdue ? Alert02Icon : Calendar03Icon} size={12} aria-hidden="true" className="shrink-0" />
+            <span className="truncate">{blocked ? `Ya pasó: ${info.line}. Descártala o agéndala a mano.` : info.line}</span>
+          </span>
+        ) : (
+          <span className="flex-1 text-xs text-text-secondary">{s.type === "SUGGESTION" ? "Recomendación de la IA" : ""}</span>
+        )}
         <button type="button" className={quietBtn} disabled={state.busy !== null} onClick={() => state.decide(s, "dismiss")} aria-label={`Descartar: ${s.title}`}>
           Descartar
         </button>
+        {!blocked && (
+          <button type="button" className={addBtn} disabled={state.busy !== null} onClick={() => state.decide(s, "accept")} aria-label={`${ADD_LABEL[s.type]}: ${s.title}`}>
+            {ADD_LABEL[s.type]}
+          </button>
+        )}
       </div>
     </li>
   );
@@ -259,91 +263,107 @@ function Row({ s, state, today }: { s: Suggestion; state: SuggestionsState; toda
 
 function Status({ children }: { children: string }) {
   return (
-    <p role="status" className="flex items-center gap-2 px-4 py-3 text-sm font-medium text-action-ink">
+    <p role="status" className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm font-medium text-text-secondary-strong">
       <span aria-hidden="true" className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
       {children}
     </p>
   );
 }
 
+const GROUP_TITLE: Record<Suggestion["type"], string> = { ...GROUP_LABEL, APPOINTMENT: "Próxima sesión" };
+
 /**
- * Contenido de la fase «Después»: el aviso de resultado (si falta), los pasos por decidir agrupados (tareas, contactos,
- * recomendaciones; las citas van a la tarjeta «Próxima sesión»), «Agregar las N tareas» y las ya decididas.
+ * Columna «Siguientes pasos»: los pasos por decidir agrupados (tareas, próxima sesión, contactos, recomendaciones),
+ * «Agregar las N tareas» junto al título de las tareas, «Sugerir pasos» con elección de modelo (`suggestMenu`) y, al pie,
+ * las ya decididas. En escritorio ocupa el alto de la pantalla y su lista se desplaza dentro.
  */
-export function NextSteps({ state, sourceLabel, resultPrompt, hasNotes }: { state: SuggestionsState; sourceLabel: string | null; resultPrompt?: ReactNode; hasNotes: boolean }) {
+export function NextSteps({ state, sourceLabel, hasNotes, upcoming, suggestMenu }: { state: SuggestionsState; sourceLabel: string | null; hasNotes: boolean; upcoming: boolean; suggestMenu: (compact: boolean) => ReactNode }) {
   const today = localToday();
-  const rows = state.pending.filter((s) => s.type !== "APPOINTMENT");
-  const tasks = rows.filter((s) => s.type === "TASK");
-  const groups = groupByKind(rows) as { type: "TASK" | "CONTACT" | "SUGGESTION"; items: Suggestion[] }[];
+  const tasks = state.pending.filter((s) => s.type === "TASK");
+  const groups = groupByKind(state.pending);
+  const count = state.pending.length;
 
   return (
-    <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
-      {resultPrompt}
-      {state.busy === "generate" ? (
-        <Status>Leyendo las notas… puede tardar hasta un minuto.</Status>
-      ) : state.watching ? (
-        <Status>La IA está leyendo la nota nueva…</Status>
-      ) : null}
+    <section aria-labelledby="next-steps-title" className="flex flex-col rounded-surface border border-line bg-surface-elevated lg:max-h-full">
+      {/* Sin overflow-hidden en la tarjeta: el menú de «Sugerir pasos» puede salir de ella sin recortarse. */}
+      <div className="relative flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+        <h2 id="next-steps-title" className="text-base font-semibold text-text-primary">
+          Siguientes pasos{count > 0 && <span className="font-normal text-text-secondary"> · {count}</span>}
+        </h2>
+        {/* «Sugerir pasos» vive en el título de la columna: con texto mientras no hay pasos, solo icono cuando ya los hay. */}
+        {hasNotes && state.items !== null && !state.loadError && suggestMenu(state.items.length > 0)}
+      </div>
 
-      {state.failure && (
-        <div role="alert" className="space-y-2 border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">
-          <p>{state.failure}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs">Elige otro modelo en «Más» o reintenta.</span>
-            <button type="button" className={addBtn} onClick={() => void state.generate()} disabled={state.busy === "generate"}>
-              Reintentar
-            </button>
-          </div>
-        </div>
-      )}
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-b-surface">
+        {state.busy === "generate" ? (
+          <Status>Leyendo las notas… puede tardar hasta un minuto.</Status>
+        ) : state.watching ? (
+          <Status>La IA está leyendo la nota nueva…</Status>
+        ) : null}
 
-      {state.items === null ? (
-        <p role="status" className="px-4 py-4 text-sm text-text-secondary">Cargando los pasos…</p>
-      ) : state.loadError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-danger">
-          <p>No se pudieron cargar los pasos sugeridos.</p>
-          <button type="button" className={addBtn} onClick={() => void state.load()}>Reintentar</button>
-        </div>
-      ) : rows.length === 0 ? (
-        state.busy !== "generate" && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-            <p className="text-sm text-text-secondary">
-              {state.nextSessions.length > 0 ? "Solo queda decidir la próxima sesión." : state.items.length > 0 ? "No quedan pasos por decidir." : hasNotes ? "Aún no hay pasos sugeridos para esta cita." : "Cuando haya notas de la reunión, la IA propone los pasos."}
-            </p>
-            {hasNotes && (
-              <button type="button" className={linkBtn} onClick={() => void state.generate()} disabled={state.busy !== null}>
-                <HugeiconsIcon icon={AiIdeaIcon} size={16} aria-hidden="true" />
-                Sugerir pasos
+        {state.failure && (
+          <div role="alert" className="space-y-2 border-b border-line bg-danger-soft px-4 py-3 text-sm text-danger">
+            <p>{state.failure}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs">Elige otro modelo o reintenta.</span>
+              <button type="button" className={addBtn} onClick={() => void state.generate()} disabled={state.busy === "generate"}>
+                Reintentar
               </button>
-            )}
+            </div>
           </div>
-        )
-      ) : (
-        <>
-          {groups.map((group) => (
+        )}
+
+        {state.items === null ? (
+          <p role="status" className="px-4 py-4 text-sm text-text-secondary">Cargando los pasos…</p>
+        ) : state.loadError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-danger">
+            <p>No se pudieron cargar los pasos sugeridos.</p>
+            <button type="button" className={addBtn} onClick={() => void state.load()}>Reintentar</button>
+          </div>
+        ) : count === 0 ? (
+          state.busy !== "generate" && (
+            <div className="px-4 py-4">
+              <p className="text-sm text-text-secondary">
+                {state.items.length > 0
+                  ? "No quedan pasos por decidir."
+                  : upcoming && !hasNotes
+                    ? "Después de la reunión, la IA lee la nota y propone tareas, la próxima sesión y contactos."
+                    : hasNotes
+                      ? "Aún no hay pasos sugeridos para esta cita."
+                      : "Cuando haya notas de la reunión, la IA propone los pasos."}
+              </p>
+            </div>
+          )
+        ) : (
+          groups.map((group) => (
             <section key={group.type} aria-labelledby={`steps-${group.type}`} className="border-t border-line first:border-t-0">
-              <h3 id={`steps-${group.type}`} className="px-4 pb-1 pt-3 text-xs font-semibold text-text-secondary">
-                {GROUP_LABEL[group.type]} · {group.items.length}
-              </h3>
+              <div className="flex items-center justify-between gap-2 px-4 pb-0.5 pt-3">
+                <h3 id={`steps-${group.type}`} className="text-xs font-semibold text-text-secondary">
+                  {GROUP_TITLE[group.type]} · {group.items.length}
+                </h3>
+                {group.type === "TASK" && tasks.length > 1 && (
+                  <button type="button" className={linkBtn} onClick={() => void state.acceptAllTasks()} disabled={state.busy !== null}>
+                    {state.busy === "bulk" ? "Agregando…" : `Agregar las ${tasks.length} tareas`}
+                  </button>
+                )}
+              </div>
               <ul>
                 {group.items.map((s) => (
                   <Row key={s.id} s={s} state={state} today={today} />
                 ))}
               </ul>
             </section>
-          ))}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-2">
-            <p className="text-xs text-text-secondary">{sourceLabel ? `Sugeridos a partir de ${sourceLabel}` : "Sugeridos por la IA a partir de las notas"}</p>
-            {tasks.length > 1 && (
-              <button type="button" className={linkBtn} onClick={() => void state.acceptAllTasks()} disabled={state.busy !== null}>
-                <HugeiconsIcon icon={Tick02Icon} size={16} aria-hidden="true" />
-                {state.busy === "bulk" ? "Agregando…" : `Agregar las ${tasks.length} tareas`}
-              </button>
-            )}
-          </div>
-        </>
+          ))
+        )}
+      </div>
+
+      {(count > 0 || state.decided.length > 0) && (
+        <div className="border-t border-line px-4 py-2">
+          {count > 0 && <p className="py-1 text-xs text-text-secondary">{sourceLabel ? `Sugeridos a partir de ${sourceLabel}` : "Sugeridos por la IA a partir de las notas"}</p>}
+          <DecidedSummary state={state} />
+        </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -359,11 +379,11 @@ export function DecidedSummary({ state }: { state: SuggestionsState }) {
     .filter(Boolean)
     .join(", ");
   return (
-    <details className="mt-2">
+    <details>
       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-control px-1 text-xs text-text-secondary outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-0">
         {decided.length} ya {decided.length === 1 ? "decidida" : "decididas"} · {parts}
       </summary>
-      <ul className="mt-1 space-y-1 rounded-surface border border-line bg-surface-elevated px-4 py-2">
+      <ul className="mt-1 max-h-48 space-y-1 overflow-y-auto">
         {decided.map((s) => {
           const href = s.status === "ACCEPTED" ? resultHref(s.resultType, s.resultId) : null;
           return (
@@ -383,43 +403,5 @@ export function DecidedSummary({ state }: { state: SuggestionsState }) {
         })}
       </ul>
     </details>
-  );
-}
-
-/** Tarjeta «Próxima sesión»: la cita de seguimiento que propone la IA, con «Agendar». Una con fecha pasada no se agenda. */
-export function NextSessionCard({ state, headingId = "next-session-title" }: { state: SuggestionsState; headingId?: string }) {
-  const today = localToday();
-  if (state.nextSessions.length === 0) return null;
-  return (
-    <section aria-labelledby={headingId} className="rounded-surface border border-line bg-surface-elevated p-4">
-      <h2 id={headingId} className="text-xs font-semibold text-text-secondary">
-        {state.nextSessions.length === 1 ? "Próxima sesión" : `Próximas sesiones · ${state.nextSessions.length}`}
-      </h2>
-      <ul className="mt-2 space-y-4">
-        {state.nextSessions.map((s) => {
-          const info = when(s, today);
-          return (
-            <li key={s.id} className="space-y-2">
-              <p className="text-base font-semibold leading-snug text-text-primary">{s.title}</p>
-              {info && <p className={`text-sm tabular-nums ${info.overdue ? "font-medium text-danger" : "text-text-secondary-strong"}`}>{info.overdue ? `Ya pasó: ${info.line}` : info.line}</p>}
-              {s.detail && <p className="text-xs leading-relaxed text-text-secondary">{s.detail}</p>}
-              <div className="flex flex-wrap gap-2 pt-1">
-                {info?.overdue ? (
-                  <span className="text-xs text-text-secondary">Descártala o agéndala a mano.</span>
-                ) : (
-                  <button type="button" className={`${addBtn} flex-1 justify-center gap-1.5`} disabled={state.busy !== null} onClick={() => state.decide(s, "accept")} aria-label={`Agendar: ${s.title}`}>
-                    <HugeiconsIcon icon={Calendar03Icon} size={14} aria-hidden="true" />
-                    Agendar
-                  </button>
-                )}
-                <button type="button" className={quietBtn} disabled={state.busy !== null} onClick={() => state.decide(s, "dismiss")} aria-label={`Descartar: ${s.title}`}>
-                  Descartar
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }

@@ -123,80 +123,122 @@ function SourceLabel({ source }: { source: NoteSource }) {
 }
 
 /**
- * Una nota resumida: la introducción y una sección a la vez, con el índice de las demás para cambiar de sección, y
- * «Leer nota completa» para verla entera. Una nota sin secciones o corta se ve completa desde el principio.
+ * Una nota por secciones: chips arriba que llevan a cada sección y, debajo, las secciones plegables (cerradas dicen
+ * cuántos puntos tienen). La primera empieza abierta. Una nota corta se ve completa; una sin títulos, recortada con
+ * «Leer nota completa».
  */
 function NoteBody({ markdown }: { markdown: string }) {
   const outline = useMemo(() => outlineNote(markdown), [markdown]);
+  const uid = useId();
   const [full, setFull] = useState(false);
-  const [current, setCurrent] = useState(0);
-  // Al cambiar entre resumida y completa el botón se rehace: el foco pasa al botón nuevo y no se pierde en la página.
-  const toggleId = useId();
+  const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
+  const [current, setCurrent] = useState<number | null>(null);
+  // Al cambiar entre recortada y completa el botón se rehace: el foco pasa al botón nuevo y no se pierde en la página.
+  const toggleId = `${uid}-toggle`;
   const moved = useRef(false);
   useEffect(() => {
     if (!moved.current) return;
     moved.current = false;
     document.getElementById(toggleId)?.focus();
   }, [full, toggleId]);
-  const toggle = (value: boolean) => {
+  const toggleFull = (value: boolean) => {
     moved.current = true;
     setFull(value);
   };
-  const short = outline.sections.length < 2 && markdown.length < 1200;
-  if (short || full) {
-    return (
+  const flip = (i: number) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  // Un chip abre su sección, la marca y la trae a la vista (sin animación si se pidió menos movimiento).
+  const jump = (i: number) => {
+    setOpen((prev) => new Set(prev).add(i));
+    setCurrent(i);
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      document.getElementById(`${uid}-s${i}`)?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      document.getElementById(`${uid}-b${i}`)?.focus({ preventScroll: true });
+    });
+  };
+
+  if (outline.sections.length < 2 && markdown.length < 1200) return <KbMarkdown content={markdown} allowImages={false} className="kb-compact" />;
+  if (outline.sections.length === 0) {
+    return full ? (
       <div className="space-y-3">
         <KbMarkdown content={markdown} allowImages={false} className="kb-compact" />
-        {!short && (
-          <button id={toggleId} type="button" className={readBtn} onClick={() => toggle(false)}>
-            Ver resumida
-          </button>
-        )}
+        <button id={toggleId} type="button" className={readBtn} onClick={() => toggleFull(false)}>
+          Ver recortada
+        </button>
       </div>
-    );
-  }
-  if (outline.sections.length === 0) {
-    return (
+    ) : (
       <div className="space-y-3">
         <div className="relative max-h-64 overflow-hidden" inert>
           <KbMarkdown content={markdown} allowImages={false} className="kb-compact" />
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface-elevated" />
         </div>
-        <button id={toggleId} type="button" className={readBtn} onClick={() => toggle(true)}>
+        <button id={toggleId} type="button" className={readBtn} onClick={() => toggleFull(true)}>
           Leer nota completa
           <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" />
         </button>
       </div>
     );
   }
-  const section = outline.sections[Math.min(current, outline.sections.length - 1)];
+  const allOpen = open.size === outline.sections.length;
   return (
-    <div className="space-y-3">
-      {outline.intro && current === 0 && <KbMarkdown content={outline.intro} allowImages={false} className="kb-compact" />}
-      <div>
-        <h4 className="text-sm font-semibold text-text-primary">{section.title}</h4>
-        {section.body ? <KbMarkdown content={section.body} allowImages={false} className="kb-compact" /> : <p className="text-sm text-text-secondary">Sección vacía.</p>}
-      </div>
-      {/* Índice como pestañas de texto, sin borde ni cuentas: la sección abierta va en texto principal y subrayada (se lee igual en claro y oscuro). */}
-      <nav aria-label="Secciones de la nota" className="flex flex-wrap gap-x-4 border-t border-line pt-2">
+    <div>
+      <nav aria-label="Secciones de la nota" className="flex flex-wrap gap-1.5">
         {outline.sections.map((s, i) => (
           <button
             key={s.id}
             type="button"
-            aria-current={i === current ? "true" : undefined}
-            onClick={() => setCurrent(i)}
-            className={`inline-flex min-h-11 items-center rounded-control text-xs outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8 ${
-              i === current ? "font-semibold text-text-primary underline decoration-2 underline-offset-[6px]" : "font-medium text-text-secondary"
+            onClick={() => jump(i)}
+            className={`inline-flex min-h-11 max-w-full items-center rounded-control border px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus lg:min-h-[30px]! ${
+              i === current ? "border-action-primary bg-nav-active text-text-primary" : "border-line text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
             }`}
           >
-            {s.title}
+            <span className="truncate">{s.title}</span>
           </button>
         ))}
       </nav>
-      <button id={toggleId} type="button" className={readBtn} onClick={() => toggle(true)}>
-        Leer nota completa
-        <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" />
-      </button>
+      <div className="mt-4 border-t border-line pt-3">
+        {outline.intro && <KbMarkdown content={outline.intro} allowImages={false} className="kb-compact" />}
+        <ul className="divide-y divide-line">
+          {outline.sections.map((s, i) => {
+            const isOpen = open.has(i);
+            return (
+              <li key={s.id} id={`${uid}-s${i}`} className="scroll-mt-3">
+                <h4>
+                  <button
+                    id={`${uid}-b${i}`}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={isOpen ? `${uid}-p${i}` : undefined}
+                    onClick={() => flip(i)}
+                    className="flex min-h-11 w-full items-center gap-2 rounded-control py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" className={`shrink-0 text-text-secondary transition-transform motion-reduce:transition-none ${isOpen ? "rotate-90" : ""}`} />
+                    <span className={`min-w-0 text-sm font-semibold ${isOpen ? "text-text-primary" : "text-text-secondary-strong"}`}>{s.title}</span>
+                    {!isOpen && s.points > 0 && <span className="shrink-0 text-xs text-text-secondary">· {s.points} {s.points === 1 ? "punto" : "puntos"}</span>}
+                  </button>
+                </h4>
+                {isOpen && (
+                  <div id={`${uid}-p${i}`} className="pb-3 pl-[22px]">
+                    {s.body ? <KbMarkdown content={s.body} allowImages={false} className="kb-compact" /> : <p className="text-sm text-text-secondary">Sección vacía.</p>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="flex items-center justify-between gap-3 border-t border-line pt-2 text-xs text-text-secondary">
+          <span>{outline.sections.length} secciones</span>
+          <button type="button" className={readBtn} onClick={() => setOpen(allOpen ? new Set() : new Set(outline.sections.map((_, i) => i)))}>
+            {allOpen ? "Cerrar todas" : "Abrir todas"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -403,9 +445,10 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
             {visible.map((note) => {
               const editable = note.source !== "GRANOLA";
               return (
-                <article key={note.id} aria-label={note.title ?? "Nota"} className="group/note space-y-3 rounded-surface border border-line bg-surface-elevated p-4 sm:p-5">
-                  {/* Origen arriba y título debajo: el título encabeza el texto que sigue, como en un documento. */}
-                  <div className="flex items-center gap-2 text-xs text-text-secondary">
+                <article key={note.id} aria-label={note.title ?? "Nota"} className="group/note space-y-4 rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
+                  {/* Título arriba y, debajo, la fuente con su hora y sus acciones: el título encabeza la nota, como en un documento. */}
+                  {note.title && <h3 className="text-lg font-semibold leading-snug text-text-primary">{note.title}</h3>}
+                  <div className="-mt-1 flex items-center gap-2 text-xs text-text-secondary">
                     <SourceLabel source={note.source} />
                     {note.startedAt && (
                       <span className="whitespace-nowrap tabular-nums" title={when(note.startedAt)}>
@@ -437,7 +480,6 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
                       </>
                     )}
                   </div>
-                  {note.title && <h3 className="text-base font-semibold leading-snug text-text-primary">{note.title}</h3>}
 
                   {editingId === note.id ? (
                     <div>
