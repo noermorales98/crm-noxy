@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: main
-status: in-progress
+status: done
 ---
 # Detalle de cita: arreglos de la crítica de tres columnas (25/40)
 
@@ -51,5 +51,15 @@ La dueña dijo que el detalle de cita «no está como las imágenes». La críti
   - Menús dentro de la pantalla; tras el ajuste, con 16 px de margen.
 - **Controles:** npm test 2130 pasan / 0 fallan · tsc limpio · eslint 581 (línea base) · rsc risk nivel 1, con 1 revisor.
 
+- **Revisor de nivel 1:** aprobado, sin bloqueos. Apliqué sus 2 should-fix:
+  - `sentenceCase` conserva los nombres que siguen a «con», «de»… (con prueba).
+  - «Deshacer» avisa si hay otra acción en curso.
+- **Nits aplicados:** JSDoc en su sitio, `aria-controls` en «Cambiar resultado» y `aria-label` «Abrir en Granola».
+- **Nits que quedan:**
+  - `pb-24` en móvil reserva el sitio de una burbuja que esta página ya no muestra en escritorio (en móvil la burbuja no existe).
+  - El foco se pierde cuando la burbuja vuelve a montarse al abrir el panel.
+  - Si una nota no tiene título, sus secciones (h3) quedan sin h2.
+- **Después de los arreglos:** npm test 2130 pasan / 0 fallan · tsc limpio · eslint 581.
+
 ## Next
-Revisor de nivel 1, después commit local. Sin push.
+Commit local hecho. Falta que la dueña lo vea en :3000 y apruebe el push.
