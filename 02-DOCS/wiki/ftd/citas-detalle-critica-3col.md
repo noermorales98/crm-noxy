@@ -116,3 +116,21 @@ La dueña pidió «Sí, los tres P2». La crítica está en `.impeccable/critiqu
   - En un detalle, la barra móvil no tiene el botón del menú; se llega desde «Más» en la barra inferior.
   - Tras «Quitar», el foco no vuelve al resumen.
 - **Después de los arreglos:** npm test 2133/0 · tsc limpio · eslint 581.
+
+## Ronda 4: P3 de la crítica 30/40
+
+Lista de comprobación. Entre paréntesis, la prueba observada.
+
+- [x] **F1.** El botón pulsado dice «Agregando…» o «Descartando…», con `aria-busy` (contrato).
+- [x] **F2.** Sin chevron en los pasos. El título se subraya al pasar el ratón y su `title` dice «Ver el detalle de la IA» (navegador: 0 iconos en las filas).
+- [x] **F3.** «Abrir todas» / «Cerrar todas» con texto. Subrayado, 28 px en escritorio (navegador).
+- [x] **F4.** Los botones-enlace se subrayan solo en `[data-appt-detail]`, con la clase `crm-btn-link` (navegador: 4 de 4 subrayados).
+- [x] **F5.** El índice se mide con ResizeObserver mediante un ref de función, porque el `nav` no existe en el primer render. Resultado: `--note-index-h` = 91 px y scroll-margin 103 px (navegador).
+- [x] **F6.** La columna de datos ya no tiene scroll propio (navegador: `overflow` visible).
+- [x] **F7.** `text-balance` en el título de la nota (navegador: el título parte en dos líneas equilibradas).
+- [ ] **F8.** «Tipo» no se muestra porque la cita no tiene `appointmentTypeId` (la API devuelve null). Es un problema de datos, no de interfaz, y queda sin tocar.
+- [x] **F9.** «De la nota de Granola» se ve bajo «Siguientes pasos», en escritorio y en móvil (navegador).
+- [x] **F10.** «Quitar» va en rojo. Al quitar una sola tarea, el aviso ofrece «Deshacer», que la vuelve a agregar (contrato; no probado con una tarea real).
+- [x] **F11.** Una tarea vencida muestra «Agregar hoy» y su `title` lo explica. El servidor recibe `dueToday` y pone la fecha de hoy en la zona de la organización; el alta en bloque hace lo mismo (contrato y navegador: «Recibir prólogo» → «Agregar hoy»).
+
+**Controles:** npm test 2134/0 · tsc limpio · eslint 581 (la línea base) · rsc risk nivel 1 · móvil 375: 0 objetivos de menos de 44 px y sin desbordamiento.
