@@ -272,3 +272,10 @@ Why        — Sirve antes y después de la reunión con la misma página; pone 
 ## 2026-12-20 — «Agregar las N tareas» incluye las vencidas; «Preguntar a la IA» va en «Más»  (feature: cita-detalle-rediseno)
 Decision   — Confirmado por la dueña. Aceptar en bloque se hace tarea por tarea y se detiene en el primer error.
 Why        — Una tarea vencida sigue siendo trabajo pendiente; una sola acción principal en la cabecera.
+
+## 2026-12-20 — Detalle de cita en tres columnas  (feature: cita-detalle-rediseno, revisión 2)
+Context   — la dueña mandó dos diseños de escritorio y pidió aplicar uno parecido.
+Options    — tablero Por decidir · Agregado · Descartado con la nota a la derecha; tres columnas datos · nota · siguientes pasos.
+Decision   — tres columnas; la preparación de una cita futura va en la columna de datos; botones con el color del tema.
+Why        — la línea apilada obligaba a bajar para ver nota y pasos a la vez; las tres columnas los dejan juntos en escritorio.
+Note       — sustituye la decisión anterior de llevar «Preguntar a la IA» a «Más»: el diseño elegido la hace acción principal.

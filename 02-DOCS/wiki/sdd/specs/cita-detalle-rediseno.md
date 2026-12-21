@@ -58,8 +58,8 @@ Personas de la organización con acceso a Citas, en escritorio principalmente, d
 Las mismas personas que hoy pueden ver y editar la cita; no cambia quién puede qué.
 
 ## What result they get
-La pantalla sigue el boceto aprobado `.impeccable/mocks/decision/linea-reunion.html`
-(captura `.impeccable/mocks/decision/2-antes-reunion-despues.jpg`), elegido por la dueña el 2026-12-20 frente a otras dos estructuras.
+En escritorio la pantalla sigue la imagen de tres columnas que mandó la dueña el 2026-12-20 (revisión 2, abajo):
+`.impeccable/mocks/decision/3-columnas-referencia.png`. En móvil todo queda en una columna.
 
 ## What it must respect
 - Decisiones previas: estado NO_SHOW «No asistió»; cancelar borra el evento de Google y ofrece avisar; eliminar pide
@@ -73,6 +73,13 @@ capturas en :3000 de la cita de ejemplo en escritorio (1440) y móvil (390), cla
 boceto; revisor de contexto limpio y revisión final de impeccable.
 
 ## Behaviour
+> Revisión 2 (vigente en escritorio): cabecera fina (volver, título, «Preguntar a la IA» como acción principal con texto, «Más»).
+> Debajo, tres columnas: **datos** (estado, Con, Deal, Cuándo, Tipo, Dónde, Correo, Teléfono, descripción; «Editar o
+> reprogramar»; «¿Cómo terminó?» con «Se hizo»/«No asistió» si falta; en cita futura «Escribir nota de preparación»),
+> **nota** (título, fuente y hora, chips de secciones que llevan a cada una, secciones plegables con «N puntos», la primera
+> abierta) y **siguientes pasos** (tareas con fecha, «Descartar» y «Agregar», «Agregar las N tareas» junto al título del
+> grupo, recomendaciones, próxima sesión, «Sugerir pasos» con elección de modelo, y al pie «N ya decididas · …»).
+> En móvil: datos, pasos (o nota primero si la cita es futura) y nota. Lo de abajo describe la revisión 1, ya sustituida.
 - Cita pasada: cabecera (volver «Citas agendadas», título, estado, metadatos con etiquetas, «Sugerir pasos», «Más»);
   luego «Después · N pasos por decidir» abierto (aviso «¿Cómo terminó?» si falta resultado; tareas agrupadas con fecha,
   «Agregar», «Descartar» y «Agregar las N tareas»; recomendaciones con «Entendido»; resumen «N ya decididas» desplegable
@@ -93,11 +100,28 @@ boceto; revisor de contexto limpio y revisión final de impeccable.
 - Given una cita pasada sin resultado, Then aparece «¿Cómo terminó?» con «Se hizo» / «No asistió» dentro de «Después».
 - Given móvil (390 px), Then todo es una columna y los objetivos táctiles miden ≥ 44 px.
 
+## Acceptance criteria — revisión 2 (vigentes)
+- Given escritorio (≥ 1024 px), Then hay tres columnas: datos, nota y «Siguientes pasos · N».
+- Given la cabecera, Then muestra volver, el título, «Preguntar a la IA» y «Más»; los datos ya no están en la cabecera.
+- Given una nota con secciones, Then sus chips llevan a cada sección y cada sección se abre y se cierra; cerrada dice «N puntos».
+- Given 4 tareas sugeridas, Then «Agregar las 4 tareas» está junto a «Tareas · 4» y las crea.
+- Given una cita pasada sin resultado, Then la columna de datos pregunta «¿Cómo terminó?» con «Se hizo» / «No asistió».
+- Given una cita futura, Then la columna de datos ofrece «Escribir nota de preparación» y no pide resultados.
+- Given modo oscuro, Then ninguna superficie queda blanca y los botones se distinguen de la tarjeta.
+- Given móvil (390 px), Then todo es una columna y los objetivos táctiles miden ≥ 44 px.
+
 ## Points to clarify
 - **confirmada por la dueña** — «Agregar las N tareas» agrega todas las tareas pendientes, incluidas las de fecha vencida.
   *Base:* el servidor acepta tareas vencidas. *Riesgo:* si prefiere excluirlas, se filtran.
-- **confirmada por la dueña** — «Preguntar a la IA» pasa a «Más» (la burbuja del asistente sigue en toda la app).
-  *Base:* una sola acción principal. *Riesgo:* si la usa mucho, vuelve a la barra como secundaria.
+- **sustituida en la revisión 2** — «Preguntar a la IA» estaba en «Más»; el diseño elegido la pone como acción principal.
+- **confirmada por la dueña** — los botones usan el color del tema, no el azul fijo de la imagen.
 - **suposición tomada** — el índice de la nota sale de los títulos de sección del propio markdown; una nota sin títulos se
   muestra con sus primeras líneas y «Leer nota completa».
 - **decisión diferida** — editar antes de aceptar, selección parcial, contexto de la cita anterior.
+
+## Revisions
+- **2026-12-20 · revisión 2** — La dueña pidió «aplica un diseño parecido a esto en escritorio» con dos imágenes y eligió
+  la de tres columnas (datos · nota · siguientes pasos). Respuestas: en cita futura la preparación va en la columna de
+  datos; los botones siguen el color del tema. Sustituye la línea Antes · Reunión · Después y el riel en escritorio.
+  Motivo implícito: la línea apilaba todo en una columna y obligaba a bajar para ver la nota y los pasos a la vez.
+
