@@ -30,3 +30,10 @@ Mientras carga la cita, la página mostraba tres filas genéricas. La nota y los
 
 ## Next
 Nada pendiente.
+- **Revisor de nivel 1:** aprobado, con 4 nits.
+  - Aplicados:
+    - Sin región `status` vacía.
+    - `aria-live="polite"`, como en `Skeleton`.
+  - Aceptados sin cambio:
+    - El orden en móvil no conoce `upcoming` al cargar, así que puede haber un salto menor en citas pasadas.
+    - El ancho de los botones de la cabecera es aproximado.
