@@ -85,3 +85,11 @@ La dueña pidió «Sí, P1 y P2». La crítica está en `.impeccable/critique/20
 - **375:** cabecera de 88 px con el título en 1 línea; 0 objetivos menores de 44 px; sin desplazamiento lateral.
 - **Controles:** npm test 2132/0 · tsc limpio · eslint 581 · rsc risk nivel 1.
 - **Sin probar en el navegador:** el «Deshacer» de tareas, porque crea y borra tareas reales. Lo cubren el contrato y el revisor.
+- **Revisor de nivel 1:** sin bloqueos. Apliqué sus 2 should-fix:
+  - «Deshacer» no borra una tarea completada o editada: responde 409 y explica qué hacer.
+  - Tab dentro de un menú devuelve el foco al botón antes de cerrar.
+- **Nit aplicado:** los chips ya no se cortan antes de « de », para no generar chips iguales (con prueba).
+- **Nits que quedan:**
+  - `scroll-mt-28` es fijo. Basta para 2 filas de chips (91 px medidos); con 3 filas taparía un poco.
+  - Un deshacer en bloque que falla a mitad avisa del error, pero el recuento solo nombra las tareas que sí se quitaron.
+- **Después de los arreglos:** npm test 2132/0 · tsc limpio · eslint 581.
