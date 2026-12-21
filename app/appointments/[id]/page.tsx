@@ -11,7 +11,8 @@ import { needsResult, statusActionsFor, type StatusAction } from "@/src/lib/appo
 import { NOTE_SOURCE_INFO, requestAppointmentAction, type NoteSource } from "@/src/lib/appointment-actions";
 import { AppointmentMeetingPanel } from "@/src/components/AppointmentMeetingPanel";
 import { NextSteps, useAppointmentSuggestions } from "@/src/components/AppointmentSuggestions";
-import { buttonClass, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
+import { buttonClass, EmptyState, ErrorState } from "@/src/components/ui";
+import { AppointmentHeaderSkeleton, AppointmentPageSkeleton } from "@/src/components/appointments/AppointmentDetailSkeleton";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useMobileDetailHeader } from "@/src/context/MobileChromeContext";
 
@@ -162,15 +163,13 @@ export default function AppointmentPage() {
   return (
     // data-appt-detail: en escritorio los botones de esta página toman su alto de diseño (crm-framed.css).
     <main data-appt-detail className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {state === "loading" && <AppointmentHeaderSkeleton container={container} />}
       {state === "ready" && appointment && <AppointmentHeader appointmentId={appointment.id} title={title} appointmentActions={menuActions} container={container} />}
 
       {/* Fondo de la app detrás de las tarjetas blancas: cada columna se lee como una pieza (DESIGN.md › hoja surface-app). */}
       <div className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-surface-app lg:overflow-hidden">
-        {state === "loading" && (
-          <div className={`${container} py-6`}>
-            <Skeleton shape="rows" count={3} label="Cargando la cita" />
-          </div>
-        )}
+        {/* Mientras carga: las tres columnas con su forma real, para que nada salte de sitio al llegar los datos. */}
+        {state === "loading" && <AppointmentPageSkeleton container={container} />}
         {state === "missing" && (
           <div className={`${container} py-6`}>
             <EmptyState title="Cita no encontrada" body="Puede que se haya eliminado o que no pertenezca a esta organización." />

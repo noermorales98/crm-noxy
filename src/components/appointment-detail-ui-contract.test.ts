@@ -212,3 +212,17 @@ test("Crítica 30/40 (P3): estado por botón, sin chevron, origen visible, «Qui
   // F6: la columna de datos ya no tiene scroll propio.
   assert.doesNotMatch(page, /lg:min-h-0 lg:overflow-y-auto">\s*<AppointmentInfoCard/);
 });
+
+test("Carga con esqueletos: la página, la nota y los pasos tienen la forma real mientras cargan", () => {
+  const page = code("../../app/appointments/[id]/page.tsx");
+  const skeleton = code("appointments/AppointmentDetailSkeleton.tsx");
+  assert.match(page, /state === "loading" && <AppointmentHeaderSkeleton container=\{container\} \/>/);
+  assert.match(page, /state === "loading" && <AppointmentPageSkeleton container=\{container\} \/>/);
+  assert.match(code("AppointmentMeetingPanel.tsx"), /notes === null \? \(\s*<NoteSkeleton \/>/);
+  assert.match(code("AppointmentSuggestions.tsx"), /state\.items === null \? \(\s*<StepRowsSkeleton \/>/);
+  // Pulso solo si la persona no pidió menos movimiento; anunciado a lectores de pantalla.
+  assert.match(skeleton, /motion-safe:animate-pulse/);
+  assert.match(skeleton, /role="status" aria-busy="true" aria-live="polite"/);
+  // Las tres columnas usan la misma rejilla que la página real.
+  assert.match(skeleton, /lg:grid-cols-\[15rem_minmax\(0,1fr\)_20rem\]/);
+});

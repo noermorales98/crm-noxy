@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Alert02Icon, Calendar03Icon, CheckmarkCircle01Icon } from "@hugeicons/core-free-icons";
 import { buttonClass } from "@/src/components/ui";
+import { StepRowsSkeleton } from "@/src/components/appointments/AppointmentDetailSkeleton";
 import { useToast } from "@/src/context/ToastContext";
 import { onAppointmentAction, reportAppointmentBusy } from "@/src/lib/appointment-actions";
 import { modelFromTarget, readSuggestionModel, storeSuggestionModel } from "@/src/lib/suggestion-model";
@@ -413,7 +414,7 @@ export function NextSteps({ state, sourceLabel, hasNotes, upcoming, suggestMenu 
         )}
 
         {state.items === null ? (
-          <p role="status" className="px-4 py-4 text-sm text-text-secondary">Cargando los pasos…</p>
+          <StepRowsSkeleton />
         ) : state.loadError ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-danger">
             <p>No se pudieron cargar los pasos sugeridos.</p>

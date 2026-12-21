@@ -8,6 +8,7 @@ import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
+import { NoteSkeleton } from "@/src/components/appointments/AppointmentDetailSkeleton";
 import { extractMarkdownTitle } from "@/src/lib/markdown-title";
 import { chipLabel, outlineNote, sentenceCase } from "@/src/lib/note-outline";
 import { NOTE_SOURCE_INFO, countBySource, filterNotes, onAppointmentAction, reportAppointmentBusy, reportLinkedGranola, showUnassignedSessions, type NoteSource } from "@/src/lib/appointment-actions";
@@ -444,7 +445,7 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
       )}
 
       {notes === null ? (
-        <p className="text-sm text-text-secondary" role="status">Cargando…</p>
+        <NoteSkeleton />
       ) : loadError ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
           <p>No se pudieron cargar las notas de la reunión.</p>
