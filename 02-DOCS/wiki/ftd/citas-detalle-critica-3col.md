@@ -63,3 +63,25 @@ La dueña dijo que el detalle de cita «no está como las imágenes». La críti
 
 ## Next
 Commit local hecho. Falta que la dueña lo vea en :3000 y apruebe el push.
+
+## Ronda 2 · crítica 27/40 (P1 y P2)
+La dueña pidió «Sí, P1 y P2». La crítica está en `.impeccable/critique/2026-12-21T03-14-22Z__app-appointments-id-page-tsx.md`.
+
+- [x] F1 · subrayado de enlaces al 55 % del color del enlace (≥3:1), en la tarjeta de datos y en la fuente de la nota.
+- [x] F2 · «Abrir todas» pasa a un icono al final de los chips (ya no ocupa una fila propia).
+- [x] F3 · el índice de chips se queda fijo arriba de la columna al desplazar la nota; barra de scroll fina.
+- [x] F4 · chip largo cortado antes de « y », « de » o «:» («Pendientes»); los capítulos no se cortan.
+- [x] F5 · «N puntos» cuenta solo las viñetas de primer nivel (con prueba).
+- [x] F6 · «Deshacer» en el aviso de «Agregar las N tareas» y de «Agregar» de una tarea: acción `unaccept`, que borra la tarea y devuelve el paso a PENDING, en una transacción. Solo tareas.
+- [x] F7 · menús con foco al abrir, flechas, Inicio y Fin; Escape devuelve el foco al botón; Tab cierra.
+- [x] F12 · en móvil el título va en su propia fila y «Preguntar a la IA» conserva su texto.
+
+**Evidencia (navegador :3000):**
+- **1440:**
+  - Chips en 2 filas con el icono.
+  - Puntos 4 · 4 · 5 · 7 · 4 · 8 (antes 26 y 32).
+  - Con todo abierto y desplazado 1800 px, el índice queda en top 0.
+  - Menú «Más»: el foco entra en «Editar o reprogramar», ↓ lleva a «Reabrir cita», Fin a «Copiar enlace», y Escape devuelve el foco a «Más acciones».
+- **375:** cabecera de 88 px con el título en 1 línea; 0 objetivos menores de 44 px; sin desplazamiento lateral.
+- **Controles:** npm test 2132/0 · tsc limpio · eslint 581 · rsc risk nivel 1.
+- **Sin probar en el navegador:** el «Deshacer» de tareas, porque crea y borra tareas reales. Lo cubren el contrato y el revisor.
