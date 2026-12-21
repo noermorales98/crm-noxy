@@ -93,3 +93,26 @@ La dueña pidió «Sí, P1 y P2». La crítica está en `.impeccable/critique/20
   - `scroll-mt-28` es fijo. Basta para 2 filas de chips (91 px medidos); con 3 filas taparía un poco.
   - Un deshacer en bloque que falla a mitad avisa del error, pero el recuento solo nombra las tareas que sí se quitaron.
 - **Después de los arreglos:** npm test 2132/0 · tsc limpio · eslint 581.
+
+## Ronda 3 · crítica 29/40 (los tres P2)
+La dueña pidió «Sí, los tres P2». La crítica está en `.impeccable/critique/2026-12-21T03-25-22Z__app-appointments-id-page-tsx.md`.
+
+- [x] F1 · una sola barra en móvil (<1024 px). La barra superior muestra «volver» y el título de la cita en hasta 2 líneas, en lugar del menú, el logo y «Citas agendadas». Debajo queda solo la fila de acciones. Lo hace un estado nuevo, `detailHeader`, en `MobileChromeContext`, que se limpia al salir.
+- [x] F2 · «Quitar» en las tareas agregadas de «ya decididas»: usa `unaccept`, que borra la tarea solo si nadie la tocó.
+- [x] B1 · subrayado de «Granola» al 75 %.
+
+**Evidencia (navegador :3000):**
+- **375:**
+  - La barra dice «‹ Sesión de revisión con Azucena», con el título en 2 líneas.
+  - El cromo termina en 121 px (antes unos 160).
+  - 0 objetivos por debajo de 44 px y sin desplazamiento lateral.
+  - «Volver» lleva a /appointments y la barra recupera «Citas agendadas».
+- **1440:** sin cambios. Volver y h1 visibles. Subrayado de «Granola» 3,73:1 (antes 2,46:1).
+- **Sin ver en el navegador:** «Quitar». Esta cita no tiene tareas agregadas (solo una cita de seguimiento), así que lo cubre el contrato.
+- **Controles:** npm test 2133 pasan / 0 fallan · tsc limpio · eslint 581 · rsc risk nivel 1.
+- **Revisor de nivel 1:** aprobado. Apliqué su should-fix: la barra móvil la pone la página, no la cabecera. Así también hay «volver» mientras carga, si falla o si la cita no existe. Lo comprobé: /appointments/no-existe-123 muestra «‹ Cita».
+- **Nit aplicado:** «Quitar» exige `resultId`.
+- **Nits que quedan:**
+  - En un detalle, la barra móvil no tiene el botón del menú; se llega desde «Más» en la barra inferior.
+  - Tras «Quitar», el foco no vuelve al resumen.
+- **Después de los arreglos:** npm test 2133/0 · tsc limpio · eslint 581.

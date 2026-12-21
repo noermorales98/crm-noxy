@@ -275,6 +275,7 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
     generate,
     decide,
     restore,
+    unaccept,
     acceptAllTasks,
   };
 }
@@ -462,6 +463,12 @@ export function DecidedSummary({ state }: { state: SuggestionsState }) {
                 {TYPE_LABEL[s.type]}: {s.title}
               </span>
               <span className="text-xs text-text-secondary">{s.status === "DISMISSED" ? "Descartada" : s.type === "SUGGESTION" ? "Leída" : "Agregada"}</span>
+              {/* Una tarea agregada se quita aquí después del aviso: se borra (si nadie la tocó) y el paso vuelve a «por decidir». */}
+              {s.status === "ACCEPTED" && s.type === "TASK" && s.resultType === "Task" && s.resultId && (
+                <button type="button" className={linkBtn} disabled={state.busy !== null} onClick={() => void state.unaccept([s])} aria-label={`Quitar la tarea: ${s.title}`}>
+                  Quitar
+                </button>
+              )}
               {s.status === "DISMISSED" && (
                 <button type="button" className={linkBtn} disabled={state.busy !== null} onClick={() => void state.restore(s)} aria-label={`Recuperar: ${s.title}`}>
                   Recuperar

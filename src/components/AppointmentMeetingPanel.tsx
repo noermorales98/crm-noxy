@@ -130,7 +130,7 @@ function SourceLabel({ source, href }: { source: NoteSource; href: string | null
       rel="noreferrer"
       title={`Abrir en ${info.label}`}
       aria-label={`Abrir en ${info.label}`}
-      className="-my-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-text-secondary-strong underline decoration-[color-mix(in_srgb,currentColor_55%,transparent)] underline-offset-[3px] outline-none hover:text-text-primary hover:decoration-current focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:my-0 lg:min-h-0"
+      className="-my-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-text-secondary-strong underline decoration-[color-mix(in_srgb,currentColor_75%,transparent)] underline-offset-[3px] outline-none hover:text-text-primary hover:decoration-current focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:my-0 lg:min-h-0"
     >
       {content}
     </a>

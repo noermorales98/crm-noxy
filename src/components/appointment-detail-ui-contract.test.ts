@@ -33,7 +33,7 @@ test("Revisión 2: cabecera fina con «Preguntar a la IA» como acción principa
 test("Revisión 2: los menús no se salen en móvil (anclados a la fila) y «Sugerir pasos» vive en el título de la columna", () => {
   assert.match(header, /<div ref=\{ref\} className="sm:relative">/);
   assert.match(header, /absolute inset-x-4 top-full z-50 mt-1 max-h-\[70vh\] sm:left-auto sm:right-0 sm:w-80/);
-  assert.match(header, /\$\{container\} relative flex flex-wrap items-center/, "en móvil el menú se ancla a la fila de la cabecera");
+  assert.match(header, /\$\{container\} relative flex items-center/, "en móvil el menú se ancla a la fila de la cabecera");
   assert.match(header, /export function SuggestStepsMenu/);
   assert.match(suggestions, /hasNotes && state\.items !== null && !state\.loadError && suggestMenu\(state\.items\.length > 0\)/);
   assert.match(page, /hasNotes=\{upcoming \? \(notesInfo\?\.count \?\? 0\) > 0 : hasNotes\}/, "una cita futura con nota de preparación también puede sugerir pasos");
@@ -166,6 +166,20 @@ test("Crítica 27/40: enlaces con subrayado visible, índice fijo, deshacer el a
   assert.match(code("../../app/api/appointments/[id]/suggestions/[sid]/route.ts"), /action === "unaccept"/);
   assert.match(header, /else if \(e\.key === "End"\)/, "F7: flechas, Inicio y Fin en los menús");
   assert.match(header, /items\(\)\[0\]\?\.focus\(\)/, "F7: el foco entra en el menú al abrirlo");
-  assert.match(header, /max-sm:order-last max-sm:basis-full/, "F12: en móvil el título va en su propia fila");
+  assert.match(header, /max-lg:sr-only/, "F12: sin barra lateral el título visible va en la barra superior");
   assert.doesNotMatch(header, /max-sm:sr-only/, "F12: «Preguntar a la IA» conserva su nombre en móvil");
+});
+
+// Crítica del 2026-12-21 (29/40): los tres P2.
+test("Crítica 29/40: una sola barra en móvil, «Quitar» en tareas agregadas y subrayado de la fuente ≥3:1", () => {
+  assert.match(page, /useMobileDetailHeader\(\{ title, backHref: "\/appointments", backLabel: "Citas agendadas" \}\)/, "también mientras carga o si la cita no existe");
+  assert.match(header, /lg:size-9/);
+  assert.match(header, /max-lg:hidden/, "volver no se repite bajo la barra superior");
+  const bar = code("./MobileTopBar.tsx");
+  assert.match(bar, /aria-label=\{`Volver a \$\{detail\.backLabel\}`\}/);
+  assert.match(bar, /line-clamp-2/);
+  assert.match(code("../context/MobileChromeContext.tsx"), /return \(\) => setDetailHeader\(null\)/, "al salir del detalle la barra vuelve a la sección");
+  assert.match(suggestions, /s\.status === "ACCEPTED" && s\.type === "TASK" && s\.resultType === "Task" && s\.resultId/);
+  assert.match(suggestions, /onClick=\{\(\) => void state\.unaccept\(\[s\]\)\}/);
+  assert.match(meeting, /text-text-secondary-strong underline decoration-\[color-mix\(in_srgb,currentColor_75%,transparent\)\]/);
 });

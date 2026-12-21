@@ -229,17 +229,17 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
   return (
     <header className="crm-safe-top shrink-0 border-b border-line bg-surface-elevated">
       {/* relative: en móvil los menús se anclan a toda la fila, no al botón. */}
-      {/* En móvil el título va en su propia fila, bajo volver y las acciones, para que no se parta en tres líneas. */}
-      <div className={`${container} relative flex flex-wrap items-center gap-x-3 gap-y-1 py-2 sm:flex-nowrap lg:py-2.5`}>
+      <div className={`${container} relative flex items-center gap-3 py-2 lg:py-2.5`}>
         <Link
           href="/appointments"
           aria-label="Volver a Citas agendadas"
           title="Citas agendadas"
-          className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-9"
+          className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus max-lg:hidden lg:size-9"
         >
           <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
         </Link>
-        <h1 className="min-w-0 flex-1 text-lg! font-semibold max-sm:order-last max-sm:basis-full leading-tight tracking-tight text-text-primary">{title}</h1>
+        {/* <1024 px el título visible está en la barra superior; el h1 sigue para lectores de pantalla. */}
+        <h1 className="min-w-0 flex-1 text-lg! font-semibold max-lg:sr-only leading-tight tracking-tight text-text-primary">{title}</h1>
 
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <Menu

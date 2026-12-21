@@ -13,6 +13,7 @@ import { AppointmentMeetingPanel } from "@/src/components/AppointmentMeetingPane
 import { NextSteps, useAppointmentSuggestions } from "@/src/components/AppointmentSuggestions";
 import { buttonClass, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
 import { useHeader } from "@/src/context/HeaderContext";
+import { useMobileDetailHeader } from "@/src/context/MobileChromeContext";
 
 type Detail = {
   id: string;
@@ -98,6 +99,9 @@ export default function AppointmentPage() {
   }, [id, attempt]);
 
   const title = appointment ? appointment.title?.trim() || appointment.appointmentType?.name || appointment.guestName : "Cita";
+  // Sin barra lateral (<1024 px), «volver» y el título van en la barra superior; también mientras carga, si falla o si
+  // la cita no existe, para que siempre haya forma de volver.
+  useMobileDetailHeader({ title, backHref: "/appointments", backLabel: "Citas agendadas" });
   // «Ahora» se fija al llegar la cita: el aviso «Falta registrar resultado» y las acciones se calculan contra ese instante.
   const now = useMemo(() => new Date(), [appointment]); // eslint-disable-line react-hooks/exhaustive-deps
   const pending = appointment ? needsResult(appointment, now) : false;
