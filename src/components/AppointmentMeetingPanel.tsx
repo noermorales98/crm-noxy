@@ -177,7 +177,7 @@ function NoteBody({ markdown }: { markdown: string }) {
         <h4 className="text-sm font-semibold text-text-primary">{section.title}</h4>
         {section.body ? <KbMarkdown content={section.body} allowImages={false} className="kb-compact" /> : <p className="text-sm text-text-secondary">Sección vacía.</p>}
       </div>
-      {/* Índice como pestañas de texto, sin borde ni cuentas: la sección abierta va en el color de acción. */}
+      {/* Índice como pestañas de texto, sin borde ni cuentas: la sección abierta va en texto principal y subrayada (se lee igual en claro y oscuro). */}
       <nav aria-label="Secciones de la nota" className="flex flex-wrap gap-x-4 border-t border-line pt-2">
         {outline.sections.map((s, i) => (
           <button
@@ -186,7 +186,7 @@ function NoteBody({ markdown }: { markdown: string }) {
             aria-current={i === current ? "true" : undefined}
             onClick={() => setCurrent(i)}
             className={`inline-flex min-h-11 items-center rounded-control text-xs outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8 ${
-              i === current ? "font-semibold text-action-ink" : "font-medium text-text-secondary"
+              i === current ? "font-semibold text-text-primary underline decoration-2 underline-offset-[6px]" : "font-medium text-text-secondary"
             }`}
           >
             {s.title}

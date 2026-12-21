@@ -18,7 +18,8 @@ const BASE =
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-action-primary text-action-primary-foreground hover:bg-action-secondary disabled:hover:bg-action-primary",
-  secondary: "bg-surface-sidebar text-text-primary hover:bg-nav-hover disabled:hover:bg-surface-sidebar",
+  // `crm-btn-secondary`: en oscuro el relleno pasa a un velo claro (crm-framed.css), porque las superficies oscuras del tema son casi iguales.
+  secondary: "crm-btn-secondary bg-surface-sidebar text-text-primary hover:bg-nav-hover disabled:hover:bg-surface-sidebar",
 };
 
 const SIZES: Record<ButtonSize, string> = {

@@ -1,6 +1,8 @@
 /* Shared private chrome. Public routes and the assistant keep their existing surfaces. */
 .noxy-product-frame {
-  --frame-surface: #FFFFFF;
+  /* Blanco en todos los temas claros (su superficie elevada es blanca); si los colores del tema llegan oscuros
+     antes que el atributo de apariencia, la hoja ya no queda blanca detrás de tarjetas oscuras. */
+  --frame-surface: var(--color-surface-elevated);
   --frame-edge: #E8EAEC;
   /* Borde y brillo de las piezas de vidrio (barra inferior móvil): blancos en claro, del tema en oscuro. */
   --glass-edge: rgba(255, 255, 255, 0.5);
@@ -66,5 +68,9 @@
     --glass-highlight: rgba(255, 255, 255, 0.06);
   }
 }
+/* Botón secundario en oscuro: las superficies oscuras del tema difieren en 1-2 %, así que el relleno de la barra lateral no se
+   distinguía de la tarjeta. Un velo del color de texto se ve sobre cualquier superficie oscura y sigue al tema. */
+html[data-crm-scheme="dark"] .crm-btn-secondary { background-color: color-mix(in srgb, var(--color-text-primary) 9%, transparent); }
+html[data-crm-scheme="dark"] .crm-btn-secondary:hover:not(:disabled) { background-color: color-mix(in srgb, var(--color-text-primary) 14%, transparent); }
 /* Fondos de dato escritos en línea (iconos de KPI): en oscuro, el mismo matiz traslúcido en vez del pastel claro. */
 html[data-crm-scheme="dark"] .crm-tint-bg { background-color: color-mix(in srgb, var(--tint) 18%, transparent) !important; }
