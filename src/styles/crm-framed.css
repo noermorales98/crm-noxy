@@ -78,5 +78,8 @@
 html[data-crm-scheme="dark"] .crm-btn-secondary { background-color: color-mix(in srgb, var(--color-text-primary) 9%, transparent); }
 html[data-crm-scheme="dark"] .crm-btn-secondary:hover:not(:disabled) { background-color: color-mix(in srgb, var(--color-text-primary) 14%, transparent); }
 html[data-crm-scheme="dark"] .crm-btn-outline { border-color: color-mix(in srgb, var(--color-text-primary) 24%, transparent); }
+/* Detalle de cita: los botones-enlace («Agregar las N tareas», «Recuperar», «Ver todos los datos») se subrayan como los
+   enlaces; con un tema neutro (Plata) su tinta casi no se distingue del texto. Subrayado al 55 % del color: ≥3:1. */
+[data-appt-detail] .crm-btn-link { text-decoration-line: underline; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: 3px; }
 /* Fondos de dato escritos en línea (iconos de KPI): en oscuro, el mismo matiz traslúcido en vez del pastel claro. */
 html[data-crm-scheme="dark"] .crm-tint-bg { background-color: color-mix(in srgb, var(--tint) 18%, transparent) !important; }

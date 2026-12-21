@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowRight01Icon, Delete02Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowRight01Icon, Delete02Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon } from "@hugeicons/core-free-icons";
 import { buttonClass, iconButtonClass, Segmented } from "@/src/components/ui";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { useToast } from "@/src/context/ToastContext";
@@ -152,6 +152,17 @@ function NoteBody({ markdown }: { markdown: string }) {
   const [full, setFull] = useState(false);
   const [open, setOpen] = useState<Set<number>>(() => new Set([0]));
   const [current, setCurrent] = useState<number | null>(null);
+  // Alto real del índice fijo: al saltar a una sección, su título queda justo debajo (con 1, 2 o 3 filas de chips).
+  // Ref de función: el índice no existe en el primer render de una nota corta, así que se observa cuando aparece.
+  const [navHeight, setNavHeight] = useState(0);
+  const observer = useRef<ResizeObserver | null>(null);
+  const navRef = useCallback((nav: HTMLElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!nav || typeof ResizeObserver === "undefined") return;
+    observer.current = new ResizeObserver(() => setNavHeight(nav.offsetHeight));
+    observer.current.observe(nav);
+  }, []);
   // Al cambiar entre recortada y completa el botón se rehace: el foco pasa al botón nuevo y no se pierde en la página.
   const toggleId = `${uid}-toggle`;
   const moved = useRef(false);
@@ -206,10 +217,10 @@ function NoteBody({ markdown }: { markdown: string }) {
   }
   const allOpen = open.size === outline.sections.length;
   return (
-    <div>
+    <div style={navHeight ? ({ "--note-index-h": `${navHeight}px` } as React.CSSProperties) : undefined}>
       {/* El índice se queda arriba al desplazar la nota (escritorio): es lo que da sentido a los chips. El filete lo
           separa del cuerpo y cruza la tarjeta de lado a lado. */}
-      <nav aria-label="Secciones de la nota" className="-mx-4 flex flex-wrap items-center gap-1.5 border-b border-line bg-surface-elevated px-4 pb-4 sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:z-10 lg:pt-3">
+      <nav ref={navRef} aria-label="Secciones de la nota" className="-mx-4 flex flex-wrap items-center gap-1.5 border-b border-line bg-surface-elevated px-4 pb-4 sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:z-10 lg:pt-3">
         {outline.sections.map((s, i) => (
           <button
             key={s.id}
@@ -226,14 +237,14 @@ function NoteBody({ markdown }: { markdown: string }) {
             <span className="truncate">{chipLabel(s.title)}</span>
           </button>
         ))}
+        {/* Texto, no icono: un icono suelto aquí no se reconocía. Va al final de la fila de chips, sin fila propia. */}
         <button
           type="button"
-          className={iconButtonClass({ variant: "ghost" })}
+          className={buttonClass({ variant: "link", size: "xs", className: "lg:min-h-7!" })}
           aria-label={allOpen ? "Cerrar todas las secciones" : "Abrir todas las secciones"}
-          title={allOpen ? "Cerrar todas" : "Abrir todas"}
           onClick={() => setOpen(allOpen ? new Set() : new Set(outline.sections.map((_, i) => i)))}
         >
-          <HugeiconsIcon icon={allOpen ? UnfoldLessIcon : UnfoldMoreIcon} size={16} aria-hidden="true" />
+          {allOpen ? "Cerrar todas" : "Abrir todas"}
         </button>
       </nav>
       {/* El filete cruza la tarjeta de lado a lado: cabecera de la nota arriba, cuerpo abajo. */}
@@ -243,7 +254,7 @@ function NoteBody({ markdown }: { markdown: string }) {
           {outline.sections.map((s, i) => {
             const isOpen = open.has(i);
             return (
-              <li key={s.id} id={`${uid}-s${i}`} className="scroll-mt-3 lg:scroll-mt-28">
+              <li key={s.id} id={`${uid}-s${i}`} className="scroll-mt-3 lg:scroll-mt-[calc(var(--note-index-h,7rem)+0.75rem)]">
                 <h3>
                   <button
                     id={`${uid}-b${i}`}
@@ -472,7 +483,7 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
               return (
                 <article key={note.id} aria-label={note.title ?? "Nota"} className="group/note space-y-4 rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
                   {/* Título arriba y, debajo, la fuente con su hora y sus acciones: el título encabeza la nota, como en un documento. */}
-                  {note.title && <h2 className="text-lg font-semibold leading-snug text-text-primary">{note.title}</h2>}
+                  {note.title && <h2 className="text-balance text-lg font-semibold leading-snug text-text-primary">{note.title}</h2>}
                   <div className="-mt-2 flex items-center gap-2 text-xs text-text-secondary">
                     <SourceLabel source={note.source} href={safeHref(note.url)} />
                     {note.startedAt && (

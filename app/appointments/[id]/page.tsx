@@ -186,7 +186,8 @@ export default function AppointmentPage() {
           // Escritorio: tres columnas del alto de la pantalla; la nota y los pasos se desplazan dentro de su columna.
           // pb-24 en móvil: el asistente flotante no tapa lo último de la página.
           <div className={`${container} grid gap-4 pb-24 pt-4 lg:h-full lg:grid-cols-[15rem_minmax(0,1fr)_20rem] lg:gap-5 lg:pb-5 lg:pt-5 xl:grid-cols-[16rem_minmax(0,1fr)_22rem]`}>
-            <div className="lg:min-h-0 lg:overflow-y-auto">
+            {/* Sin scroll propio: los datos son cortos y la descripción ya tiene su tope (max-h-48). */}
+            <div className="lg:min-h-0">
               <AppointmentInfoCard
                 status={appointment.status}
                 needsResult={pending}

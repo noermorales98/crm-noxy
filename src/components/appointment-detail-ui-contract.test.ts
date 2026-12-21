@@ -60,7 +60,7 @@ test("Revisión 2: la nota tiene chips que llevan a cada sección y secciones pl
 
 test("Revisión 2: «Agregar las N tareas» va junto a «Tareas · N» y acepta todas las pendientes, incluidas las vencidas", () => {
   assert.match(suggestions, /const tasks = \(items \?\? \[\]\)\.filter\(\(s\) => s\.status === "PENDING" && s\.type === "TASK"\)/);
-  assert.match(suggestions, /if \(!\(await send\(task, "accept", true\)\)\) break;/, "se detiene en el primer error");
+  assert.match(suggestions, /if \(!\(await send\(task, "accept", true, \{ dueToday: Boolean\(when\(task, today\)\?\.overdue\) \}\)\)\) break;/, "se detiene en el primer error");
   assert.match(suggestions, /group\.type === "TASK" && tasks\.length > 1/);
   assert.match(suggestions, /`Agregar las \$\{tasks\.length\} tareas`/);
 });
@@ -135,7 +135,7 @@ test("Crítica 3 col: filas de pasos compactas, pie de una línea y descarte que
 
 test("Crítica 3 col: chips cortos, encabezados en orden y resultado que se cambia desde los datos", () => {
   assert.match(meeting, /chipLabel\(s\.title\)/);
-  assert.match(meeting, /<h2 className="text-lg font-semibold/);
+  assert.match(meeting, /<h2 className="text-balance text-lg font-semibold/);
   assert.doesNotMatch(meeting, /<h4>/);
   assert.match(card, /Cambiar resultado/);
   assert.match(page, /formatToParts/);
@@ -182,4 +182,33 @@ test("Crítica 29/40: una sola barra en móvil, «Quitar» en tareas agregadas y
   assert.match(suggestions, /s\.status === "ACCEPTED" && s\.type === "TASK" && s\.resultType === "Task" && s\.resultId/);
   assert.match(suggestions, /onClick=\{\(\) => void state\.unaccept\(\[s\]\)\}/);
   assert.match(meeting, /text-text-secondary-strong underline decoration-\[color-mix\(in_srgb,currentColor_75%,transparent\)\]/);
+});
+
+test("Crítica 30/40 (P3): estado por botón, sin chevron, origen visible, «Quitar» en rojo, vencidas para hoy, índice medido y enlaces subrayados", () => {
+  const suggestions = code("AppointmentSuggestions.tsx");
+  const meeting = code("AppointmentMeetingPanel.tsx");
+  const page = code("../../app/appointments/[id]/page.tsx");
+  // F1: el botón pulsado dice qué hace.
+  assert.match(suggestions, /\{accepting \? "Agregando…" : forToday \? "Agregar hoy" : ADD_LABEL\[s\.type\]\}/);
+  assert.match(suggestions, /\{dismissing \? "Descartando…" : "Descartar"\}/);
+  // F2: sin chevron por paso.
+  assert.doesNotMatch(suggestions, /ArrowDown01Icon/);
+  // F9: de dónde salen los pasos, a la vista.
+  assert.match(suggestions, /sourceLabel \? `De \$\{sourceLabel\}` : "De las notas de la reunión"/);
+  // F10: «Quitar» en rojo.
+  assert.match(suggestions, /className=\{dangerLinkBtn\} disabled=\{state\.busy !== null\} onClick=\{\(\) => void state\.unaccept\(\[s\]\)\}/);
+  // F11: una tarea vencida se agrega con fecha de hoy (cliente y servidor).
+  assert.match(suggestions, /state\.decide\(s, "accept", \{ dueToday: forToday \}\)/);
+  assert.match(code("../lib/suggestions-service.ts"), /options\.dueToday && suggestion\.type === "TASK" && storedDue && storedDue < today \? \{ \.\.\.stored, dueDate: today \}/);
+  assert.match(code("../../app/api/appointments/[id]/suggestions/[sid]/route.ts"), /dueToday: body\?\.dueToday === true/);
+  // F3: «Abrir todas» con texto.
+  assert.match(meeting, /\{allOpen \? "Cerrar todas" : "Abrir todas"\}/);
+  assert.doesNotMatch(meeting, /UnfoldMoreIcon|UnfoldLessIcon/);
+  // F5: el salto deja el título justo debajo del índice, mida lo que mida.
+  assert.match(meeting, /lg:scroll-mt-\[calc\(var\(--note-index-h,7rem\)\+0\.75rem\)\]/);
+  assert.match(meeting, /new ResizeObserver/);
+  // F4: botones-enlace subrayados en el detalle.
+  assert.match(code("ui/button-class.ts"), /link: "crm-btn-link /);
+  // F6: la columna de datos ya no tiene scroll propio.
+  assert.doesNotMatch(page, /lg:min-h-0 lg:overflow-y-auto">\s*<AppointmentInfoCard/);
 });

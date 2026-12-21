@@ -191,6 +191,7 @@ export async function acceptSuggestion(
   userId: string,
   appointmentId: string,
   suggestionId: string,
+  options: { dueToday?: boolean } = {},
 ): Promise<{ ok: true; resultType: string | null; resultId: string | null; message: string } | Failure> {
   const suggestion = await prisma.appointmentSuggestion.findFirst({ where: { id: suggestionId, organizationId, appointmentId } });
   if (!suggestion) return { ok: false, status: 404, message: "Sugerencia no encontrada" };
@@ -201,8 +202,12 @@ export async function acceptSuggestion(
   if (!appointment) return { ok: false, status: 404, message: "Cita no encontrada" };
   const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
   const timezone = org?.timezone || DEFAULT_TZ;
-  const payload = readStoredPayload(suggestion.payload);
   const today = utcToZonedParts(new Date(), timezone).date;
+  // «Agregar para hoy»: una tarea cuya fecha sugerida ya pasó se crea con la fecha de hoy (zona de la organización).
+  const stored = readStoredPayload(suggestion.payload);
+  // Solo si la fecha guardada ya pasó en la zona de la organización (el navegador puede ir un día por delante o por detrás).
+  const storedDue = typeof stored.dueDate === "string" ? stored.dueDate : null;
+  const payload = options.dueToday && suggestion.type === "TASK" && storedDue && storedDue < today ? { ...stored, dueDate: today } : stored;
 
   let calendarSync: Parameters<typeof syncAppointmentToCalendar>[1] | null = null;
   try {

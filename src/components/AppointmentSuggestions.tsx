@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, ArrowDown01Icon, Calendar03Icon, CheckmarkCircle01Icon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, Calendar03Icon, CheckmarkCircle01Icon } from "@hugeicons/core-free-icons";
 import { buttonClass } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
 import { onAppointmentAction, reportAppointmentBusy } from "@/src/lib/appointment-actions";
@@ -32,6 +32,9 @@ const RESULT_LABEL: Record<string, string> = { Task: "Abrir la tarea", Appointme
 const addBtn = buttonClass({ variant: "outline", size: "xs" });
 const quietBtn = buttonClass({ variant: "ghost", size: "xs" });
 const linkBtn = buttonClass({ variant: "link", size: "xs", className: "-mr-2.5" });
+// «Quitar» borra la tarea creada: texto en rojo, para que no pese lo mismo que «Recuperar».
+const dangerLinkBtn =
+  "crm-press -mr-2.5 inline-flex min-h-11 shrink-0 items-center rounded-control px-2.5 text-xs font-medium text-danger transition-colors hover:bg-danger-soft disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-8";
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
@@ -173,6 +176,8 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
   const restoreRef = useRef(restore);
   restoreRef.current = restore;
 
+  const decideRef = useRef<((s: Suggestion, action: "accept" | "dismiss", extra?: { dueToday?: boolean }) => Promise<void>) | null>(null);
+
   /** Deshace el alta de una o varias tareas: se borran y los pasos vuelven a «por decidir». */
   const unaccept = async (list: Suggestion[]) => {
     if (inFlight.current) {
@@ -187,7 +192,8 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
         if (!(await send(s, "unaccept", true))) break;
         undone += 1;
       }
-      if (undone > 0) addToast(undone === 1 ? "Tarea quitada: el paso vuelve a estar por decidir." : `${undone} tareas quitadas: los pasos vuelven a estar por decidir.`, "success");
+      if (undone === 1 && list.length === 1) addToast("Tarea quitada: el paso vuelve a estar por decidir.", "success", { label: "Deshacer", onClick: () => void decideRef.current?.(list[0], "accept", { dueToday: Boolean(when(list[0], localToday())?.overdue) }) });
+      else if (undone > 0) addToast(`${undone} tareas quitadas: los pasos vuelven a estar por decidir.`, "success");
       await load();
     } finally {
       inFlight.current = false;
@@ -198,9 +204,9 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
   unacceptRef.current = unaccept;
 
   /** Decide una sugerencia en el servidor. Devuelve si se aplicó; `quiet` calla el aviso (lo da quien decide en bloque). */
-  const send = async (s: Suggestion, action: "accept" | "dismiss" | "restore" | "unaccept", quiet = false) => {
+  const send = async (s: Suggestion, action: "accept" | "dismiss" | "restore" | "unaccept", quiet = false, extra: { dueToday?: boolean } = {}) => {
     try {
-      const res = await fetch(`/api/appointments/${appointmentId}/suggestions/${s.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const res = await fetch(`/api/appointments/${appointmentId}/suggestions/${s.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...extra }) });
       const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
       if (!res.ok) {
         addToast(data.error ?? "No se pudo completar la acción.", "error");
@@ -218,18 +224,23 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
     }
   };
 
-  const decide = async (s: Suggestion, action: "accept" | "dismiss") => {
-    if (inFlight.current) return;
+  const decide = async (s: Suggestion, action: "accept" | "dismiss", extra: { dueToday?: boolean } = {}) => {
+    if (inFlight.current) {
+      addToast("Espera a que termine la acción en curso y vuelve a intentarlo.", "info");
+      return;
+    }
     inFlight.current = true;
     setBusy(`${action}-${s.id}`);
     try {
-      await send(s, action);
+      await send(s, action, false, extra);
       await load();
     } finally {
       inFlight.current = false;
       setBusy(null);
     }
   };
+
+  decideRef.current = decide;
 
   /** Agrega todas las tareas pendientes, una tras otra; se detiene en el primer error y avisa cuántas se crearon. */
   const acceptAllTasks = async () => {
@@ -240,8 +251,10 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
     setBusy("bulk");
     const created: Suggestion[] = [];
     try {
+      const today = localToday();
       for (const task of tasks) {
-        if (!(await send(task, "accept", true))) break;
+        // Una tarea cuya fecha sugerida ya pasó se agrega para hoy: no nace vencida.
+        if (!(await send(task, "accept", true, { dueToday: Boolean(when(task, today)?.overdue) }))) break;
         created.push(task);
       }
       // El alta en bloque se deshace entera desde el aviso.
@@ -291,6 +304,10 @@ function Row({ s, state, today }: { s: Suggestion; state: SuggestionsState; toda
   const [open, setOpen] = useState(false);
   // Una cita sugerida con fecha pasada no se agenda: se descarta o se agenda a mano.
   const blocked = s.type === "APPOINTMENT" && Boolean(info?.overdue);
+  // Una tarea con la fecha sugerida ya pasada se agrega para hoy, no vencida.
+  const forToday = s.type === "TASK" && Boolean(info?.overdue);
+  const accepting = state.busy === `accept-${s.id}`;
+  const dismissing = state.busy === `dismiss-${s.id}`;
   const detailId = `step-detail-${s.id}`;
   return (
     <li className="border-t border-line px-4 py-2.5 first:border-t-0">
@@ -300,10 +317,10 @@ function Row({ s, state, today }: { s: Suggestion; state: SuggestionsState; toda
           aria-expanded={open}
           aria-controls={open ? detailId : undefined}
           onClick={() => setOpen((v) => !v)}
-          className="group/title flex w-full items-start gap-1 rounded-control text-left text-sm font-medium leading-snug text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          title={open ? "Ocultar el detalle" : "Ver el detalle de la IA"}
+          className="block w-full rounded-control text-left text-sm font-medium leading-snug text-text-primary outline-none decoration-line underline-offset-[3px] hover:underline focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <span className="min-w-0 flex-1 group-hover/title:underline group-hover/title:decoration-line group-hover/title:underline-offset-[3px]">{s.title}</span>
-          <HugeiconsIcon icon={ArrowDown01Icon} size={12} aria-hidden="true" className={`mt-1 shrink-0 text-text-secondary transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+          {s.title}
         </button>
       ) : (
         <p className="text-sm font-medium leading-snug text-text-primary">{s.title}</p>
@@ -318,12 +335,20 @@ function Row({ s, state, today }: { s: Suggestion; state: SuggestionsState; toda
         ) : (
           <span className="flex-1 text-xs text-text-secondary">{s.type === "SUGGESTION" ? "Recomendación de la IA" : ""}</span>
         )}
-        <button type="button" className={quietBtn} disabled={state.busy !== null} onClick={() => state.decide(s, "dismiss")} aria-label={`Descartar: ${s.title}`}>
-          Descartar
+        <button type="button" className={quietBtn} disabled={state.busy !== null} onClick={() => state.decide(s, "dismiss")} aria-busy={dismissing || undefined} aria-label={`Descartar: ${s.title}`}>
+          {dismissing ? "Descartando…" : "Descartar"}
         </button>
         {!blocked && (
-          <button type="button" className={addBtn} disabled={state.busy !== null} onClick={() => state.decide(s, "accept")} aria-label={`${ADD_LABEL[s.type]}: ${s.title}`}>
-            {ADD_LABEL[s.type]}
+          <button
+            type="button"
+            className={addBtn}
+            disabled={state.busy !== null}
+            aria-busy={accepting || undefined}
+            onClick={() => state.decide(s, "accept", { dueToday: forToday })}
+            aria-label={`${forToday ? "Agregar hoy" : ADD_LABEL[s.type]}: ${s.title}`}
+            title={forToday ? "La fecha sugerida ya pasó: se agrega con fecha de hoy." : undefined}
+          >
+            {accepting ? "Agregando…" : forToday ? "Agregar hoy" : ADD_LABEL[s.type]}
           </button>
         )}
       </div>
@@ -357,9 +382,13 @@ export function NextSteps({ state, sourceLabel, hasNotes, upcoming, suggestMenu 
     <section aria-labelledby="next-steps-title" className="flex flex-col rounded-surface border border-line bg-surface-elevated lg:h-full">
       {/* Sin overflow-hidden en la tarjeta: el menú de «Sugerir pasos» puede salir de ella sin recortarse. */}
       <div className="relative flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h2 id="next-steps-title" className="whitespace-nowrap text-base font-semibold text-text-primary" title={count > 0 ? (sourceLabel ? `Sugeridos a partir de ${sourceLabel}` : "Sugeridos por la IA a partir de las notas") : undefined}>
-          Siguientes pasos{count > 0 && <span className="font-normal text-text-secondary"> · {count}</span>}
-        </h2>
+        <div className="min-w-0">
+          <h2 id="next-steps-title" className="whitespace-nowrap text-base font-semibold text-text-primary">
+            Siguientes pasos{count > 0 && <span className="font-normal text-text-secondary"> · {count}</span>}
+          </h2>
+          {/* De dónde salen los pasos, a la vista (también en táctil). */}
+          {count > 0 && <p className="truncate text-xs text-text-secondary">{sourceLabel ? `De ${sourceLabel}` : "De las notas de la reunión"}</p>}
+        </div>
         {/* «Sugerir pasos» vive en el título de la columna: con texto mientras no hay pasos, solo icono cuando ya los hay. */}
         {hasNotes && state.items !== null && !state.loadError && suggestMenu(state.items.length > 0)}
       </div>
@@ -465,7 +494,7 @@ export function DecidedSummary({ state }: { state: SuggestionsState }) {
               <span className="text-xs text-text-secondary">{s.status === "DISMISSED" ? "Descartada" : s.type === "SUGGESTION" ? "Leída" : "Agregada"}</span>
               {/* Una tarea agregada se quita aquí después del aviso: se borra (si nadie la tocó) y el paso vuelve a «por decidir». */}
               {s.status === "ACCEPTED" && s.type === "TASK" && s.resultType === "Task" && s.resultId && (
-                <button type="button" className={linkBtn} disabled={state.busy !== null} onClick={() => void state.unaccept([s])} aria-label={`Quitar la tarea: ${s.title}`}>
+                <button type="button" className={dangerLinkBtn} disabled={state.busy !== null} onClick={() => void state.unaccept([s])} aria-label={`Quitar la tarea: ${s.title}`}>
                   Quitar
                 </button>
               )}

@@ -26,7 +26,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   // `crm-btn-outline`: en oscuro el borde se aclara (crm-framed.css); el del tema casi no se ve sobre la tarjeta.
   outline: "crm-btn-outline border border-line bg-surface-elevated font-semibold text-action-ink hover:bg-nav-hover disabled:hover:bg-surface-elevated",
   ghost: "font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary",
-  link: "font-semibold text-action-ink hover:bg-nav-hover",
+  // `crm-btn-link`: en el detalle de cita lleva subrayado (crm-framed.css), porque con temas neutros la tinta es casi el texto.
+  link: "crm-btn-link font-semibold text-action-ink hover:bg-nav-hover",
 };
 
 const SIZES: Record<ButtonSize, string> = {
