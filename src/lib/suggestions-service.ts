@@ -273,6 +273,17 @@ export async function acceptSuggestion(
   }
 }
 
+/** Deshace un descarte: la sugerencia vuelve a «por decidir». Solo una descartada; una agregada ya creó algo en el CRM. */
+export async function restoreSuggestion(organizationId: string, appointmentId: string, suggestionId: string): Promise<{ ok: true } | Failure> {
+  const result = await prisma.appointmentSuggestion.updateMany({
+    where: { id: suggestionId, organizationId, appointmentId, status: "DISMISSED" },
+    data: { status: "PENDING", resolvedAt: null },
+  });
+  if (result.count === 1) return { ok: true };
+  const exists = await prisma.appointmentSuggestion.findFirst({ where: { id: suggestionId, organizationId, appointmentId }, select: { id: true } });
+  return exists ? { ok: false, status: 409, message: "Solo se puede recuperar un paso descartado." } : { ok: false, status: 404, message: "Sugerencia no encontrada" };
+}
+
 /** Descarta una sugerencia pendiente: deja de mostrarse y no vuelve a proponerse. */
 export async function dismissSuggestion(organizationId: string, appointmentId: string, suggestionId: string): Promise<{ ok: true } | Failure> {
   const result = await prisma.appointmentSuggestion.updateMany({

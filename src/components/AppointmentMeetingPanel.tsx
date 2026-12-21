@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowRight01Icon, Delete02Icon, Link01Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon } from "@hugeicons/core-free-icons";
-import { Segmented } from "@/src/components/ui";
+import { Add01Icon, ArrowRight01Icon, Delete02Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon } from "@hugeicons/core-free-icons";
+import { buttonClass, iconButtonClass, Segmented } from "@/src/components/ui";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { extractMarkdownTitle } from "@/src/lib/markdown-title";
-import { outlineNote } from "@/src/lib/note-outline";
+import { chipLabel, outlineNote, sentenceCase } from "@/src/lib/note-outline";
 import { NOTE_SOURCE_INFO, countBySource, filterNotes, onAppointmentAction, reportAppointmentBusy, reportLinkedGranola, showUnassignedSessions, type NoteSource } from "@/src/lib/appointment-actions";
 
 type Item = { id: string; text: string; taskId: string | null; task: { id: string; title: string; isCompleted: boolean } | null };
@@ -37,8 +37,8 @@ const noteTime = (value: string, appointmentStart?: string) => {
 /** Un enlace de nota solo se abre si es http(s): nada de `javascript:` ni `data:`. */
 const safeHref = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
 
-const smallBtn =
-  "crm-press inline-flex min-h-11 items-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-9";
+// Botones de la gramática única (DESIGN.md › Buttons): contorno para «Cancelar», «Guardar», «Sincronizar»…
+const smallBtn = buttonClass({ variant: "outline", size: "xs" });
 
 function NoteEditor({
   draftText,
@@ -111,13 +111,32 @@ function NoteEditor({
 }
 
 const SOURCE_ICON = { GRANOLA: ReloadIcon, MANUAL: PencilEdit01Icon, NOTION: Notion01Icon } as const;
-/** Origen de una nota: icono y texto discretos, para distinguir una nota de Granola de una escrita a mano o de Notion. */
-function SourceLabel({ source }: { source: NoteSource }) {
+/**
+ * Origen de una nota: icono y texto discretos, para distinguir una nota de Granola de una escrita a mano o de Notion.
+ * Con enlace, el nombre de la fuente abre la nota en su app («Abrir en Granola»).
+ */
+function SourceLabel({ source, href }: { source: NoteSource; href: string | null }) {
   const info = NOTE_SOURCE_INFO[source];
-  return (
-    <span title={info.hint} className="inline-flex items-center gap-1.5 font-medium text-text-secondary-strong">
+  const content = (
+    <>
       <HugeiconsIcon icon={SOURCE_ICON[source]} size={12} aria-hidden="true" />
       {info.label}
+    </>
+  );
+  return href ? (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      title={`Abrir en ${info.label}`}
+      aria-label={`Abrir en ${info.label}`}
+      className="-my-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-text-secondary-strong underline decoration-line underline-offset-[3px] outline-none hover:text-text-primary hover:decoration-current focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:my-0 lg:min-h-0"
+    >
+      {content}
+    </a>
+  ) : (
+    <span title={info.hint} className="inline-flex items-center gap-1.5 font-medium text-text-secondary-strong">
+      {content}
     </span>
   );
 }
@@ -188,41 +207,48 @@ function NoteBody({ markdown }: { markdown: string }) {
   const allOpen = open.size === outline.sections.length;
   return (
     <div>
-      <nav aria-label="Secciones de la nota" className="flex flex-wrap gap-1.5">
+      <nav aria-label="Secciones de la nota" className="flex flex-wrap items-center gap-1.5">
         {outline.sections.map((s, i) => (
           <button
             key={s.id}
             type="button"
             onClick={() => jump(i)}
-            className={`inline-flex min-h-11 max-w-full items-center rounded-control border px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus lg:min-h-[30px]! ${
-              i === current ? "border-action-primary bg-nav-active text-text-primary" : "border-line text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
+            title={sentenceCase(s.title)}
+            className={`inline-flex min-h-11 max-w-[20ch] items-center rounded-control border px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus lg:min-h-7 ${
+              i === current
+                ? "border-action-ink bg-[color-mix(in_srgb,var(--color-action-ink)_10%,transparent)] text-text-primary"
+                : "border-line text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
             }`}
           >
-            <span className="truncate">{s.title}</span>
+            <span className="truncate">{chipLabel(s.title)}</span>
           </button>
         ))}
+        <button type="button" className={`${readBtn} ml-auto`} onClick={() => setOpen(allOpen ? new Set() : new Set(outline.sections.map((_, i) => i)))}>
+          {allOpen ? "Cerrar todas" : "Abrir todas"}
+        </button>
       </nav>
-      <div className="mt-4 border-t border-line pt-3">
+      {/* El filete cruza la tarjeta de lado a lado: cabecera de la nota arriba, cuerpo abajo. */}
+      <div className="-mx-4 mt-4 border-t border-line px-4 pt-2 sm:-mx-6 sm:px-6">
         {outline.intro && <KbMarkdown content={outline.intro} allowImages={false} className="kb-compact" />}
         <ul className="divide-y divide-line">
           {outline.sections.map((s, i) => {
             const isOpen = open.has(i);
             return (
               <li key={s.id} id={`${uid}-s${i}`} className="scroll-mt-3">
-                <h4>
+                <h3>
                   <button
                     id={`${uid}-b${i}`}
                     type="button"
                     aria-expanded={isOpen}
                     aria-controls={isOpen ? `${uid}-p${i}` : undefined}
                     onClick={() => flip(i)}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-control py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                    className="flex min-h-11 w-full items-center gap-2 rounded-control py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-10 lg:py-1.5"
                   >
                     <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" className={`shrink-0 text-text-secondary transition-transform motion-reduce:transition-none ${isOpen ? "rotate-90" : ""}`} />
-                    <span className={`min-w-0 text-sm font-semibold ${isOpen ? "text-text-primary" : "text-text-secondary-strong"}`}>{s.title}</span>
+                    <span className={`min-w-0 text-sm font-semibold ${isOpen ? "text-text-primary" : "text-text-secondary-strong"}`}>{sentenceCase(s.title)}</span>
                     {!isOpen && s.points > 0 && <span className="shrink-0 text-xs text-text-secondary">· {s.points} {s.points === 1 ? "punto" : "puntos"}</span>}
                   </button>
-                </h4>
+                </h3>
                 {isOpen && (
                   <div id={`${uid}-p${i}`} className="pb-3 pl-[22px]">
                     {s.body ? <KbMarkdown content={s.body} allowImages={false} className="kb-compact" /> : <p className="text-sm text-text-secondary">Sección vacía.</p>}
@@ -232,22 +258,12 @@ function NoteBody({ markdown }: { markdown: string }) {
             );
           })}
         </ul>
-        <div className="flex items-center justify-between gap-3 border-t border-line pt-2 text-xs text-text-secondary">
-          <span>{outline.sections.length} secciones</span>
-          <button type="button" className={readBtn} onClick={() => setOpen(allOpen ? new Set() : new Set(outline.sections.map((_, i) => i)))}>
-            {allOpen ? "Cerrar todas" : "Abrir todas"}
-          </button>
-        </div>
       </div>
     </div>
   );
 }
 
-const readBtn =
-  "crm-press -ml-2 inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm font-semibold text-action-ink outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9";
-
-const iconBtn =
-  "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-9";
+const readBtn = buttonClass({ variant: "link", size: "xs", className: "-ml-2.5" });
 
 /** Notas de la reunión de una cita (Granola, Notion o escritas a mano), en markdown con el estilo de `/kb`. Son el centro de la pantalla. */
 export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appointmentStart, onNotesCount }: { appointmentId: string; upcoming?: boolean; appointmentStart?: string; onNotesCount?: (notes: { count: number; sources: NoteSource[] } | null) => void }) {
@@ -447,34 +463,21 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
               return (
                 <article key={note.id} aria-label={note.title ?? "Nota"} className="group/note space-y-4 rounded-surface border border-line bg-surface-elevated p-4 sm:p-6">
                   {/* Título arriba y, debajo, la fuente con su hora y sus acciones: el título encabeza la nota, como en un documento. */}
-                  {note.title && <h3 className="text-lg font-semibold leading-snug text-text-primary">{note.title}</h3>}
-                  <div className="-mt-1 flex items-center gap-2 text-xs text-text-secondary">
-                    <SourceLabel source={note.source} />
+                  {note.title && <h2 className="text-lg font-semibold leading-snug text-text-primary">{note.title}</h2>}
+                  <div className="-mt-2 flex items-center gap-2 text-xs text-text-secondary">
+                    <SourceLabel source={note.source} href={safeHref(note.url)} />
                     {note.startedAt && (
                       <span className="whitespace-nowrap tabular-nums" title={when(note.startedAt)}>
                         · {noteTime(note.startedAt, appointmentStart)}
                       </span>
                     )}
                     <span className="flex-1" />
-                    {safeHref(note.url) && (
-                      <a
-                        href={safeHref(note.url)!}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={`Abrir en ${NOTE_SOURCE_INFO[note.source].label}`}
-                        className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-control px-2 text-xs font-medium text-action-ink hover:underline lg:min-h-9"
-                      >
-                        <HugeiconsIcon icon={Link01Icon} size={12} aria-hidden="true" />
-                        <span className="sm:hidden">Abrir</span>
-                        <span className="hidden sm:inline">Abrir en {NOTE_SOURCE_INFO[note.source].label}</span>
-                      </a>
-                    )}
                     {editable && editingId !== note.id && (
                       <>
-                        <button type="button" aria-label="Editar nota" title="Editar" onClick={() => startEdit(note)} className={iconBtn}>
+                        <button type="button" aria-label="Editar nota" title="Editar" onClick={() => startEdit(note)} className={iconButtonClass({ variant: "ghost" })}>
                           <HugeiconsIcon icon={PencilEdit01Icon} size={16} aria-hidden="true" />
                         </button>
-                        <button type="button" aria-label="Borrar nota" title="Borrar" onClick={() => remove(note)} className={`${iconBtn} hover:bg-danger-soft hover:text-danger`}>
+                        <button type="button" aria-label="Borrar nota" title="Borrar" onClick={() => remove(note)} className={iconButtonClass({ variant: "ghost", tone: "danger" })}>
                           <HugeiconsIcon icon={Delete02Icon} size={16} aria-hidden="true" />
                         </button>
                       </>
@@ -504,7 +507,7 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
 
           {/* Siempre se puede sumar otra nota, aunque ya haya varias. */}
           {adding === null && (
-            <button type="button" onClick={openWrite} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-surface border border-dashed border-line text-sm font-semibold text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus">
+            <button type="button" onClick={openWrite} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-surface border border-dashed lg:min-h-10 border-line text-sm font-semibold text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus">
               <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
               Agregar otra nota
             </button>

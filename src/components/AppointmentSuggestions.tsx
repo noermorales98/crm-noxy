@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Alert02Icon, Calendar03Icon, CheckmarkCircle01Icon } from "@hugeicons/core-free-icons";
+import { Alert02Icon, ArrowDown01Icon, Calendar03Icon, CheckmarkCircle01Icon } from "@hugeicons/core-free-icons";
 import { buttonClass } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
 import { onAppointmentAction, reportAppointmentBusy } from "@/src/lib/appointment-actions";
@@ -27,12 +27,11 @@ const GROUP_LABEL: Record<"TASK" | "CONTACT" | "SUGGESTION", string> = { TASK: "
 const ADD_LABEL: Record<Suggestion["type"], string> = { TASK: "Agregar", APPOINTMENT: "Agendar", CONTACT: "Crear", SUGGESTION: "Entendido" };
 const RESULT_LABEL: Record<string, string> = { Task: "Abrir la tarea", Appointment: "Abrir la cita", Contact: "Abrir el contacto" };
 
-// «Agregar», «Agendar», «Crear», «Entendido» y «Reintentar»: el botón secundario del CRM (DESIGN.md › Buttons).
-const addBtn = buttonClass({ variant: "secondary", size: "sm" });
-const quietBtn =
-  "crm-press inline-flex min-h-11 shrink-0 items-center rounded-control px-2.5 text-xs font-medium text-text-secondary outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 lg:h-8 lg:min-h-0!";
-const linkBtn =
-  "crm-press -mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-control px-2 text-xs font-semibold text-action-ink outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 lg:min-h-9";
+// Gramática única de botón (DESIGN.md › Buttons), a 32 px en escritorio: «Agregar», «Agendar», «Crear», «Entendido» y
+// «Reintentar» con contorno; «Descartar» discreto; «Agregar las N tareas» y «Recuperar» como enlace.
+const addBtn = buttonClass({ variant: "outline", size: "xs" });
+const quietBtn = buttonClass({ variant: "ghost", size: "xs" });
+const linkBtn = buttonClass({ variant: "link", size: "xs", className: "-mr-2.5" });
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 
@@ -41,7 +40,7 @@ function when(s: Suggestion, today: string): { line: string; overdue: boolean } 
   const p = s.payload;
   if (s.type === "TASK") {
     const due = text(p.dueDate) ? formatDueDate(text(p.dueDate)!, today) : null;
-    return due ? { line: due.overdue ? `Vencía el ${due.label}` : `Para el ${due.label}`, overdue: due.overdue } : null;
+    return due ? { line: due.overdue ? `Vencía el ${due.label}` : due.label, overdue: due.overdue } : null;
   }
   if (s.type === "APPOINTMENT") {
     const date = text(p.date) ? formatDueDate(text(p.date)!, today) : null;
@@ -155,8 +154,27 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
     }
   };
 
+  /** Deshace un descarte: el paso vuelve a «por decidir». */
+  const restore = async (s: Suggestion) => {
+    if (inFlight.current) {
+      addToast("Espera a que termine la acción en curso y vuelve a intentarlo.", "info");
+      return;
+    }
+    inFlight.current = true;
+    setBusy(`restore-${s.id}`);
+    try {
+      if (await send(s, "restore", true)) addToast("Paso recuperado.", "success");
+      await load();
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
+  };
+  const restoreRef = useRef(restore);
+  restoreRef.current = restore;
+
   /** Decide una sugerencia en el servidor. Devuelve si se aplicó; `quiet` calla el aviso (lo da quien decide en bloque). */
-  const send = async (s: Suggestion, action: "accept" | "dismiss", quiet = false) => {
+  const send = async (s: Suggestion, action: "accept" | "dismiss" | "restore", quiet = false) => {
     try {
       const res = await fetch(`/api/appointments/${appointmentId}/suggestions/${s.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
@@ -164,7 +182,9 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
         addToast(data.error ?? "No se pudo completar la acción.", "error");
         return false;
       }
-      if (!quiet) addToast(action === "accept" ? (data.message ?? "Paso agregado.") : "Paso descartado.", "success");
+      // Un descarte se puede deshacer desde el aviso (o luego con «Recuperar» en las ya decididas).
+      if (!quiet && action === "dismiss") addToast("Paso descartado.", "success", { label: "Deshacer", onClick: () => void restoreRef.current(s) });
+      else if (!quiet) addToast(data.message ?? "Paso agregado.", "success");
       return true;
     } catch {
       addToast("Error de red.", "error");
@@ -225,21 +245,41 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
     load,
     generate,
     decide,
+    restore,
     acceptAllTasks,
   };
 }
 
 export type SuggestionsState = ReturnType<typeof useAppointmentSuggestions>;
 
+/**
+ * Un paso por decidir: el título y, debajo, la fecha con «Descartar» y «Agregar» en una línea. El detalle de la IA no
+ * ocupa la fila: se abre al pulsar el título.
+ */
 function Row({ s, state, today }: { s: Suggestion; state: SuggestionsState; today: string }) {
   const info = when(s, today);
+  const [open, setOpen] = useState(false);
   // Una cita sugerida con fecha pasada no se agenda: se descarta o se agenda a mano.
   const blocked = s.type === "APPOINTMENT" && Boolean(info?.overdue);
+  const detailId = `step-detail-${s.id}`;
   return (
-    <li className="border-t border-line px-4 py-3 first:border-t-0">
-      <p className="text-sm font-medium leading-snug text-text-primary">{s.title}</p>
-      {s.detail && <p className="mt-0.5 line-clamp-2 text-xs text-text-secondary" title={s.detail}>{s.detail}</p>}
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+    <li className="border-t border-line px-4 py-2.5 first:border-t-0">
+      {s.detail ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? detailId : undefined}
+          onClick={() => setOpen((v) => !v)}
+          className="group/title flex w-full items-start gap-1 rounded-control text-left text-sm font-medium leading-snug text-text-primary outline-none focus-visible:ring-2 focus-visible:ring-focus"
+        >
+          <span className="min-w-0 flex-1 group-hover/title:underline group-hover/title:decoration-line group-hover/title:underline-offset-[3px]">{s.title}</span>
+          <HugeiconsIcon icon={ArrowDown01Icon} size={12} aria-hidden="true" className={`mt-1 shrink-0 text-text-secondary transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
+        </button>
+      ) : (
+        <p className="text-sm font-medium leading-snug text-text-primary">{s.title}</p>
+      )}
+      {open && s.detail && <p id={detailId} className="mt-1 text-xs leading-relaxed text-text-secondary">{s.detail}</p>}
+      <div className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-1">
         {info ? (
           <span className={`inline-flex min-w-0 flex-1 items-center gap-1 text-xs tabular-nums ${info.overdue ? "font-medium text-danger" : "text-text-secondary"}`}>
             <HugeiconsIcon icon={info.overdue ? Alert02Icon : Calendar03Icon} size={12} aria-hidden="true" className="shrink-0" />
@@ -284,10 +324,10 @@ export function NextSteps({ state, sourceLabel, hasNotes, upcoming, suggestMenu 
   const count = state.pending.length;
 
   return (
-    <section aria-labelledby="next-steps-title" className="flex flex-col rounded-surface border border-line bg-surface-elevated lg:max-h-full">
+    <section aria-labelledby="next-steps-title" className="flex flex-col rounded-surface border border-line bg-surface-elevated lg:h-full">
       {/* Sin overflow-hidden en la tarjeta: el menú de «Sugerir pasos» puede salir de ella sin recortarse. */}
       <div className="relative flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <h2 id="next-steps-title" className="text-base font-semibold text-text-primary">
+        <h2 id="next-steps-title" className="whitespace-nowrap text-base font-semibold text-text-primary" title={count > 0 ? (sourceLabel ? `Sugeridos a partir de ${sourceLabel}` : "Sugeridos por la IA a partir de las notas") : undefined}>
           Siguientes pasos{count > 0 && <span className="font-normal text-text-secondary"> · {count}</span>}
         </h2>
         {/* «Sugerir pasos» vive en el título de la columna: con texto mientras no hay pasos, solo icono cuando ya los hay. */}
@@ -357,9 +397,9 @@ export function NextSteps({ state, sourceLabel, hasNotes, upcoming, suggestMenu 
         )}
       </div>
 
-      {(count > 0 || state.decided.length > 0) && (
+      {/* Pie de una línea, abajo de la columna: lo ya decidido (la fuente de los pasos va en el título). */}
+      {state.decided.length > 0 && (
         <div className="border-t border-line px-4 py-2">
-          {count > 0 && <p className="py-1 text-xs text-text-secondary">{sourceLabel ? `Sugeridos a partir de ${sourceLabel}` : "Sugeridos por la IA a partir de las notas"}</p>}
           <DecidedSummary state={state} />
         </div>
       )}
@@ -393,6 +433,11 @@ export function DecidedSummary({ state }: { state: SuggestionsState }) {
                 {TYPE_LABEL[s.type]}: {s.title}
               </span>
               <span className="text-xs text-text-secondary">{s.status === "DISMISSED" ? "Descartada" : s.type === "SUGGESTION" ? "Leída" : "Agregada"}</span>
+              {s.status === "DISMISSED" && (
+                <button type="button" className={linkBtn} disabled={state.busy !== null} onClick={() => void state.restore(s)} aria-label={`Recuperar: ${s.title}`}>
+                  Recuperar
+                </button>
+              )}
               {href && (
                 <Link href={href} className="inline-flex min-h-11 items-center text-xs font-medium text-action-ink hover:underline lg:min-h-0">
                   {RESULT_LABEL[s.resultType ?? ""] ?? "Abrir"}

@@ -33,6 +33,11 @@
 .noxy-product-frame > .hidden > aside { border-right: 1px solid var(--color-border-subtle); }
 .noxy-product-frame header > .relative.flex.h-14 { height: 48px; }
 .noxy-product-frame :is(button, input, select, summary, a[role="button"]) { min-width: 44px; min-height: 44px; }
+/* Detalle de cita: en escritorio cada botón toma el alto de su diseño (28–40 px) y no el mínimo táctil de 44 px.
+   `revert-layer` devuelve el valor de las utilidades de Tailwind (en capas), que la regla de arriba (sin capa) pisaba. */
+@media (min-width:1024px) {
+  .noxy-product-frame [data-appt-detail] :is(button, input, select, summary, a[role="button"]) { min-width: revert-layer; min-height: revert-layer; }
+}
 .noxy-product-frame [data-crm-sheet] :is(h1,h2,h3) { font-family: var(--frame-family); }
 .noxy-product-frame [data-crm-sheet] h1 { font-size: var(--frame-title); }
 .noxy-product-frame [data-crm-sheet] :is(table,.tabular-nums) { font-variant-numeric: tabular-nums; }
@@ -72,5 +77,6 @@
    distinguía de la tarjeta. Un velo del color de texto se ve sobre cualquier superficie oscura y sigue al tema. */
 html[data-crm-scheme="dark"] .crm-btn-secondary { background-color: color-mix(in srgb, var(--color-text-primary) 9%, transparent); }
 html[data-crm-scheme="dark"] .crm-btn-secondary:hover:not(:disabled) { background-color: color-mix(in srgb, var(--color-text-primary) 14%, transparent); }
+html[data-crm-scheme="dark"] .crm-btn-outline { border-color: color-mix(in srgb, var(--color-text-primary) 24%, transparent); }
 /* Fondos de dato escritos en línea (iconos de KPI): en oscuro, el mismo matiz traslúcido en vez del pastel claro. */
 html[data-crm-scheme="dark"] .crm-tint-bg { background-color: color-mix(in srgb, var(--tint) 18%, transparent) !important; }

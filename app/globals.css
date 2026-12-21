@@ -955,6 +955,12 @@ body {
   --kb-table-head: color-mix(in srgb, var(--color-text-primary) 5%, transparent) !important;
 }
 
+/* Detalle de cita: la nota comparte pantalla con los datos y los pasos; se lee a 14 px para que quepan sus secciones. */
+[data-appt-detail] .kb-compact .kb-prose {
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
 .kb-compact .kb-prose h1.kb-h1,
 .kb-compact .kb-prose h1 {
   font-size: 1rem; /* = el título de la nota (text-base): un # del markdown nunca lo supera */

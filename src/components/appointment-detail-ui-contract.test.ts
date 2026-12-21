@@ -32,11 +32,12 @@ test("Revisión 2: cabecera fina con «Preguntar a la IA» como acción principa
 
 test("Revisión 2: los menús no se salen en móvil (anclados a la fila) y «Sugerir pasos» vive en el título de la columna", () => {
   assert.match(header, /<div ref=\{ref\} className="sm:relative">/);
-  assert.match(header, /absolute inset-x-0 top-full z-50 mt-1 max-h-\[70vh\] sm:left-auto sm:right-0 sm:w-80/);
+  assert.match(header, /absolute inset-x-4 top-full z-50 mt-1 max-h-\[70vh\] sm:left-auto sm:right-0 sm:w-80/);
+  assert.match(header, /\$\{container\} relative flex items-center/, "en móvil el menú se ancla a la fila de la cabecera");
   assert.match(header, /export function SuggestStepsMenu/);
   assert.match(suggestions, /hasNotes && state\.items !== null && !state\.loadError && suggestMenu\(state\.items\.length > 0\)/);
   assert.match(page, /hasNotes=\{upcoming \? \(notesInfo\?\.count \?\? 0\) > 0 : hasNotes\}/, "una cita futura con nota de preparación también puede sugerir pasos");
-  assert.match(page, /lg:pb-20/, "el asistente flotante no tapa el pie de la columna");
+  assert.match(code("./ai/AiFloatingBubble.tsx"), /const docked = \/\^\\\/appointments\\\/\[\^\/\]\+\$\/\.test/, "en el detalle de cita la burbuja no tapa la columna de pasos");
 });
 
 test("Revisión 2: la columna de datos lleva etiqueta y valor, el estado como único chip, «¿Cómo terminó?» y la preparación", () => {
@@ -71,8 +72,8 @@ test("Revisión: el error no se lee como «vacío» y otra cita empieza limpia",
 
 test("F3: objetivos de 44 px en móvil en la cabecera, los datos y los pasos", () => {
   assert.match(header, /const PRIMARY = buttonClass\(\{ variant: "primary" \}\)/, "la gramática única de botón da 44 px en móvil");
-  assert.match(card, /const LINK = "inline-flex min-h-11 /);
-  assert.match(suggestions, /const addBtn = buttonClass\(\{ variant: "secondary", size: "sm" \}\)/);
+  assert.match(card, /"inline-flex min-h-11 -my-3 /);
+  assert.match(suggestions, /const addBtn = buttonClass\(\{ variant: "outline", size: "xs" \}\)/);
 });
 
 test("F4/F27: las notas usan los colores del tema del CRM, no la paleta fija de /kb", () => {
@@ -109,10 +110,35 @@ test("F18: notas y pasos se pueden reintentar tras un error", () => {
   assert.match(suggestions, /No se pudieron cargar los pasos sugeridos\.[\s\S]{0,200}Reintentar/);
 });
 
-test("F20/F23: espacio para el asistente flotante y meta de la nota corta", () => {
+test("F20/F23: espacio para el asistente flotante en móvil y meta de la nota corta, con la fuente como enlace", () => {
   assert.match(page, /pb-24/);
   assert.match(meeting, /noteTime\(note\.startedAt, appointmentStart\)/);
-  assert.match(meeting, /<span className="sm:hidden">Abrir<\/span>/);
+  assert.match(meeting, /<SourceLabel source=\{note\.source\} href=\{safeHref\(note\.url\)\} \/>/);
+});
+
+// Crítica del 2026-12-21 (25/40) contra la referencia de tres columnas.
+test("Crítica 3 col: en escritorio los botones de la cita miden lo que dice su diseño (solo en esta página)", () => {
+  const frame = readFileSync(new URL("../styles/crm-framed.css", import.meta.url), "utf8");
+  assert.match(frame, /@media \(min-width:1024px\) \{\s*\.noxy-product-frame \[data-appt-detail\] :is\(button, input, select, summary, a\[role="button"\]\) \{ min-width: revert-layer; min-height: revert-layer; \}/);
+  assert.match(page, /<main data-appt-detail /);
+  assert.match(page, /bg-surface-app lg:overflow-hidden/, "fondo de la app detrás de las tarjetas");
+});
+
+test("Crítica 3 col: filas de pasos compactas, pie de una línea y descarte que se deshace", () => {
+  assert.match(suggestions, /aria-expanded=\{open\}/, "el detalle se abre al pulsar el título");
+  assert.doesNotMatch(suggestions, /Para el \$\{/);
+  assert.doesNotMatch(suggestions, /<p className="py-1 text-xs text-text-secondary">\{sourceLabel/);
+  assert.match(suggestions, /label: "Deshacer", onClick: \(\) => void restoreRef\.current\(s\)/);
+  assert.match(suggestions, /Recuperar/);
+  assert.match(suggestions, /lg:h-full/);
+});
+
+test("Crítica 3 col: chips cortos, encabezados en orden y resultado que se cambia desde los datos", () => {
+  assert.match(meeting, /chipLabel\(s\.title\)/);
+  assert.match(meeting, /<h2 className="text-lg font-semibold/);
+  assert.doesNotMatch(meeting, /<h4>/);
+  assert.match(card, /Cambiar resultado/);
+  assert.match(page, /formatToParts/);
 });
 
 test("F5: «Unirse» si el lugar es un enlace y vacío propio para una cita que aún no termina", () => {
@@ -125,5 +151,5 @@ test("F5: «Unirse» si el lugar es un enlace y vacío propio para una cita que 
 test("Acabado: nada que vincular antes de la reunión y la fuente de la nota nombrada en los pasos", () => {
   assert.match(meeting, /!upcoming && notes !== null && !loadError && unassigned\.length > 0/);
   assert.match(page, /sourceLabel=\{sourceLabel\}/);
-  assert.match(header, /<div className=\{`\$\{container\} flex flex-wrap/, "cabecera y cuerpo comparten bordes");
+  assert.match(header, /<div className=\{`\$\{container\} relative flex/, "cabecera y cuerpo comparten bordes");
 });

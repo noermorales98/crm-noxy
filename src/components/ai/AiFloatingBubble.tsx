@@ -269,7 +269,9 @@ export function AiFloatingBubble() {
     if (prompt) sendRef.current(prompt);
   }, [isOpen, pendingPrompt, streaming, consumePrompt]);
 
-  const helloAgent = hello && !isOpen ? agentById(hello) : null;
+  // En el detalle de una cita la burbuja no tapa la columna «Siguientes pasos»: el panel se abre desde «Preguntar a la IA».
+  const docked = /^\/appointments\/[^/]+$/.test(pathname ?? "") && !isOpen;
+  const helloAgent = hello && !isOpen && !docked ? agentById(hello) : null;
   const panelVars = { "--chat-bubble": AGENT_COLOR[agent.figura], "--chat-bubble-text": "#0B0B18" } as React.CSSProperties;
 
   return (
@@ -381,6 +383,7 @@ export function AiFloatingBubble() {
         )}
       </div>
 
+      {!docked && (
       <button
         ref={buttonRef}
         type="button"
@@ -405,6 +408,7 @@ export function AiFloatingBubble() {
           </span>
         )}
       </button>
+      )}
     </div>
   );
 }

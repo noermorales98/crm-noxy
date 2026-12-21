@@ -55,3 +55,46 @@ export function outlineNote(markdown: string): NoteOutline {
   });
   return { intro: introLines.join("\n").trim(), sections };
 }
+
+const SMALL_WORDS = new Set(["a", "al", "de", "del", "el", "en", "la", "las", "lo", "los", "o", "por", "para", "un", "una", "y", "e", "con", "sin"]);
+const capitalized = (w: string) => /^\p{Lu}\p{Ll}/u.test(w);
+
+/**
+ * «Pendientes y Próximos Pasos» → «Pendientes y próximos pasos». Solo cambia un título escrito En Mayúsculas De Título
+ * (todas sus palabras con contenido empiezan en mayúscula); conserva siglas (KDP), el nombre que sigue a un tratamiento
+ * («Dr. San Martín») y el que sigue a «con», «de», «a»… («Reunión con Ana Pérez», «Plan de Kindle Direct Publishing»).
+ */
+export function sentenceCase(title: string): string {
+  const words = title.trim().split(/\s+/);
+  const content = words.slice(1).filter((w) => !SMALL_WORDS.has(w.toLowerCase()) && /\p{L}/u.test(w));
+  // Un título de dos palabras («Contexto General») se deja: puede ser un nombre propio.
+  const titleCase = (content.length >= 2 || (words.length >= 4 && content.length === 1)) && content.every((w) => capitalized(w) || /^\p{Lu}+$/u.test(w));
+  if (!titleCase) return title.trim();
+  const BEFORE_NAME = new Set(["con", "de", "del", "a", "al", "para", "por"]);
+  let name = false;
+  return words
+    .map((w, i) => {
+      if (i === 0) return w;
+      if (!name && capitalized(w) && BEFORE_NAME.has(words[i - 1].toLowerCase())) {
+        name = true; // tras «con», «de»…, lo que va en mayúscula es casi siempre un nombre
+        return w;
+      }
+      if (/^\p{Lu}\p{Ll}*\.$/u.test(w)) {
+        name = true; // «Dr.», «Sra.»: lo que sigue en mayúscula es un nombre
+        return w;
+      }
+      if (name && capitalized(w)) return w;
+      name = false;
+      return capitalized(w) ? w.toLowerCase() : w;
+    })
+    .join(" ");
+}
+
+/** Etiqueta corta para el chip de una sección: «Correcciones Capítulos 6 al 10» → «Cap. 6–10». */
+export function chipLabel(title: string): string {
+  const range = /cap[ií]tulos?\s+(\d+)\s*(?:al|a|-|–|y)\s*(\d+)(.*)$/iu.exec(title);
+  if (range) return `Cap. ${range[1]}–${range[2]}${range[3] ? sentenceCase(`x${range[3]}`).slice(1).toLowerCase() : ""}`;
+  const one = /cap[ií]tulo\s+(\d+)(.*)$/iu.exec(title);
+  if (one) return `Cap. ${one[1]}${one[2] ? one[2].toLowerCase() : ""}`;
+  return sentenceCase(title);
+}

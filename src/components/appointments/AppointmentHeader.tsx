@@ -22,8 +22,8 @@ import { suggestedQuestions } from "@/src/lib/ai-ask";
 import { DEFAULT_MODEL_TARGET, readSuggestionModel, storeSuggestionModel, type SuggestionModelOption } from "@/src/lib/suggestion-model";
 import { onAppointmentBusy, onLinkedGranola, requestAppointmentAction, type AppointmentAction, type LinkedGranola } from "@/src/lib/appointment-actions";
 
-// Los disparadores de menú usan la gramática única de botón del CRM (DESIGN.md › Buttons).
-const SECONDARY = buttonClass({ variant: "secondary" });
+// Los disparadores de menú usan la gramática única de botón del CRM (DESIGN.md › Buttons). «Más»: contorno blanco.
+const SECONDARY = buttonClass({ variant: "outline" });
 const PRIMARY = buttonClass({ variant: "primary" });
 const ITEM = "flex w-full min-h-11 items-start gap-3 px-3 py-2.5 text-left outline-none transition-colors hover:bg-nav-hover focus-visible:bg-nav-hover disabled:opacity-50 lg:min-h-0!";
 
@@ -68,7 +68,7 @@ function Menu({ label, trigger, triggerClass = SECONDARY, panelClass = "", title
         {trigger}
       </button>
       {open && (
-        <div role="menu" className={`crm-floating-menu absolute inset-x-0 top-full z-50 mt-1 max-h-[70vh] sm:left-auto sm:right-0 sm:w-80 overflow-y-auto rounded-surface border border-line bg-surface-elevated py-1 ${panelClass}`}>
+        <div role="menu" className={`crm-floating-menu absolute inset-x-4 top-full z-50 mt-1 max-h-[70vh] sm:left-auto sm:right-0 sm:w-80 overflow-y-auto rounded-surface border border-line bg-surface-elevated py-1 ${panelClass}`}>
           {children(closeAndRefocus)}
         </div>
       )}
@@ -133,8 +133,9 @@ export function SuggestStepsMenu({ triggerClass, compact = false }: { triggerCla
       panelClass="max-h-[26rem]"
       trigger={
         <>
-          <HugeiconsIcon icon={AiIdeaIcon} size={16} aria-hidden="true" className={busy ? "animate-spin motion-reduce:animate-none" : undefined} />
-          {!compact && (busy ? "Leyendo…" : "Sugerir pasos")}
+          {/* Compacto (ya hay pasos): solo texto, para que quepa junto a «Siguientes pasos · N». */}
+          {(!compact || busy) && <HugeiconsIcon icon={AiIdeaIcon} size={16} aria-hidden="true" className={busy ? "animate-spin motion-reduce:animate-none" : undefined} />}
+          <span className="whitespace-nowrap">{busy ? "Leyendo…" : compact ? "Volver a sugerir" : "Sugerir pasos"}</span>
           <HugeiconsIcon icon={ArrowDown01Icon} size={12} aria-hidden="true" />
         </>
       }
@@ -197,7 +198,8 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
 
   return (
     <header className="crm-safe-top shrink-0 border-b border-line bg-surface-elevated">
-      <div className={`${container} flex flex-wrap items-center gap-x-3 gap-y-2 py-3`}>
+      {/* relative: en móvil los menús se anclan a toda la fila, no al botón. */}
+      <div className={`${container} relative flex items-center gap-3 py-2 lg:py-2.5`}>
         <Link
           href="/appointments"
           aria-label="Volver a Citas agendadas"
@@ -206,9 +208,10 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
         >
           <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
         </Link>
-        <h1 className="min-w-0 flex-1 text-xl! font-semibold leading-tight tracking-tight text-text-primary">{title}</h1>
+        <h1 className="min-w-0 flex-1 text-lg! font-semibold leading-tight tracking-tight text-text-primary">{title}</h1>
 
-        <div className="relative flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
+        {/* En móvil, en la misma fila que el título: «Preguntar a la IA» queda solo con su icono (su nombre sigue en aria-label). */}
+        <div className="flex shrink-0 items-center gap-2">
           <Menu
             label="Preguntar a la IA"
             title="Pregunta a la IA del CRM sobre esta cita, su nota y sus pasos."
@@ -216,7 +219,7 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
             trigger={
               <>
                 <HugeiconsIcon icon={AiMagicIcon} size={16} aria-hidden="true" />
-                Preguntar a la IA
+                <span className="max-sm:sr-only">Preguntar a la IA</span>
               </>
             }
           >

@@ -29,12 +29,21 @@ type Detail = {
   deal: { id: string; title: string } | null;
 };
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "");
+/** «jue 17 dic 2026»: sin comas, «de» ni puntos de abreviatura. */
+const day = (iso: string) => {
+  const parts = new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value.replace(/\./g, "") ?? "";
+  return `${get("weekday")} ${get("day")} ${get("month")} ${get("year")}`;
+};
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
 
-// «Volver a sugerir» junto al título de «Siguientes pasos»: un botón de icono con su desplegable de modelo.
-const ICON_BTN =
-  "crm-press inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-text-secondary-strong outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8";
+// «Volver a sugerir» junto al título de «Siguientes pasos»: texto discreto con su desplegable de modelo.
+const RESUGGEST_BTN = buttonClass({ variant: "ghost", size: "xs" });
+// Cambiar el resultado de una cita que ya lo tiene: al otro resultado, o reabrirla.
+const OTHER_RESULT: Record<string, StatusAction> = {
+  COMPLETED: { key: "no_show", label: "No asistió", status: "NO_SHOW", done: "Marcada como «No asistió»." },
+  NO_SHOW: { key: "complete", label: "Se hizo", status: "COMPLETED", done: "Cita completada." },
+};
 
 const STATUS_ICONS = { complete: CheckmarkCircle01Icon, no_show: UserRemove01Icon, cancel: Cancel01Icon, reopen: Undo02Icon } as const;
 const STATUS_HINTS: Record<StatusAction["key"], string> = {
@@ -130,9 +139,13 @@ export default function AppointmentPage() {
   // Cabecera y cuerpo comparten los mismos bordes.
   const container = "mx-auto w-full max-w-[1600px] px-4 sm:px-6";
 
-  const resultActions = statusActions
-    .filter((action) => action.key === "complete" || action.key === "no_show")
-    .map((action) => ({
+  // Falta el resultado: «Se hizo» / «No asistió». Ya lo tiene: el otro resultado o reabrir la cita.
+  const resultChoices = pending
+    ? statusActions.filter((action) => action.key === "complete" || action.key === "no_show")
+    : appointment && OTHER_RESULT[appointment.status]
+      ? [OTHER_RESULT[appointment.status], ...statusActions.filter((action) => action.key === "reopen")]
+      : [];
+  const resultActions = resultChoices.map((action) => ({
       key: action.key,
       label: action.label,
       onSelect: () => {
@@ -143,10 +156,12 @@ export default function AppointmentPage() {
     }));
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    // data-appt-detail: en escritorio los botones de esta página toman su alto de diseño (crm-framed.css).
+    <main data-appt-detail className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {state === "ready" && appointment && <AppointmentHeader appointmentId={appointment.id} title={title} appointmentActions={menuActions} container={container} />}
 
-      <div className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-y-auto overflow-x-hidden lg:overflow-hidden">
+      {/* Fondo de la app detrás de las tarjetas blancas: cada columna se lee como una pieza (DESIGN.md › hoja surface-app). */}
+      <div className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-surface-app lg:overflow-hidden">
         {state === "loading" && (
           <div className={`${container} py-6`}>
             <Skeleton shape="rows" count={3} label="Cargando la cita" />
@@ -182,7 +197,7 @@ export default function AppointmentPage() {
                 deal={appointment.deal ? { title: appointment.deal.title, href: `/pipeline/${appointment.deal.id}` } : null}
                 details={{ typeName: appointment.appointmentType?.name ?? null, location: appointment.appointmentType?.location ?? null, email: appointment.guestEmail || null, phone: appointment.guestPhone }}
                 description={appointment.notes?.trim() || null}
-                resultActions={pending ? resultActions : []}
+                resultActions={resultActions}
                 onEdit={() => setEditing(true)}
                 onWritePrep={() => requestAppointmentAction("write")}
               />
@@ -192,14 +207,14 @@ export default function AppointmentPage() {
               <AppointmentMeetingPanel appointmentId={appointment.id} upcoming={upcoming} appointmentStart={appointment.startTime} onNotesCount={setNotesInfo} />
             </section>
 
-            {/* lg:pb-20: el asistente flotante (abajo a la derecha) no tapa el pie de la columna. */}
-            <div className={`${upcoming ? "order-2" : "order-1"} lg:order-none lg:min-h-0 lg:pb-20`}>
+            {/* La columna ocupa todo el alto: en esta página el asistente se abre desde «Preguntar a la IA», sin burbuja flotante. */}
+            <div className={`${upcoming ? "order-2" : "order-1"} lg:order-none lg:min-h-0`}>
               <NextSteps
                 state={suggestions}
                 sourceLabel={sourceLabel}
                 hasNotes={upcoming ? (notesInfo?.count ?? 0) > 0 : hasNotes}
                 upcoming={upcoming}
-                suggestMenu={(compact) => <SuggestStepsMenu compact={compact} triggerClass={compact ? ICON_BTN : buttonClass({ variant: "primary", size: "sm" })} />}
+                suggestMenu={(compact) => <SuggestStepsMenu compact={compact} triggerClass={compact ? RESUGGEST_BTN : buttonClass({ variant: "primary", size: "sm" })} />}
               />
             </div>
           </div>
