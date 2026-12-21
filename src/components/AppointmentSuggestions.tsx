@@ -173,8 +173,32 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
   const restoreRef = useRef(restore);
   restoreRef.current = restore;
 
+  /** Deshace el alta de una o varias tareas: se borran y los pasos vuelven a «por decidir». */
+  const unaccept = async (list: Suggestion[]) => {
+    if (inFlight.current) {
+      addToast("Espera a que termine la acción en curso y vuelve a intentarlo.", "info");
+      return;
+    }
+    inFlight.current = true;
+    setBusy("undo");
+    let undone = 0;
+    try {
+      for (const s of list) {
+        if (!(await send(s, "unaccept", true))) break;
+        undone += 1;
+      }
+      if (undone > 0) addToast(undone === 1 ? "Tarea quitada: el paso vuelve a estar por decidir." : `${undone} tareas quitadas: los pasos vuelven a estar por decidir.`, "success");
+      await load();
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
+  };
+  const unacceptRef = useRef(unaccept);
+  unacceptRef.current = unaccept;
+
   /** Decide una sugerencia en el servidor. Devuelve si se aplicó; `quiet` calla el aviso (lo da quien decide en bloque). */
-  const send = async (s: Suggestion, action: "accept" | "dismiss" | "restore", quiet = false) => {
+  const send = async (s: Suggestion, action: "accept" | "dismiss" | "restore" | "unaccept", quiet = false) => {
     try {
       const res = await fetch(`/api/appointments/${appointmentId}/suggestions/${s.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
       const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
@@ -184,6 +208,8 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
       }
       // Un descarte se puede deshacer desde el aviso (o luego con «Recuperar» en las ya decididas).
       if (!quiet && action === "dismiss") addToast("Paso descartado.", "success", { label: "Deshacer", onClick: () => void restoreRef.current(s) });
+      // Una tarea agregada también se deshace desde el aviso: se borra y el paso vuelve a «por decidir».
+      else if (!quiet && action === "accept" && s.type === "TASK") addToast(data.message ?? "Tarea creada.", "success", { label: "Deshacer", onClick: () => void unacceptRef.current([s]) });
       else if (!quiet) addToast(data.message ?? "Paso agregado.", "success");
       return true;
     } catch {
@@ -212,13 +238,16 @@ export function useAppointmentSuggestions(appointmentId: string | null) {
     if (tasks.length === 0) return;
     inFlight.current = true;
     setBusy("bulk");
-    let created = 0;
+    const created: Suggestion[] = [];
     try {
       for (const task of tasks) {
         if (!(await send(task, "accept", true))) break;
-        created += 1;
+        created.push(task);
       }
-      if (created > 0) addToast(created === 1 ? "1 tarea creada." : `${created} tareas creadas.`, "success");
+      // El alta en bloque se deshace entera desde el aviso.
+      if (created.length > 0) {
+        addToast(created.length === 1 ? "1 tarea creada." : `${created.length} tareas creadas.`, "success", { label: "Deshacer", onClick: () => void unacceptRef.current(created) });
+      }
       await load();
     } finally {
       inFlight.current = false;

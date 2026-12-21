@@ -11,7 +11,7 @@ import { linkHost, meetingLink } from "@/src/lib/appointment-detail";
 // Subrayado fino en reposo: en los temas neutros la tinta de acción es casi el color del texto, y así se ve que es un enlace.
 // En móvil el área táctil mide 44 px, pero el margen negativo no separa las filas; en escritorio es texto en línea.
 const LINK =
-  "inline-flex min-h-11 -my-3 max-w-full items-center break-words font-medium text-action-ink underline decoration-line underline-offset-[3px] outline-none hover:decoration-current focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:my-0 lg:inline lg:min-h-0";
+  "inline-flex min-h-11 -my-3 max-w-full items-center break-words font-medium text-action-ink underline decoration-[color-mix(in_srgb,currentColor_55%,transparent)] underline-offset-[3px] outline-none hover:decoration-current focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:my-0 lg:inline lg:min-h-0";
 // Acciones de la tarjeta: texto con icono, como enlaces de acción, una por fila.
 const ACTION =
   "crm-press -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-2 rounded-control px-2 text-left text-sm font-medium text-action-ink outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9";

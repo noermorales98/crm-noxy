@@ -183,6 +183,7 @@ export async function listSuggestions(organizationId: string, appointmentId: str
 
 class Conflict extends Error {}
 class Invalid extends Error {}
+class Touched extends Error {}
 
 /** Agrega una sugerencia al CRM (tarea, cita, contacto o recomendación). Se agrega una sola vez: el cierre es atómico. */
 export async function acceptSuggestion(
@@ -269,6 +270,40 @@ export async function acceptSuggestion(
   } catch (error) {
     if (error instanceof Conflict) return { ok: false, status: 409, message: "Esta sugerencia ya se agregó o se descartó." };
     if (error instanceof Invalid) return { ok: false, status: 422, message: error.message };
+    throw error;
+  }
+}
+
+/**
+ * Deshace el alta de una TAREA sugerida: borra la tarea que creó y el paso vuelve a «por decidir». Solo tareas: una cita
+ * ya pudo ir a Google Calendar y un contacto pudo existir antes. Todo o nada, en una transacción.
+ */
+export async function unacceptTask(organizationId: string, appointmentId: string, suggestionId: string): Promise<{ ok: true } | Failure> {
+  const suggestion = await prisma.appointmentSuggestion.findFirst({
+    where: { id: suggestionId, organizationId, appointmentId },
+    select: { status: true, type: true, resultType: true, resultId: true },
+  });
+  if (!suggestion) return { ok: false, status: 404, message: "Sugerencia no encontrada" };
+  if (suggestion.status !== "ACCEPTED" || suggestion.type !== "TASK" || suggestion.resultType !== "Task" || !suggestion.resultId) {
+    return { ok: false, status: 409, message: "Solo se puede deshacer una tarea agregada." };
+  }
+  const taskId = suggestion.resultId;
+  try {
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.appointmentSuggestion.updateMany({
+        where: { id: suggestionId, organizationId, appointmentId, status: "ACCEPTED", resultId: taskId },
+        data: { status: "PENDING", resolvedAt: null, resultType: null, resultId: null },
+      });
+      if (claimed.count !== 1) throw new Conflict();
+      // Solo se borra la tarea tal como se creó: si ya se completó o se editó, el trabajo hecho no se pierde.
+      const task = await tx.task.findFirst({ where: { id: taskId, organizationId }, select: { isCompleted: true, createdAt: true, updatedAt: true } });
+      if (task && (task.isCompleted || task.updatedAt.getTime() - task.createdAt.getTime() > 2000)) throw new Touched();
+      if (task) await tx.task.delete({ where: { id: taskId } });
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Touched) return { ok: false, status: 409, message: "La tarea ya se editó o se completó: no se deshace. Bórrala desde Tareas si ya no la necesitas." };
+    if (error instanceof Conflict) return { ok: false, status: 409, message: "Solo se puede deshacer una tarea agregada." };
     throw error;
   }
 }

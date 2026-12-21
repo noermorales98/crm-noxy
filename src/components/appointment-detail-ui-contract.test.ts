@@ -33,7 +33,7 @@ test("Revisión 2: cabecera fina con «Preguntar a la IA» como acción principa
 test("Revisión 2: los menús no se salen en móvil (anclados a la fila) y «Sugerir pasos» vive en el título de la columna", () => {
   assert.match(header, /<div ref=\{ref\} className="sm:relative">/);
   assert.match(header, /absolute inset-x-4 top-full z-50 mt-1 max-h-\[70vh\] sm:left-auto sm:right-0 sm:w-80/);
-  assert.match(header, /\$\{container\} relative flex items-center/, "en móvil el menú se ancla a la fila de la cabecera");
+  assert.match(header, /\$\{container\} relative flex flex-wrap items-center/, "en móvil el menú se ancla a la fila de la cabecera");
   assert.match(header, /export function SuggestStepsMenu/);
   assert.match(suggestions, /hasNotes && state\.items !== null && !state\.loadError && suggestMenu\(state\.items\.length > 0\)/);
   assert.match(page, /hasNotes=\{upcoming \? \(notesInfo\?\.count \?\? 0\) > 0 : hasNotes\}/, "una cita futura con nota de preparación también puede sugerir pasos");
@@ -152,4 +152,20 @@ test("Acabado: nada que vincular antes de la reunión y la fuente de la nota nom
   assert.match(meeting, /!upcoming && notes !== null && !loadError && unassigned\.length > 0/);
   assert.match(page, /sourceLabel=\{sourceLabel\}/);
   assert.match(header, /<div className=\{`\$\{container\} relative flex/, "cabecera y cuerpo comparten bordes");
+});
+
+// Crítica del 2026-12-21 (27/40): P1 y P2.
+test("Crítica 27/40: enlaces con subrayado visible, índice fijo, deshacer el alta de tareas y menús con teclado", () => {
+  assert.match(card, /decoration-\[color-mix\(in_srgb,currentColor_55%,transparent\)\]/, "F1: el subrayado se ve (≥3:1)");
+  assert.doesNotMatch(card, /decoration-line/);
+  assert.match(meeting, /lg:sticky lg:top-0/, "F3: los chips se quedan arriba al desplazar la nota");
+  assert.match(meeting, /aria-label=\{allOpen \? "Cerrar todas las secciones" : "Abrir todas las secciones"\}/, "F2: «Abrir todas» no ocupa una fila propia");
+  assert.match(meeting, /aria-current=\{i === current \? "true" : undefined\}/);
+  assert.match(suggestions, /send\(s, "unaccept", true\)/, "F6: el alta en bloque se deshace");
+  assert.match(suggestions, /label: "Deshacer", onClick: \(\) => void unacceptRef\.current\(created\)/);
+  assert.match(code("../../app/api/appointments/[id]/suggestions/[sid]/route.ts"), /action === "unaccept"/);
+  assert.match(header, /else if \(e\.key === "End"\)/, "F7: flechas, Inicio y Fin en los menús");
+  assert.match(header, /items\(\)\[0\]\?\.focus\(\)/, "F7: el foco entra en el menú al abrirlo");
+  assert.match(header, /max-sm:order-last max-sm:basis-full/, "F12: en móvil el título va en su propia fila");
+  assert.doesNotMatch(header, /max-sm:sr-only/, "F12: «Preguntar a la IA» conserva su nombre en móvil");
 });

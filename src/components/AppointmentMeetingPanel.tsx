@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowRight01Icon, Delete02Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, ArrowRight01Icon, Delete02Icon, Notion01Icon, PencilEdit01Icon, ReloadIcon, UnfoldLessIcon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { buttonClass, iconButtonClass, Segmented } from "@/src/components/ui";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { useToast } from "@/src/context/ToastContext";
@@ -130,7 +130,7 @@ function SourceLabel({ source, href }: { source: NoteSource; href: string | null
       rel="noreferrer"
       title={`Abrir en ${info.label}`}
       aria-label={`Abrir en ${info.label}`}
-      className="-my-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-text-secondary-strong underline decoration-line underline-offset-[3px] outline-none hover:text-text-primary hover:decoration-current focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:my-0 lg:min-h-0"
+      className="-my-3 inline-flex min-h-11 items-center gap-1.5 font-medium text-text-secondary-strong underline decoration-[color-mix(in_srgb,currentColor_55%,transparent)] underline-offset-[3px] outline-none hover:text-text-primary hover:decoration-current focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-focus lg:my-0 lg:min-h-0"
     >
       {content}
     </a>
@@ -207,13 +207,16 @@ function NoteBody({ markdown }: { markdown: string }) {
   const allOpen = open.size === outline.sections.length;
   return (
     <div>
-      <nav aria-label="Secciones de la nota" className="flex flex-wrap items-center gap-1.5">
+      {/* El índice se queda arriba al desplazar la nota (escritorio): es lo que da sentido a los chips. El filete lo
+          separa del cuerpo y cruza la tarjeta de lado a lado. */}
+      <nav aria-label="Secciones de la nota" className="-mx-4 flex flex-wrap items-center gap-1.5 border-b border-line bg-surface-elevated px-4 pb-4 sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:z-10 lg:pt-3">
         {outline.sections.map((s, i) => (
           <button
             key={s.id}
             type="button"
             onClick={() => jump(i)}
             title={sentenceCase(s.title)}
+            aria-current={i === current ? "true" : undefined}
             className={`inline-flex min-h-11 max-w-[20ch] items-center rounded-control border px-2.5 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus lg:min-h-7 ${
               i === current
                 ? "border-action-ink bg-[color-mix(in_srgb,var(--color-action-ink)_10%,transparent)] text-text-primary"
@@ -223,18 +226,24 @@ function NoteBody({ markdown }: { markdown: string }) {
             <span className="truncate">{chipLabel(s.title)}</span>
           </button>
         ))}
-        <button type="button" className={`${readBtn} ml-auto`} onClick={() => setOpen(allOpen ? new Set() : new Set(outline.sections.map((_, i) => i)))}>
-          {allOpen ? "Cerrar todas" : "Abrir todas"}
+        <button
+          type="button"
+          className={iconButtonClass({ variant: "ghost" })}
+          aria-label={allOpen ? "Cerrar todas las secciones" : "Abrir todas las secciones"}
+          title={allOpen ? "Cerrar todas" : "Abrir todas"}
+          onClick={() => setOpen(allOpen ? new Set() : new Set(outline.sections.map((_, i) => i)))}
+        >
+          <HugeiconsIcon icon={allOpen ? UnfoldLessIcon : UnfoldMoreIcon} size={16} aria-hidden="true" />
         </button>
       </nav>
       {/* El filete cruza la tarjeta de lado a lado: cabecera de la nota arriba, cuerpo abajo. */}
-      <div className="-mx-4 mt-4 border-t border-line px-4 pt-2 sm:-mx-6 sm:px-6">
+      <div className="pt-2">
         {outline.intro && <KbMarkdown content={outline.intro} allowImages={false} className="kb-compact" />}
         <ul className="divide-y divide-line">
           {outline.sections.map((s, i) => {
             const isOpen = open.has(i);
             return (
-              <li key={s.id} id={`${uid}-s${i}`} className="scroll-mt-3">
+              <li key={s.id} id={`${uid}-s${i}`} className="scroll-mt-3 lg:scroll-mt-28">
                 <h3>
                   <button
                     id={`${uid}-b${i}`}

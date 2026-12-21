@@ -7,11 +7,16 @@ test("outlineNote: secciones del nivel que organiza la nota, con sus puntos", ()
   const o = outlineNote(md);
   assert.equal(o.intro, "");
   assert.deepEqual(o.sections.map((s) => [s.id, s.title, s.points]), [
-    ["contexto-general", "Contexto General", 3],
+    ["contexto-general", "Contexto General", 2],
     ["prologos", "Prólogos", 1],
     ["pendientes-y-proximos-pasos", "Pendientes y Próximos Pasos", 1],
   ]);
   assert.match(o.sections[1].body, /^Texto suelto/);
+});
+
+test("outlineNote: los puntos son las viñetas de primer nivel, aunque toda la lista tenga sangría", () => {
+  const o = outlineNote("## A\n  - uno\n    - detalle\n    - detalle\n  - dos\n## B\n1. x\n   - y");
+  assert.deepEqual(o.sections.map((s) => s.points), [2, 1]);
 });
 
 test("outlineNote: un único título de documento se salta y no queda en la introducción", () => {
@@ -40,5 +45,9 @@ test("los chips de capítulos se acortan y el resto queda en mayúscula inicial"
   assert.equal(chipLabel("Correcciones Capítulos 6 al 10"), "Cap. 6–10");
   assert.equal(chipLabel("Correcciones Capítulos 15 al 16 y Cierre"), "Cap. 15–16 y cierre");
   assert.equal(chipLabel("Prólogos"), "Prólogos");
-  assert.equal(chipLabel("Pendientes y Próximos Pasos"), "Pendientes y próximos pasos");
+  assert.equal(chipLabel("Pendientes y Próximos Pasos"), "Pendientes", "un título largo se corta antes de « y »");
+  assert.equal(chipLabel("Plan de Kindle Direct Publishing"), "Plan de Kindle Direct Publishing", "no se corta si queda una palabra corta");
+  assert.equal(chipLabel("Resumen: acuerdos de la sesión"), "Resumen");
+  assert.equal(chipLabel("Tareas pendientes de Ana López"), "Tareas pendientes de Ana López", "no se corta antes de « de »");
+  assert.equal(chipLabel("Contexto General"), "Contexto General");
 });

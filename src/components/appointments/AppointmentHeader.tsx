@@ -43,24 +43,35 @@ type Props = {
 function Menu({ label, trigger, triggerClass = SECONDARY, panelClass = "", title = label, children }: { label: string; trigger: ReactNode; triggerClass?: string; panelClass?: string; title?: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const triggerId = useId();
+  const items = () => Array.from(panelRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
   // Al elegir, el foco vuelve al botón antes de que la opción se desmonte: si la opción abre un diálogo,
   // el diálogo lo toma como origen y al cerrarse devuelve el foco aquí, no al inicio de la página.
   const closeAndRefocus = () => {
     document.getElementById(triggerId)?.focus();
     setOpen(false);
   };
+  // Al abrir, el foco entra en la primera opción (patrón de menú ARIA).
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => items()[0]?.focus());
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // Escape cierra y devuelve el foco al botón: no se pierde en la página.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      document.getElementById(triggerId)?.focus();
+      setOpen(false);
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, triggerId]);
   return (
     // En móvil el panel se ancla a la fila de botones (que ocupa el ancho), no al botón: así no se sale por un lado.
     <div ref={ref} className="sm:relative">
@@ -68,7 +79,26 @@ function Menu({ label, trigger, triggerClass = SECONDARY, panelClass = "", title
         {trigger}
       </button>
       {open && (
-        <div role="menu" className={`crm-floating-menu absolute inset-x-4 top-full z-50 mt-1 max-h-[70vh] sm:left-auto sm:right-0 sm:w-80 overflow-y-auto rounded-surface border border-line bg-surface-elevated py-1 ${panelClass}`}>
+        <div
+          ref={panelRef}
+          role="menu"
+          aria-labelledby={triggerId}
+          onKeyDown={(e) => {
+            // Flechas, Inicio y Fin recorren las opciones; Tab cierra el menú y sigue el orden normal.
+            const list = items();
+            const at = list.indexOf(document.activeElement as HTMLElement);
+            const go = (i: number) => (e.preventDefault(), list[(i + list.length) % list.length]?.focus());
+            if (e.key === "ArrowDown") go(at + 1);
+            else if (e.key === "ArrowUp") go(at - 1);
+            else if (e.key === "Home") go(0);
+            else if (e.key === "End") go(list.length - 1);
+            else if (e.key === "Tab") {
+              // El foco vuelve al botón antes de cerrar: el Tab sigue desde ahí, no desde el inicio de la página.
+              document.getElementById(triggerId)?.focus();
+              setOpen(false);
+            }
+          }}
+          className={`crm-floating-menu absolute inset-x-4 top-full z-50 mt-1 max-h-[70vh] sm:left-auto sm:right-0 sm:w-80 overflow-y-auto rounded-surface border border-line bg-surface-elevated py-1 ${panelClass}`}>
           {children(closeAndRefocus)}
         </div>
       )}
@@ -199,7 +229,8 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
   return (
     <header className="crm-safe-top shrink-0 border-b border-line bg-surface-elevated">
       {/* relative: en móvil los menús se anclan a toda la fila, no al botón. */}
-      <div className={`${container} relative flex items-center gap-3 py-2 lg:py-2.5`}>
+      {/* En móvil el título va en su propia fila, bajo volver y las acciones, para que no se parta en tres líneas. */}
+      <div className={`${container} relative flex flex-wrap items-center gap-x-3 gap-y-1 py-2 sm:flex-nowrap lg:py-2.5`}>
         <Link
           href="/appointments"
           aria-label="Volver a Citas agendadas"
@@ -208,10 +239,9 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
         >
           <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
         </Link>
-        <h1 className="min-w-0 flex-1 text-lg! font-semibold leading-tight tracking-tight text-text-primary">{title}</h1>
+        <h1 className="min-w-0 flex-1 text-lg! font-semibold max-sm:order-last max-sm:basis-full leading-tight tracking-tight text-text-primary">{title}</h1>
 
-        {/* En móvil, en la misma fila que el título: «Preguntar a la IA» queda solo con su icono (su nombre sigue en aria-label). */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <Menu
             label="Preguntar a la IA"
             title="Pregunta a la IA del CRM sobre esta cita, su nota y sus pasos."
@@ -219,7 +249,7 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
             trigger={
               <>
                 <HugeiconsIcon icon={AiMagicIcon} size={16} aria-hidden="true" />
-                <span className="max-sm:sr-only">Preguntar a la IA</span>
+                Preguntar a la IA
               </>
             }
           >

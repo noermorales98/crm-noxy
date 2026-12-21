@@ -203,7 +203,7 @@ export default function AppointmentPage() {
               />
             </div>
 
-            <section aria-label="Nota de la reunión" className={`${upcoming ? "order-1" : "order-2"} lg:order-none lg:min-h-0 lg:overflow-y-auto lg:pr-1`}>
+            <section aria-label="Nota de la reunión" className={`${upcoming ? "order-1" : "order-2"} lg:order-none lg:min-h-0 lg:overflow-y-auto lg:[scrollbar-width:thin]`}>
               <AppointmentMeetingPanel appointmentId={appointment.id} upcoming={upcoming} appointmentStart={appointment.startTime} onNotesCount={setNotesInfo} />
             </section>
 

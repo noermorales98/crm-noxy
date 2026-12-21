@@ -6,6 +6,14 @@ export type NoteOutline = { intro: string; sections: NoteSection[] };
 const HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
 const POINT = /^\s*(?:[-*+]|\d+[.)])\s+/;
 
+/** Cuenta solo las viñetas de primer nivel (las de menor sangría): las anidadas son detalle de una idea, no ideas nuevas. */
+const topLevelPoints = (lines: string[]) => {
+  const indents = lines.filter((l) => POINT.test(l)).map((l) => l.replace(/\t/g, "    ").search(/\S/));
+  if (indents.length === 0) return 0;
+  const top = Math.min(...indents);
+  return indents.filter((n) => n === top).length;
+};
+
 const slug = (text: string, used: Set<string>) => {
   const base =
     text
@@ -46,7 +54,7 @@ export function outlineNote(markdown: string): NoteOutline {
   const sections = marks.map((h, i) => {
     const end = i + 1 < marks.length ? marks[i + 1].line : lines.length;
     const bodyLines = lines.slice(h.line + 1, end);
-    return { id: slug(h.title, used), title: h.title, body: bodyLines.join("\n").trim(), points: bodyLines.filter((l) => POINT.test(l)).length };
+    return { id: slug(h.title, used), title: h.title, body: bodyLines.join("\n").trim(), points: topLevelPoints(bodyLines) };
   });
   // La introducción no repite el título del documento que se saltó.
   const introLines = lines.slice(0, marks[0].line).filter((l) => {
@@ -90,8 +98,20 @@ export function sentenceCase(title: string): string {
     .join(" ");
 }
 
-/** Etiqueta corta para el chip de una sección: «Correcciones Capítulos 6 al 10» → «Cap. 6–10». */
+/**
+ * Etiqueta corta para el chip de una sección: «Correcciones Capítulos 6 al 10» → «Cap. 6–10»; un título largo se corta
+ * antes de « y » o «:» («Pendientes y Próximos Pasos» → «Pendientes»). El nombre completo va en el `title`.
+ */
 export function chipLabel(title: string): string {
+  const label = chipLabelFull(title);
+  // Los capítulos ya son cortos («Cap. 15–16 y cierre»): no se cortan.
+  if (label.length <= 14 || label.startsWith("Cap. ")) return label;
+  // Solo « y » y «:»: cortar antes de « de » daría chips iguales («Tareas de Ana», «Tareas de Luis» → «Tareas»).
+  const cut = /^(.{6,}?)(?:\s+(?:y|e)\s+|\s*:\s*)/u.exec(label);
+  return cut ? cut[1] : label;
+}
+
+function chipLabelFull(title: string): string {
   const range = /cap[ií]tulos?\s+(\d+)\s*(?:al|a|-|–|y)\s*(\d+)(.*)$/iu.exec(title);
   if (range) return `Cap. ${range[1]}–${range[2]}${range[3] ? sentenceCase(`x${range[3]}`).slice(1).toLowerCase() : ""}`;
   const one = /cap[ií]tulo\s+(\d+)(.*)$/iu.exec(title);
