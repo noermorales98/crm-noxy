@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
 import nodemailer from "nodemailer";
+import { attachmentRows, parseAttachments } from "@/src/lib/email-attachments";
+import { mailErrorMessage } from "@/src/lib/email-errors";
+import { htmlToPlain } from "@/src/lib/email-compose";
 
 export async function POST(req: Request) {
   try {
@@ -17,42 +20,16 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { companyId, to, cc, subject, bodyHtml, bodyText, scheduledAt, attachments, draftId } = body;
+    const { companyId, to, cc, subject, bodyHtml, bodyText, scheduledAt, attachments, draftId, replyToId } = body;
 
-    if (!companyId || !to || !subject || !bodyHtml) {
-      return NextResponse.json({ error: "companyId, to, subject and bodyHtml are required" }, { status: 400 });
-    }
+    if (!companyId) return NextResponse.json({ error: "Elige la cuenta desde la que se envía." }, { status: 400 });
+    const missing = [!to && "el destinatario", !subject && "el asunto", !bodyHtml && "el mensaje"].filter(Boolean);
+    if (missing.length > 0) return NextResponse.json({ error: `Falta ${missing.join(", ")}.` }, { status: 400 });
 
-    type AttachmentInput = { filename: string; contentType?: string; data: string };
-    let parsedAttachments: { filename: string; contentType: string; content: Buffer }[] = [];
-    if (attachments !== undefined) {
-      if (!Array.isArray(attachments) || attachments.length > 10) {
-        return NextResponse.json({ error: "attachments debe ser un arreglo de máximo 10 archivos" }, { status: 400 });
-      }
-      const MAX_SIZE = 10 * 1024 * 1024; // 10 MB por archivo
-      const MAX_TOTAL = 20 * 1024 * 1024; // 20 MB en total
-      let total = 0;
-      try {
-        parsedAttachments = (attachments as AttachmentInput[]).map((a) => {
-          if (!a || typeof a.filename !== "string" || typeof a.data !== "string") {
-            throw new Error("Formato de adjunto inválido");
-          }
-          const content = Buffer.from(a.data, "base64");
-          if (content.length === 0) throw new Error(`El adjunto "${a.filename}" está vacío`);
-          if (content.length > MAX_SIZE) throw new Error(`El adjunto "${a.filename}" supera 10 MB`);
-          total += content.length;
-          if (total > MAX_TOTAL) throw new Error("El tamaño total de los adjuntos supera 20 MB");
-          return {
-            filename: a.filename,
-            contentType: a.contentType || "application/octet-stream",
-            content,
-          };
-        });
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Error en los adjuntos";
-        return NextResponse.json({ error: message }, { status: 400 });
-      }
-    }
+    const parsed = parseAttachments(attachments);
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    const parsedAttachments = parsed.files;
+    const plainText: string = bodyText || htmlToPlain(bodyHtml);
 
     const company = await prisma.company.findUnique({
       where: { id: companyId },
@@ -70,12 +47,12 @@ export async function POST(req: Request) {
     });
 
     if (!company || company.organizationId !== currentOrganizationId) {
-      return NextResponse.json({ error: "Company not found" }, { status: 404 });
+      return NextResponse.json({ error: "No se encontró la cuenta de envío." }, { status: 404 });
     }
 
     if (!company.smtpHost || !company.smtpUser || !company.smtpPass) {
       return NextResponse.json(
-        { error: "Esta empresa no tiene SMTP configurado. Configúralo en la sección de Empresas." },
+        { error: "Esta cuenta no tiene configurado el envío. Ábrela desde «Cuentas» y completa los datos de envío." },
         { status: 422 }
       );
     }
@@ -84,6 +61,12 @@ export async function POST(req: Request) {
     const isScheduled = scheduledDate !== null && scheduledDate > new Date();
 
     let messageIdResult: string | null = null;
+
+    // Una respuesta lleva la referencia del original: así queda en la misma conversación de quien la recibe.
+    const original =
+      typeof replyToId === "string" && replyToId
+        ? await prisma.email.findFirst({ where: { id: replyToId, organizationId: currentOrganizationId }, select: { messageId: true } })
+        : null;
 
     if (!isScheduled) {
       // Send immediately
@@ -99,8 +82,12 @@ export async function POST(req: Request) {
         to,
         subject,
         html: bodyHtml,
-        text: bodyText || "",
+        text: plainText,
       };
+      if (original?.messageId) {
+        mailOptions.inReplyTo = original.messageId;
+        mailOptions.references = original.messageId;
+      }
       if (cc) mailOptions.cc = cc;
       if (parsedAttachments.length > 0) {
         mailOptions.attachments = parsedAttachments.map((a) => ({
@@ -110,8 +97,13 @@ export async function POST(req: Request) {
         }));
       }
 
-      const info = await transporter.sendMail(mailOptions);
-      messageIdResult = info.messageId || null;
+      try {
+        const info = await transporter.sendMail(mailOptions);
+        messageIdResult = info.messageId || null;
+      } catch (error) {
+        console.error("POST /api/emails/send smtp error:", error);
+        return NextResponse.json({ error: mailErrorMessage(error) }, { status: 502 });
+      }
     }
 
     // Save email to DB (with or without messageId for scheduled)
@@ -124,7 +116,7 @@ export async function POST(req: Request) {
         toAddress: to,
         ccAddress: cc || null,
         bodyHtml,
-        bodyText: bodyText || null,
+        bodyText: plainText || null,
         type: "SENT",
         isRead: true,
         companyId: company.id,
@@ -133,14 +125,7 @@ export async function POST(req: Request) {
         scheduledAt: isScheduled ? scheduledDate : null,
         ...(parsedAttachments.length > 0
           ? {
-              attachments: {
-                create: parsedAttachments.map((a) => ({
-                  filename: a.filename,
-                  contentType: a.contentType,
-                  size: a.content.length,
-                  content: Uint8Array.from(a.content),
-                })),
-              },
+              attachments: { create: attachmentRows(parsedAttachments) },
             }
           : {}),
       },
@@ -163,6 +148,6 @@ export async function POST(req: Request) {
     );
   } catch (error: any) {
     console.error("POST /api/emails/send error:", error);
-    return NextResponse.json({ error: error.message || "Error al enviar el correo" }, { status: 500 });
+    return NextResponse.json({ error: "No se pudo enviar el correo. Vuelve a intentarlo." }, { status: 500 });
   }
 }

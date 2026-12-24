@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
+import { Prisma } from "@prisma/client";
+import { snippetOf } from "@/src/lib/email-compose";
 
 export async function GET(req: Request) {
   try {
@@ -16,9 +18,10 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get("companyId");
-    const folder = searchParams.get("folder") || "inbox"; // inbox | sent | archived
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "50", 10);
+    const folder = searchParams.get("folder") || "inbox"; // inbox | sent | drafts | archived | spam
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(500, Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50));
+    const q = (searchParams.get("q") || "").trim().slice(0, 200);
     const skip = (page - 1) * limit;
 
     const where: any = { organizationId: currentOrganizationId };
@@ -53,6 +56,11 @@ export async function GET(req: Request) {
       where.isSpam = true;
     }
 
+    // Busca en toda la carpeta, no solo en lo cargado: remitente, destinatarios, asunto y texto.
+    if (q) {
+      where.OR = ["subject", "fromName", "fromAddress", "toAddress", "ccAddress", "bodyText"].map((field) => ({ [field]: { contains: q } }));
+    }
+
     const [emails, total] = await Promise.all([
       prisma.email.findMany({
         where,
@@ -70,14 +78,30 @@ export async function GET(req: Request) {
           isArchived: true,
           isSpam: true,
           receivedAt: true,
+          scheduledAt: true,
+          messageId: true,
           companyId: true,
           company: { select: { id: true, name: true } },
+          _count: { select: { attachments: true } },
         },
       }),
       prisma.email.count({ where }),
     ]);
 
-    return NextResponse.json({ emails, total, page, limit }, { status: 200 });
+    // Extracto: solo el principio del texto de cada correo, sin traer cuerpos enteros de la base.
+    const heads = emails.length
+      ? await prisma.$queryRaw<{ id: string; head: string | null }[]>`SELECT id, LEFT(bodyText, 600) AS head FROM Email WHERE id IN (${Prisma.join(emails.map((e) => e.id))})`
+      : [];
+    const headById = new Map(heads.map((row) => [row.id, row.head]));
+    const rows = emails.map(({ messageId, _count, ...email }) => ({
+      ...email,
+      snippet: snippetOf(headById.get(email.id)),
+      attachmentCount: _count.attachments,
+      // Programado y aún sin salir: el envío real es el que le pone messageId.
+      isPending: email.type === "SENT" && email.scheduledAt !== null && messageId === null,
+    }));
+
+    return NextResponse.json({ emails: rows, total, page, limit }, { status: 200 });
   } catch (error: any) {
     console.error("GET /api/emails error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

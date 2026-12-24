@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
 import { normalizeDraft } from "@/src/lib/email-drafts";
+import { attachmentRows, parseAttachments } from "@/src/lib/email-attachments";
 import { markEmailNotificationsSeen } from "@/src/lib/notifications";
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -83,8 +84,24 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
         bodyHtml: hasBody ? body.bodyHtml : email.bodyHtml,
       });
       if (!draft.ok) return NextResponse.json({ error: draft.error }, { status: 400 });
-      const saved = await prisma.email.update({ where: { id }, data: draft.data });
+      // Si llega la lista de adjuntos, sustituye a la guardada; si no llega, no se toca.
+      const attachments = "attachments" in body ? parseAttachments(body.attachments) : null;
+      if (attachments && !attachments.ok) return NextResponse.json({ error: attachments.error }, { status: 400 });
+      const saved = await prisma.email.update({
+        where: { id },
+        data: { ...draft.data, ...(attachments ? { attachments: { deleteMany: {}, create: attachmentRows(attachments.files) } } : {}) },
+      });
       return NextResponse.json(saved, { status: 200 });
+    }
+
+    // Cancelar un envío programado: vuelve a Borradores. Solo si aún no salió (sin messageId), comprobado en la misma escritura.
+    if (body.cancelSchedule === true) {
+      const { count } = await prisma.email.updateMany({
+        where: { id, organizationId: currentOrganizationId, type: "SENT", scheduledAt: { not: null }, messageId: null },
+        data: { type: "DRAFT", scheduledAt: null, receivedAt: new Date() },
+      });
+      if (count === 0) return NextResponse.json({ error: "Este correo ya se envió." }, { status: 409 });
+      return NextResponse.json({ id }, { status: 200 });
     }
 
     const dataToUpdate: any = {};

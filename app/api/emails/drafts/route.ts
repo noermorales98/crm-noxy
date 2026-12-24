@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
 import { normalizeDraft } from "@/src/lib/email-drafts";
+import { attachmentRows, parseAttachments } from "@/src/lib/email-attachments";
 
 // Crea un borrador. No envía nada: queda en /emails → Borradores para que la persona lo revise.
 export async function POST(req: Request) {
@@ -16,6 +17,8 @@ export async function POST(req: Request) {
     if (!companyId) return NextResponse.json({ error: "companyId es obligatorio" }, { status: 400 });
     const draft = normalizeDraft(body);
     if (!draft.ok) return NextResponse.json({ error: draft.error }, { status: 400 });
+    const attachments = parseAttachments(body.attachments);
+    if (!attachments.ok) return NextResponse.json({ error: attachments.error }, { status: 400 });
 
     const company = await prisma.company.findFirst({
       where: { id: companyId, organizationId },
@@ -24,7 +27,8 @@ export async function POST(req: Request) {
     if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 });
 
     // Idempotente: si el mismo borrador ya existe (la IA se vuelve a mostrar o se reintenta), se devuelve ese y no se duplica.
-    const dup = await prisma.email.findFirst({
+    // Con adjuntos no se compara: darlo por repetido perdería los archivos.
+    const dup = attachments.files.length > 0 ? null : await prisma.email.findFirst({
       where: { organizationId, companyId: company.id, type: "DRAFT", toAddress: draft.data.toAddress, subject: draft.data.subject, bodyText: draft.data.bodyText },
       select: { id: true, subject: true, toAddress: true, companyId: true },
     });
@@ -39,6 +43,7 @@ export async function POST(req: Request) {
         fromName: company.name,
         companyId: company.id,
         organizationId,
+        ...(attachments.files.length > 0 ? { attachments: { create: attachmentRows(attachments.files) } } : {}),
       },
       select: { id: true, subject: true, toAddress: true, companyId: true },
     });

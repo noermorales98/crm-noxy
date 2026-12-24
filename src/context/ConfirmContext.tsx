@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useRef } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { useDialog } from "@/src/components/ui/useDialog";
 import { Alert01Icon, InformationCircleIcon, ShieldUserIcon } from "@hugeicons/core-free-icons";
 
 type ConfirmOptions = {
@@ -54,12 +55,26 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     if (resolver.current) resolver.current({ confirmed: false, checked: false });
   };
 
+  // Escape cancela y Tab no sale del aviso. El foco empieza en el botón que no hace nada irreversible.
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useDialog(dialogRef, isOpen, handleCancel);
+  useEffect(() => {
+    if (isOpen) cancelRef.current?.focus();
+  }, [isOpen]);
+
   return (
     <ConfirmContext.Provider value={{ confirm, confirmDetailed }}>
       {children}
       {isOpen && options && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/20 p-4">
-          <div className="bg-surface-elevated rounded-lg w-full max-w-md overflow-hidden flex flex-col p-6">
+          <div
+            ref={dialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
+            aria-describedby="confirm-description"
+            className="bg-surface-elevated rounded-lg w-full max-w-md overflow-hidden flex flex-col p-6">
             <div className="flex items-start gap-4 mb-4">
               <div className={`p-3 rounded-lg shrink-0 flex items-center justify-center ${options.variant === "danger" ? "bg-red-100 text-red-600" :
                   options.variant === "warning" ? "bg-amber-100 text-amber-600" :
@@ -70,10 +85,10 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 {(!options.variant || options.variant === "info") && <HugeiconsIcon icon={InformationCircleIcon} size={24} />}
               </div>
               <div className="mt-1">
-                <h3 className="text-xl font-bold text-text-primary leading-tight">
+                <h3 id="confirm-title" className="text-xl font-bold text-text-primary leading-tight">
                   {options.title}
                 </h3>
-                <p className="text-[15px] text-text-secondary mt-2 leading-relaxed">
+                <p id="confirm-description" className="text-[15px] text-text-secondary mt-2 leading-relaxed">
                   {options.description}
                 </p>
                 {options.checkbox && (
@@ -94,12 +109,15 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-border-subtle">
               <button
+                ref={cancelRef}
+                type="button"
                 onClick={handleCancel}
                 className="px-5 py-2.5 rounded-lg text-sm font-semibold text-text-primary bg-nav-active hover:bg-nav-hover transition-colors"
               >
                 {options.cancelText || "Cancelar"}
               </button>
               <button
+                type="button"
                 onClick={handleConfirm}
                 className={`px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-colors ${options.variant === "danger" ? "bg-red-600 hover:bg-red-700" :
                     options.variant === "warning" ? "bg-amber-600 hover:bg-amber-700" :

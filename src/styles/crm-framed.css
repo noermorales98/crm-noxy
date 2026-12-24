@@ -37,6 +37,8 @@
    `revert-layer` devuelve el valor de las utilidades de Tailwind (en capas), que la regla de arriba (sin capa) pisaba. */
 @media (min-width:1024px) {
   .noxy-product-frame [data-appt-detail] :is(button, input, select, summary, a[role="button"]) { min-width: revert-layer; min-height: revert-layer; }
+  /* Correo (vista, diálogos y su lista en la barra lateral): igual que el detalle de cita. */
+  .noxy-product-frame [data-mail] :is(button, input, select, summary, a[role="button"]) { min-width: revert-layer; min-height: revert-layer; }
 }
 .noxy-product-frame [data-crm-sheet] :is(h1,h2,h3) { font-family: var(--frame-family); }
 .noxy-product-frame [data-crm-sheet] h1 { font-size: var(--frame-title); }

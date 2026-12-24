@@ -60,3 +60,4 @@
 | Plan — Social Hub, fase 0 multi-red (aprobado) | `02-DOCS/wiki/sdd/plans/social-multired-fase-0.md` |
 | FTD — Menú «Más» móvil: el teclado ya no tapa los resultados del buscador | `02-DOCS/wiki/ftd/mas-teclado-buscador.md` |
 | FTD — Notificaciones que se quitan al ver su contenido | `02-DOCS/wiki/ftd/notificaciones-vistas-al-abrir.md` |
+| FTD — Correo: crítica con Impeccable (17/40) y mejoras de bandeja, lectura y redacción | `02-DOCS/wiki/ftd/correo-critica-y-mejoras.md` |

@@ -4,9 +4,14 @@ import {
   createContext,
   useContext,
   useState,
+  useCallback,
+  useEffect,
+  useRef,
   ReactNode,
 } from "react";
+import { useSession } from "next-auth/react";
 import { useEmailSync } from "@/src/context/EmailSyncContext";
+import { hasPermission } from "@/src/lib/permissions";
 
 type Company = {
   id: string;
@@ -24,8 +29,9 @@ interface EmailContextValue {
   setSelectedCompanyId: (id: string | null) => void;
   folder: EmailFolder;
   setFolder: (folder: EmailFolder) => void;
+  /** Correos sin leer de Entrada, de todas las cuentas y contados en el servidor (no avisos ni solo lo cargado). */
   unreadCount: number;
-  setUnreadCount: (n: number) => void;
+  refreshUnread: () => void;
   isSyncing: boolean;
   lastSyncedAt: Date | null;
   syncGeneration: number;
@@ -34,8 +40,9 @@ interface EmailContextValue {
   setOnCompose: (fn: () => void) => void;
   onSync: (reset?: boolean) => void;
   setOnSync: (fn: (reset?: boolean) => void) => void;
-  onOpenConfig: (company: Company) => void;
-  setOnOpenConfig: (fn: (company: Company) => void) => void;
+  /** Abre la configuración de una cuenta; con `null`, el alta de una nueva. */
+  onOpenConfig: (company: Company | null) => void;
+  setOnOpenConfig: (fn: (company: Company | null) => void) => void;
 }
 
 const EmailContext = createContext<EmailContextValue | null>(null);
@@ -48,11 +55,36 @@ export function EmailProvider({ children }: { children: ReactNode }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [onCompose, setOnComposeRaw] = useState<() => void>(() => () => {});
   const [onSync, setOnSyncRaw] = useState<(reset?: boolean) => void>(() => () => {});
-  const [onOpenConfig, setOnOpenConfigRaw] = useState<(company: Company) => void>(() => () => {});
+  const [onOpenConfig, setOnOpenConfigRaw] = useState<(company: Company | null) => void>(() => () => {});
+
+  const { data: session } = useSession();
+  const canMail = Boolean(session?.user) && hasPermission(session?.role, session?.permissions, "mail");
+  const unreadRequest = useRef(0);
+  const refreshUnread = useCallback(() => {
+    if (!canMail) return;
+    const request = ++unreadRequest.current;
+    fetch("/api/emails/unread-count")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        // Si falla se conserva el último número; una respuesta tardía no pisa a la más reciente.
+        if (request === unreadRequest.current && typeof data?.count === "number") setUnreadCount(data.count);
+      })
+      .catch(() => {});
+  }, [canMail]);
+
+  // Al abrir el CRM, tras cada sincronización y al volver a la pestaña.
+  useEffect(() => {
+    refreshUnread();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshUnread();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [refreshUnread, syncGeneration]);
 
   const setOnCompose = (fn: () => void) => setOnComposeRaw(() => fn);
   const setOnSync = (fn: (reset?: boolean) => void) => setOnSyncRaw(() => fn);
-  const setOnOpenConfig = (fn: (company: Company) => void) => setOnOpenConfigRaw(() => fn);
+  const setOnOpenConfig = (fn: (company: Company | null) => void) => setOnOpenConfigRaw(() => fn);
 
   return (
     <EmailContext.Provider
@@ -64,7 +96,7 @@ export function EmailProvider({ children }: { children: ReactNode }) {
         folder,
         setFolder,
         unreadCount,
-        setUnreadCount,
+        refreshUnread,
         isSyncing,
         lastSyncedAt,
         syncGeneration,
@@ -96,7 +128,7 @@ export function formatLastEmailSync(date: Date | null): string | null {
   const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
   if (diffSec < 60) return "ahora";
   const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `hace ${mins}m`;
+  if (mins < 60) return `hace ${mins} min`;
   const hours = Math.floor(mins / 60);
-  return `hace ${hours}h`;
+  return `hace ${hours} h`;
 }

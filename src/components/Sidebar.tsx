@@ -27,11 +27,11 @@ import {
   SidebarLeftIcon,
   SidebarRightIcon,
 } from "@hugeicons/core-free-icons";
-import { useNotifications } from "@/src/context/NotificationContext";
 import { useGlobalSearch } from "@/src/context/SearchContext";
 import AccountMenu from "@/src/components/AccountMenu";
 import NotificationsMenu from "@/src/components/NotificationsMenu";
 import { AssistantNav } from "@/src/components/context-navs";
+import { useOptionalEmailContext } from "@/src/context/EmailContext";
 import { ContextContent } from "@/src/components/ContextContent";
 import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
 import { isContentCalendarPath } from "@/src/lib/content-month";
@@ -207,7 +207,6 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const pathname = usePathname() ?? "/";
   const router = useRouter();
   const { data: session } = useSession();
-  const { notifications } = useNotifications();
   const { openSearch } = useGlobalSearch();
   const boot = useThemeBoot();
   const asideRef = useRef<HTMLElement>(null);
@@ -215,7 +214,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const [tip, setTip] = useState<{ label: string; top: number; left: number; below?: boolean } | null>(null);
 
   const { summary, failed: summaryFailed, retry: retrySummary } = useSidebarSummary(pathname);
-  const unreadEmailCount = notifications.filter((n) => n.type === "NEW_EMAIL" && !n.isRead).length;
+  // Correos sin leer de verdad, no avisos: así coincide con la lista de Correo.
+  const unreadEmailCount = useOptionalEmailContext()?.unreadCount ?? 0;
   const role = session?.role as RoleName | undefined;
   const permissions = session?.permissions as ModulePermissions | undefined;
   const modes = visibleModes(role, permissions);

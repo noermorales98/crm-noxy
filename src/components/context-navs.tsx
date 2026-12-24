@@ -30,33 +30,34 @@ const EMAIL_FOLDERS = [
   { key: "spam" as const, label: "Spam", icon: SpamIcon },
 ];
 
-export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNavigate?: () => void }) {
+export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
   const emailCtx = useOptionalEmailContext();
   const pathname = usePathname() ?? "/";
-  const [companies, setCompanies] = useState<EmailCompany[]>([]);
+  const [loaded, setLoaded] = useState<EmailCompany[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const unreadCount = emailCtx?.unreadCount ?? 0;
 
   const load = useCallback(() => {
     setLoadState("loading");
     fetch("/api/companies")
-      .then((r) => r.json())
-      .then((data: Array<{ id: string; name: string; smtpHost?: string | null; imapHost?: string | null }>) => {
-        if (Array.isArray(data)) {
-          const withSmtp = data
-            .filter((c) => c.smtpHost)
-            .map((c) => ({ id: c.id, name: c.name, smtpHost: c.smtpHost ?? null, imapHost: c.imapHost ?? null }));
-          setCompanies(withSmtp);
-          if (emailCtx?.setCompanies) emailCtx.setCompanies(withSmtp);
-        }
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .then((data: EmailCompany[]) => {
+        setLoaded(data);
         setLoadState("ready");
       })
       .catch(() => setLoadState("error"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // En Correo manda la lista de la pantalla: al conectar o quitar una cuenta, la barra cambia con ella.
+  const source = emailCtx?.companies.length ? emailCtx.companies : loaded;
+  const companies = source.filter((c) => c.smtpHost || c.imapHost);
 
   const isOnEmail = pathname.startsWith("/emails");
   const activeFolder: string | null = isOnEmail
@@ -66,14 +67,14 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
   const selectedCompanyId = emailCtx?.selectedCompanyId ?? null;
 
   return (
-    <div className="flex flex-col">
-      {emailCtx?.onCompose ? (
+    <div data-mail className="flex flex-col">
+      {isOnEmail && emailCtx ? (
         <button type="button" onClick={emailCtx.onCompose} className={branchActionClass}>
           <HugeiconsIcon icon={PencilEdit01Icon} size={ICON_SIZE} aria-hidden="true" />
           Redactar
         </button>
       ) : (
-        <Link href="/emails" onClick={onNavigate} className={branchActionClass}>
+        <Link href="/emails?nuevo=correo" onClick={onNavigate} className={branchActionClass}>
           <HugeiconsIcon icon={PencilEdit01Icon} size={ICON_SIZE} aria-hidden="true" />
           Redactar
         </Link>
@@ -129,7 +130,7 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
           </button>
         </p>
       ) : companies.length === 0 ? (
-        <p className="px-3 py-2 text-xs text-text-secondary-strong">Sin cuentas de correo conectadas</p>
+        <p className="px-3 py-2 text-xs text-text-secondary-strong">Aún no hay cuentas. Conecta una para recibir y enviar.</p>
       ) : (
         <>
           {isOnEmail && emailCtx ? (
@@ -156,15 +157,18 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
                 <>
                   <HugeiconsIcon
                     icon={company.imapHost ? InboxIcon : SentIcon}
-                    size={14}
+                    size={ICON_SIZE}
                     aria-hidden="true"
-                    className={company.imapHost ? "shrink-0 text-success" : ICON_IDLE}
+                    className={ICON_IDLE}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{company.name}</span>
                   </span>
                   {!company.imapHost && (
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-1.5 text-xs font-medium text-warning">Sin IMAP</span>
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-1.5 text-xs font-medium text-warning">Solo envía</span>
+                  )}
+                  {!company.smtpHost && (
+                    <span className="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-1.5 text-xs font-medium text-warning">Solo recibe</span>
                   )}
                   {isSelected && <HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden="true" className="shrink-0 text-[var(--nav-active-ink)]" />}
                 </>
@@ -194,7 +198,7 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
                       onClick={() => emailCtx.onOpenConfig(company)}
                       aria-label={`Configurar la cuenta de correo de ${company.name}`}
                       title="Configurar la cuenta de correo"
-                      className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary-strong opacity-0 transition-opacity duration-150 hover:text-text-primary focus-visible:opacity-100 group-hover:opacity-100 motion-reduce:transition-none"
+                      className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors duration-150 hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9"
                     >
                       <HugeiconsIcon icon={Settings01Icon} size={14} aria-hidden="true" />
                     </button>
@@ -205,6 +209,12 @@ export function MailNav({ unreadCount, onNavigate }: { unreadCount: number; onNa
           />
         </>
       )}
+      {isOnEmail && emailCtx && loadState !== "loading" ? (
+        <button type="button" onClick={() => { emailCtx.onOpenConfig(null); onNavigate?.(); }} className={`${navItemClass(false)} text-text-secondary-strong`}>
+          <HugeiconsIcon icon={Add01Icon} size={ICON_SIZE} aria-hidden="true" className={ICON_IDLE} />
+          <span className="min-w-0 flex-1 truncate">Conectar cuenta</span>
+        </button>
+      ) : null}
     </div>
   );
 }

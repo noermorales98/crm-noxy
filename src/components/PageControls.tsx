@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { centeredMenuTop } from "@/src/lib/menu-placement";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -12,6 +12,7 @@ import {
   ArrowUp01Icon,
   ArrowUpDownIcon,
   SlidersHorizontalIcon,
+  Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { useHeader, type HeaderAction } from "@/src/context/HeaderContext";
 
@@ -203,14 +204,18 @@ function ActionButton({ action, segment = false }: { action: HeaderAction; segme
   // El menú centrado es `fixed` con el `top` del clic: si la página se desplaza o cambia de tamaño se separaría del botón. Se cierra.
   useEffect(() => {
     if (!open || centeredTop === null) return;
-    const close = () => setOpen(false);
+    const close = (event: Event) => {
+      // Desplazar el propio menú (muchas cuentas) no lo cierra.
+      if (event.target instanceof Node && event.target !== document && ref.current?.contains(event.target)) return;
+      setOpen(false);
+    };
     window.addEventListener("scroll", close, true);
     window.addEventListener("resize", close);
     return () => {
       window.removeEventListener("scroll", close, true);
       window.removeEventListener("resize", close);
     };
-  }, [open, centeredTop]);
+  }, [open, centeredTop, ref]);
   const hide = segment ? "" : [action.hideOnMobile ? "max-sm:hidden" : "", action.compactOnly ? "lg:hidden" : ""].filter(Boolean).join(" ");
   const cls = segment
     ? `${SEGMENT} ${SEGMENT_IDLE} disabled:opacity-50`
@@ -229,22 +234,26 @@ function ActionButton({ action, segment = false }: { action: HeaderAction; segme
         {open && (
           <div
             role="menu"
-            className={centeredTop === null ? `${MENU} right-0 w-56 py-1` : "crm-floating-menu fixed left-1/2 -translate-x-1/2 z-[80] w-[min(14rem,calc(100vw-2rem))] rounded-surface border border-line bg-surface-elevated py-1"}
+            className={centeredTop === null ? `${MENU} right-0 w-56 py-1` : "crm-floating-menu fixed left-1/2 -translate-x-1/2 z-[80] max-h-[70dvh] overflow-y-auto w-[min(14rem,calc(100vw-2rem))] rounded-surface border border-line bg-surface-elevated py-1"}
             style={centeredTop === null ? undefined : { top: centeredTop }}
           >
             {action.menu.map((item) => (
+              <Fragment key={`${item.heading ?? ""}${item.label}`}>
+              {item.heading && <p role="presentation" className="mt-1 border-t border-line px-4 pb-1 pt-2 text-xs font-medium text-text-secondary-strong">{item.heading}</p>}
               <button
-                key={item.label}
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={item.checked}
                 onClick={() => {
                   item.onClick();
                   setOpen(false);
                 }}
-                className="min-h-11 w-full px-4 text-left text-sm text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-9"
+                className={`flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left text-sm hover:bg-nav-hover hover:text-text-primary lg:min-h-9 ${item.checked ? "font-semibold text-text-primary" : "text-text-secondary-strong"}`}
               >
-                {item.label}
+                <span className="min-w-0 truncate">{item.label}</span>
+                {item.checked && <HugeiconsIcon icon={Tick02Icon} size={16} aria-hidden="true" className="shrink-0" />}
               </button>
+              </Fragment>
             ))}
           </div>
         )}

@@ -33,7 +33,7 @@ export const groupLabelClass = "pl-[calc(var(--sb-inset)+1px)] pr-[var(--sb-inse
 
 /** Botón secundario dentro de una rama (Redactar, Nuevo…): blanco, borde de control. */
 export const branchActionClass =
-  "relative isolate flex min-h-11 w-full items-center gap-2 px-3 text-sm font-medium text-text-primary outline-none before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-control before:border before:border-control before:bg-surface-elevated before:transition-colors hover:before:bg-nav-hover focus-visible:before:ring-2 focus-visible:before:ring-focus";
+  "relative isolate flex min-h-11 w-full items-center gap-2 px-3 text-sm font-medium text-text-primary outline-none lg:min-h-[var(--sb-row)] before:absolute before:inset-x-0 before:inset-y-1 lg:before:inset-y-0 before:-z-10 before:rounded-control before:border before:border-control before:bg-surface-elevated before:transition-colors hover:before:bg-nav-hover focus-visible:before:ring-2 focus-visible:before:ring-focus";
 
 export const LIVE_LIST_CAP = 5;
 

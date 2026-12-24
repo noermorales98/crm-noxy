@@ -1,126 +1,71 @@
 "use client";
 
-import EmailFrame from "@/src/components/EmailFrame";
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  MoreHorizontalIcon,
+  ArrowDown01Icon,
   InboxIcon,
   SentIcon,
-  ArchiveIcon,
   Refresh01Icon,
   PencilEdit01Icon,
   Delete01Icon,
   Archive01Icon,
-  MailReplyIcon,
+  MailReplyAllIcon,
+  Forward01Icon,
   Cancel01Icon,
   Mail01Icon,
-  Settings01Icon,
   ViewIcon,
   ViewOffIcon,
-  Building04Icon,
-  SourceCodeIcon,
   Clock01Icon,
   SparklesIcon,
   Megaphone01Icon,
   SpamIcon,
-  CheckmarkCircle02Icon,
   FileAttachmentIcon,
-  Download01Icon,
-  ArrowLeft01Icon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
-import { useDialog } from "@/src/components/ui/useDialog";
-import { useEmailContext, formatLastEmailSync } from "@/src/context/EmailContext";
+import { useEmailContext, formatLastEmailSync, type EmailFolder } from "@/src/context/EmailContext";
 import { useEmailSync } from "@/src/context/EmailSyncContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useNotifications } from "@/src/context/NotificationContext";
 import { useAi } from "@/src/hooks/useAi";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
-import { ActionMenu, Button } from "@/src/components/ui";
+import { Button, EmptyState, ErrorState, useDialog, type ActionMenuItem } from "@/src/components/ui";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { AccountDialog } from "@/src/components/email/AccountDialog";
+import { EmailReader, EmailReaderError, EmailReaderSkeleton, mailDocument } from "@/src/components/email/EmailReader";
+import { EmailRow, EmailRowsSkeleton } from "@/src/components/email/EmailRow";
+import { FOLDER_LABEL, formatFileSize, formatWhen, isFolder, sanitizeEmail, type EmailDetail, type EmailSummary, type MailCompany } from "@/src/components/email/types";
+import { composeHtml, forwardSubject, htmlToPlain, localInputToIso, parseRecipients, quoteOf, replyAllCc, replySubject, splitComposed, toLocalInput } from "@/src/lib/email-compose";
 
-function sanitizeEmail(address: string | null | undefined, fallback = "desconocido"): string {
-  if (!address) return fallback;
-  if (address.includes("undefined") || address.includes("null")) return fallback;
-  return address;
-}
+const FOLDERS = Object.keys(FOLDER_LABEL) as EmailFolder[];
+const PAGE_SIZE = 50;
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+type ComposeKind = "new" | "reply" | "forward" | "draft";
+const COMPOSE_TITLE: Record<ComposeKind, string> = { new: "Nuevo correo", reply: "Responder", forward: "Reenviar", draft: "Editar borrador" };
+type ComposeFields = { to: string; cc: string; subject: string; bodyHtml: string; companyId: string; scheduledAt: string };
+const EMPTY_COMPOSE: ComposeFields = { to: "", cc: "", subject: "", bodyHtml: "", companyId: "", scheduledAt: "" };
 
-function withExternalLinks(html: string): string {
-  if (!html) return html;
-  if (/<head[\s>]/i.test(html)) {
-    return html.replace(/<head(\s[^>]*)?>/i, (match) => `${match}<base target="_blank">`);
-  }
-  return `<head><base target="_blank"></head>${html}`;
-}
-
-type Company = {
-  id: string;
-  name: string;
-  smtpHost: string | null;
-  imapHost: string | null;
-  _count?: { emails: number };
+/** Qué enseña cada carpeta vacía. */
+const EMPTY_FOLDER: Record<EmailFolder, { title: string; body: string }> = {
+  inbox: { title: "Entrada al día", body: "Los correos nuevos aparecerán aquí al actualizarse." },
+  sent: { title: "Aún no has enviado correos", body: "Aquí verás los enviados y los programados." },
+  drafts: { title: "Sin borradores", body: "Guarda un correo a medias y lo encontrarás aquí." },
+  archived: { title: "Nada archivado", body: "Archiva lo que ya atendiste para sacarlo de Entrada sin borrarlo." },
+  spam: { title: "Sin spam", body: "Lo que marques como spam llegará aquí." },
 };
 
-type EmailSummary = {
-  id: string;
-  subject: string;
-  fromAddress: string;
-  fromName: string | null;
-  toAddress: string;
-  type: "RECEIVED" | "SENT" | "DRAFT";
-  isRead: boolean;
-  isArchived: boolean;
-  isSpam: boolean;
-  receivedAt: string;
-  companyId: string;
-  company: { id: string; name: string };
-};
+type ListState = { key: string; status: "ready" | "error"; emails: EmailSummary[]; total: number };
+type DetailState = { id: string; status: "ready"; email: EmailDetail } | { id: string; status: "error" };
 
-type EmailAttachmentInfo = {
-  id: string;
-  filename: string;
-  contentType: string;
-  size: number;
-};
-
-type EmailDetail = EmailSummary & {
-  bodyHtml: string | null;
-  bodyText: string | null;
-  ccAddress: string | null;
-  messageId: string | null;
-  attachments: EmailAttachmentInfo[];
-};
-
-type Folder = "inbox" | "sent" | "drafts" | "archived" | "spam";
-
-const FOLDERS: { key: Folder; label: string; icon: React.ReactNode }[] = [
-  { key: "inbox", label: "Entrada", icon: <HugeiconsIcon icon={InboxIcon} size={15} /> },
-  { key: "sent", label: "Enviados", icon: <HugeiconsIcon icon={SentIcon} size={15} /> },
-  { key: "drafts", label: "Borradores", icon: <HugeiconsIcon icon={PencilEdit01Icon} size={15} /> },
-  { key: "archived", label: "Archivados", icon: <HugeiconsIcon icon={Archive01Icon} size={15} /> },
-  { key: "spam", label: "Spam", icon: <HugeiconsIcon icon={SpamIcon} size={15} /> },
-];
+const mailUrl = (folder: EmailFolder, emailId?: string) => `/emails?box=${folder}${emailId ? `&correo=${encodeURIComponent(emailId)}` : ""}`;
 
 export default function EmailsPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex-1 flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-line border-t-action-primary rounded-full animate-spin" />
-        </div>
-      }
-    >
+    <Suspense fallback={<div className="w-full lg:w-88"><EmailRowsSkeleton /></div>}>
       <EmailsPageInner />
     </Suspense>
   );
@@ -132,454 +77,533 @@ function EmailsPageInner() {
   const emailCtx = useEmailContext();
   const searchParams = useSearchParams();
   const { syncSeen } = useNotifications();
-  const { folder, selectedCompanyId, isSyncing, syncGeneration, lastSyncedAt } = emailCtx;
-  const { syncNow } = useEmailSync();
+  const { selectedCompanyId, isSyncing, syncGeneration, lastSyncedAt, unreadCount, refreshUnread } = emailCtx;
+  const { syncNow, syncFailed } = useEmailSync();
   const { setConfig, resetState } = useHeader();
   const { modelId: aiModelId, setModelId: setAiModelId } = useStoredAiModel();
 
-  const [selectedEmail, setSelectedEmail] = useState<EmailDetail | null>(null);
-  const [companies, setCompanies] = useState<Company[]>([]);
+  // La carpeta y el correo abierto viven en la dirección: Atrás funciona y un correo se puede enlazar.
+  const boxParam = searchParams.get("box");
+  const folder: EmailFolder = isFolder(boxParam) ? boxParam : "inbox";
+  const openId = searchParams.get("correo");
+  const companyParam = searchParams.get("company");
+
+  const [companies, setCompanies] = useState<MailCompany[]>([]);
+  const [companiesReady, setCompaniesReady] = useState(false);
+  const [accountDialog, setAccountDialog] = useState<{ companyId: string | null } | null>(null);
+  const accounts = companies.filter((c) => c.smtpHost || c.imapHost);
 
   useEffect(() => {
     resetState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    setConfig({
-      title: FOLDERS.find((f) => f.key === folder)?.label,
-      hideBarOnMobile: Boolean(selectedEmail),
-      actions: [
-        // Sin barra lateral (móvil y tableta): redactar y cambiar de carpeta desde la cabecera.
-        { key: "compose", icon: PencilEdit01Icon, label: "Redactar", active: true, compactOnly: true, floating: true, onClick: () => openNewComposeRef.current() },
-        {
-          key: "folder",
-          icon: InboxIcon,
-          label: `Carpeta: ${FOLDERS.find((f) => f.key === folder)?.label ?? "Entrada"}`,
-          compactOnly: true,
-          menu: FOLDERS.map((f) => ({ label: f.label, onClick: () => emailCtx.setFolder(f.key) })),
-        },
-        {
-          key: "sync",
-          icon: Refresh01Icon,
-          label: "Actualizar",
-          disabled: isSyncing,
-          spinning: isSyncing,
-          menu: [
-            { label: "Actualizar", onClick: () => handleSync(false) },
-            { label: "Sincronizar todo el historial", onClick: () => handleSync(true) },
-          ],
-        },
-        {
-          key: "campaigns",
-          icon: Megaphone01Icon,
-          label: "Campañas de correo",
-          href: "/campaigns",
-        },
-      ],
-    });
-    return () => setConfig({});
-  }, [folder, isSyncing, Boolean(selectedEmail), selectedCompanyId, companies]);
-
-  const [emails, setEmails] = useState<EmailSummary[]>([]);
-  const [mailMenu, setMailMenu] = useState(false);
-  // Correo nuevo en blanco. Con una sola cuenta de envío, ya queda elegida.
-  const openNewComposeRef = useRef<() => void>(() => {});
-  useCreateIntent("correo", () => openNewComposeRef.current());
-  // Búsqueda en la carpeta cargada: remitente, destinatario o asunto, sin acentos ni mayúsculas.
-  const [emailSearch, setEmailSearch] = useState("");
-  const normText = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const emailQuery = normText(emailSearch.trim());
-  const visibleEmails = emailQuery
-    ? emails.filter((e) => normText(`${e.fromName ?? ""} ${e.fromAddress} ${e.toAddress} ${e.subject}`).includes(emailQuery))
-    : emails;
-  const [isLoadingEmails, setIsLoadingEmails] = useState(false);
-  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-  const [isComposing, setIsComposing] = useState(false);
-  const [composeData, setComposeData] = useState({
-    to: "",
-    cc: "",
-    subject: "",
-    bodyHtml: "",
-    companyId: "",
-    scheduledAt: "",
-  });
-  const [isSending, setIsSending] = useState(false);
-  // Borrador que se está editando en el compositor (null = correo nuevo).
-  const [draftId, setDraftId] = useState<string | null>(null);
-  const [isSavingDraft, setIsSavingDraft] = useState(false);
-  const [attachments, setAttachments] = useState<File[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [previewCompose, setPreviewCompose] = useState(false);
-  const [showSchedulePicker, setShowSchedulePicker] = useState(false);
-  // Contact autocomplete
-  type ContactOption = { id: string; firstName: string; lastName: string | null; email: string | null };
-  const [contacts, setContacts] = useState<ContactOption[]>([]);
-  const [showContactDropdown, setShowContactDropdown] = useState(false);
-  const contactInputRef = useRef<HTMLInputElement>(null);
-  const contactDropdownRef = useRef<HTMLDivElement>(null);
-  const [showImapModal, setShowImapModal] = useState(false);
-  const [showAiDraft, setShowAiDraft] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [aiTone, setAiTone] = useState<"formal" | "casual" | "friendly">("formal");
-  const [aiResult, setAiResult] = useState<{ subject: string; body: string } | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [imapForm, setImapForm] = useState({
-    imapHost: "",
-    imapPort: "993",
-    imapUser: "",
-    imapPass: "",
-    imapSecure: true,
-    smtpHost: "",
-    smtpPort: "465",
-    smtpUser: "",
-    smtpPass: "",
-    smtpFromEmail: "",
-    smtpSecure: true,
-  });
-  const [isSavingConfig, setIsSavingConfig] = useState(false);
-  const [isRemovingAccount, setIsRemovingAccount] = useState(false);
-  const [configCompanyId, setConfigCompanyId] = useState<string | null>(null);
-
-  const { setPageContext } = useAi();
+    emailCtx.setFolder(folder);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folder]);
   useEffect(() => {
-    setPageContext({ page: "email", label: "Vista de emails" });
-    return () => setPageContext(null);
-  }, []);
+    if (companyParam) emailCtx.setSelectedCompanyId(companyParam);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyParam]);
 
-  const fetchCompanies = useCallback(async () => {
-    try {
-      const res = await fetch("/api/companies");
-      if (res.ok) {
-        const data = await res.json();
-        setCompanies(data);
+  const goToFolder = (next: EmailFolder) => window.history.pushState(null, "", mailUrl(next));
+
+  // ── Lista ───────────────────────────────────────────────────────────────────
+  const [searchText, setSearchText] = useState("");
+  const [query, setQuery] = useState("");
+  const [list, setList] = useState<ListState | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const limitRef = useRef(PAGE_SIZE);
+  const listRequest = useRef(0);
+  const listKey = `${folder}|${selectedCompanyId ?? ""}|${query}`;
+  // Lo cargado solo vale para la carpeta, cuenta y búsqueda que se están viendo: nunca se muestran filas de otra.
+  const current = list?.key === listKey ? list : null;
+  const emails = current?.emails ?? [];
+  const total = current?.total ?? 0;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+  const clearSearch = () => {
+    setSearchText("");
+    setQuery("");
+  };
+  const lastFolder = useRef(folder);
+  useEffect(() => {
+    if (lastFolder.current === folder) return;
+    lastFolder.current = folder;
+    clearSearch();
+  }, [folder]);
+
+  const loadEmails = useCallback(
+    async (mode: "fresh" | "background" | "more") => {
+      if (mode === "fresh") {
+        limitRef.current = PAGE_SIZE;
+        setList(null);
       }
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchCompanies();
-  }, [fetchCompanies]);
-
-  // Deep link: /emails?box=sent&company=... or /emails?compose=true&to=...&subject=...&body=...
-  const urlInitialized = useRef(false);
-  useEffect(() => {
-    if (urlInitialized.current) return;
-    urlInitialized.current = true;
-    const box = searchParams.get("box");
-    const company = searchParams.get("company");
-    if (box === "sent" || box === "drafts" || box === "archived" || box === "spam") {
-      emailCtx.setFolder(box);
-    }
-    if (company) {
-      emailCtx.setSelectedCompanyId(company);
-    }
-    if (searchParams.get("compose") === "true") {
-      const to = searchParams.get("to") ?? "";
-      const subject = searchParams.get("subject") ?? "";
-      const body = searchParams.get("body") ?? "";
-      setComposeData((p) => ({ ...p, to, subject, bodyHtml: body }));
-      setDraftId(null);
-      setAttachments([]);
-      setIsComposing(true);
-      loadContacts();
-    }
-  }, [searchParams, emailCtx.setFolder, emailCtx.setSelectedCompanyId]);
-
-  // ── Sync state into EmailContext so Sidebar can display/control it ──────────
-  useEffect(() => { emailCtx.setCompanies(companies); }, [companies]);
-  useEffect(() => {
-    const unread = emails.filter((e) => !e.isRead && e.type === "RECEIVED").length;
-    emailCtx.setUnreadCount(unread);
-  }, [emails]);
-
-  // Register compose callback into context
-  useEffect(() => {
-    emailCtx.setOnCompose(() => openNewComposeRef.current());
-  }, [emailCtx.selectedCompanyId]);
-
-  // Dismiss contact dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (
-        contactDropdownRef.current &&
-        !contactDropdownRef.current.contains(e.target as Node) &&
-        contactInputRef.current &&
-        !contactInputRef.current.contains(e.target as Node)
-      ) {
-        setShowContactDropdown(false);
+      if (mode === "more") {
+        limitRef.current += PAGE_SIZE;
+        setLoadingMore(true);
       }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const fetchEmails = useCallback(async (background = false) => {
-    if (!background) {
-      setIsLoadingEmails(true);
-      setSelectedEmail(null);
-    }
-    try {
-      const params = new URLSearchParams({ folder });
-      if (selectedCompanyId) params.set("companyId", selectedCompanyId);
-      const res = await fetch(`/api/emails?${params}`);
-      if (res.ok) {
+      const request = ++listRequest.current;
+      try {
+        const params = new URLSearchParams({ folder, limit: String(limitRef.current) });
+        if (selectedCompanyId) params.set("companyId", selectedCompanyId);
+        if (query) params.set("q", query);
+        const res = await fetch(`/api/emails?${params}`);
+        if (!res.ok) throw new Error(String(res.status));
         const data = await res.json();
-        setEmails(data.emails || []);
+        // Una respuesta tardía de otra carpeta o búsqueda no pisa a la actual.
+        if (request !== listRequest.current) return;
+        setList({ key: listKey, status: "ready", emails: data.emails ?? [], total: data.total ?? 0 });
+      } catch {
+        if (request !== listRequest.current) return;
+        if (mode === "more") {
+          limitRef.current -= PAGE_SIZE;
+          addToast("No se pudieron cargar más correos.", "error");
+        } else {
+          // Con filas de esta misma carpeta a la vista, un fallo del refresco automático no las quita.
+          setList((prev) => (prev?.key === listKey && prev.status === "ready" ? prev : { key: listKey, status: "error", emails: [], total: 0 }));
+        }
+      } finally {
+        if (mode === "more") setLoadingMore(false);
       }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      if (!background) setIsLoadingEmails(false);
+    },
+    [folder, selectedCompanyId, query, listKey, addToast],
+  );
+
+  useEffect(() => {
+    void loadEmails("fresh");
+    // Relee la base solo con la pestaña visible (el IMAP lo dispara EmailSyncContext / cron-job.org).
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void loadEmails("background");
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [loadEmails]);
+
+  const lastGeneration = useRef(syncGeneration);
+  useEffect(() => {
+    if (lastGeneration.current === syncGeneration) return;
+    lastGeneration.current = syncGeneration;
+    void loadEmails("background");
+  }, [syncGeneration, loadEmails]);
+
+  const updateRow = (id: string, patch: Partial<EmailSummary>) =>
+    setList((prev) => prev && { ...prev, emails: prev.emails.map((e) => (e.id === id ? { ...e, ...patch } : e)) });
+  const removeRow = (id: string) =>
+    setList((prev) => prev && prev.emails.some((e) => e.id === id) ? { ...prev, emails: prev.emails.filter((e) => e.id !== id), total: prev.total - 1 } : prev);
+
+  // ── Correo abierto ──────────────────────────────────────────────────────────
+  const [detail, setDetail] = useState<DetailState | null>(null);
+  const [detailAttempt, setDetailAttempt] = useState(0);
+  const openDetail = detail && detail.id === openId ? detail : null;
+  const openedFromList = useRef(false);
+  const readerRef = useRef<HTMLDivElement>(null);
+
+  const openEmail = (id: string) => {
+    if (id === openId) return;
+    // Del primero se vuelve a la lista con Atrás; saltar de uno a otro no llena el historial.
+    if (openId) window.history.replaceState(null, "", mailUrl(folder, id));
+    else {
+      openedFromList.current = true;
+      window.history.pushState(null, "", mailUrl(folder, id));
     }
-  }, [folder, selectedCompanyId]);
+  };
+  const closeEmail = () => {
+    if (!openId) return;
+    if (openedFromList.current) window.history.back();
+    else window.history.replaceState(null, "", mailUrl(folder));
+  };
 
   useEffect(() => {
-    // Carga inicial
-    fetchEmails(false);
-
-    // Relee la BD periódicamente solo con la pestaña visible (el IMAP lo dispara EmailSyncContext / cron-job.org)
-    const intervalIds = setInterval(() => {
-      if (document.visibilityState === "visible") fetchEmails(true);
-    }, 60 * 1000);
-
-    return () => clearInterval(intervalIds);
-  }, [fetchEmails]);
-
-  // Refrescar lista tras sync IMAP (manual o automático)
-  useEffect(() => {
-    if (syncGeneration === 0) return;
-    fetchEmails(true);
-  }, [syncGeneration, fetchEmails]);
-
-  const openEmail = async (email: EmailSummary) => {
-    setIsLoadingDetail(true);
-    try {
-      const res = await fetch(`/api/emails/${email.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setSelectedEmail(data);
+    if (!openId) return;
+    let alive = true;
+    fetch(`/api/emails/${encodeURIComponent(openId)}`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
+      .then((data) => {
+        // Abrirlo ya lo marcó como leído en el servidor, aunque la persona haya pasado a otro.
         syncSeen(data.seenNotificationIds);
-        // Update local read state
-        setEmails((prev) =>
-          prev.map((e) => (e.id === email.id ? { ...e, isRead: true } : e))
-        );
-      }
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setIsLoadingDetail(false);
-    }
-  };
-
-  const handleArchive = async (emailId: string) => {
-    try {
-      const res = await fetch(`/api/emails/${emailId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isArchived: true }),
+        updateRow(openId, { isRead: true });
+        refreshUnread();
+        if (alive) setDetail({ id: openId, status: "ready", email: data });
+      })
+      .catch(() => {
+        if (alive) setDetail({ id: openId, status: "error" });
       });
-      if (res.ok) {
-        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
-        setEmails((prev) => prev.filter((e) => e.id !== emailId));
-        if (selectedEmail?.id === emailId) setSelectedEmail(null);
-        addToast("Correo archivado.", "success");
-      }
-    } catch (e) {
-      addToast("Error al archivar.", "error");
-    }
-  };
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, detailAttempt]);
 
-  const handleToggleSpam = async (emailId: string, isSpam: boolean) => {
+  // En móvil la lista y el correo se turnan: el foco pasa al que se ve y vuelve a la fila de la que salió.
+  const lastOpenId = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = lastOpenId.current;
+    lastOpenId.current = openId;
+    if (openId === previous) return;
+    if (openId) {
+      if (document.activeElement === document.body || document.activeElement?.getClientRects().length === 0) readerRef.current?.focus();
+      return;
+    }
+    openedFromList.current = false;
+    if (previous) document.querySelector<HTMLElement>(`[data-email-row="${CSS.escape(previous)}"]`)?.focus();
+  }, [openId]);
+
+  // Cambiar de cuenta cierra el correo abierto, que puede ser de otra.
+  const lastCompany = useRef(selectedCompanyId);
+  useEffect(() => {
+    if (lastCompany.current === selectedCompanyId) return;
+    const arrivedByLink = lastCompany.current === null && companyParam === selectedCompanyId;
+    lastCompany.current = selectedCompanyId;
+    if (openId && !arrivedByLink) window.history.replaceState(null, "", mailUrl(folder));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCompanyId]);
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = `${folder === "inbox" && unreadCount > 0 ? `(${unreadCount}) ` : ""}${FOLDER_LABEL[folder]} · Correo`;
+    return () => {
+      document.title = previous;
+    };
+  }, [folder, unreadCount]);
+
+  // ── Acciones sobre un correo ────────────────────────────────────────────────
+  const patchEmail = async (id: string, patch: object, failure: string): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/emails/${emailId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isSpam }),
-      });
-      if (res.ok) {
-        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
-        setEmails((prev) => prev.filter((e) => e.id !== emailId));
-        if (selectedEmail?.id === emailId) setSelectedEmail(null);
-        addToast(isSpam ? "Correo marcado como spam." : "Correo movido a la bandeja de entrada.", "success");
-      }
-    } catch (e) {
-      addToast(isSpam ? "Error al marcar como spam." : "Error al mover a la bandeja de entrada.", "error");
+      const res = await fetch(`/api/emails/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(String(res.status));
+      syncSeen(data.seenNotificationIds);
+      refreshUnread();
+      return true;
+    } catch {
+      addToast(failure, "error");
+      return false;
     }
   };
 
-  const handleDelete = async (emailId: string) => {
+  // `loadEmails` cambia con la carpeta; «Deshacer» se pulsa después y tiene que usar la de ese momento.
+  const loadRef = useRef(loadEmails);
+  useEffect(() => {
+    loadRef.current = loadEmails;
+  }, [loadEmails]);
+
+  /** Lo saca de la carpeta que se ve, con «Deshacer». */
+  const moveEmail = async (id: string, patch: object, undo: object | null, done: string, failure: string) => {
+    if (!(await patchEmail(id, patch, failure))) return;
+    removeRow(id);
+    if (openId === id) closeEmail();
+    addToast(done, "success", undo ? {
+      label: "Deshacer",
+      onClick: () => void patchEmail(id, undo, "No se pudo deshacer.").then((ok) => { if (ok) void loadRef.current("background"); }),
+    } : undefined);
+  };
+
+  type Actionable = Pick<EmailSummary, "id" | "type" | "isRead" | "isArchived" | "isSpam">;
+  const archive = (e: Actionable) => moveEmail(e.id, { isArchived: true }, { isArchived: false }, "Correo archivado.", "No se pudo archivar. Vuelve a intentarlo.");
+  const restore = (e: Actionable) =>
+    e.isSpam
+      ? moveEmail(e.id, { isSpam: false }, { isSpam: true }, "Correo movido a Entrada.", "No se pudo mover. Vuelve a intentarlo.")
+      : moveEmail(e.id, { isArchived: false }, { isArchived: true }, e.type === "SENT" ? "Correo devuelto a Enviados." : "Correo movido a Entrada.", "No se pudo mover. Vuelve a intentarlo.");
+  const markSpam = (e: Actionable) => moveEmail(e.id, { isSpam: true }, { isSpam: false, isArchived: e.isArchived }, "Correo marcado como spam.", "No se pudo marcar como spam. Vuelve a intentarlo.");
+  const toggleRead = async (e: Actionable) => {
+    if (!(await patchEmail(e.id, { isRead: !e.isRead }, "No se pudo cambiar. Vuelve a intentarlo."))) return;
+    updateRow(e.id, { isRead: !e.isRead });
+    setDetail((prev) => (prev?.id === e.id && prev.status === "ready" ? { ...prev, email: { ...prev.email, isRead: !e.isRead } } : prev));
+  };
+  const remove = async (e: Actionable) => {
+    const draft = e.type === "DRAFT";
     const ok = await confirm({
-      title: "Eliminar correo",
-      description: "¿Estás seguro de que quieres eliminar este correo? No volverá a aparecer al sincronizar.",
+      title: draft ? "Eliminar borrador" : "Eliminar correo",
+      description: draft ? "Se borrará lo escrito. Esto no se puede deshacer." : "Se borrará del CRM y no volverá al sincronizar. Esto no se puede deshacer.",
       confirmText: "Eliminar",
       cancelText: "Cancelar",
       variant: "danger",
     });
     if (!ok) return;
     try {
-      const res = await fetch(`/api/emails/${emailId}`, { method: "DELETE" });
-      if (res.ok) {
-        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
-        setEmails((prev) => prev.filter((e) => e.id !== emailId));
-        if (selectedEmail?.id === emailId) setSelectedEmail(null);
-        addToast("Correo eliminado.", "success");
-      } else {
-        const data = await res.json().catch(() => ({}));
-        addToast(data.error || "Error al eliminar.", "error");
-      }
-    } catch (e) {
-      addToast("Error al eliminar.", "error");
+      const res = await fetch(`/api/emails/${e.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(String(res.status));
+      syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
+      refreshUnread();
+      removeRow(e.id);
+      if (openId === e.id) closeEmail();
+      addToast(draft ? "Borrador eliminado." : "Correo eliminado.", "success");
+    } catch {
+      addToast("No se pudo eliminar. Vuelve a intentarlo.", "error");
     }
   };
-
-  const handleToggleRead = async (email: EmailSummary) => {
+  const cancelSchedule = async (id: string) => {
     try {
-      const res = await fetch(`/api/emails/${email.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isRead: !email.isRead }),
-      });
-      if (res.ok) {
-        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
-        setEmails((prev) =>
-          prev.map((e) => (e.id === email.id ? { ...e, isRead: !email.isRead } : e))
-        );
-        if (selectedEmail?.id === email.id) {
-          setSelectedEmail((prev) => prev ? { ...prev, isRead: !email.isRead } : prev);
-        }
+      const res = await fetch(`/api/emails/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cancelSchedule: true }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        addToast(res.status === 409 ? data.error : "No se pudo cancelar el envío. Vuelve a intentarlo.", "error");
+        return;
       }
-    } catch (e) {
-      addToast("Error al actualizar.", "error");
+      addToast("Envío cancelado. El correo está en Borradores.", "success");
+      setDetail(null);
+      setDetailAttempt((n) => n + 1);
+      window.history.replaceState(null, "", mailUrl("drafts", id));
+    } catch {
+      addToast("Sin conexión. El envío sigue programado.", "error");
     }
   };
 
-  const handleSync = async (reset = false) => {
-    // Check if the target company (or any company) has IMAP configured
-    const targetCompany = selectedCompanyId ? companies.find((c) => c.id === selectedCompanyId) : null;
-    const hasImap = targetCompany ? !!targetCompany.imapHost : companies.some((c) => c.imapHost);
-    if (!hasImap) {
-      const company = targetCompany || companies[0];
-      addToast("Configura el servidor IMAP para poder recibir correos.", "error");
-      if (company) openConfig(company);
+  const secondaryActions = (e: Actionable): ActionMenuItem[] => [
+    ...(e.type === "RECEIVED" ? [{ key: "read", label: e.isRead ? "Marcar como no leído" : "Marcar como leído", icon: e.isRead ? ViewOffIcon : ViewIcon, onSelect: () => void toggleRead(e) }] : []),
+    ...(e.type === "RECEIVED" && !e.isSpam ? [{ key: "spam", label: "Marcar como spam", icon: SpamIcon, onSelect: () => void markSpam(e) }] : []),
+  ];
+  const moveActions = (e: Actionable): ActionMenuItem[] => [
+    ...(e.isSpam || e.isArchived
+      ? [{ key: "restore", label: e.isSpam ? "No es spam" : e.type === "SENT" ? "Devolver a Enviados" : "Mover a Entrada", icon: InboxIcon, onSelect: () => void restore(e) }]
+      : e.type !== "DRAFT" ? [{ key: "archive", label: "Archivar", icon: Archive01Icon, onSelect: () => void archive(e) }] : []),
+  ];
+  const deleteAction = (e: Actionable): ActionMenuItem => ({ key: "delete", label: e.type === "DRAFT" ? "Eliminar borrador" : "Eliminar correo", icon: Delete01Icon, tone: "danger", onSelect: () => void remove(e) });
+  const replyActions = (e: EmailDetail): ActionMenuItem[] => [
+    ...(e.type === "RECEIVED" && !e.isSpam && ccForAll(e) ? [{ key: "reply-all", label: "Responder a todos", icon: MailReplyAllIcon, onSelect: () => openReply(e, true) }] : []),
+    ...(e.type !== "DRAFT" ? [{ key: "forward", label: "Reenviar", icon: Forward01Icon, onSelect: () => openForward(e) }] : []),
+  ];
+
+  // ── Cuentas y sincronización ────────────────────────────────────────────────
+  const fetchCompanies = useCallback(async () => {
+    try {
+      const res = await fetch("/api/companies");
+      if (!res.ok) return;
+      setCompanies(await res.json());
+      setCompaniesReady(true);
+    } catch {
+      // La barra lateral ya avisa y ofrece reintentar.
+    }
+  }, []);
+  useEffect(() => {
+    void fetchCompanies();
+  }, [fetchCompanies]);
+  useEffect(() => {
+    emailCtx.setCompanies(companies);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companies]);
+
+  const handleSync = async (reset = false, companyId: string | null = selectedCompanyId) => {
+    const target = companyId ? companies.find((c) => c.id === companyId) : null;
+    if (companiesReady && !(target ? target.imapHost : companies.some((c) => c.imapHost))) {
+      addToast("Falta configurar la recepción de correos.", "error");
+      setAccountDialog({ companyId: target?.id ?? accounts[0]?.id ?? null });
       return;
     }
-
-    const result = await syncNow({ reset, companyId: selectedCompanyId });
+    const result = await syncNow({ reset, companyId });
     if (result.status === "done") {
-      addToast(
-        result.newEmailsFetched > 0
-          ? `${result.newEmailsFetched} correos nuevos sincronizados.`
-          : "Bandeja al día, no hay correos nuevos.",
-        "success"
-      );
-      if (result.errorDetails?.length) addToast(`Errores: ${result.errorDetails[0]}`, "error");
+      if (result.errorDetails?.length) addToast("Alguna cuenta no se pudo actualizar. Revisa su configuración.", "error");
+      else if (result.newEmailsFetched > 0) addToast(result.newEmailsFetched === 1 ? "1 correo nuevo." : `${result.newEmailsFetched} correos nuevos.`, "success");
+      else addToast("Todo al día. No hay correos nuevos.", "success");
     } else if (result.status === "skipped") {
-      if (result.reason === "no-imap") addToast("Configura el servidor IMAP para poder recibir correos.", "error");
-      else if (result.reason === "busy") addToast("Ya hay una sincronización en curso.", "info");
-      else addToast("Se sincronizó hace un momento. Espera 2 minutos para volver a actualizar.", "info");
+      if (result.reason === "no-imap") addToast("Falta configurar la recepción de correos.", "error");
+      else if (result.reason === "busy") addToast("Ya se están actualizando los correos.", "info");
+      else addToast("Se actualizó hace un momento. Espera 2 minutos para repetirlo.", "info");
     } else {
-      addToast(result.message, "error");
+      addToast("No se pudieron actualizar los correos. Vuelve a intentarlo.", "error");
     }
   };
 
-  const fileToBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        resolve(result.split(",")[1] || "");
-      };
-      reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
-      reader.readAsDataURL(file);
+  useEffect(() => {
+    emailCtx.setOnCompose(() => openNewComposeRef.current());
+    emailCtx.setOnSync((reset?: boolean) => void handleSync(reset ?? false));
+    emailCtx.setOnOpenConfig((company) => setAccountDialog({ companyId: company?.id ?? null }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCompanyId, companies]);
+
+  useEffect(() => {
+    setConfig({
+      title: FOLDER_LABEL[folder],
+      hideBarOnMobile: Boolean(openId),
+      actions: [
+        // Sin barra lateral (móvil y tableta): redactar, carpeta y cuenta desde la cabecera.
+        { key: "compose", icon: PencilEdit01Icon, label: "Redactar", active: true, compactOnly: true, floating: true, onClick: () => openNewComposeRef.current() },
+        {
+          key: "folder",
+          icon: InboxIcon,
+          label: `Carpeta y cuenta: ${FOLDER_LABEL[folder]}`,
+          compactOnly: true,
+          menu: [
+            ...FOLDERS.map((f) => ({ label: f === "inbox" && unreadCount > 0 ? `${FOLDER_LABEL[f]} (${unreadCount})` : FOLDER_LABEL[f], checked: f === folder, onClick: () => goToFolder(f) })),
+            ...(accounts.length > 1 ? [{ heading: "Cuenta", label: "Todas", checked: selectedCompanyId === null, onClick: () => emailCtx.setSelectedCompanyId(null) }] : []),
+            ...(accounts.length > 1 ? accounts.map((c) => ({ label: c.name, checked: selectedCompanyId === c.id, onClick: () => emailCtx.setSelectedCompanyId(c.id) })) : []),
+            ...accounts.map((c, i) => ({ heading: i === 0 ? "Configurar" : undefined, label: `Cuenta de ${c.name}`, onClick: () => setAccountDialog({ companyId: c.id }) })),
+            { heading: accounts.length === 0 ? "Configurar" : undefined, label: "Conectar cuenta", onClick: () => setAccountDialog({ companyId: null }) },
+          ],
+        },
+        { key: "sync", icon: Refresh01Icon, label: "Actualizar correos", disabled: isSyncing, spinning: isSyncing, onClick: () => void handleSync() },
+        { key: "campaigns", icon: Megaphone01Icon, label: "Campañas de correo", href: "/campaigns" },
+      ],
     });
+    return () => setConfig({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folder, isSyncing, Boolean(openId), selectedCompanyId, companies, unreadCount]);
 
-  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB por archivo
-    const MAX_TOTAL_SIZE = 20 * 1024 * 1024; // 20 MB en total
-    const oversized = files.find((f) => f.size > MAX_FILE_SIZE);
-    if (oversized) {
-      addToast(`"${oversized.name}" supera el límite de 10 MB por archivo.`, "error");
-      return;
-    }
-    const combined = [...attachments, ...files];
-    const totalSize = combined.reduce((sum, f) => sum + f.size, 0);
-    if (totalSize > MAX_TOTAL_SIZE) {
-      addToast("El tamaño total de los adjuntos no puede superar 20 MB.", "error");
-      return;
-    }
-    setAttachments(combined);
-    e.target.value = "";
+  const { setPageContext } = useAi();
+  useEffect(() => {
+    setPageContext({ page: "email", label: "Vista de emails" });
+    return () => setPageContext(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Redactar ────────────────────────────────────────────────────────────────
+  const [isComposing, setIsComposing] = useState(false);
+  const [composeKind, setComposeKind] = useState<ComposeKind>("new");
+  // `bodyHtml` guarda lo que la persona escribe: texto normal, o HTML si lo pega a propósito.
+  const [composeData, setComposeData] = useState<ComposeFields>(EMPTY_COMPOSE);
+  const [quoteHtml, setQuoteHtml] = useState("");
+  const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [showCc, setShowCc] = useState(false);
+  const [composeError, setComposeError] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  // Borrador que se está editando en el compositor (null = correo nuevo).
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [loadingFiles, setLoadingFiles] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [previewCompose, setPreviewCompose] = useState(false);
+  const [showSchedulePicker, setShowSchedulePicker] = useState(false);
+  type ContactOption = { id: string; firstName: string; lastName: string | null; email: string | null };
+  const [contacts, setContacts] = useState<ContactOption[]>([]);
+  const [showContactDropdown, setShowContactDropdown] = useState(false);
+  const [contactIndex, setContactIndex] = useState(-1);
+  const contactInputRef = useRef<HTMLInputElement>(null);
+  const contactDropdownRef = useRef<HTMLDivElement>(null);
+  const [showAiDraft, setShowAiDraft] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiTone, setAiTone] = useState<"formal" | "casual" | "friendly">("formal");
+  const [aiResult, setAiResult] = useState<{ subject: string; body: string } | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  // Se sugiere para la última dirección que se está escribiendo; las anteriores no se tocan.
+  const contactQuery = (composeData.to.split(/[,;]/).pop() ?? "").trim().toLowerCase();
+  const contactMatches = showContactDropdown && contactQuery
+    ? contacts.filter((c) => c.email!.toLowerCase() !== contactQuery && `${c.firstName} ${c.lastName ?? ""} ${c.email}`.toLowerCase().includes(contactQuery)).slice(0, 8)
+    : [];
+  const pickContact = (address: string) => {
+    setComposeData((p) => ({ ...p, to: [...p.to.split(/[,;]/).slice(0, -1).map((s) => s.trim()).filter(Boolean), address].join(", ") }));
+    setShowContactDropdown(false);
+    setContactIndex(-1);
+  };
+  const loadContacts = () => {
+    if (contacts.length > 0) return;
+    fetch("/api/contacts")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: ContactOption[]) => setContacts(data.filter((c) => c.email)))
+      .catch(() => {});
   };
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSending(true);
-    try {
-      const attachmentPayload = await Promise.all(
-        attachments.map(async (f) => ({
-          filename: f.name,
-          contentType: f.type || "application/octet-stream",
-          data: await fileToBase64(f),
-        }))
-      );
-      const res = await fetch("/api/emails/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companyId: composeData.companyId || selectedCompanyId,
-          to: composeData.to,
-          cc: composeData.cc || undefined,
-          subject: composeData.subject,
-          bodyHtml: composeData.bodyHtml,
-          scheduledAt: composeData.scheduledAt || undefined,
-          draftId: draftId || undefined,
-          attachments: attachmentPayload.length > 0 ? attachmentPayload : undefined,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        addToast(data.scheduled ? "Correo programado exitosamente." : "Correo enviado exitosamente.", "success");
-        setIsComposing(false);
-        setPreviewCompose(false);
-        setShowSchedulePicker(false);
-        setComposeData({ to: "", cc: "", subject: "", bodyHtml: "", companyId: "", scheduledAt: "" });
-        setDraftId(null);
-        setAttachments([]);
-        if (folder === "sent" || folder === "drafts") fetchEmails();
-      } else {
-        addToast(data.error || "Error al enviar.", "error");
-      }
-    } catch (e) {
-      addToast("Error de conexión.", "error");
-    } finally {
-      setIsSending(false);
-    }
-  };
-
-  openNewComposeRef.current = () => {
+  // Lo que había al abrir: cerrar una respuesta sin tocar no pregunta nada.
+  const composeStart = useRef({ fields: EMPTY_COMPOSE, files: 0 });
+  const composeSession = useRef(0);
+  const startCompose = (kind: ComposeKind, fields: Partial<ComposeFields>, extra: { quote?: string; replyTo?: string; draft?: string; filesFrom?: EmailDetail } = {}) => {
     const senders = companies.filter((c) => c.smtpHost);
-    const companyId = emailCtx.selectedCompanyId || (senders.length === 1 ? senders[0].id : "");
-    setComposeData({ to: "", cc: "", subject: "", bodyHtml: "", companyId, scheduledAt: "" });
-    setDraftId(null);
+    const preferred = fields.companyId || selectedCompanyId || "";
+    const companyId = senders.some((c) => c.id === preferred) ? preferred : senders.length === 1 ? senders[0].id : "";
+    const data = { ...EMPTY_COMPOSE, ...fields, companyId };
+    const session = ++composeSession.current;
+    composeStart.current = { fields: data, files: 0 };
+    setComposeKind(kind);
+    setComposeData(data);
+    setQuoteHtml(extra.quote ?? "");
+    setReplyToId(extra.replyTo ?? null);
+    setDraftId(extra.draft ?? null);
+    setShowCc(Boolean(data.cc));
+    setComposeError("");
     setAttachments([]);
+    setLoadingFiles(false);
     setPreviewCompose(false);
     setShowSchedulePicker(false);
+    setShowContactDropdown(false);
+    setShowAiDraft(false);
+    setAiResult(null);
     setIsComposing(true);
     loadContacts();
+
+    const source = extra.filesFrom;
+    if (!source?.attachments.length) return;
+    // Los archivos del original viajan con el reenvío o el borrador.
+    setLoadingFiles(true);
+    Promise.all(
+      source.attachments.map(async (att) => {
+        const res = await fetch(`/api/emails/${source.id}/attachments/${att.id}`);
+        if (!res.ok) throw new Error(att.filename);
+        return new File([await res.blob()], att.filename, { type: att.contentType });
+      }),
+    )
+      .then((files) => {
+        if (session !== composeSession.current) return;
+        composeStart.current.files = files.length;
+        setAttachments((prev) => [...files, ...prev]);
+        setLoadingFiles(false);
+      })
+      .catch(() => {
+        if (session !== composeSession.current) return;
+        // Seguir sin ellos los perdería al guardar: mejor no abrir a medias.
+        setIsComposing(false);
+        addToast("No se pudieron cargar los adjuntos. Vuelve a intentarlo.", "error");
+      });
   };
 
-  // Cerrar el redactor: si hay algo escrito, se pregunta antes de perderlo (Escape = seguir escribiendo).
+  const openNewComposeRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    openNewComposeRef.current = () => startCompose("new", {});
+  });
+  useCreateIntent("correo", () => openNewComposeRef.current(), companiesReady);
+
+  // /emails?compose=true&to=…&subject=…&body=… (lo usa el asistente). Espera a las cuentas para elegir la de envío.
+  const composeLinkDone = useRef(false);
+  useEffect(() => {
+    if (composeLinkDone.current || !companiesReady || searchParams.get("compose") !== "true") return;
+    composeLinkDone.current = true;
+    startCompose("new", { to: searchParams.get("to") ?? "", subject: searchParams.get("subject") ?? "", bodyHtml: searchParams.get("body") ?? "" });
+    window.history.replaceState(null, "", mailUrl(folder));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companiesReady, searchParams]);
+
+  const openDraft = (email: EmailDetail) => {
+    const { body, quoteHtml: quote } = splitComposed(email.bodyHtml || email.bodyText || "");
+    startCompose(
+      "draft",
+      { to: email.toAddress, cc: email.ccAddress ?? "", subject: email.subject === "(sin asunto)" ? "" : email.subject, bodyHtml: body, companyId: email.companyId },
+      { quote, draft: email.id, filesFrom: email },
+    );
+  };
+  const ccForAll = (email: EmailDetail) => {
+    const own = companies.find((c) => c.id === email.companyId);
+    return replyAllCc(email, [own?.smtpFromEmail, own?.smtpUser, own?.imapUser]);
+  };
+  const openReply = (email: EmailDetail, all = false) =>
+    startCompose(
+      "reply",
+      { to: sanitizeEmail(email.fromAddress, ""), cc: all ? ccForAll(email) : "", subject: replySubject(email.subject), companyId: email.companyId },
+      { quote: quoteOf(email), replyTo: email.id },
+    );
+  const openForward = (email: EmailDetail) =>
+    startCompose("forward", { subject: forwardSubject(email.subject), companyId: email.companyId }, { quote: quoteOf(email), filesFrom: email });
+
+  // Cerrar el redactor: si se cambió algo, se pregunta antes de perderlo (Escape = seguir escribiendo).
   const composeDialogRef = useRef<HTMLDivElement>(null);
-  const closeComposeNow = () => { setIsComposing(false); setPreviewCompose(false); setShowSchedulePicker(false); };
+  const closeComposeNow = () => {
+    composeSession.current++;
+    setIsComposing(false);
+  };
   const requestCloseCompose = async () => {
-    const written = [composeData.to, composeData.cc, composeData.subject, composeData.bodyHtml].some((v) => v.trim()) || attachments.length > 0;
-    if (!written) return closeComposeNow();
+    if (isSending || isSavingDraft) return;
+    const start = composeStart.current;
+    const changed = attachments.length !== start.files || (["to", "cc", "subject", "bodyHtml"] as const).some((k) => composeData[k].trim() !== start.fields[k].trim());
+    if (!changed) return closeComposeNow();
     const discard = await confirm({
-      title: "¿Descartar este correo?",
+      title: composeKind === "draft" ? "¿Descartar los cambios?" : "¿Descartar este correo?",
       description: "Lo escrito se perderá. Si quieres conservarlo, usa «Guardar borrador».",
       confirmText: "Descartar",
       cancelText: "Seguir escribiendo",
@@ -588,186 +612,124 @@ function EmailsPageInner() {
     if (discard) closeComposeNow();
   };
   useDialog(composeDialogRef, isComposing, () => void requestCloseCompose());
+  // Se empieza por lo que falta: el mensaje al responder, el destinatario en lo demás.
+  useEffect(() => {
+    if (!isComposing) return;
+    if (composeKind === "reply" || composeKind === "draft") bodyRef.current?.focus();
+    else contactInputRef.current?.focus();
+  }, [isComposing, composeKind]);
 
-  const loadContacts = () => {
-    if (contacts.length === 0) {
-      fetch("/api/contacts")
-        .then((r) => r.json())
-        .then((data: ContactOption[]) => setContacts(data.filter((c) => c.email)))
-        .catch(() => {});
-    }
+  const fileToBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve((reader.result as string).split(",")[1] || "");
+      reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
+      reader.readAsDataURL(file);
+    });
+  const attachmentPayload = () =>
+    Promise.all(attachments.map(async (f) => ({ filename: f.name, contentType: f.type || "application/octet-stream", data: await fileToBase64(f) })));
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    const oversized = files.find((f) => f.size > 10 * 1024 * 1024);
+    if (oversized) return addToast(`«${oversized.name}» supera 10 MB.`, "error");
+    const combined = [...attachments, ...files];
+    if (combined.length > 10) return addToast("Puedes adjuntar hasta 10 archivos.", "error");
+    if (combined.reduce((sum, f) => sum + f.size, 0) > 20 * 1024 * 1024) return addToast("Los adjuntos superan 20 MB en total.", "error");
+    setAttachments(combined);
   };
 
-  // Guarda lo escrito como borrador (crea o actualiza). No envía nada.
-  const handleSaveDraft = async () => {
-    const companyId = composeData.companyId || selectedCompanyId;
-    if (!companyId) {
-      addToast("Elige desde qué empresa se guarda el borrador.", "error");
+  /** Qué falta para enviar, con el campo al que ir. */
+  const composeProblem = (): { message: string; field: string } | null => {
+    if (!composeData.companyId) return { message: "Elige la cuenta desde la que se envía.", field: "compose-account" };
+    const to = parseRecipients(composeData.to);
+    if (to.count === 0) return { message: "Escribe a quién va dirigido.", field: "compose-to" };
+    if (to.invalid.length > 0) return { message: `Revisa la dirección «${to.invalid[0]}» en «Para».`, field: "compose-to" };
+    const cc = parseRecipients(composeData.cc);
+    if (cc.invalid.length > 0) return { message: `Revisa la dirección «${cc.invalid[0]}» en «CC».`, field: "compose-cc" };
+    if (!composeData.subject.trim()) return { message: "Escribe el asunto.", field: "compose-subject" };
+    if (!composeData.bodyHtml.trim() && composeKind !== "forward") return { message: "Escribe el mensaje.", field: "compose-body" };
+    if (composeData.scheduledAt && new Date(composeData.scheduledAt).getTime() <= Date.now()) return { message: "La hora programada ya pasó. Elige otra.", field: "compose-schedule" };
+    return null;
+  };
+
+  const handleSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSending) return;
+    const problem = composeProblem();
+    if (problem) {
+      setComposeError(problem.message);
+      if (problem.field === "compose-body") setPreviewCompose(false);
+      setTimeout(() => document.getElementById(problem.field)?.focus());
       return;
     }
+    setComposeError("");
+    setIsSending(true);
+    try {
+      const files = await attachmentPayload();
+      const res = await fetch("/api/emails/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: composeData.companyId,
+          to: parseRecipients(composeData.to).value,
+          cc: parseRecipients(composeData.cc).value || undefined,
+          subject: composeData.subject.trim(),
+          bodyHtml: composeHtml(composeData.bodyHtml, quoteHtml),
+          scheduledAt: localInputToIso(composeData.scheduledAt),
+          draftId: draftId || undefined,
+          replyToId: replyToId || undefined,
+          attachments: files.length > 0 ? files : undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        // El fallo se queda junto al botón: un aviso que se va solo dejaría sin saber qué corregir.
+        setComposeError(data.error || "No se pudo enviar el correo. Vuelve a intentarlo.");
+        return;
+      }
+      addToast(data.scheduled ? `Correo programado para el ${formatWhen(composeData.scheduledAt)}.` : "Correo enviado.", "success");
+      closeComposeNow();
+      if (draftId && openId === draftId) closeEmail();
+      if (folder === "sent" || folder === "drafts") void loadEmails("background");
+    } catch {
+      setComposeError("Sin conexión. El correo no se envió.");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  // Guarda lo escrito, la cita y los adjuntos como borrador (crea o actualiza). No envía nada.
+  const handleSaveDraft = async () => {
+    if (!composeData.companyId) {
+      setComposeError("Elige la cuenta en la que se guarda el borrador.");
+      document.getElementById("compose-account")?.focus();
+      return;
+    }
+    setComposeError("");
     setIsSavingDraft(true);
     try {
-      const payload = { to: composeData.to, cc: composeData.cc, subject: composeData.subject, bodyHtml: composeData.bodyHtml };
-      const res = draftId
-        ? await fetch(`/api/emails/${draftId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
-        : await fetch("/api/emails/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, companyId }) });
+      const payload = { to: composeData.to, cc: composeData.cc, subject: composeData.subject, bodyHtml: composeHtml(composeData.bodyHtml, quoteHtml), attachments: await attachmentPayload() };
+      const res = await fetch(draftId ? `/api/emails/${draftId}` : "/api/emails/drafts", {
+        method: draftId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draftId ? payload : { ...payload, companyId: composeData.companyId }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        addToast(data.error || "No se pudo guardar el borrador.", "error");
+        setComposeError(data.error || "No se pudo guardar el borrador.");
         return;
       }
-      addToast("Borrador guardado.", "success");
-      setIsComposing(false);
-      setPreviewCompose(false);
-      setDraftId(null);
-      setComposeData({ to: "", cc: "", subject: "", bodyHtml: "", companyId: "", scheduledAt: "" });
-      setAttachments([]);
-      if (folder === "drafts") fetchEmails();
+      addToast(composeData.scheduledAt ? "Borrador guardado, sin la hora programada." : "Borrador guardado.", "success");
+      closeComposeNow();
+      if (draftId && openId === draftId) setDetailAttempt((n) => n + 1);
+      if (folder === "drafts") void loadEmails("background");
     } catch {
-      addToast("Error de conexión.", "error");
+      setComposeError("Sin conexión. El borrador no se guardó.");
     } finally {
       setIsSavingDraft(false);
-    }
-  };
-
-  const openDraft = (email: EmailDetail) => {
-    setComposeData({
-      to: email.toAddress,
-      cc: email.ccAddress ?? "",
-      subject: email.subject === "(sin asunto)" ? "" : email.subject,
-      bodyHtml: email.bodyHtml || email.bodyText || "",
-      companyId: email.companyId,
-      scheduledAt: "",
-    });
-    setDraftId(email.id);
-    setAttachments([]);
-    setPreviewCompose(false);
-    setShowSchedulePicker(false);
-    setIsComposing(true);
-    loadContacts();
-  };
-
-  const openReply = (email: EmailDetail) => {
-    setComposeData({
-      to: sanitizeEmail(email.fromAddress, ""),
-      cc: "",
-      subject: email.subject.startsWith("Re:") ? email.subject : `Re: ${email.subject}`,
-      bodyHtml: `<br><br><hr><p><b>De:</b> ${email.fromName || email.fromAddress} &lt;${email.fromAddress}&gt;</p><p><b>Asunto:</b> ${email.subject}</p><div>${email.bodyHtml || email.bodyText || ""}</div>`,
-      companyId: email.companyId,
-      scheduledAt: "",
-    });
-    setDraftId(null);
-    setAttachments([]);
-    setPreviewCompose(false);
-    setShowSchedulePicker(false);
-    setIsComposing(true);
-    loadContacts();
-  };
-
-  const openConfig = async (company: Company) => {
-    setConfigCompanyId(company.id);
-    // Load existing SMTP
-    try {
-      const smtpRes = await fetch(`/api/companies/${company.id}/smtp`);
-      const imapRes = await fetch(`/api/companies/${company.id}/imap`);
-      const smtp = smtpRes.ok ? await smtpRes.json() : {};
-      const imap = imapRes.ok ? await imapRes.json() : {};
-      setImapForm({
-        imapHost: imap.imapHost || "",
-        imapPort: String(imap.imapPort || 993),
-        imapUser: imap.imapUser || "",
-        imapPass: "",
-        imapSecure: imap.imapSecure ?? true,
-        smtpHost: smtp.smtpHost || "",
-        smtpPort: String(smtp.smtpPort || 465),
-        smtpUser: smtp.smtpUser || "",
-        smtpPass: "",
-        smtpFromEmail: smtp.smtpFromEmail || "",
-        smtpSecure: smtp.smtpSecure ?? true,
-      });
-    } catch (e) {}
-    setShowImapModal(true);
-  };
-
-  useEffect(() => {
-    emailCtx.setOnSync((reset?: boolean) => handleSync(reset ?? false));
-    emailCtx.setOnOpenConfig((company) => openConfig(company as Company));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCompanyId, companies, fetchEmails]);
-
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!configCompanyId) return;
-    setIsSavingConfig(true);
-    try {
-      const [smtpRes, imapRes] = await Promise.all([
-        fetch(`/api/companies/${configCompanyId}/smtp`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            smtpHost: imapForm.smtpHost,
-            smtpPort: imapForm.smtpPort,
-            smtpUser: imapForm.smtpUser,
-            smtpPass: imapForm.smtpPass || undefined,
-            smtpFromEmail: imapForm.smtpFromEmail,
-            smtpSecure: imapForm.smtpSecure,
-          }),
-        }),
-        fetch(`/api/companies/${configCompanyId}/imap`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            imapHost: imapForm.imapHost,
-            imapPort: imapForm.imapPort,
-            imapUser: imapForm.imapUser,
-            imapPass: imapForm.imapPass || undefined,
-            imapSecure: imapForm.imapSecure,
-          }),
-        }),
-      ]);
-
-      if (smtpRes.ok && imapRes.ok) {
-        addToast("Configuración guardada.", "success");
-        setShowImapModal(false);
-        fetchCompanies();
-      } else {
-        addToast("Error al guardar la configuración.", "error");
-      }
-    } catch (e) {
-      addToast("Error de conexión.", "error");
-    } finally {
-      setIsSavingConfig(false);
-    }
-  };
-
-  const handleRemoveMailAccount = async () => {
-    if (!configCompanyId) return;
-    const company = companies.find((c) => c.id === configCompanyId);
-    const ok = await confirm({
-      title: "Quitar cuenta de correo",
-      description: `Se desconectará ${company?.name || "esta cuenta"} y se eliminarán todos los correos asociados. La empresa no se borra.`,
-      confirmText: "Quitar y borrar correos",
-      cancelText: "Cancelar",
-      variant: "danger",
-    });
-    if (!ok) return;
-    setIsRemovingAccount(true);
-    try {
-      const res = await fetch(`/api/companies/${configCompanyId}/mail-account`, { method: "DELETE" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        addToast(data.error || "No se pudo quitar la cuenta.", "error");
-        return;
-      }
-      setEmails((prev) => prev.filter((e) => e.companyId !== configCompanyId));
-      if (selectedEmail?.companyId === configCompanyId) setSelectedEmail(null);
-      setShowImapModal(false);
-      await fetchCompanies();
-      addToast("Cuenta desconectada y correos eliminados.", "success");
-    } catch {
-      addToast("Error de conexión.", "error");
-    } finally {
-      setIsRemovingAccount(false);
     }
   };
 
@@ -779,462 +741,178 @@ function EmailsPageInner() {
       const res = await fetch("/api/ai/draft-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: aiPrompt,
-          recipientEmail: composeData.to || undefined,
-          tone: aiTone,
-          modelId: aiModelId,
-        }),
+        body: JSON.stringify({ prompt: aiPrompt, recipientEmail: composeData.to || undefined, tone: aiTone, modelId: aiModelId }),
       });
-      const data = await res.json() as { subject?: string; body?: string; error?: string };
+      const data = (await res.json()) as { subject?: string; body?: string; error?: string };
       if (!res.ok || !data.subject) {
-        addToast(data.error ?? "Error al generar el borrador", "error");
+        addToast(data.error ?? "No se pudo generar el borrador.", "error");
         return;
       }
       setAiResult({ subject: data.subject, body: data.body ?? "" });
     } catch {
-      addToast("Error de conexión al generar el borrador", "error");
+      addToast("Sin conexión. No se generó el borrador.", "error");
     } finally {
       setAiLoading(false);
     }
   };
+  // Se añade antes de lo escrito, nunca encima; el asunto solo si falta.
+  const insertAiResult = () => {
+    if (!aiResult) return;
+    const { subject, bodyHtml } = composeData;
+    const text = htmlToPlain(aiResult.body);
+    setComposeData((p) => ({ ...p, subject: p.subject.trim() ? p.subject : aiResult.subject, bodyHtml: p.bodyHtml.trim() ? `${text}\n\n${p.bodyHtml}` : text }));
+    setShowAiDraft(false);
+    setAiResult(null);
+    setAiPrompt("");
+    addToast("Texto de la IA añadido.", "success", { label: "Deshacer", onClick: () => setComposeData((p) => ({ ...p, subject, bodyHtml })) });
+  };
 
   const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
-  const unread = emails.filter((e) => !e.isRead && e.type === "RECEIVED").length;
   const lastSyncLabel = formatLastEmailSync(lastSyncedAt);
+  const noReception = companiesReady && folder === "inbox" && !query && (selectedCompany ? !selectedCompany.imapHost : !companies.some((c) => c.imapHost));
+  const countLabel = !current || current.status === "error" ? "" : query ? `${total} ${total === 1 ? "resultado" : "resultados"}` : `${total} ${total === 1 ? "correo" : "correos"}`;
 
   return (
     <>
-      <div className="flex min-h-0 flex-1 overflow-hidden bg-surface-app font-sans">
-        {/* Center: Email list */}
-        <div
-          className={`w-full shrink-0 flex-col overflow-hidden border-line bg-surface-elevated lg:w-80 lg:border-r ${
-            selectedEmail ? "hidden lg:flex" : "flex"
-          }`}
+      <div data-mail className="flex min-h-0 flex-1 overflow-hidden bg-surface-app font-sans">
+        <section
+          aria-label={FOLDER_LABEL[folder]}
+          className={`w-full shrink-0 flex-col overflow-hidden border-line bg-surface-elevated lg:w-88 lg:border-r ${openId ? "hidden lg:flex" : "flex"}`}
         >
-          {/* Header */}
-          <div className="px-4 py-4 border-b border-line shrink-0">
-            <div className="relative mb-2">
+          <div className="shrink-0 border-b border-line px-4 py-3">
+            <div className="relative">
               <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
               <input
                 type="search"
-                aria-label="Buscar correos"
-                value={emailSearch}
-                onChange={(e) => setEmailSearch(e.target.value)}
-                placeholder="Buscar por remitente o asunto"
-                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary focus:border-focus focus:outline-none lg:min-h-9"
+                aria-label={`Buscar en ${FOLDER_LABEL[folder]}`}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder={`Buscar en ${FOLDER_LABEL[folder]}`}
+                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary lg:min-h-9"
               />
             </div>
-            <p className="text-xs text-text-secondary mt-0.5">
-              {selectedCompany ? `${selectedCompany.name} · ` : ""}{emailQuery ? `${visibleEmails.length} de ${emails.length}` : emails.length} correos
-              {isSyncing ? " · Sincronizando…" : lastSyncLabel ? ` · Sync ${lastSyncLabel}` : ""}
-            </p>
-          </div>
-
-          {/* Email list */}
-          <div className="crm-mobile-bottom-clearance flex-1 overflow-y-auto">
-            {isLoadingEmails ? (
-              <div className="flex items-center justify-center py-16">
-                <div className="w-6 h-6 border-2 border-line border-t-action-primary rounded-full animate-spin" />
-              </div>
-            ) : emails.length === 0 ? (
-              (() => {
-                // Determine WHY the inbox is empty to show the right message
-                const noImapCompanies = companies.filter((c) => !c.imapHost);
-                const allLackImap = companies.length > 0 && companies.every((c) => !c.imapHost);
-                const selectedLacksImap =
-                  selectedCompanyId && companies.find((c) => c.id === selectedCompanyId) && !companies.find((c) => c.id === selectedCompanyId)?.imapHost;
-
-                if (folder === "inbox" && (allLackImap || selectedLacksImap)) {
-                  const targetCompany = selectedCompanyId
-                    ? companies.find((c) => c.id === selectedCompanyId)
-                    : null;
-                  return (
-                    <div className="flex flex-col items-center justify-center py-10 px-4 text-center gap-3">
-                      <div className="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center">
-                        <HugeiconsIcon icon={InboxIcon} size={22} color="#fbbf24" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-text-primary">IMAP no configurado</p>
-                        <p className="text-xs text-text-secondary mt-1 leading-relaxed">
-                          Para recibir correos necesitas configurar el servidor IMAP de{" "}
-                          {targetCompany ? <strong>{targetCompany.name}</strong> : "la empresa"}.
-                          <br />
-                          El SMTP solo sirve para <em>enviar</em>.
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          const company = targetCompany || companies.find((c) => !c.imapHost);
-                          if (company) openConfig(company);
-                        }}
-                      >
-                        <HugeiconsIcon icon={Settings01Icon} size={13} />
-                        Configurar IMAP
-                      </Button>
-                      {!targetCompany && noImapCompanies.length > 1 && (
-                        <p className="text-xs text-text-secondary">
-                          {noImapCompanies.length} empresas sin IMAP configurado
-                        </p>
-                      )}
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="flex flex-col items-center justify-center py-16 text-text-secondary gap-2 px-4 text-center">
-                    <HugeiconsIcon icon={Mail01Icon} size={32} className="opacity-30" />
-                    <p className="text-sm">No hay correos en esta carpeta</p>
-                    {folder === "inbox" && (
-                      <button
-                        onClick={() => handleSync(true)}
-                        disabled={isSyncing}
-                        className="text-xs text-blue-500 hover:text-blue-700 flex items-center gap-1 mt-1"
-                      >
-                        <HugeiconsIcon icon={Refresh01Icon} size={11} className={isSyncing ? "animate-spin" : ""} />
-                        Sincronizar ahora
-                      </button>
-                    )}
-                  </div>
-                );
-              })()
-            ) : (
-              visibleEmails.length === 0 ? (
-                <p className="px-4 py-10 text-center text-sm text-text-secondary">Ningún correo coincide con «{emailSearch.trim()}».</p>
-              ) :
-              visibleEmails.map((email) => (
-                <div
-                  key={email.id}
-                  className={`group flex items-stretch border-b border-line hover:bg-surface-sidebar transition-colors ${
-                    selectedEmail?.id === email.id ? "bg-blue-50 border-l-2 border-l-blue-500" : ""
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => openEmail(email)}
-                    className="min-w-0 flex-1 text-left px-4 py-3"
-                  >
-                    <div className="flex items-start gap-2">
-                      {!email.isRead && email.type === "RECEIVED" && (
-                        <span className="w-2 h-2 bg-blue-500 rounded-full mt-1.5 shrink-0" />
-                      )}
-                      <div className={`flex-1 min-w-0 ${email.isRead || email.type === "SENT" ? "pl-4" : ""}`}>
-                        <div className="flex items-center justify-between gap-1 mb-0.5">
-                          <span
-                            className={`text-sm truncate ${
-                              !email.isRead && email.type === "RECEIVED"
-                                ? "font-semibold text-text-primary"
-                                : "font-medium text-text-primary"
-                            }`}
-                          >
-                            {email.type === "DRAFT"
-                              ? `Borrador · ${email.toAddress ? sanitizeEmail(email.toAddress) : "sin destinatario"}`
-                              : email.type === "SENT"
-                              ? `→ ${sanitizeEmail(email.toAddress)}`
-                              : email.fromName || sanitizeEmail(email.fromAddress)}
-                          </span>
-                          <span className="text-xs text-text-secondary shrink-0">
-                            {new Date(email.receivedAt).toLocaleDateString("es-MX", {
-                              month: "short",
-                              day: "numeric",
-                            })}
-                          </span>
-                        </div>
-                        <p className="text-xs text-text-secondary truncate">{email.subject}</p>
-                        <p className="text-xs text-text-secondary truncate mt-0.5">
-                          {email.company.name}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                  <div className="mr-1 shrink-0 self-center lg:mr-2 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100 [&:has([aria-expanded=true])]:opacity-100">
-                    <ActionMenu
-                      portal
-                      label={`Más acciones: ${email.subject || "correo sin asunto"}`}
-                      items={[
-                        ...(email.isArchived ? [] : [{ key: "archive", label: "Archivar", icon: Archive01Icon, onSelect: () => void handleArchive(email.id) }]),
-                        { key: "delete", label: "Eliminar correo", icon: Delete01Icon, tone: "danger" as const, onSelect: () => void handleDelete(email.id) },
-                      ]}
-                    />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Right: Email detail */}
-        <div
-          className={`min-w-0 flex-1 flex-col overflow-hidden bg-surface-app ${
-            selectedEmail || isLoadingDetail ? "flex" : "hidden lg:flex"
-          }`}
-        >
-          {isLoadingDetail ? (
-            <div className="flex flex-1 items-center justify-center">
-              <div className="h-8 w-8 animate-spin rounded-full border-3 border-line border-t-action-primary" />
+            <div className="mt-2 flex min-h-4 flex-wrap items-center gap-x-1.5 text-xs text-text-secondary" aria-live="polite">
+              {selectedCompany && <span>{selectedCompany.name} ·</span>}
+              {countLabel && <span>{countLabel} ·</span>}
+              {isSyncing ? (
+                <span>Actualizando…</span>
+              ) : syncFailed ? (
+                <span className="text-danger">
+                  No se pudo actualizar.{" "}
+                  <button type="button" onClick={() => void handleSync()} className="font-semibold underline underline-offset-2 max-lg:min-h-0! max-lg:py-2">Reintentar</button>
+                </span>
+              ) : lastSyncLabel ? (
+                <span>Actualizado {lastSyncLabel}</span>
+              ) : null}
             </div>
-          ) : selectedEmail ? (
-            <>
-              {/* Email detail header */}
-              <div className="relative shrink-0 border-b border-line bg-surface-elevated px-1 py-0 sm:px-6 lg:py-4">
-                <div className="flex min-h-10 items-center gap-0.5 lg:items-start lg:justify-between lg:gap-3">
-                  <div className="flex min-w-0 flex-1 items-center gap-1 lg:items-start lg:gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedEmail(null)}
-                      className="flex size-9 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:hidden"
-                      title="Volver a la lista"
-                      aria-label="Volver a la lista"
-                    >
-                      <HugeiconsIcon icon={ArrowLeft01Icon} size={18} />
-                    </button>
-                    <div className="flex min-w-0 flex-1 flex-col justify-center text-center lg:text-left">
-                    <h2 className="m-0 line-clamp-1 text-sm font-semibold leading-tight text-text-primary lg:mb-2 lg:line-clamp-none lg:text-lg lg:font-bold">
-                      {selectedEmail.subject}
-                    </h2>
-                    <details className="group lg:hidden">
-                      <summary className="flex min-h-0! min-w-0! cursor-pointer list-none items-center justify-center gap-1 truncate text-xs leading-tight text-text-secondary [&::-webkit-details-marker]:hidden">
-                        <span className="truncate">
-                          {selectedEmail.fromName || sanitizeEmail(selectedEmail.fromAddress)}
-                          {" · "}
-                          {new Date(selectedEmail.receivedAt).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                        </span>
-                        <span aria-hidden="true" className="shrink-0 text-xs transition-transform group-open:rotate-180">▾</span>
-                      </summary>
-                      <div className="mt-1 space-y-0.5 pb-1 text-xs text-text-secondary">
-                        <p className="truncate">
-                          De:{" "}
-                          {selectedEmail.fromName
-                            ? `${selectedEmail.fromName} <${sanitizeEmail(selectedEmail.fromAddress)}>`
-                            : sanitizeEmail(selectedEmail.fromAddress)}
-                        </p>
-                        <p className="truncate">Para: {sanitizeEmail(selectedEmail.toAddress)}</p>
-                        {selectedEmail.ccAddress && <p className="truncate">CC: {selectedEmail.ccAddress}</p>}
-                        <p className="truncate">{selectedEmail.company.name}</p>
-                      </div>
-                    </details>
-                    <div className="hidden flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary lg:flex">
-                      <span>
-                        <span className="text-text-secondary text-xs">De:</span>{" "}
-                        {selectedEmail.fromName
-                          ? `${selectedEmail.fromName} <${sanitizeEmail(selectedEmail.fromAddress)}>`
-                          : sanitizeEmail(selectedEmail.fromAddress)}
-                      </span>
-                      <span>
-                        <span className="text-text-secondary text-xs">Para:</span>{" "}
-                        {sanitizeEmail(selectedEmail.toAddress)}
-                      </span>
-                      {selectedEmail.ccAddress && (
-                        <span>
-                          <span className="text-text-secondary text-xs">CC:</span>{" "}
-                          {selectedEmail.ccAddress}
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 hidden text-xs text-text-secondary lg:block">
-                      {new Date(selectedEmail.receivedAt).toLocaleString("es-MX", {
-                        weekday: "short",
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}{" "}
-                      · {selectedEmail.company.name}
-                    </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 lg:shrink-0">
-                    {selectedEmail.type === "DRAFT" && (
-                      <button
-                        onClick={() => openDraft(selectedEmail)}
-                        className="flex min-h-11 items-center gap-1.5 rounded-control bg-surface-sidebar px-3 text-sm font-medium text-text-primary transition-colors hover:bg-nav-active lg:min-h-8"
-                      >
-                        <HugeiconsIcon icon={PencilEdit01Icon} size={13} />
-                        Editar y enviar
-                      </button>
-                    )}
-                    {selectedEmail.type === "RECEIVED" && (
-                      <button
-                        onClick={() => openReply(selectedEmail)}
-                        className="hidden min-h-11 items-center gap-1.5 rounded-control bg-surface-sidebar px-3 text-sm font-medium text-text-primary transition-colors hover:bg-nav-active sm:flex lg:min-h-8"
-                      >
-                        <HugeiconsIcon icon={MailReplyIcon} size={13} />
-                        Responder
-                      </button>
-                    )}
-                    {selectedEmail.type === "RECEIVED" && (
-                      <button
-                        onClick={() => openReply(selectedEmail)}
-                        aria-label="Responder"
-                        className="flex size-9 min-h-0! min-w-0! items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary sm:hidden"
-                        title="Responder"
-                      >
-                        <HugeiconsIcon icon={MailReplyIcon} size={15} />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleToggleRead(selectedEmail)}
-                      className="hidden size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:flex lg:size-8"
-                      title={selectedEmail.isRead ? "Marcar como no leído" : "Marcar como leído"}
-                    >
-                      {selectedEmail.isRead ? <HugeiconsIcon icon={ViewOffIcon} size={15} /> : <HugeiconsIcon icon={ViewIcon} size={15} />}
-                    </button>
-                    {selectedEmail.type === "RECEIVED" && !selectedEmail.isSpam && (
-                      <button
-                        onClick={() => handleToggleSpam(selectedEmail.id, true)}
-                        className="hidden size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:flex lg:size-8"
-                        title="Marcar como spam"
-                      >
-                        <HugeiconsIcon icon={SpamIcon} size={15} />
-                      </button>
-                    )}
-                    {selectedEmail.isSpam ? (
-                      <button
-                        onClick={() => handleToggleSpam(selectedEmail.id, false)}
-                        className="hidden size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:flex lg:size-8"
-                        title="No es spam"
-                      >
-                        <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} />
-                      </button>
-                    ) : (
-                      !selectedEmail.isArchived && (
-                        <button
-                          onClick={() => handleArchive(selectedEmail.id)}
-                          className="hidden size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:flex lg:size-8"
-                          title="Archivar"
-                        >
-                          <HugeiconsIcon icon={ArchiveIcon} size={15} />
-                        </button>
-                      )
-                    )}
-                    <button
-                      onClick={() => handleDelete(selectedEmail.id)}
-                      className="hidden size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger lg:flex lg:size-8"
-                      title="Eliminar"
-                    >
-                      <HugeiconsIcon icon={Delete01Icon} size={15} />
-                    </button>
-                    {/* Móvil: el resto de acciones va en un menú «⋯» para que la cabecera quede en una sola fila. */}
-                    <div className="relative lg:hidden">
-                      <button
-                        type="button"
-                        onClick={() => setMailMenu((value) => !value)}
-                        aria-haspopup="menu"
-                        aria-expanded={mailMenu}
-                        aria-label="Más acciones"
-                        className="flex size-9 min-h-0! min-w-0! items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary"
-                      >
-                        <HugeiconsIcon icon={MoreHorizontalIcon} size={18} />
-                      </button>
-                      {mailMenu && (
-                        <>
-                          <button type="button" aria-label="Cerrar menú" tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setMailMenu(false)} />
-                          <div role="menu" className="crm-floating-menu absolute right-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-surface border border-line bg-surface-elevated py-1">
-                            {[
-                              { label: selectedEmail.isRead ? "Marcar como no leído" : "Marcar como leído", run: () => handleToggleRead(selectedEmail), show: true },
-                              { label: "Marcar como spam", run: () => handleToggleSpam(selectedEmail.id, true), show: selectedEmail.type === "RECEIVED" && !selectedEmail.isSpam },
-                              { label: "No es spam", run: () => handleToggleSpam(selectedEmail.id, false), show: selectedEmail.isSpam },
-                              { label: "Archivar", run: () => handleArchive(selectedEmail.id), show: !selectedEmail.isSpam && !selectedEmail.isArchived },
-                              { label: "Eliminar", run: () => handleDelete(selectedEmail.id), show: true, danger: true },
-                            ]
-                              .filter((item) => item.show)
-                              .map((item) => (
-                                <button
-                                  key={item.label}
-                                  type="button"
-                                  role="menuitem"
-                                  onClick={() => { setMailMenu(false); item.run(); }}
-                                  className={`flex min-h-11 w-full items-center px-4 text-left text-sm hover:bg-nav-hover ${item.danger ? "text-danger" : "text-text-primary"}`}
-                                >
-                                  {item.label}
-                                </button>
-                              ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => setSelectedEmail(null)}
-                      className="hidden size-8 items-center justify-center rounded-lg p-1.5 text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:flex"
-                      title="Cerrar"
-                    >
-                      <HugeiconsIcon icon={Cancel01Icon} size={15} />
-                    </button>
-                  </div>
-                </div>
-              </div>
+          </div>
 
-              {/* Email body */}
-              <div className="crm-mobile-bottom-clearance flex flex-1 flex-col overflow-y-auto p-6">
-                {selectedEmail.attachments.length > 0 && (
-                  <div className="mb-4 flex flex-wrap gap-2">
-                    {selectedEmail.attachments.map((att) => (
-                      <a
-                        key={att.id}
-                        href={`/api/emails/${selectedEmail.id}/attachments/${att.id}`}
-                        download={att.filename}
-                        className="flex min-h-11 items-center gap-2 px-3 py-2 bg-surface-elevated border border-line rounded-control text-xs text-text-primary hover:bg-surface-sidebar transition-colors lg:min-h-9"
-                      >
-                        <HugeiconsIcon icon={FileAttachmentIcon} size={14} color="#9ca3af" />
-                        <span className="max-w-[200px] truncate">{att.filename}</span>
-                        <span className="text-text-secondary">· {formatFileSize(att.size)}</span>
-                        <HugeiconsIcon icon={Download01Icon} size={13} color="#9ca3af" />
-                      </a>
-                    ))}
+          <div className="crm-mobile-bottom-clearance flex-1 overflow-y-auto">
+            {!current ? (
+              <EmailRowsSkeleton />
+            ) : current.status === "error" ? (
+              <ErrorState title={`No se pudieron cargar los correos de ${FOLDER_LABEL[folder]}`} onRetry={() => void loadEmails("fresh")} />
+            ) : emails.length === 0 ? (
+              query ? (
+                <EmptyState title={`Nada coincide con «${query}»`} body={`Se buscó en ${FOLDER_LABEL[folder]}: personas, asunto y texto.`} action={<Button variant="outline" size="sm" onClick={clearSearch}>Quitar la búsqueda</Button>} />
+              ) : noReception ? (
+                <EmptyState
+                  title={selectedCompany ? `${selectedCompany.name} aún no recibe correos` : "Conecta tu correo"}
+                  body={selectedCompany ? "Esta cuenta solo tiene configurado el envío. Añade los datos de recepción." : "Verás aquí lo que llega a tus cuentas y podrás responder sin salir del CRM."}
+                  action={<Button size="sm" onClick={() => setAccountDialog({ companyId: selectedCompany?.id ?? accounts[0]?.id ?? null })}>{selectedCompany || accounts[0] ? "Configurar recepción" : "Conectar cuenta"}</Button>}
+                />
+              ) : (
+                <EmptyState
+                  title={EMPTY_FOLDER[folder].title}
+                  body={EMPTY_FOLDER[folder].body}
+                  action={
+                    folder === "inbox" ? (
+                      <Button variant="outline" size="sm" onClick={() => void handleSync()} loading={isSyncing}>Actualizar ahora</Button>
+                    ) : folder === "drafts" || folder === "sent" ? (
+                      <Button variant="outline" size="sm" onClick={() => openNewComposeRef.current()}>Redactar</Button>
+                    ) : undefined
+                  }
+                />
+              )
+            ) : (
+              <>
+                <ul>
+                  {emails.map((email) => (
+                    <EmailRow
+                      key={email.id}
+                      email={email}
+                      selected={openId === email.id}
+                      showAccount={!selectedCompanyId && accounts.length > 1}
+                      onOpen={() => openEmail(email.id)}
+                      actions={[...moveActions(email), ...secondaryActions(email), deleteAction(email)]}
+                    />
+                  ))}
+                </ul>
+                {total > emails.length && (
+                  <div className="flex flex-col items-center gap-2 px-4 py-4 text-center">
+                    <p className="text-xs text-text-secondary">Se muestran {emails.length} de {total}</p>
+                    {limitRef.current < 500 ? (
+                      <Button variant="outline" size="sm" onClick={() => void loadEmails("more")} loading={loadingMore}>Cargar más</Button>
+                    ) : (
+                      <p className="text-xs text-text-secondary">Usa la búsqueda para llegar a los anteriores.</p>
+                    )}
                   </div>
                 )}
+              </>
+            )}
+          </div>
+        </section>
 
-                {/* Blanco literal a propósito: el HTML del correo asume fondo blanco. */}
-                <div className="flex flex-1 flex-col overflow-clip rounded-lg border border-line bg-[#ffffff]">
-                  {selectedEmail.bodyHtml ? (
-                    <EmailFrame html={withExternalLinks(selectedEmail.bodyHtml)} title="Email body" />
-                  ) : selectedEmail.bodyText ? (
-                    <pre className="p-6 text-sm text-text-primary whitespace-pre-wrap font-sans leading-relaxed">
-                      {selectedEmail.bodyText}
-                    </pre>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-16 text-text-secondary gap-2">
-                      <HugeiconsIcon icon={Mail01Icon} size={32} className="opacity-30" />
-                      <p className="text-sm">Este correo no tiene contenido</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-col items-center justify-center flex-1 text-text-secondary gap-3">
-              <HugeiconsIcon icon={Mail01Icon} size={48} className="opacity-20" />
-              <p className="text-base font-medium text-text-secondary">Selecciona un correo</p>
-              <p className="text-sm text-text-secondary">para ver su contenido aquí</p>
+        <div ref={readerRef} tabIndex={-1} className={`min-w-0 flex-1 flex-col overflow-hidden bg-surface-app outline-none! ${openId ? "flex" : "hidden lg:flex"}`}>
+          {!openId ? (
+            <div className="flex flex-1 flex-col items-center justify-center">
+              <HugeiconsIcon icon={Mail01Icon} size={32} className="text-text-secondary opacity-40" aria-hidden="true" />
+              <p className="mt-3 text-sm text-text-secondary">Elige un correo para leerlo aquí</p>
             </div>
+          ) : !openDetail ? (
+            <EmailReaderSkeleton onClose={closeEmail} />
+          ) : openDetail.status === "error" ? (
+            <EmailReaderError onRetry={() => { setDetail(null); setDetailAttempt((n) => n + 1); }} onClose={closeEmail} />
+          ) : (
+            <EmailReader
+              key={openDetail.id}
+              email={openDetail.email}
+              onClose={closeEmail}
+              onReply={() => openReply(openDetail.email)}
+              onEditDraft={() => openDraft(openDetail.email)}
+              onArchive={() => void archive(openDetail.email)}
+              onRestore={() => void restore(openDetail.email)}
+              onDelete={() => void remove(openDetail.email)}
+              onCancelSchedule={() => void cancelSchedule(openDetail.email.id)}
+              menu={[...replyActions(openDetail.email), ...secondaryActions(openDetail.email)]}
+              compactMenu={[...replyActions(openDetail.email), ...moveActions(openDetail.email), ...secondaryActions(openDetail.email), deleteAction(openDetail.email)]}
+            />
           )}
         </div>
       </div>
 
       {/* Compose Modal */}
       {isComposing && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-end sm:justify-center bg-brand-obsidian/45 p-4">
+        <div data-mail className="fixed inset-0 z-[60] flex items-end justify-center bg-brand-obsidian/45 p-2 sm:items-center sm:p-4">
           <div
             ref={composeDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="compose-title"
-            className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-xl flex flex-col max-h-[85vh] border border-line"
+            className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-2xl flex flex-col max-h-[85vh] border border-line"
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-line flex items-center justify-between shrink-0">
-              <h3 id="compose-title" className="text-sm font-bold text-text-primary flex items-center gap-2">
-                <HugeiconsIcon icon={PencilEdit01Icon} size={15} className="text-text-secondary" aria-hidden="true" />
-                Nuevo correo
-              </h3>
+            <div className="px-5 py-3 border-b border-line flex items-center justify-between gap-3 shrink-0">
+              <h2 id="compose-title" className="min-w-0 truncate text-sm font-semibold text-text-primary">
+                {COMPOSE_TITLE[composeKind]}
+              </h2>
               {/* Right side: AI button + close */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => { setShowAiDraft((v) => !v); setAiResult(null); }}
-                  className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg transition-colors ${
+                  aria-expanded={showAiDraft}
+                  className={`flex min-h-9 items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-control transition-colors ${
                     showAiDraft
                       ? "bg-surface-sidebar text-action-ink font-medium"
                       : "bg-surface-sidebar text-text-secondary hover:bg-nav-hover hover:text-text-primary"
@@ -1247,14 +925,14 @@ function EmailsPageInner() {
                   onClick={() => void requestCloseCompose()}
                   type="button"
                   aria-label="Cerrar"
-                  className="inline-flex items-center justify-center bg-surface-sidebar text-text-secondary hover:text-text-primary p-1 rounded-lg hover:bg-nav-hover transition-colors"
+                  className="inline-flex size-9 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
                 >
                   <HugeiconsIcon icon={Cancel01Icon} size={16} />
                 </button>
               </div>
             </div>
 
-            <form onSubmit={handleSend} className="flex-1 overflow-y-auto flex flex-col">
+            <form onSubmit={handleSend} noValidate className="flex-1 overflow-y-auto flex flex-col">
               {/* AI Draft Panel */}
               {showAiDraft && (
                 <div className="px-5 py-4 border-b border-line bg-surface-sidebar">
@@ -1267,10 +945,11 @@ function EmailsPageInner() {
                   </div>
                   <textarea
                     rows={2}
+                    aria-label="Qué quieres comunicar"
                     placeholder="Describe lo que quieres comunicar... (ej: seguimiento a propuesta enviada la semana pasada)"
                     value={aiPrompt}
                     onChange={(e) => setAiPrompt(e.target.value)}
-                    className="w-full text-sm border border-line rounded-lg px-3 py-2 bg-surface-elevated focus:outline-none focus:border-focus resize-none text-text-primary placeholder:text-text-secondary"
+                    className="w-full text-sm border border-line rounded-control px-3 py-2 bg-surface-elevated focus:outline-none focus:border-focus resize-none text-text-primary placeholder:text-text-secondary"
                   />
                   <div className="flex items-center justify-between mt-2">
                     <div className="flex items-center gap-1">
@@ -1279,7 +958,8 @@ function EmailsPageInner() {
                           key={t}
                           type="button"
                           onClick={() => setAiTone(t)}
-                          className={`text-xs px-2.5 py-1 rounded-md transition-colors capitalize ${
+                          aria-pressed={aiTone === t}
+                          className={`text-xs px-2.5 py-1 rounded-control transition-colors capitalize ${
                             aiTone === t
                               ? "bg-action-primary text-action-primary-foreground"
                               : "bg-surface-elevated text-text-secondary hover:bg-nav-hover"
@@ -1297,28 +977,23 @@ function EmailsPageInner() {
                       loading={aiLoading}
                     >
                       {!aiLoading && <HugeiconsIcon icon={SparklesIcon} size={12} />}
-                      {aiLoading ? "Generando..." : "Generar"}
+                      {aiLoading ? "Generando…" : "Generar"}
                     </Button>
                   </div>
                   {/* Result */}
                   {aiResult && (
-                    <div className="mt-3 border border-line rounded-lg bg-surface-elevated overflow-hidden">
+                    <div className="mt-3 border border-line rounded-control bg-surface-elevated overflow-hidden">
                       <div className="px-3 py-2 border-b border-line">
                         <p className="text-xs text-text-secondary">Asunto: <span className="text-text-primary font-medium">{aiResult.subject}</span></p>
                       </div>
                       <div className="px-3 py-2 max-h-28 overflow-y-auto">
-                        <p className="text-xs text-text-secondary whitespace-pre-wrap">{aiResult.body.replace(/<[^>]*>/g, "")}</p>
+                        <p className="text-xs text-text-secondary whitespace-pre-wrap">{htmlToPlain(aiResult.body)}</p>
                       </div>
                       <div className="px-3 py-2 border-t border-line flex gap-2">
                         <Button
                           type="button"
                           size="sm"
-                          onClick={() => {
-                            setComposeData((p) => ({ ...p, subject: aiResult.subject, bodyHtml: aiResult.body }));
-                            setShowAiDraft(false);
-                            setAiResult(null);
-                            setAiPrompt("");
-                          }}
+                          onClick={insertAiResult}
                         >
                           Insertar
                         </Button>
@@ -1326,7 +1001,7 @@ function EmailsPageInner() {
                           type="button"
                           onClick={handleAiDraft}
                           disabled={aiLoading}
-                          className="text-xs bg-surface-sidebar text-text-secondary hover:text-text-primary px-3 py-1.5 rounded-md hover:bg-nav-hover transition-colors"
+                          className="text-xs bg-surface-sidebar text-text-secondary hover:text-text-primary px-3 py-1.5 rounded-control hover:bg-nav-hover transition-colors"
                         >
                           Regenerar
                         </button>
@@ -1341,8 +1016,7 @@ function EmailsPageInner() {
                   <label htmlFor="compose-account" className="text-xs text-text-secondary w-16 shrink-0">Cuenta</label>
                   <select
                     id="compose-account"
-                    required
-                    value={composeData.companyId || selectedCompanyId || ""}
+                    value={composeData.companyId}
                     onChange={(e) => setComposeData((p) => ({ ...p, companyId: e.target.value }))}
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary"
                   >
@@ -1363,75 +1037,93 @@ function EmailsPageInner() {
                     <input
                       id="compose-to"
                       ref={contactInputRef}
-                      type="email"
-                      required
-                      placeholder="destinatario@email.com"
+                      type="text"
+                      inputMode="email"
+                      autoComplete="off"
+                      role="combobox"
+                      aria-expanded={contactMatches.length > 0}
+                      aria-controls="compose-contacts"
+                      aria-autocomplete="list"
+                      aria-activedescendant={contactMatches[contactIndex] ? `compose-contact-${contactMatches[contactIndex].id}` : undefined}
+                      placeholder="nombre@empresa.com"
                       value={composeData.to}
                       onChange={(e) => {
-                        const val = e.target.value;
-                        setComposeData((p) => ({ ...p, to: val }));
-                        setShowContactDropdown(val.length >= 1);
+                        setComposeData((p) => ({ ...p, to: e.target.value }));
+                        setContactIndex(-1);
+                        setShowContactDropdown(true);
                       }}
-                      onFocus={() => {
-                        if (composeData.to.length >= 1) setShowContactDropdown(true);
+                      onBlur={() => setShowContactDropdown(false)}
+                      onKeyDown={(e) => {
+                        if (contactMatches.length === 0) return;
+                        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                          e.preventDefault();
+                          const step = e.key === "ArrowDown" ? 1 : -1;
+                          setContactIndex((i) => (i + step + contactMatches.length) % contactMatches.length);
+                        } else if (e.key === "Enter" && contactMatches[contactIndex]) {
+                          e.preventDefault();
+                          pickContact(contactMatches[contactIndex].email!);
+                        } else if (e.key === "Escape") {
+                          // Cierra solo la lista, no el redactor.
+                          e.stopPropagation();
+                          setShowContactDropdown(false);
+                        }
                       }}
                       className="w-full text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary"
                     />
-                    {showContactDropdown && (() => {
-                      const q = composeData.to.toLowerCase();
-                      const matches = contacts.filter(
-                        (c) =>
-                          c.email!.toLowerCase().includes(q) ||
-                          c.firstName.toLowerCase().includes(q) ||
-                          (c.lastName?.toLowerCase() || "").includes(q)
-                      ).slice(0, 8);
-                      return matches.length > 0 ? (
-                        <div
-                          ref={contactDropdownRef}
-                          className="crm-floating-menu absolute top-full left-0 right-0 z-50 mt-1 bg-surface-elevated border border-line rounded-lg overflow-hidden"
-                        >
-                          {matches.map((c) => (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                setComposeData((p) => ({ ...p, to: c.email! }));
-                                setShowContactDropdown(false);
-                              }}
-                              className="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-surface-sidebar transition-colors"
-                            >
-                              <span className="text-sm font-medium text-text-primary truncate">
-                                {c.firstName} {c.lastName || ""}
-                              </span>
-                              <span className="text-xs text-text-secondary truncate ml-2 shrink-0">{c.email}</span>
-                            </button>
-                          ))}
-                        </div>
-                      ) : null;
-                    })()}
+                    {contactMatches.length > 0 && (
+                      <div
+                        ref={contactDropdownRef}
+                        id="compose-contacts"
+                        role="listbox"
+                        aria-label="Contactos"
+                        className="crm-floating-menu absolute top-full left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-surface border border-line bg-surface-elevated p-1"
+                      >
+                        {contactMatches.map((c, index) => (
+                          <div
+                            key={c.id}
+                            id={`compose-contact-${c.id}`}
+                            role="option"
+                            aria-selected={index === contactIndex}
+                            // mousedown: elegir antes de que el campo pierda el foco y cierre la lista.
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              pickContact(c.email!);
+                            }}
+                            className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control px-3 text-left lg:min-h-9 ${index === contactIndex ? "bg-nav-active" : "hover:bg-nav-hover"}`}
+                          >
+                            <span className="shrink-0 text-sm font-medium text-text-primary">{c.firstName} {c.lastName || ""}</span>
+                            <span className="min-w-0 truncate text-xs text-text-secondary">{c.email}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
+                  {!showCc && (
+                    <button type="button" onClick={() => setShowCc(true)} className="shrink-0 rounded-control px-2 py-1 text-xs font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary">
+                      Añadir CC
+                    </button>
+                  )}
                 </div>
                 {/* CC */}
-                <div className="py-3 flex items-center gap-3">
+                {showCc && <div className="py-3 flex items-center gap-3">
                   <label htmlFor="compose-cc" className="text-xs text-text-secondary w-16 shrink-0">CC</label>
                   <input
                     id="compose-cc"
                     type="text"
-                    placeholder="copia@email.com"
+                    autoComplete="off"
+                    placeholder="Varias direcciones, separadas por comas"
                     value={composeData.cc}
                     onChange={(e) => setComposeData((p) => ({ ...p, cc: e.target.value }))}
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary"
                   />
-                </div>
+                </div>}
                 {/* Subject */}
                 <div className="py-3 flex items-center gap-3">
                   <label htmlFor="compose-subject" className="text-xs text-text-secondary w-16 shrink-0">Asunto</label>
                   <input
                     id="compose-subject"
                     type="text"
-                    required
-                    placeholder="Asunto del correo"
+                    placeholder="De qué trata"
                     value={composeData.subject}
                     onChange={(e) => setComposeData((p) => ({ ...p, subject: e.target.value }))}
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary"
@@ -1443,21 +1135,23 @@ function EmailsPageInner() {
               <div className="flex-1 px-5 pt-3 pb-2 flex flex-col gap-2">
                 <div className="flex items-center justify-between">
                   <label htmlFor="compose-body" className="text-xs text-text-secondary">Mensaje</label>
-                  <div className="flex items-center gap-0.5 bg-surface-sidebar p-1 rounded-lg">
+                  <div className="flex items-center gap-0.5 bg-surface-sidebar p-1 rounded-control">
                     <button
                       type="button"
                       onClick={() => setPreviewCompose(false)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                      aria-pressed={!previewCompose}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-control text-xs font-medium transition-colors ${
                         !previewCompose ? "bg-surface-elevated text-text-primary" : "bg-nav-hover text-text-secondary hover:text-text-primary"
                       }`}
                     >
-                      <HugeiconsIcon icon={SourceCodeIcon} size={12} />
+                      <HugeiconsIcon icon={PencilEdit01Icon} size={12} aria-hidden="true" />
                       Escribir
                     </button>
                     <button
                       type="button"
                       onClick={() => setPreviewCompose(true)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                      aria-pressed={previewCompose}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-control text-xs font-medium transition-colors ${
                         previewCompose ? "bg-surface-elevated text-text-primary" : "bg-nav-hover text-text-secondary hover:text-text-primary"
                       }`}
                     >
@@ -1470,32 +1164,51 @@ function EmailsPageInner() {
                 {!previewCompose ? (
                   <textarea
                     id="compose-body"
-                    required
+                    ref={bodyRef}
                     placeholder="Escribe tu mensaje aquí…"
-                    rows={8}
+                    rows={9}
                     value={composeData.bodyHtml}
                     onChange={(e) => setComposeData((p) => ({ ...p, bodyHtml: e.target.value }))}
                     className="w-full text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary resize-none"
                   />
                 ) : (
-                  <div className="w-full rounded-lg border border-line overflow-hidden bg-surface-elevated" style={{ minHeight: "200px" }}>
-                    {composeData.bodyHtml.trim() ? (
+                  <div className="w-full rounded-control border border-line overflow-hidden bg-[#ffffff]" style={{ minHeight: "200px" }}>
+                    {composeData.bodyHtml.trim() || quoteHtml ? (
                       <iframe
-                        srcDoc={withExternalLinks(composeData.bodyHtml)}
+                        srcDoc={mailDocument(composeHtml(composeData.bodyHtml, quoteHtml))}
                         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
                         className="w-full border-0"
-                        style={{ minHeight: "200px", height: "200px" }}
+                        style={{ height: "260px" }}
                         title="Previsualización del correo"
                       />
                     ) : (
                       <div className="flex flex-col items-center justify-center h-full py-10 text-text-secondary gap-2" style={{ minHeight: "200px" }}>
                         <HugeiconsIcon icon={ViewIcon} size={24} className="opacity-40" />
-                        <span className="text-xs">Escribe HTML en el editor para previsualizar</span>
+                        <span className="text-xs">Escribe el mensaje para ver cómo llegará</span>
                       </div>
                     )}
                   </div>
                 )}
+                {/* La cita va aparte: se ve, se puede quitar y nunca aparece como código en el mensaje. */}
+                {quoteHtml && !previewCompose && (
+                  <div className="flex items-start gap-2 border-t border-line pt-2">
+                    <details className="group min-w-0 flex-1">
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-xs [&::-webkit-details-marker]:hidden font-medium text-text-secondary hover:text-text-primary lg:min-h-8">
+                        Ver el correo {composeKind === "forward" ? "que reenvías" : "original"} (se incluye al final)
+                        <HugeiconsIcon icon={ArrowDown01Icon} size={12} aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                      </summary>
+                      <iframe srcDoc={mailDocument(quoteHtml)} sandbox="allow-popups allow-popups-to-escape-sandbox" title="Correo original citado" className="mt-1 h-52 w-full rounded-control border border-line bg-[#ffffff]" />
+                    </details>
+                    {composeKind !== "forward" && (
+                      <button type="button" onClick={() => setQuoteHtml("")} className="min-h-11 shrink-0 rounded-control px-2 text-xs font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:min-h-8">
+                        No incluirlo
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
+
+              {loadingFiles && <p role="status" className="px-5 pb-3 text-xs text-text-secondary">Cargando los adjuntos…</p>}
 
               {/* Attachments */}
               {attachments.length > 0 && (
@@ -1503,7 +1216,7 @@ function EmailsPageInner() {
                   {attachments.map((file, idx) => (
                     <span
                       key={`${file.name}-${idx}`}
-                      className="flex items-center gap-2 px-3 py-1.5 bg-surface-sidebar border border-line rounded-lg text-xs text-text-primary"
+                      className="flex items-center gap-2 px-3 py-1.5 bg-surface-sidebar border border-line rounded-control text-xs text-text-primary"
                     >
                       <HugeiconsIcon icon={FileAttachmentIcon} size={13} className="text-text-secondary" aria-hidden="true" />
                       <span className="max-w-[180px] truncate">{file.name}</span>
@@ -1511,7 +1224,7 @@ function EmailsPageInner() {
                       <button
                         type="button"
                         onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== idx))}
-                        className="text-text-secondary hover:text-red-600 transition-colors"
+                        className="text-text-secondary flex size-11 items-center justify-center rounded-control hover:text-danger transition-colors lg:size-6"
                         title="Quitar adjunto"
                         aria-label={`Quitar ${file.name}`}
                       >
@@ -1521,6 +1234,11 @@ function EmailsPageInner() {
                   ))}
                 </div>
               )}
+
+              {composeData.scheduledAt && (
+                <p className="px-5 pb-2 text-xs text-text-secondary">Se enviará el {formatWhen(composeData.scheduledAt)}, hora de este dispositivo.</p>
+              )}
+              {composeError && <p id="compose-error" role="alert" className="px-5 pb-3 text-sm font-medium text-danger">{composeError}</p>}
 
               <div className="sticky bottom-0 z-10 px-3 sm:px-5 py-3 border-t border-line flex flex-wrap justify-between items-center gap-2 shrink-0 bg-[color-mix(in_srgb,var(--color-surface-sidebar)_50%,var(--color-surface-elevated))]">
                 <div className="flex items-center gap-2">
@@ -1542,13 +1260,13 @@ function EmailsPageInner() {
                     type="button"
                     title="Adjuntar archivos (máx. 10 MB c/u, 20 MB total)"
                     onClick={() => fileInputRef.current?.click()}
-                    className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm transition-colors border ${
+                    className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm transition-colors border ${
                       attachments.length > 0
                         ? "border-line bg-nav-active text-[var(--nav-active-ink)]"
                         : "border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover hover:text-text-primary"
                     }`}
                   >
-                    <HugeiconsIcon icon={FileAttachmentIcon} size={14} />
+                    <HugeiconsIcon icon={FileAttachmentIcon} size={14} aria-hidden="true" />
                     <span className="max-sm:sr-only">Adjuntar</span>
                   </button>
                 </div>
@@ -1559,9 +1277,11 @@ function EmailsPageInner() {
                       <input
                         type="datetime-local"
                         value={composeData.scheduledAt}
-                        min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
+                        id="compose-schedule"
+                        aria-label="Fecha y hora de envío"
+                        min={toLocalInput(new Date(Date.now() + 60_000))}
                         onChange={(e) => setComposeData((p) => ({ ...p, scheduledAt: e.target.value }))}
-                        className="min-h-11 lg:min-h-10 text-xs border border-line rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-focus/40"
+                        className="min-h-11 lg:min-h-10 text-xs border border-line rounded-control px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-focus/40"
                       />
                     )}
                     <button
@@ -1571,31 +1291,31 @@ function EmailsPageInner() {
                         setShowSchedulePicker((v) => !v);
                         if (showSchedulePicker) setComposeData((p) => ({ ...p, scheduledAt: "" }));
                       }}
-                      className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1 px-3 py-2 rounded-lg text-sm font-medium transition-colors border ${
+                      className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1 px-3 py-2 rounded-control text-sm font-medium transition-colors border ${
                         composeData.scheduledAt
                           ? "border-line bg-nav-active text-[var(--nav-active-ink)]"
                           : "border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover"
                       }`}
                     >
-                      <HugeiconsIcon icon={Clock01Icon} size={14} />
+                      <HugeiconsIcon icon={Clock01Icon} size={14} aria-hidden="true" />
                       <span className="max-sm:sr-only">{composeData.scheduledAt ? "Programado" : "Programar"}</span>
                     </button>
                   </div>
                   <button
                     type="button"
                     onClick={() => void handleSaveDraft()}
-                    disabled={isSending || isSavingDraft}
+                    disabled={isSending || isSavingDraft || loadingFiles}
                     title="Guardar borrador"
-                    className="flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors border border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover disabled:opacity-50"
+                    className="flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm font-medium transition-colors border border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover disabled:opacity-50"
                   >
-                    <HugeiconsIcon icon={PencilEdit01Icon} size={14} />
-                    <span className="max-sm:sr-only">{isSavingDraft ? "Guardando..." : "Guardar borrador"}</span>
+                    <HugeiconsIcon icon={PencilEdit01Icon} size={14} aria-hidden="true" />
+                    <span className="max-sm:sr-only">{isSavingDraft ? "Guardando…" : "Guardar borrador"}</span>
                   </button>
                   <Button
                     type="submit"
-                    disabled={isSending}
+                    disabled={isSending || isSavingDraft || loadingFiles}
                   >
-                    <HugeiconsIcon icon={SentIcon} size={14} />
+                    <HugeiconsIcon icon={SentIcon} size={14} aria-hidden="true" />
                     {isSending
                       ? composeData.scheduledAt ? "Programando…" : "Enviando…"
                       : composeData.scheduledAt ? "Programar" : "Enviar"}
@@ -1607,190 +1327,22 @@ function EmailsPageInner() {
         </div>
       )}
 
-      {/* IMAP/SMTP Config Modal */}
-      {showImapModal && configCompanyId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div className="bg-surface-elevated rounded-lg w-full max-w-lg flex flex-col max-h-[90vh]">
-            <div className="px-6 py-5 border-b border-line flex items-center justify-between shrink-0">
-              <div>
-                <h3 className="text-base font-bold text-text-primary">
-                  Configurar cuenta de correo
-                </h3>
-                <p className="text-xs text-text-secondary mt-0.5">
-                  {companies.find((c) => c.id === configCompanyId)?.name}
-                </p>
-              </div>
-              <button
-                onClick={() => setShowImapModal(false)}
-                className="text-text-secondary hover:text-text-secondary p-1"
-              >
-                <HugeiconsIcon icon={Cancel01Icon} size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveConfig} className="flex-1 overflow-y-auto p-6 flex flex-col gap-5">
-              {/* SMTP Section */}
-              <div>
-                <h4 className="text-sm font-semibold text-text-primary mb-3 flex items-center gap-2">
-                  <HugeiconsIcon icon={SentIcon} size={14} color="#3b82f6" />
-                  Configuración de envío (SMTP)
-                </h4>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Servidor SMTP</label>
-                    <input
-                      type="text"
-                      placeholder="smtp.gmail.com"
-                      value={imapForm.smtpHost}
-                      onChange={(e) => setImapForm((p) => ({ ...p, smtpHost: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Puerto</label>
-                    <input
-                      type="number"
-                      placeholder="465"
-                      value={imapForm.smtpPort}
-                      onChange={(e) => setImapForm((p) => ({ ...p, smtpPort: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Usuario</label>
-                    <input
-                      type="text"
-                      placeholder="tu@email.com"
-                      value={imapForm.smtpUser}
-                      onChange={(e) => setImapForm((p) => ({ ...p, smtpUser: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Contraseña</label>
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={imapForm.smtpPass}
-                      onChange={(e) => setImapForm((p) => ({ ...p, smtpPass: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1 col-span-2">
-                    <label className="text-xs text-text-secondary">Email remitente (From)</label>
-                    <input
-                      type="email"
-                      placeholder="noreply@tuempresa.com"
-                      value={imapForm.smtpFromEmail}
-                      onChange={(e) => setImapForm((p) => ({ ...p, smtpFromEmail: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 col-span-2">
-                    <input
-                      type="checkbox"
-                      id="smtpSecure"
-                      checked={imapForm.smtpSecure}
-                      onChange={(e) => setImapForm((p) => ({ ...p, smtpSecure: e.target.checked }))}
-                      className="w-4 h-4 rounded"
-                    />
-                    <label htmlFor="smtpSecure" className="text-xs text-text-secondary">
-                      Usar conexión segura (SSL/TLS)
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              {/* IMAP Section */}
-              <div>
-                <h4 className="text-sm font-semibold text-text-primary mb-3 flex items-center gap-2">
-                  <HugeiconsIcon icon={InboxIcon} size={14} color="#22c55e" />
-                  Configuración de recepción (IMAP)
-                </h4>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Servidor IMAP</label>
-                    <input
-                      type="text"
-                      placeholder="imap.gmail.com"
-                      value={imapForm.imapHost}
-                      onChange={(e) => setImapForm((p) => ({ ...p, imapHost: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Puerto</label>
-                    <input
-                      type="number"
-                      placeholder="993"
-                      value={imapForm.imapPort}
-                      onChange={(e) => setImapForm((p) => ({ ...p, imapPort: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Usuario</label>
-                    <input
-                      type="text"
-                      placeholder="tu@email.com"
-                      value={imapForm.imapUser}
-                      onChange={(e) => setImapForm((p) => ({ ...p, imapUser: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs text-text-secondary">Contraseña</label>
-                    <input
-                      type="password"
-                      placeholder="••••••••"
-                      value={imapForm.imapPass}
-                      onChange={(e) => setImapForm((p) => ({ ...p, imapPass: e.target.value }))}
-                      className="px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 col-span-2">
-                    <input
-                      type="checkbox"
-                      id="imapSecure"
-                      checked={imapForm.imapSecure}
-                      onChange={(e) => setImapForm((p) => ({ ...p, imapSecure: e.target.checked }))}
-                      className="w-4 h-4 rounded"
-                    />
-                    <label htmlFor="imapSecure" className="text-xs text-text-secondary">
-                      Usar conexión segura (SSL/TLS)
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="pt-2 flex flex-wrap justify-between gap-3 border-t border-line">
-                <button
-                  type="button"
-                  onClick={() => void handleRemoveMailAccount()}
-                  disabled={isSavingConfig || isRemovingAccount}
-                  className="px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                >
-                  {isRemovingAccount ? "Quitando…" : "Quitar cuenta y borrar correos"}
-                </button>
-                <div className="flex gap-3 ml-auto">
-                  <button
-                    type="button"
-                    onClick={() => setShowImapModal(false)}
-                    className="px-4 py-2 text-sm text-text-secondary hover:text-text-primary rounded-lg hover:bg-nav-hover transition-colors"
-                  >
-                    Cancelar
-                  </button>
-                  <Button
-                    type="submit"
-                    disabled={isSavingConfig || isRemovingAccount}
-                  >
-                    {isSavingConfig ? "Guardando..." : "Guardar configuración"}
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
+      {accountDialog && (
+        <AccountDialog
+          key={accountDialog.companyId ?? "nueva"}
+          companyId={accountDialog.companyId}
+          companies={companies}
+          onClose={() => setAccountDialog(null)}
+          onSaved={fetchCompanies}
+          onRemoved={(companyId) => {
+            if (selectedCompanyId === companyId) emailCtx.setSelectedCompanyId(null);
+            closeEmail();
+            void fetchCompanies();
+            void loadEmails("fresh");
+            refreshUnread();
+          }}
+          onResync={(companyId) => void handleSync(true, companyId)}
+        />
       )}
     </>
   );

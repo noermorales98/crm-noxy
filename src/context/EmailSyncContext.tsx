@@ -19,6 +19,8 @@ type SyncRequest = { force?: boolean; reset?: boolean; companyId?: string | null
 interface EmailSyncValue {
   isSyncing: boolean;
   lastSyncedAt: Date | null;
+  /** La última sincronización (también la automática) falló; se borra con la siguiente que salga bien. */
+  syncFailed: boolean;
   /** Sube cuando la lista guardada pudo cambiar: quien la muestre la vuelve a leer. */
   syncGeneration: number;
   /** Botón «Actualizar» (mínimo 2 min en el servidor). */
@@ -34,6 +36,7 @@ export function EmailSyncProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [syncFailed, setSyncFailed] = useState(false);
   const [syncGeneration, setSyncGeneration] = useState(0);
 
   // `/` es «pública» para el shell, pero con sesión es el panel del CRM.
@@ -64,6 +67,7 @@ export function EmailSyncProvider({ children }: { children: ReactNode }) {
           body: JSON.stringify(request),
         });
         const data = await res.json().catch(() => ({}));
+        setSyncFailed(!res.ok || Boolean(data.errorDetails?.length));
         if (!res.ok) return { status: "error", message: data.error || "Error al sincronizar." };
         if (data.lastSyncedAt) setLastSyncedAt(new Date(data.lastSyncedAt));
         if (data.skipped) return { status: "skipped", reason: data.reason };
@@ -75,6 +79,7 @@ export function EmailSyncProvider({ children }: { children: ReactNode }) {
         }
         return { status: "done", newEmailsFetched, errorDetails: data.errorDetails };
       } catch {
+        setSyncFailed(true);
         return { status: "error", message: "Error de conexión." };
       } finally {
         inFlightRef.current = false;
@@ -109,8 +114,8 @@ export function EmailSyncProvider({ children }: { children: ReactNode }) {
   }, [activeKey, run]);
 
   const value = useMemo(
-    () => ({ isSyncing, lastSyncedAt, syncGeneration, syncNow }),
-    [isSyncing, lastSyncedAt, syncGeneration, syncNow]
+    () => ({ isSyncing, lastSyncedAt, syncFailed, syncGeneration, syncNow }),
+    [isSyncing, lastSyncedAt, syncFailed, syncGeneration, syncNow]
   );
 
   return <EmailSyncContext.Provider value={value}>{children}</EmailSyncContext.Provider>;

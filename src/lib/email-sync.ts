@@ -24,6 +24,19 @@ async function findSpamMailboxPath(client: any): Promise<string | null> {
   return byName ? byName.path : null;
 }
 
+type HeaderAddress = { address?: string; group?: HeaderAddress[] };
+type AddressHeader = { value?: HeaderAddress[] };
+
+/** Direcciones de una cabecera de mailparser (un objeto, o varios si la cabecera se repite), separadas por coma. */
+function headerAddresses(header: AddressHeader | AddressHeader[] | null | undefined): string | null {
+  const list = (Array.isArray(header) ? header : header ? [header] : [])
+    .flatMap((h) => h?.value ?? [])
+    .flatMap((v) => (v?.group ? v.group : [v]))
+    .map((v) => v?.address)
+    .filter(Boolean);
+  return list.length > 0 ? list.join(", ") : null;
+}
+
 type CompanyRef = { id: string; name: string; organizationId: string; imapUser: string };
 type MailboxOptions = { forceSpam: boolean; notifyOnNew: boolean; backfillAttachments: boolean };
 
@@ -89,7 +102,8 @@ async function syncMailbox(
       let bodyHtml: string | null = null;
       let bodyText: string | null = null;
       let parsedFrom: { name?: string; address?: string } | null = null;
-      let parsedTo: { address?: string } | null = null;
+      let parsedTo: string | null = null;
+      let ccAddress: string | null = null;
       let parsedSubject: string | null = null;
       let parsedDate: Date | null = null;
       let parsedMessageId: string | null = null;
@@ -101,9 +115,9 @@ async function syncMailbox(
           bodyHtml = parsed.html || null;
           bodyText = parsed.text || null;
           parsedFrom = parsed.from?.value?.[0] ?? null;
-          parsedTo = parsed.to
-            ? (Array.isArray(parsed.to.value) ? parsed.to.value[0] : null)
-            : null;
+          // Todos los destinatarios y la copia: sin ellos «Responder a todos» dejaría gente fuera.
+          parsedTo = headerAddresses(parsed.to);
+          ccAddress = headerAddresses(parsed.cc);
           parsedSubject = parsed.subject || null;
           parsedDate = parsed.date ?? null;
           parsedMessageId = parsed.messageId || null;
@@ -152,7 +166,7 @@ async function syncMailbox(
       // To address: mailparser first, then IMAP envelope
       const envTo = envelope.to?.[0] as any;
       const toAddress: string =
-        parsedTo?.address ||
+        parsedTo ||
         envTo?.address ||
         (envTo?.mailbox && envTo?.host ? `${envTo.mailbox}@${envTo.host}` : null) ||
         company.imapUser;
@@ -204,6 +218,7 @@ async function syncMailbox(
         fromAddress,
         fromName,
         toAddress,
+        ccAddress,
         bodyHtml,
         bodyText,
         type: "RECEIVED" as const,
@@ -243,7 +258,7 @@ async function syncMailbox(
           organizationId: company.organizationId,
           type: "NEW_EMAIL",
           ...newEmailNotificationText({ subject, fromName, fromAddress }),
-          link: "/emails",
+          link: `/emails?correo=${created.id}`,
           entityId: created.id,
         });
       }

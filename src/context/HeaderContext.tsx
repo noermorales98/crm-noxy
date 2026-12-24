@@ -20,6 +20,10 @@ export interface FilterGroup {
 export interface HeaderActionMenuItem {
   label: string;
   onClick: () => void;
+  /** Opción elegida de un grupo (carpeta, cuenta): lleva palomita y se anuncia como marcada. */
+  checked?: boolean;
+  /** Título sobre esta opción: abre un grupo nuevo del menú. */
+  heading?: string;
 }
 
 export interface HeaderAction {
