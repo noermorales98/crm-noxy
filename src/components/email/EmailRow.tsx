@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Attachment01Icon } from "@hugeicons/core-free-icons";
 import { ActionMenu, Chip, type ActionMenuItem } from "@/src/components/ui";
 import { rowDate } from "@/src/lib/email-compose";
+import { Subject } from "./Subject";
 import { formatWhen, isOverdueSend, sanitizeEmail, type EmailSummary } from "./types";
 
 type EmailRowProps = {
@@ -47,7 +48,7 @@ export function EmailRow({ email, selected, showAccount, onOpen, actions, tabSto
           <span className="shrink-0 text-xs tabular-nums text-text-secondary lg:group-focus-within:invisible lg:group-hover:invisible">{rowDate(email.receivedAt)}</span>
         </span>
         <span className="mt-0.5 flex items-center gap-1.5">
-          <span className={`min-w-0 flex-1 truncate text-sm text-text-primary ${unread ? "font-semibold" : ""}`}>{email.subject || "(sin asunto)"}</span>
+          <span className={`min-w-0 flex-1 truncate text-sm text-text-primary ${unread ? "font-semibold" : ""}`}><Subject value={email.subject} /></span>
           {email.attachmentCount > 0 && (
             <span className="shrink-0 text-text-secondary">
               <HugeiconsIcon icon={Attachment01Icon} size={14} aria-hidden="true" />

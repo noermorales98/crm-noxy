@@ -13,9 +13,13 @@ La segunda crítica (23/40) dejó 27 avisos P2. F12 ya lo resolvió el autoguard
 - **Cuenta (F28, F29)**: errores fijos en el formulario y pregunta antes de perder cambios.
 - **Todo el CRM (F20, F26, F32)**: la burbuja se oculta con un diálogo abierto, botón de aviso con más contraste y el foco vuelve al menú «⋯».
 - **Navegación y textos (F23, F27)**: «Campañas» una sola vez en escritorio y rutas de correo sin errores en inglés.
+- **Asunto**: sin la cadena «Re: Rv: Re:»; un icono dice si es respuesta o reenvío. Al responder o reenviar sale un solo prefijo.
+- **Barra lateral**: «Redactar» queda a 12 px de la primera carpeta (antes se tocaban) y su icono se alinea con los demás.
 
 ## Tareas
 - [x] Los 26 avisos
+- [x] Asunto sin prefijos repetidos (pedido tras verlo en pantalla)
+- [x] Espacio entre «Redactar» y las carpetas (crítica de Impeccable pedida el 2026-12-24)
 - [x] Pruebas de conversación, destinatario, fecha, carpeta y contrato de la página
 
 ## Evidencia

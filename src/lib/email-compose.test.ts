@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addressesIn, composeHtml, forwardSubject, htmlToPlain, localInputToIso, looksLikeHtml, parseRecipients, quoteOf, replyAllCc, replySubject, rowDate, snippetOf, splitComposed, toEditable, toLocalInput, threadSubject } from "./email-compose.ts";
+import { addressesIn, composeHtml, forwardSubject, htmlToPlain, localInputToIso, looksLikeHtml, parseRecipients, quoteOf, replyAllCc, replySubject, rowDate, snippetOf, splitComposed, toEditable, toLocalInput, subjectParts, threadSubject } from "./email-compose.ts";
 import { folderOf, formatWhen } from "../components/email/types.ts";
 
 const original = {
@@ -48,7 +48,8 @@ test("htmlToPlain: listas con guion y sin estilos", () => {
 });
 
 test("replySubject no repite «Re:»", () => {
-  assert.equal(replySubject("RE: Hola"), "RE: Hola");
+  assert.equal(replySubject("RE: Hola"), "Re: Hola");
+  assert.equal(replySubject("Re: Rv: Re: Rv: Re: Hola"), "Re: Hola");
   assert.equal(replySubject("Hola"), "Re: Hola");
 });
 
@@ -81,7 +82,7 @@ test("responder a todos: sin quien escribe, sin la cuenta propia y sin repetidos
   const email = { fromAddress: "ana@x.com", toAddress: '"Ruiz, Yo" <Yo@noxy.com>, b@x.com', ccAddress: "B@x.com; c@x.com, ana@x.com" };
   assert.equal(replyAllCc(email, ["yo@noxy.com", null]), "b@x.com, c@x.com");
   assert.deepEqual(addressesIn(null), []);
-  assert.equal(forwardSubject("RV: Hola"), "RV: Hola");
+  assert.equal(forwardSubject("RV: Re: Hola"), "Rv: Hola");
   assert.equal(forwardSubject("Hola"), "Rv: Hola");
 });
 
@@ -108,4 +109,11 @@ test("carpeta de un correo: el spam manda sobre lo archivado", () => {
   assert.equal(folderOf({ ...base, isArchived: true, isSpam: true }), "spam");
   assert.equal(folderOf({ ...base, type: "SENT", isArchived: true }), "archived");
   assert.equal(folderOf({ ...base, type: "DRAFT" }), "drafts");
+});
+
+test("asunto en pantalla: sin prefijos, con lo último que se hizo", () => {
+  assert.deepEqual(subjectParts("Re: Rv: Re: Cotización — Ana"), { text: "Cotización — Ana", kind: "reply" });
+  assert.deepEqual(subjectParts("Fwd: Re: Hola"), { text: "Hola", kind: "forward" });
+  assert.deepEqual(subjectParts("Reunión: lunes"), { text: "Reunión: lunes", kind: null });
+  assert.deepEqual(subjectParts("Re: "), { text: "", kind: "reply" });
 });

@@ -17,6 +17,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import EmailFrame from "@/src/components/EmailFrame";
 import { ActionMenu, Button, EmptyState, ErrorState, iconButtonClass, type ActionMenuItem } from "@/src/components/ui";
+import { Subject } from "./Subject";
 import { formatFileSize, formatWhen, isOverdueSend, isPendingSend, sanitizeEmail, type EmailDetail } from "./types";
 
 const BACK = "flex size-11 min-w-11! shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:hidden";
@@ -115,13 +116,13 @@ export function EmailReader({ email, onClose, onReply, onFollowUp, onEditDraft, 
       <header className="flex shrink-0 items-start gap-1 border-b border-line bg-surface-elevated px-1 py-1 lg:gap-4 lg:px-6 lg:py-4 lg:max-xl:flex-col lg:max-xl:gap-2">
         <BackButton onClose={onClose} />
         <div className="min-w-0 flex-1 lg:max-xl:w-full">
-          <h2 id="email-subject" className="hidden text-balance break-words text-lg font-semibold leading-snug text-text-primary lg:block">{email.subject || "(sin asunto)"}</h2>
+          <h2 id="email-subject" className="hidden text-balance break-words text-lg font-semibold leading-snug text-text-primary lg:block"><Subject value={email.subject} /></h2>
           <div className="mt-1.5 hidden flex-col gap-0.5 text-xs text-text-secondary lg:flex">{people}</div>
           {/* Móvil: una fila que se despliega entera al tocarla. */}
           <details className="group lg:hidden">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
-                <h2 className="block truncate text-sm font-semibold text-text-primary group-open:whitespace-normal group-open:break-words">{email.subject || "(sin asunto)"}</h2>
+                <h2 className="block truncate text-sm font-semibold text-text-primary group-open:whitespace-normal group-open:break-words"><Subject value={email.subject} /></h2>
                 <span className="block truncate text-xs text-text-secondary group-open:hidden">
                   {email.type === "RECEIVED" ? email.fromName || sanitizeEmail(email.fromAddress) : `Para: ${to}`} · {formatWhen(email.receivedAt)}
                 </span>

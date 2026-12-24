@@ -71,12 +71,12 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div data-mail className="flex flex-col">
       {isOnEmail && emailCtx ? (
-        <button type="button" onClick={emailCtx.onCompose} className={branchActionClass}>
+        <button type="button" onClick={emailCtx.onCompose} className={`${branchActionClass} mb-1 lg:mb-3`}>
           <HugeiconsIcon icon={PencilEdit01Icon} size={ICON_SIZE} aria-hidden="true" />
           Redactar
         </button>
       ) : (
-        <Link href="/emails?nuevo=correo" onClick={onNavigate} className={branchActionClass}>
+        <Link href="/emails?nuevo=correo" onClick={onNavigate} className={`${branchActionClass} mb-1 lg:mb-3`}>
           <HugeiconsIcon icon={PencilEdit01Icon} size={ICON_SIZE} aria-hidden="true" />
           Redactar
         </Link>

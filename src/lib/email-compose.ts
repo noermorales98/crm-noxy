@@ -103,14 +103,22 @@ export function replyAllCc(email: { fromAddress: string; toAddress: string; ccAd
   return addressesIn(`${email.toAddress},${email.ccAddress ?? ""}`).filter((a) => !skip.has(a)).join(", ");
 }
 
-/** «Rv: » una sola vez. */
-export const forwardSubject = (subject: string): string => (/^\s*(?:rv|fwd?)\s*:/i.test(subject) ? subject : `Rv: ${subject}`);
 
-/** «Re: » una sola vez, aunque el original ya lo traiga en cualquier forma. */
-export const replySubject = (subject: string): string => (/^\s*re\s*:/i.test(subject) ? subject : `Re: ${subject}`);
 
-/** Asunto sin «Re:», «Rv:» ni «Fwd:» delante, para reconocer los correos de una misma conversación. */
-export const threadSubject = (subject: string): string => subject.replace(/^(?:\s*(?:re|rv|fwd?)\s*(?:\[\d+\])?\s*:)+/i, "").replace(/\s+/g, " ").trim().toLowerCase();
+const SUBJECT_PREFIX = /^(?:\s*(?:re|rv|fwd?)\s*(?:\[\d+\])?\s*:)+\s*/i;
+
+/** Asunto sin la cadena de «Re: Rv: Re:», y si lo último fue responder o reenviar. */
+export function subjectParts(subject: string): { text: string; kind: "reply" | "forward" | null } {
+  const prefix = subject.match(SUBJECT_PREFIX)?.[0] ?? "";
+  return { text: subject.slice(prefix.length).trim(), kind: !prefix ? null : /^\s*re/i.test(prefix) ? "reply" : "forward" };
+}
+
+/** Un solo prefijo, aunque el original ya traiga varios. */
+export const replySubject = (subject: string): string => `Re: ${subjectParts(subject).text}`;
+export const forwardSubject = (subject: string): string => `Rv: ${subjectParts(subject).text}`;
+
+/** Para reconocer los correos de una misma conversación. */
+export const threadSubject = (subject: string): string => subjectParts(subject).text.replace(/\s+/g, " ").toLowerCase();
 
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
