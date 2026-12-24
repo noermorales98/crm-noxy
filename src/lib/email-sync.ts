@@ -1,6 +1,7 @@
 import { openMailSecret } from "@/src/lib/mail-secret";
 import { prisma } from "@/src/lib/db";
 import { createNotification } from "@/src/lib/notifications";
+import { newEmailNotificationText } from "@/src/lib/notification-seen";
 import { detectSpam } from "@/src/lib/spam-detector";
 import { SYNC_LOCK_MS, hasAttachmentPart, hasNewUids, isSyncDue, newUidMessages } from "@/src/lib/email-sync-rules";
 
@@ -213,8 +214,10 @@ async function syncMailbox(
         receivedAt,
       };
 
+      let created: { id: string };
       try {
-        await prisma.email.create({
+        created = await prisma.email.create({
+          select: { id: true },
           data: {
             ...emailData,
             attachments: parsedAttachments.length > 0
@@ -231,7 +234,7 @@ async function syncMailbox(
           `Failed to store email with attachments for ${company.name} (uid ${uid}), retrying without attachments:`,
           createErr?.message || createErr
         );
-        await prisma.email.create({ data: emailData });
+        created = await prisma.email.create({ data: emailData, select: { id: true } });
       }
 
       // In-app notification for new email (skip for spam — no notification noise)
@@ -239,10 +242,9 @@ async function syncMailbox(
         createNotification({
           organizationId: company.organizationId,
           type: "NEW_EMAIL",
-          title: subject,
-          body: `De: ${fromName || fromAddress}`,
+          ...newEmailNotificationText({ subject, fromName, fromAddress }),
           link: "/emails",
-          entityId: undefined,
+          entityId: created.id,
         });
       }
 

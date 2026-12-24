@@ -9,8 +9,10 @@ import {
   useCallback,
   ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { sileo } from "sileo";
+import { notificationIdsSeenAt } from "@/src/lib/notification-seen";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,6 +33,8 @@ interface NotificationContextValue {
   notifications: AppNotification[];
   unreadCount: number;
   markAsRead: (id: string) => void;
+  /** Refleja avisos que el servidor ya marcó como leídos (p. ej. al abrir su correo). */
+  syncSeen: (ids: string[] | undefined) => void;
   markAllAsRead: () => void;
   deleteNotification: (id: string) => void;
   clearAll: () => void;
@@ -40,14 +44,19 @@ interface NotificationContextValue {
 // ── Config ───────────────────────────────────────────────────────────────────
 
 const POLL_INTERVAL = 30_000;
+/** Id propio del aviso emergente: permite cerrarlo sin tocar los mensajes de otras acciones. */
+const TOAST_ID = "crm-notification";
 
 function displayNotificationToasts(
   notifications: AppNotification[],
   markAsRead: (id: string) => void
 ) {
   for (const n of notifications) {
+    // sileo acepta `id` aunque sus tipos no lo declaren.
+    const identity = { id: TOAST_ID };
     if (n.link) {
       sileo.action({
+        ...identity,
         title: n.title,
         description: n.body ?? undefined,
         position: "top-center",
@@ -62,6 +71,7 @@ function displayNotificationToasts(
       });
     } else {
       sileo.info({
+        ...identity,
         title: n.title,
         description: n.body ?? undefined,
         position: "top-center",
@@ -77,6 +87,7 @@ const NotificationContext = createContext<NotificationContextValue | null>(null)
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { data: session } = useSession();
+  const pathname = usePathname();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -84,6 +95,33 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const initialLoadDone = useRef(false);
   const hiddenQueueRef = useRef<AppNotification[]>([]);
   const markAsReadRef = useRef<(id: string) => void>(() => {});
+  const notificationsRef = useRef<AppNotification[]>([]);
+  const toastNotificationIdRef = useRef<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
+
+  const showToasts = useCallback((items: AppNotification[]) => {
+    const pending = items.filter((n) => !n.isRead);
+    if (pending.length === 0) return;
+    // Comparten hueco: el que queda a la vista es el último.
+    toastNotificationIdRef.current = pending[pending.length - 1].id;
+    displayNotificationToasts(pending, (id) => markAsReadRef.current(id));
+  }, []);
+
+  const syncSeen = useCallback((ids: string[] | undefined) => {
+    if (!ids?.length) return;
+    const seen = new Set(ids);
+    setNotifications((prev) => prev.map((n) => (seen.has(n.id) ? { ...n, isRead: true } : n)));
+    setUnreadCount((c) => Math.max(0, c - seen.size));
+    hiddenQueueRef.current = hiddenQueueRef.current.filter((n) => !seen.has(n.id));
+    if (toastNotificationIdRef.current && seen.has(toastNotificationIdRef.current)) {
+      toastNotificationIdRef.current = null;
+      sileo.dismiss(TOAST_ID);
+    }
+  }, []);
 
   const markAsRead = useCallback(async (id: string) => {
     setNotifications((prev) =>
@@ -145,7 +183,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             });
 
             if (typeof document !== "undefined" && document.visibilityState === "visible") {
-              displayNotificationToasts(incoming, (id) => markAsReadRef.current(id));
+              showToasts(incoming);
             } else {
               hiddenQueueRef.current = [
                 ...hiddenQueueRef.current,
@@ -157,6 +195,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           setNotifications(incoming);
           lastFetchAtRef.current = pollStart;
           initialLoadDone.current = true;
+          setLoaded(true);
         }
 
         setUnreadCount(data.unreadCount ?? 0);
@@ -164,7 +203,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         // silently ignore network errors
       }
     },
-    [session]
+    [session, showToasts]
   );
 
   useEffect(() => {
@@ -193,7 +232,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         if (hiddenQueueRef.current.length > 0) {
-          displayNotificationToasts(hiddenQueueRef.current, (id) => markAsReadRef.current(id));
+          showToasts(hiddenQueueRef.current);
           hiddenQueueRef.current = [];
         }
 
@@ -212,7 +251,17 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       stop();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [session, fetchNotifications]);
+  }, [session, fetchNotifications, showToasts]);
+
+  // Llegar por cualquier camino a la página de un aviso lo da por visto. Solo al entrar: si el aviso llega
+  // estando ya en esa página, se queda pendiente para que no se pierda.
+  useEffect(() => {
+    if (!loaded || !pathname) return;
+    const ids = notificationIdsSeenAt(notificationsRef.current, pathname);
+    if (ids.length === 0) return;
+    syncSeen(ids);
+    for (const id of ids) void fetch(`/api/notifications/${id}`, { method: "PATCH" }).catch(() => {});
+  }, [loaded, pathname, syncSeen]);
 
   const markAllAsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
@@ -263,6 +312,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         notifications,
         unreadCount,
         markAsRead,
+        syncSeen,
         markAllAsRead,
         deleteNotification,
         clearAll,

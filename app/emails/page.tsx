@@ -37,6 +37,7 @@ import { useDialog } from "@/src/components/ui/useDialog";
 import { useEmailContext, formatLastEmailSync } from "@/src/context/EmailContext";
 import { useEmailSync } from "@/src/context/EmailSyncContext";
 import { useHeader } from "@/src/context/HeaderContext";
+import { useNotifications } from "@/src/context/NotificationContext";
 import { useAi } from "@/src/hooks/useAi";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
@@ -130,6 +131,7 @@ function EmailsPageInner() {
   const { confirm } = useConfirm();
   const emailCtx = useEmailContext();
   const searchParams = useSearchParams();
+  const { syncSeen } = useNotifications();
   const { folder, selectedCompanyId, isSyncing, syncGeneration, lastSyncedAt } = emailCtx;
   const { syncNow } = useEmailSync();
   const { setConfig, resetState } = useHeader();
@@ -358,6 +360,7 @@ function EmailsPageInner() {
       if (res.ok) {
         const data = await res.json();
         setSelectedEmail(data);
+        syncSeen(data.seenNotificationIds);
         // Update local read state
         setEmails((prev) =>
           prev.map((e) => (e.id === email.id ? { ...e, isRead: true } : e))
@@ -378,6 +381,7 @@ function EmailsPageInner() {
         body: JSON.stringify({ isArchived: true }),
       });
       if (res.ok) {
+        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
         setEmails((prev) => prev.filter((e) => e.id !== emailId));
         if (selectedEmail?.id === emailId) setSelectedEmail(null);
         addToast("Correo archivado.", "success");
@@ -395,6 +399,7 @@ function EmailsPageInner() {
         body: JSON.stringify({ isSpam }),
       });
       if (res.ok) {
+        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
         setEmails((prev) => prev.filter((e) => e.id !== emailId));
         if (selectedEmail?.id === emailId) setSelectedEmail(null);
         addToast(isSpam ? "Correo marcado como spam." : "Correo movido a la bandeja de entrada.", "success");
@@ -416,6 +421,7 @@ function EmailsPageInner() {
     try {
       const res = await fetch(`/api/emails/${emailId}`, { method: "DELETE" });
       if (res.ok) {
+        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
         setEmails((prev) => prev.filter((e) => e.id !== emailId));
         if (selectedEmail?.id === emailId) setSelectedEmail(null);
         addToast("Correo eliminado.", "success");
@@ -436,6 +442,7 @@ function EmailsPageInner() {
         body: JSON.stringify({ isRead: !email.isRead }),
       });
       if (res.ok) {
+        syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
         setEmails((prev) =>
           prev.map((e) => (e.id === email.id ? { ...e, isRead: !email.isRead } : e))
         );

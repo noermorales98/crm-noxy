@@ -1,6 +1,7 @@
 "use client";
 
 import EmailFrame from "@/src/components/EmailFrame";
+import { useNotifications } from "@/src/context/NotificationContext";
 import { useState, useEffect } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Mail01Icon, SentIcon, Archive01Icon, ArrowLeft01Icon, SpamIcon } from "@hugeicons/core-free-icons";
@@ -30,6 +31,7 @@ const FOLDERS = [
 ] as const;
 
 export default function ProjectInboxView({ companyId }: { companyId: string }) {
+  const { syncSeen } = useNotifications();
   const [folder, setFolder] = useState<"inbox" | "sent" | "archived" | "spam">("inbox");
   const [emails, setEmails] = useState<EmailListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,6 +55,7 @@ export default function ProjectInboxView({ companyId }: { companyId: string }) {
       if (res.ok) {
         const detail = await res.json();
         setSelected(detail);
+        syncSeen(detail.seenNotificationIds);
         setEmails((prev) => prev.map((e) => (e.id === id ? { ...e, isRead: true } : e)));
       }
     } catch { /* ignore */ }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
 import { normalizeDraft } from "@/src/lib/email-drafts";
+import { markEmailNotificationsSeen } from "@/src/lib/notifications";
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -34,7 +35,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       await prisma.email.update({ where: { id }, data: { isRead: true } });
     }
 
-    return NextResponse.json({ ...email, isRead: true }, { status: 200 });
+    // Abrir el correo también quita su aviso, aunque no se haya pulsado la notificación.
+    const seenNotificationIds = await markEmailNotificationsSeen(currentOrganizationId, email);
+
+    return NextResponse.json({ ...email, isRead: true, seenNotificationIds }, { status: 200 });
   } catch (error: any) {
     console.error("GET /api/emails/[id] error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -93,7 +97,10 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     }
 
     const updated = await prisma.email.update({ where: { id }, data: dataToUpdate });
-    return NextResponse.json(updated, { status: 200 });
+    // Leerlo, archivarlo o mandarlo a spam desde la lista cuenta como atendido.
+    const handled = isRead === true || isArchived === true || isSpam === true;
+    const seenNotificationIds = handled ? await markEmailNotificationsSeen(currentOrganizationId, updated) : [];
+    return NextResponse.json({ ...updated, seenNotificationIds }, { status: 200 });
   } catch (error: any) {
     console.error("PATCH /api/emails/[id] error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
@@ -116,7 +123,7 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
 
     const email = await prisma.email.findUnique({
       where: { id },
-      select: { organizationId: true, companyId: true, messageId: true },
+      select: { id: true, organizationId: true, companyId: true, messageId: true, subject: true, fromName: true, fromAddress: true, createdAt: true },
     });
 
     if (!email || email.organizationId !== currentOrganizationId) {
@@ -143,7 +150,8 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
       await tx.email.delete({ where: { id } });
     });
 
-    return NextResponse.json({ message: "Email deleted" }, { status: 200 });
+    const seenNotificationIds = await markEmailNotificationsSeen(currentOrganizationId, email);
+    return NextResponse.json({ message: "Email deleted", seenNotificationIds }, { status: 200 });
   } catch (error: any) {
     console.error("DELETE /api/emails/[id] error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
