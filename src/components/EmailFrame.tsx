@@ -9,6 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export default function EmailFrame({ html, title, sandbox = "allow-same-origin allow-popups allow-popups-to-escape-sandbox" }: { html: string; title: string; sandbox?: string }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(0);
+  // El navegador no aplica `:focus-visible` a un iframe: se marca aquí cuando se llega con el teclado, no con un clic.
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
   const observer = useRef<ResizeObserver | null>(null);
 
   const measure = useCallback(() => {
@@ -24,6 +26,17 @@ export default function EmailFrame({ html, title, sandbox = "allow-same-origin a
       const { key, code, metaKey, ctrlKey, altKey, shiftKey } = event;
       const allowed = ref.current?.dispatchEvent(new KeyboardEvent("keydown", { key, code, metaKey, ctrlKey, altKey, shiftKey, bubbles: true, cancelable: true }));
       if (allowed === false) event.preventDefault();
+    });
+    const view = ref.current?.contentWindow;
+    let pointer = false;
+    view?.addEventListener("pointerdown", () => {
+      pointer = true;
+      setKeyboardFocus(false);
+    }, true);
+    view?.addEventListener("focus", () => setKeyboardFocus(!pointer));
+    view?.addEventListener("blur", () => {
+      pointer = false;
+      setKeyboardFocus(false);
     });
     const body = ref.current?.contentDocument?.body;
     if (body && typeof ResizeObserver !== "undefined") {
@@ -41,7 +54,7 @@ export default function EmailFrame({ html, title, sandbox = "allow-same-origin a
       sandbox={sandbox}
       onLoad={onLoad}
       title={title}
-      className="w-full flex-1 border-0"
+      className={`w-full flex-1 border-0 ${keyboardFocus ? "outline-2 -outline-offset-2 outline-focus" : ""}`}
       style={{ minHeight: Math.max(height, 320) }}
     />
   );

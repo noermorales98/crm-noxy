@@ -43,3 +43,18 @@ test("Marco: la barra lateral y los controles compactos cambian en el mismo punt
   assert.match(css, /@media \(max-width:1023\.98px\) \{\s*\.noxy-product-frame > \.hidden \{ display: none; \}/);
   assert.doesNotMatch(css, /1100px/);
 });
+
+test("Correo: un borrador se relee cada vez que se abre, para no pisar lo guardado con una copia vieja", () => {
+  assert.match(page, /prev\.email\.type === "DRAFT" \? null : prev/);
+});
+
+test("Correo: la conversación solo busca en la organización y la cuenta del correo abierto, y los nombres piden permiso de Ventas", () => {
+  assert.match(read("app/api/emails/[id]/thread/route.ts"), /where: \{ organizationId, companyId: email\.companyId/);
+  assert.match(read("app/api/emails/route.ts"), /hasPermission\(session\.role, session\.permissions, "crm"\)/);
+});
+
+test("Correo: ninguna de sus rutas responde errores en inglés", () => {
+  for (const route of ["emails", "emails/drafts", "emails/send", "emails/unread-count", "emails/[id]", "emails/[id]/thread", "emails/[id]/context", "sync/emails", "companies/[id]/mail-account", "companies/[id]/smtp", "companies/[id]/imap"]) {
+    assert.doesNotMatch(read(`app/api/${route}/route.ts`), /error: "[^"]*\b(?:Unauthorized|not found|Server Error|context|required|Failed)\b/i, route);
+  }
+});

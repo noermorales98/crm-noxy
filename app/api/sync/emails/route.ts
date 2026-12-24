@@ -10,11 +10,11 @@ import { requestMinInterval } from "@/src/lib/email-sync-rules";
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
   }
   const organizationId = session.currentOrganizationId;
   if (!organizationId) {
-    return NextResponse.json({ error: "No organization context" }, { status: 400 });
+    return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
   }
 
   const body = (await req.json().catch(() => null)) as { force?: unknown; reset?: unknown; companyId?: unknown } | null;
@@ -40,6 +40,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("POST /api/sync/emails error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

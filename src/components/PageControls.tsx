@@ -293,12 +293,32 @@ function subscribeModalOpen(onChange: () => void) {
   observer.observe(document.body, { childList: true, subtree: true });
   return () => observer.disconnect();
 }
+/** Al bajar por una lista el botón se aparta para no tapar filas; vuelve al subir. */
+function useScrolledDown() {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    const tops = new WeakMap<Element, number>();
+    const onScroll = (event: Event) => {
+      const box = event.target instanceof Element ? event.target : document.scrollingElement;
+      if (!box) return;
+      const top = box.scrollTop;
+      const previous = tops.get(box) ?? 0;
+      if (top > 0 && Math.abs(top - previous) < 8) return;
+      tops.set(box, top);
+      setDown(top > previous && top > 24);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", onScroll, { capture: true });
+  }, []);
+  return down;
+}
 const isModalOpen = () => Boolean(document.querySelector(MODAL));
 
 function FloatingAction({ action }: { action: HeaderAction }) {
   const { config } = useHeader();
   const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const modalOpen = useSyncExternalStore(subscribeModalOpen, isModalOpen, () => false);
+  const scrolledDown = useScrolledDown();
   if (!mounted || config.hideBarOnMobile) return null;
   return createPortal(
     <button
@@ -309,7 +329,7 @@ function FloatingAction({ action }: { action: HeaderAction }) {
       title={action.label}
       aria-hidden={modalOpen || undefined}
       tabIndex={modalOpen ? -1 : undefined}
-      className={`${modalOpen ? "pointer-events-none opacity-0 " : ""}fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-[45] grid size-14 place-items-center rounded-full bg-text-primary text-surface-app shadow-[0_8px_8px_rgb(11_11_24/0.10)] outline-none transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-app active:scale-95 disabled:opacity-50 motion-reduce:transition-none lg:hidden`}
+      className={`${modalOpen ? "pointer-events-none opacity-0 " : ""}${scrolledDown ? "translate-y-48 focus-visible:translate-y-0 " : ""}fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-[45] grid size-14 place-items-center rounded-full bg-text-primary text-surface-app shadow-[0_8px_8px_rgb(11_11_24/0.10)] outline-none transition-transform duration-150 hover:scale-105 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface-app active:scale-95 disabled:opacity-50 motion-reduce:transition-none lg:hidden`}
     >
       <HugeiconsIcon icon={action.icon} size={22} aria-hidden="true" />
     </button>,

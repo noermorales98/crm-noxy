@@ -12,12 +12,12 @@ export async function DELETE() {
   try {
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const { count } = await prisma.email.deleteMany({
@@ -36,6 +36,6 @@ export async function DELETE() {
     );
   } catch (error: any) {
     console.error("DELETE /api/emails/fix-corrupted error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

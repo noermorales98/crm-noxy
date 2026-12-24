@@ -17,12 +17,12 @@ export async function GET(
 
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const attachment = await prisma.emailAttachment.findUnique({
@@ -31,7 +31,7 @@ export async function GET(
     });
 
     if (!attachment || attachment.email.organizationId !== currentOrganizationId) {
-      return NextResponse.json({ error: "Attachment not found" }, { status: 404 });
+      return NextResponse.json({ error: "Ese adjunto ya no existe." }, { status: 404 });
     }
 
     const safeName = sanitizeFilenameForHeader(attachment.filename);
@@ -47,6 +47,6 @@ export async function GET(
     });
   } catch (error: any) {
     console.error("GET /api/emails/[id]/attachments/[attachmentId] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

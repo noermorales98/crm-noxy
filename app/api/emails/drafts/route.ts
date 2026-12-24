@@ -8,9 +8,9 @@ import { attachmentRows, parseAttachments } from "@/src/lib/email-attachments";
 export async function POST(req: Request) {
   try {
     const session = await auth();
-    if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.user?.id) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     const organizationId = session.currentOrganizationId;
-    if (!organizationId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
+    if (!organizationId) return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
 
     const body = await req.json().catch(() => null);
     const companyId = typeof body?.companyId === "string" ? body.companyId : "";

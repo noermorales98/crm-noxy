@@ -11,12 +11,12 @@ export async function POST(req: Request) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const body = await req.json();

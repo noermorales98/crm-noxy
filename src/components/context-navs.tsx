@@ -35,7 +35,6 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname() ?? "/";
   const [loaded, setLoaded] = useState<EmailCompany[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
-  const unreadCount = emailCtx?.unreadCount ?? 0;
 
   const load = useCallback(() => {
     setLoadState("loading");
@@ -65,6 +64,9 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
       (pathname.includes("box=sent") ? "sent" : pathname.includes("box=drafts") ? "drafts" : pathname.includes("box=archived") ? "archived" : pathname.includes("box=spam") ? "spam" : "inbox"))
     : null;
   const selectedCompanyId = emailCtx?.selectedCompanyId ?? null;
+  // Con una cuenta elegida, la cifra de Entrada es la de esa cuenta: la misma que enseña la lista.
+  const unreadOf = (companyId: string) => emailCtx?.unreadByCompany[companyId] ?? 0;
+  const unreadCount = isOnEmail && selectedCompanyId ? unreadOf(selectedCompanyId) : emailCtx?.unreadCount ?? 0;
 
   return (
     <div data-mail className="flex flex-col">
@@ -106,13 +108,16 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
           </Link>
         );
       })}
-      <NavLeaf
-        href="/campaigns"
-        label="Campañas"
-        icon={Mail01Icon}
-        isActive={pathname === "/campaigns" || pathname.startsWith("/campaigns/")}
-        onChoose={onNavigate}
-      />
+      {/* No es una carpeta: envíos masivos, en su propia pantalla. */}
+      <div className="mt-2 border-t border-line pt-2">
+        <NavLeaf
+          href="/campaigns"
+          label="Campañas"
+          icon={Mail01Icon}
+          isActive={pathname === "/campaigns" || pathname.startsWith("/campaigns/")}
+          onChoose={onNavigate}
+        />
+      </div>
 
       <p className={sectionLabelClass}>Cuentas</p>
       {loadState === "loading" && companies.length === 0 ? (
@@ -170,6 +175,7 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
                   {!company.smtpHost && (
                     <span className="shrink-0 whitespace-nowrap rounded-full bg-warning-soft px-1.5 text-xs font-medium text-warning">Solo recibe</span>
                   )}
+                  {companies.length > 1 && <CountBadge count={unreadOf(company.id)} label={`${unreadOf(company.id)} correos sin leer`} />}
                   {isSelected && <HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden="true" className="shrink-0 text-[var(--nav-active-ink)]" />}
                 </>
               );

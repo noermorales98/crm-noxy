@@ -28,13 +28,15 @@ type ActionMenuProps = {
   header?: string;
   /** Ancho del menú; por defecto `w-52`. Un nombre largo de acción pide más. */
   menuClassName?: string;
+  /** `-1` en listas con una sola parada de Tab. */
+  tabIndex?: number;
 };
 
 /**
  * Menú de acciones de una fila: un solo botón «⋯» que despliega las acciones. Las destructivas van al final,
  * separadas y en rojo, para no tocarlas por error. Flechas, Inicio/Fin, Esc y clic fuera funcionan como en un menú nativo.
  */
-export function ActionMenu({ label, items, portal = false, triggerLabel, header, menuClassName }: ActionMenuProps) {
+export function ActionMenu({ label, items, portal = false, triggerLabel, header, menuClassName, tabIndex }: ActionMenuProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -108,6 +110,13 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
     }
   };
 
+  /** El foco vuelve al botón antes de actuar: si la acción abre un diálogo, al cerrarlo hay adónde volver. */
+  const choose = (item: ActionMenuItem) => {
+    setOpen(false);
+    rootRef.current?.querySelector<HTMLButtonElement>("[data-trigger]")?.focus({ preventScroll: true });
+    item.onSelect();
+  };
+
   const firstDanger = items.findIndex((item) => item.tone === "danger");
 
   return (
@@ -115,6 +124,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
       <button
         type="button"
         data-trigger
+        tabIndex={tabIndex}
         onClick={toggle}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -122,7 +132,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
         title={label}
         className={cn(
           "flex min-h-0! min-w-0! items-center justify-center rounded-full text-text-secondary outline-none transition-colors",
-          triggerLabel ? "h-10 gap-1.5 border border-line bg-surface-elevated px-3.5 text-sm font-semibold text-text-primary" : "size-11 lg:size-9",
+          triggerLabel ? "h-11 gap-1.5 border border-line bg-surface-elevated px-3.5 text-sm font-semibold text-text-primary lg:h-10" : "size-11 lg:size-9",
           "hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus",
           open && "bg-nav-hover text-text-primary",
         )}
@@ -162,10 +172,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
                 type="button"
                 role="menuitem"
                 disabled={item.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  item.onSelect();
-                }}
+                onClick={() => choose(item)}
                 className={cn(
                   "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-9",
                   item.tone === "danger"
@@ -204,10 +211,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
                 type="button"
                 role="menuitem"
                 disabled={item.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  item.onSelect();
-                }}
+                onClick={() => choose(item)}
                 className={cn(
                   "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-9",
                   item.tone === "danger"

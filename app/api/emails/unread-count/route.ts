@@ -6,15 +6,17 @@ export async function GET() {
   try {
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
-    const count = await prisma.email.count({
+    const groups = await prisma.email.groupBy({
+      by: ["companyId"],
+      _count: { _all: true },
       where: {
         organizationId: currentOrganizationId,
         type: "RECEIVED",
@@ -24,9 +26,11 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json({ count }, { status: 200 });
+    const byCompany = Object.fromEntries(groups.map((group) => [group.companyId, group._count._all]));
+    const count = groups.reduce((sum, group) => sum + group._count._all, 0);
+    return NextResponse.json({ count, byCompany }, { status: 200 });
   } catch (error: any) {
     console.error("GET /api/emails/unread-count error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

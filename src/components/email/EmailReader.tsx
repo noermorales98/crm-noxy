@@ -17,7 +17,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import EmailFrame from "@/src/components/EmailFrame";
 import { ActionMenu, Button, EmptyState, ErrorState, iconButtonClass, type ActionMenuItem } from "@/src/components/ui";
-import { formatFileSize, formatWhen, isOverdueSend, sanitizeEmail, type EmailDetail } from "./types";
+import { formatFileSize, formatWhen, isOverdueSend, isPendingSend, sanitizeEmail, type EmailDetail } from "./types";
 
 const BACK = "flex size-11 min-w-11! shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary lg:hidden";
 
@@ -75,6 +75,8 @@ type EmailReaderProps = {
   email: EmailDetail;
   onClose: () => void;
   onReply: () => void;
+  /** Continuar un correo que ya enviaste. */
+  onFollowUp: () => void;
   onEditDraft: () => void;
   onArchive: () => void;
   onRestore: () => void;
@@ -86,15 +88,17 @@ type EmailReaderProps = {
   compactMenu: ActionMenuItem[];
   /** Quién es esta persona en el CRM. */
   context?: ReactNode;
+  /** Los demás correos de la conversación. */
+  thread?: ReactNode;
   /** La respuesta que se está escribiendo: va debajo y el correo sigue a la vista. */
   composer?: ReactNode;
 };
 
-export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, onRestore, onDelete, onCancelSchedule, menu, compactMenu, context, composer }: EmailReaderProps) {
+export function EmailReader({ email, onClose, onReply, onFollowUp, onEditDraft, onArchive, onRestore, onDelete, onCancelSchedule, menu, compactMenu, context, thread, composer }: EmailReaderProps) {
   const [showImages, setShowImages] = useState(false);
   const from = email.fromName ? `${email.fromName} <${sanitizeEmail(email.fromAddress)}>` : sanitizeEmail(email.fromAddress);
   const to = sanitizeEmail(email.toAddress, "sin destinatario");
-  const isPending = email.type === "SENT" && email.scheduledAt !== null && email.messageId === null;
+  const isPending = isPendingSend(email);
   const blockImages = email.isSpam && !showImages;
   const canArchive = email.type !== "DRAFT" && !email.isArchived && !email.isSpam;
   const people = (
@@ -117,7 +121,7 @@ export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, o
           <details className="group lg:hidden">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-text-primary group-open:whitespace-normal group-open:break-words">{email.subject || "(sin asunto)"}</span>
+                <h2 className="block truncate text-sm font-semibold text-text-primary group-open:whitespace-normal group-open:break-words">{email.subject || "(sin asunto)"}</h2>
                 <span className="block truncate text-xs text-text-secondary group-open:hidden">
                   {email.type === "RECEIVED" ? email.fromName || sanitizeEmail(email.fromAddress) : `Para: ${to}`} · {formatWhen(email.receivedAt)}
                 </span>
@@ -138,6 +142,12 @@ export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, o
             <Button size="sm" variant="secondary" onClick={onReply} disabled={Boolean(composer)} aria-label="Responder" title="Responder (R)" className="max-sm:px-3">
               <HugeiconsIcon icon={MailReplyIcon} size={14} aria-hidden="true" />
               <span className="max-sm:hidden">Responder</span>
+            </Button>
+          )}
+          {email.type === "SENT" && !isPending && !email.isSpam && (
+            <Button size="sm" variant="secondary" onClick={onFollowUp} disabled={Boolean(composer)} aria-label="Escribir seguimiento" title="Escribir seguimiento (R)" className="max-sm:px-3">
+              <HugeiconsIcon icon={MailReplyIcon} size={14} aria-hidden="true" />
+              <span className="max-sm:hidden">Escribir seguimiento</span>
             </Button>
           )}
           {canArchive && (
@@ -191,6 +201,7 @@ export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, o
             <Button size="sm" variant="outline" onClick={() => setShowImages(true)}>Mostrar imágenes</Button>
           </div>
         )}
+        {thread}
         {email.attachments.length > 0 && (
           <ul className="flex flex-wrap gap-2" aria-label="Adjuntos">
             {email.attachments.map((att) => (

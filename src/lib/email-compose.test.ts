@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addressesIn, composeHtml, forwardSubject, htmlToPlain, localInputToIso, looksLikeHtml, parseRecipients, quoteOf, replyAllCc, replySubject, rowDate, snippetOf, splitComposed, toEditable, toLocalInput } from "./email-compose.ts";
+import { addressesIn, composeHtml, forwardSubject, htmlToPlain, localInputToIso, looksLikeHtml, parseRecipients, quoteOf, replyAllCc, replySubject, rowDate, snippetOf, splitComposed, toEditable, toLocalInput, threadSubject } from "./email-compose.ts";
+import { folderOf, formatWhen } from "../components/email/types.ts";
 
 const original = {
   fromName: "Ana <b>",
@@ -86,4 +87,25 @@ test("responder a todos: sin quien escribe, sin la cuenta propia y sin repetidos
 
 test("la cita no repite imágenes incrustadas", () => {
   assert.doesNotMatch(quoteOf({ ...original, bodyHtml: '<p>a</p><img alt="x" src="data:image/png;base64,AAAA">' }), /data:image/);
+});
+
+test("conversación: los prefijos de respuesta y reenvío no cuentan; el resto del asunto sí", () => {
+  for (const subject of ["Cotización web", "Re: Cotización web", "RE: Rv: re: Cotización  web", "Fwd: Cotización web", "Re[2]: Cotización web"]) assert.equal(threadSubject(subject), "cotización web", subject);
+  assert.equal(threadSubject("Recibo: marzo"), "recibo: marzo");
+  assert.equal(threadSubject("Re: "), "");
+});
+
+test("fechas: el año sale solo si no es el actual", () => {
+  const now = new Date(2026, 11, 24);
+  assert.doesNotMatch(formatWhen(new Date(2026, 2, 5, 9).toISOString(), now), /2026/);
+  assert.match(formatWhen(new Date(2025, 2, 5, 9).toISOString(), now), /2025/);
+});
+
+test("carpeta de un correo: el spam manda sobre lo archivado", () => {
+  const base = { type: "RECEIVED", isArchived: false, isSpam: false } as const;
+  assert.equal(folderOf(base), "inbox");
+  assert.equal(folderOf({ ...base, type: "SENT" }), "sent");
+  assert.equal(folderOf({ ...base, isArchived: true, isSpam: true }), "spam");
+  assert.equal(folderOf({ ...base, type: "SENT", isArchived: true }), "archived");
+  assert.equal(folderOf({ ...base, type: "DRAFT" }), "drafts");
 });

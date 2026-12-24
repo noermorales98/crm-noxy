@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type InputHTMLAttributes } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { Button, ErrorState, Skeleton, useDialog } from "@/src/components/ui";
@@ -29,7 +29,7 @@ type AccountDialogProps = {
   onResync: (companyId: string) => void;
 };
 
-function Field({ label, hint, className = "", ...input }: { label: string; hint?: string; className?: string } & InputHTMLAttributes<HTMLInputElement>) {
+function Field({ label, hint, className = "", ...input }: { label: string; hint?: string; className?: string } & ComponentProps<"input">) {
   const id = useId();
   return (
     <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
@@ -58,30 +58,49 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
   const { addToast } = useToast();
   const { confirm } = useConfirm();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const smtpHostRef = useRef<HTMLInputElement>(null);
   const [companyId, setCompanyId] = useState(initialId ?? "");
   const [form, setForm] = useState<Form>(EMPTY);
+  const [saved, setSaved] = useState<Form>(EMPTY);
+  /** Se queda dentro del formulario: un aviso que se va solo no deja corregir. */
+  const [error, setError] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">(initialId ? "loading" : "idle");
   const [busy, setBusy] = useState<"save" | "test" | "remove" | null>(null);
   const company = companies.find((c) => c.id === companyId);
   const connected = Boolean(company?.smtpHost || company?.imapHost);
   const set = (patch: Partial<Form>) => setForm((prev) => ({ ...prev, ...patch }));
-  useDialog(dialogRef, true, () => { if (!busy) onClose(); });
+  const dirty = (Object.keys(form) as (keyof Form)[]).some((key) => form[key] !== saved[key]);
+  const requestClose = async () => {
+    if (busy) return;
+    if (dirty && !(await confirm({
+      title: "¿Descartar los cambios?",
+      description: "Lo que cambiaste en esta cuenta no se guardará.",
+      confirmText: "Descartar",
+      cancelText: "Seguir editando",
+      variant: "warning",
+    }))) return;
+    onClose();
+  };
+  useDialog(dialogRef, true, () => void requestClose());
 
   // Sin leer antes lo guardado no se muestra el formulario: guardarlo en blanco borraría la cuenta.
   const request = useRef(0);
   const load = useCallback(async (id: string) => {
     const current = ++request.current;
     setState("loading");
+    setError("");
     try {
       const [smtpRes, imapRes] = await Promise.all([fetch(`/api/companies/${id}/smtp`), fetch(`/api/companies/${id}/imap`)]);
       if (!smtpRes.ok || !imapRes.ok) throw new Error("load");
       const [smtp, imap] = await Promise.all([smtpRes.json(), imapRes.json()]);
       if (current !== request.current) return;
-      setForm({
+      const stored: Form = {
         smtpHost: smtp.smtpHost || "", smtpPort: String(smtp.smtpPort || 465), smtpUser: smtp.smtpUser || "", smtpPass: "",
         smtpFromEmail: smtp.smtpFromEmail || "", smtpSecure: smtp.smtpSecure ?? true,
         imapHost: imap.imapHost || "", imapPort: String(imap.imapPort || 993), imapUser: imap.imapUser || "", imapPass: "", imapSecure: imap.imapSecure ?? true,
-      });
+      };
+      setForm(stored);
+      setSaved(stored);
       setState("ready");
     } catch {
       if (current === request.current) setState("error");
@@ -95,9 +114,11 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
     event.preventDefault();
     if (state !== "ready" || busy) return;
     if (!form.smtpHost.trim() && !form.imapHost.trim()) {
-      addToast("Escribe el servidor de envío, el de recepción o ambos.", "error");
+      setError("Escribe el servidor de envío, el de recepción o ambos.");
+      smtpHostRef.current?.focus();
       return;
     }
+    setError("");
     setBusy("save");
     const patch = (path: "smtp" | "imap", body: object) =>
       fetch(`/api/companies/${companyId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -112,10 +133,10 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
         onClose();
       } else {
         const failed = !smtpRes.ok && !imapRes.ok ? "la cuenta" : smtpRes.ok ? "la recepción (el envío sí se guardó)" : "el envío (la recepción sí se guardó)";
-        addToast(`No se pudo guardar ${failed}. Vuelve a intentarlo.`, "error");
+        setError(`No se pudo guardar ${failed}. Vuelve a intentarlo.`);
       }
     } catch {
-      addToast("Sin conexión. No se guardó la cuenta.", "error");
+      setError("Sin conexión. No se guardó la cuenta.");
     } finally {
       setBusy(null);
     }
@@ -123,6 +144,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
 
   const testTo = form.smtpFromEmail.trim() || form.smtpUser.trim();
   const test = async () => {
+    setError("");
     setBusy("test");
     try {
       const res = await fetch(`/api/companies/${companyId}/smtp/test`, {
@@ -131,9 +153,9 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
         body: JSON.stringify({ testEmail: testTo, smtpHost: form.smtpHost, smtpPort: form.smtpPort, smtpUser: form.smtpUser, smtpPass: form.smtpPass || undefined, smtpFromEmail: form.smtpFromEmail, smtpSecure: form.smtpSecure }),
       });
       if (res.ok) addToast(`El envío funciona. Mandamos una prueba a ${testTo}.`, "success");
-      else addToast((await res.json().catch(() => ({}))).error || "El envío no funciona. Revisa el servidor, el puerto, el usuario y la contraseña.", "error");
+      else setError((await res.json().catch(() => ({}))).error || "El envío no funciona. Revisa el servidor, el puerto, el usuario y la contraseña.");
     } catch {
-      addToast("Sin conexión. No se pudo probar el envío.", "error");
+      setError("Sin conexión. No se pudo probar el envío.");
     } finally {
       setBusy(null);
     }
@@ -148,19 +170,20 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
       variant: "danger",
     });
     if (!ok) return;
+    setError("");
     setBusy("remove");
     try {
       const res = await fetch(`/api/companies/${companyId}/mail-account`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        addToast(data.error || "No se pudo quitar la cuenta.", "error");
+        setError(data.error || "No se pudo quitar la cuenta.");
         return;
       }
       addToast("Cuenta desconectada y correos eliminados.", "success");
       onRemoved(companyId);
       onClose();
     } catch {
-      addToast("Sin conexión. No se quitó la cuenta.", "error");
+      setError("Sin conexión. No se quitó la cuenta.");
     } finally {
       setBusy(null);
     }
@@ -179,7 +202,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2 pl-5 pr-2">
           <h2 id="account-title" className="min-w-0 truncate text-base font-semibold text-text-primary">{initialId ? `Cuenta de ${company?.name ?? "correo"}` : "Conectar una cuenta"}</h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
+          <button type="button" onClick={() => void requestClose()} aria-label="Cerrar" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
             <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </button>
         </div>
@@ -210,7 +233,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
                 <p className="text-sm text-text-secondary">Estos datos los da tu proveedor de correo. En Gmail la contraseña es una «contraseña de aplicación», no la de tu cuenta.</p>
                 <fieldset className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <legend className="mb-3 text-sm font-semibold text-text-primary">Enviar <span className="font-normal text-text-secondary">(SMTP)</span></legend>
-                  <Field className="sm:col-span-2" label="Servidor" placeholder="smtp.gmail.com" value={form.smtpHost} onChange={(e) => set({ smtpHost: e.target.value })} autoComplete="off" />
+                  <Field className="sm:col-span-2" label="Servidor" ref={smtpHostRef} placeholder="smtp.gmail.com" value={form.smtpHost} onChange={(e) => set({ smtpHost: e.target.value })} autoComplete="off" />
                   <Field label="Puerto" type="number" placeholder="465" value={form.smtpPort} onChange={(e) => set({ smtpPort: e.target.value })} />
                   <Field className="sm:col-span-3" label="Usuario" placeholder="tu@empresa.com" value={form.smtpUser} onChange={(e) => set({ smtpUser: e.target.value })} autoComplete="off" />
                   <Field className="sm:col-span-3" label="Contraseña" type="password" value={form.smtpPass} onChange={(e) => set({ smtpPass: e.target.value })} autoComplete="new-password" hint={passwordHint(Boolean(company?.smtpHost))} />
@@ -251,8 +274,9 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
               </>
             )}
           </div>
-          <div className="flex shrink-0 justify-end gap-2 border-t border-line px-5 py-3">
-            <Button variant="ghost" onClick={onClose} disabled={busy !== null}>Cancelar</Button>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+            {error && <p id="account-error" role="alert" className="w-full text-sm font-medium text-danger">{error}</p>}
+            <Button variant="ghost" onClick={() => void requestClose()} disabled={busy !== null}>Cancelar</Button>
             <Button type="submit" loading={busy === "save"} disabled={state !== "ready" || busy !== null}>Guardar cuenta</Button>
           </div>
         </form>

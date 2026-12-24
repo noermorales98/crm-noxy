@@ -109,6 +109,9 @@ export const forwardSubject = (subject: string): string => (/^\s*(?:rv|fwd?)\s*:
 /** «Re: » una sola vez, aunque el original ya lo traiga en cualquier forma. */
 export const replySubject = (subject: string): string => (/^\s*re\s*:/i.test(subject) ? subject : `Re: ${subject}`);
 
+/** Asunto sin «Re:», «Rv:» ni «Fwd:» delante, para reconocer los correos de una misma conversación. */
+export const threadSubject = (subject: string): string => subject.replace(/^(?:\s*(?:re|rv|fwd?)\s*(?:\[\d+\])?\s*:)+/i, "").replace(/\s+/g, " ").trim().toLowerCase();
+
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 
 /** Destinatarios separados por coma o punto y coma. Devuelve la lista normalizada y los que no son un correo. */

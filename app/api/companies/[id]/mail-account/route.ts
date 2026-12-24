@@ -8,7 +8,7 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     const currentOrganizationId = (session as { currentOrganizationId?: string | null })?.currentOrganizationId;
 
     if (!session?.user || !currentOrganizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const { id } = await context.params;
@@ -19,7 +19,7 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     });
 
     if (!company) {
-      return NextResponse.json({ error: "Company not found or unauthorized" }, { status: 404 });
+      return NextResponse.json({ error: "Esa cuenta ya no existe." }, { status: 404 });
     }
 
     const deleted = await prisma.$transaction(async (tx) => {
@@ -46,6 +46,6 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     return NextResponse.json({ success: true, deletedEmails: deleted });
   } catch (error) {
     console.error("DELETE /api/companies/[id]/mail-account error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

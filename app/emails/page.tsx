@@ -33,23 +33,31 @@ import { useNotifications } from "@/src/context/NotificationContext";
 import { useAi } from "@/src/hooks/useAi";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
-import { Button, EmptyState, ErrorState, useDialog, type ActionMenuItem } from "@/src/components/ui";
+import { ActionMenu, Button, EmptyState, ErrorState, useDialog, type ActionMenuItem } from "@/src/components/ui";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 import { AccountDialog } from "@/src/components/email/AccountDialog";
 import { EmailReader, EmailReaderError, EmailReaderSkeleton, mailDocument } from "@/src/components/email/EmailReader";
 import { MailContextBar } from "@/src/components/email/MailContextBar";
 import { EmailRow, EmailRowsSkeleton } from "@/src/components/email/EmailRow";
-import { FOLDER_LABEL, formatFileSize, formatWhen, isFolder, sanitizeEmail, type EmailDetail, type EmailSummary, type MailCompany } from "@/src/components/email/types";
+import { MailThread, type ThreadEmail } from "@/src/components/email/MailThread";
+import { FOLDER_LABEL, folderOf, formatFileSize, formatWhen, isFolder, isPendingSend, sanitizeEmail, type EmailDetail, type EmailSummary, type MailCompany } from "@/src/components/email/types";
 import { composeHtml, forwardSubject, htmlToPlain, localInputToIso, parseRecipients, quoteOf, replyAllCc, replySubject, splitComposed, toLocalInput } from "@/src/lib/email-compose";
 import { createDraftSaver, type DraftRequests, type DraftSaver, type DraftSnapshot, type DraftStatus } from "@/src/lib/draft-saver";
 
 const FOLDERS = Object.keys(FOLDER_LABEL) as EmailFolder[];
 const PAGE_SIZE = 50;
 
-type ComposeKind = "new" | "reply" | "forward" | "draft";
-const COMPOSE_TITLE: Record<ComposeKind, string> = { new: "Nuevo correo", reply: "Responder", forward: "Reenviar", draft: "Editar borrador" };
+type ComposeKind = "new" | "reply" | "followup" | "forward" | "draft";
+const COMPOSE_TITLE: Record<ComposeKind, string> = { new: "Nuevo correo", reply: "Responder", followup: "Escribir seguimiento", forward: "Reenviar", draft: "Editar borrador" };
 type ComposeFields = { to: string; cc: string; subject: string; bodyHtml: string; companyId: string; scheduledAt: string };
 const EMPTY_COMPOSE: ComposeFields = { to: "", cc: "", subject: "", bodyHtml: "", companyId: "", scheduledAt: "" };
+
+/** Responder o dar seguimiento: se escribe debajo del correo, con destinatario y asunto ya puestos. */
+const isAnswer = (kind: ComposeKind) => kind === "reply" || kind === "followup";
+/** Fila de un campo: la línea de abajo marca dónde está el foco. */
+const FIELD_ROW = "-mx-5 flex items-center gap-3 px-5 py-3 has-[input:focus,select:focus]:shadow-[inset_0_-2px_0_var(--color-text-primary)]";
+
+const FOOT_BUTTON = "flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line bg-surface-elevated px-3 py-2 text-sm text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary max-sm:hidden lg:min-h-10";
 
 /** Qué enseña cada carpeta vacía. */
 const EMPTY_FOLDER: Record<EmailFolder, { title: string; body: string }> = {
@@ -75,6 +83,21 @@ const snapshotOf = (fields: ComposeFields, quoteHtml: string, files: File[]): Dr
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
+/** El correo que dice la dirección ahora mismo, no el de la última vez que se pintó la pantalla. */
+const currentMail = () => new URLSearchParams(window.location.search).get("correo");
+/** Atrás, y espera a que termine: quien navegue después no se cruza con esta vuelta. */
+const goBack = () =>
+  new Promise<void>((resolve) => {
+    const done = () => {
+      window.removeEventListener("popstate", done);
+      clearTimeout(limit);
+      resolve();
+    };
+    const limit = setTimeout(done, 500);
+    window.addEventListener("popstate", done);
+    window.history.back();
+  });
+
 const mailUrl = (folder: EmailFolder, emailId?: string) => `/emails?box=${folder}${emailId ? `&correo=${encodeURIComponent(emailId)}` : ""}`;
 
 export default function EmailsPage() {
@@ -91,7 +114,9 @@ function EmailsPageInner() {
   const emailCtx = useEmailContext();
   const searchParams = useSearchParams();
   const { syncSeen } = useNotifications();
-  const { selectedCompanyId, isSyncing, syncGeneration, lastSyncedAt, unreadCount, refreshUnread } = emailCtx;
+  const { selectedCompanyId, isSyncing, syncGeneration, lastSyncedAt, refreshUnread } = emailCtx;
+  // La cifra es la de lo que se ve: con una cuenta elegida, solo la suya.
+  const unreadCount = selectedCompanyId ? emailCtx.unreadByCompany[selectedCompanyId] ?? 0 : emailCtx.unreadCount;
   const { syncNow, syncFailed } = useEmailSync();
   const { setConfig, resetState } = useHeader();
   const { modelId: aiModelId, setModelId: setAiModelId } = useStoredAiModel();
@@ -192,10 +217,12 @@ function EmailsPageInner() {
     void loadEmails("fresh");
     // Relee la base solo con la pestaña visible (el IMAP lo dispara EmailSyncContext / cron-job.org).
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void loadEmails("background");
+      if (document.visibilityState !== "visible") return;
+      void loadEmails("background");
+      refreshUnread();
     }, 60_000);
     return () => clearInterval(timer);
-  }, [loadEmails]);
+  }, [loadEmails, refreshUnread]);
 
   const lastGeneration = useRef(syncGeneration);
   useEffect(() => {
@@ -221,16 +248,33 @@ function EmailsPageInner() {
   const openEmail = async (id: string) => {
     if (id === openId || !(await finishRef.current())) return;
     // Del primero se vuelve a la lista con Atrás; saltar de uno a otro no llena el historial.
-    if (openId) window.history.replaceState(null, "", mailUrl(folder, id));
+    if (currentMail()) window.history.replaceState(null, "", mailUrl(folder, id));
     else {
       openedFromList.current = true;
       window.history.pushState(null, "", mailUrl(folder, id));
     }
   };
   const closeEmail = async () => {
-    if (!openId || !(await finishRef.current())) return;
-    if (openedFromList.current) window.history.back();
+    if (openId && (await finishRef.current())) await hideEmail();
+  };
+  const hideEmail = async () => {
+    if (!currentMail()) return;
+    if (openedFromList.current) await goBack();
     else window.history.replaceState(null, "", mailUrl(folder));
+  };
+  /** Tras archivar o borrar el abierto se pasa al siguiente. En móvil se vuelve a la lista. */
+  const openNext = async (id: string) => {
+    if (currentMail() !== id) return;
+    const index = emails.findIndex((e) => e.id === id);
+    const next = index === -1 || folder === "drafts" ? undefined : emails[index + 1] ?? emails[index - 1];
+    if (next && window.matchMedia("(min-width: 1024px)").matches) await openEmail(next.id);
+    else await closeEmail();
+  };
+  /** Otro correo de la conversación puede estar en otra carpeta; Atrás vuelve a este. */
+  const openFromThread = async (email: ThreadEmail) => {
+    if (!(await finishRef.current())) return;
+    openedFromList.current = false;
+    window.history.pushState(null, "", mailUrl(folderOf(email), email.id));
   };
 
   useEffect(() => {
@@ -268,6 +312,8 @@ function EmailsPageInner() {
       return;
     }
     openedFromList.current = false;
+    // Un borrador se vuelve a leer siempre: abrir la copia de antes pisaría lo guardado después.
+    setDetail((prev) => (prev?.status === "ready" && prev.email.type === "DRAFT" ? null : prev));
     if (previous) document.querySelector<HTMLElement>(`[data-email-row="${CSS.escape(previous)}"]`)?.focus();
   }, [openId]);
 
@@ -314,7 +360,7 @@ function EmailsPageInner() {
   const moveEmail = async (id: string, patch: object, undo: object | null, done: string, failure: string) => {
     if (!(await patchEmail(id, patch, failure))) return;
     removeRow(id);
-    if (openId === id) void closeEmail();
+    void openNext(id);
     addToast(done, "success", undo ? {
       label: "Deshacer",
       onClick: () => void patchEmail(id, undo, "No se pudo deshacer.").then((ok) => { if (ok) void loadRef.current("background"); }),
@@ -349,7 +395,7 @@ function EmailsPageInner() {
       syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
       refreshUnread();
       removeRow(e.id);
-      if (openId === e.id) void closeEmail();
+      void openNext(e.id);
       addToast(draft ? "Borrador eliminado." : "Correo eliminado.", "success");
     } catch {
       addToast("No se pudo eliminar. Vuelve a intentarlo.", "error");
@@ -455,7 +501,7 @@ function EmailsPageInner() {
           ],
         },
         { key: "sync", icon: Refresh01Icon, label: "Actualizar correos", disabled: isSyncing, spinning: isSyncing, onClick: () => void handleSync() },
-        { key: "campaigns", icon: Megaphone01Icon, label: "Campañas de correo", href: "/campaigns" },
+        { key: "campaigns", icon: Megaphone01Icon, label: "Campañas de correo", href: "/campaigns", compactOnly: true },
       ],
     });
     return () => setConfig({});
@@ -478,7 +524,10 @@ function EmailsPageInner() {
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [showCc, setShowCc] = useState(false);
   const [composeError, setComposeError] = useState("");
+  const [composeErrorField, setComposeErrorField] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
+  /** Sube con cada envío: la conversación abierta se vuelve a leer. */
+  const [threadVersion, setThreadVersion] = useState(0);
   // Se guarda solo como borrador mientras se escribe.
   const saverRef = useRef<DraftSaver | null>(null);
   const [draftStatus, setDraftStatus] = useState<DraftStatus>("idle");
@@ -505,13 +554,22 @@ function EmailsPageInner() {
   const [aiResult, setAiResult] = useState<{ subject: string; body: string } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
 
+  /** Cambia un campo; el error del intento anterior deja de valer. */
+  const editField = (patch: Partial<ComposeFields>) => {
+    setComposeData((p) => ({ ...p, ...patch }));
+    if (!composeErrorField) return;
+    setComposeError("");
+    setComposeErrorField(null);
+  };
+  const fieldError = (field: string) => (composeErrorField === field ? { "aria-invalid": true, "aria-describedby": "compose-error" } : {});
+
   // Se sugiere para la última dirección que se está escribiendo; las anteriores no se tocan.
   const contactQuery = (composeData.to.split(/[,;]/).pop() ?? "").trim().toLowerCase();
   const contactMatches = showContactDropdown && contactQuery
     ? contacts.filter((c) => c.email!.toLowerCase() !== contactQuery && `${c.firstName} ${c.lastName ?? ""} ${c.email}`.toLowerCase().includes(contactQuery)).slice(0, 8)
     : [];
   const pickContact = (address: string) => {
-    setComposeData((p) => ({ ...p, to: [...p.to.split(/[,;]/).slice(0, -1).map((s) => s.trim()).filter(Boolean), address].join(", ") }));
+    editField({ to: [...composeData.to.split(/[,;]/).slice(0, -1).map((s) => s.trim()).filter(Boolean), address].join(", ") });
     setShowContactDropdown(false);
     setContactIndex(-1);
   };
@@ -570,14 +628,15 @@ function EmailsPageInner() {
     saverRef.current = createDraftSaver(snapshotOf(data, extra.quote ?? "", []), extra.draft ?? null, draftRequests, setDraftStatus);
     setDraftStatus("idle");
     setComposeKind(kind);
-    setComposeInline(kind === "reply");
-    setShowFields(kind !== "reply" || !companyId);
+    setComposeInline(isAnswer(kind));
+    setShowFields(!isAnswer(kind) || !companyId);
     setClosing(false);
     setComposeData(data);
     setQuoteHtml(extra.quote ?? "");
     setReplyToId(extra.replyTo ?? null);
     setShowCc(Boolean(data.cc));
     setComposeError("");
+    setComposeErrorField(null);
     setAttachments([]);
     setLoadingFiles(false);
     setPreviewCompose(false);
@@ -651,8 +710,25 @@ function EmailsPageInner() {
       { to: sanitizeEmail(email.fromAddress, ""), cc: all ? ccForAll(email) : "", subject: replySubject(email.subject), companyId: email.companyId },
       { quote: quoteOf(email), replyTo: email.id },
     );
+  const openFollowUp = (email: EmailDetail) =>
+    startCompose(
+      "followup",
+      { to: email.toAddress, cc: email.ccAddress ?? "", subject: replySubject(email.subject), companyId: email.companyId },
+      { quote: quoteOf(email), replyTo: email.id },
+    );
   const openForward = (email: EmailDetail) =>
     startCompose("forward", { subject: forwardSubject(email.subject), companyId: email.companyId }, { quote: quoteOf(email), filesFrom: email });
+
+  // Un borrador se abre para seguir escribiéndolo, sin pasar antes por su lectura.
+  const draftOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openId) draftOpened.current = null;
+    if (!openId || openDetail?.status !== "ready" || openDetail.email.type !== "DRAFT") return;
+    if (!companiesReady || isComposing || draftOpened.current === openId) return;
+    draftOpened.current = openId;
+    void openDraft(openDetail.email);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, openDetail, companiesReady, isComposing]);
 
   // ── Guardar y cerrar el redactor ────────────────────────────────────────────
   useEffect(() => {
@@ -689,17 +765,7 @@ function EmailsPageInner() {
     });
     if (!composeEntry.current) return;
     composeEntry.current = false;
-    // Quien siga navegando después tiene que esperar a que esta vuelta atrás termine.
-    await new Promise<void>((resolve) => {
-      const done = () => {
-        window.removeEventListener("popstate", done);
-        clearTimeout(limit);
-        resolve();
-      };
-      const limit = setTimeout(done, 500);
-      window.addEventListener("popstate", done);
-      window.history.back();
-    });
+    await goBack();
   };
   /** El borrador cambió: se relee donde se esté viendo. */
   const refreshDraft = (id: string | null) => {
@@ -733,6 +799,7 @@ function EmailsPageInner() {
     const id = saver.draftId;
     await leaveCompose();
     refreshDraft(id);
+    if (composeKind === "draft") await hideEmail();
     if (result === "saved" && id) {
       addToast(composeData.scheduledAt ? "Guardado en Borradores, sin la hora programada." : "Guardado en Borradores.", "success", {
         label: "Abrir",
@@ -765,6 +832,7 @@ function EmailsPageInner() {
     const discarded = await saver.discard();
     await leaveCompose();
     refreshDraft(saver.draftId);
+    if (editing) await hideEmail();
     if (!discarded) addToast("No se pudo descartar. Sigue en Borradores.", "error");
   };
 
@@ -795,7 +863,7 @@ function EmailsPageInner() {
   // Se empieza por lo que falta: el mensaje al responder, el destinatario en lo demás.
   useEffect(() => {
     if (!isComposing) return;
-    if (composeKind === "reply" || composeKind === "draft") bodyRef.current?.focus();
+    if (isAnswer(composeKind) || composeKind === "draft") bodyRef.current?.focus();
     else contactInputRef.current?.focus();
   }, [isComposing, composeKind]);
 
@@ -811,6 +879,19 @@ function EmailsPageInner() {
     setAttachments(combined);
   };
 
+  const openSchedule = () => {
+    setShowSchedulePicker(true);
+    setTimeout(() => document.getElementById("compose-schedule")?.focus());
+  };
+  const clearSchedule = () => {
+    setShowSchedulePicker(false);
+    editField({ scheduledAt: "" });
+    setTimeout(() => {
+      const open = document.getElementById("compose-schedule-open");
+      (open?.getClientRects().length ? open : bodyRef.current)?.focus();
+    });
+  };
+
   /** Qué falta para enviar, con el campo al que ir. */
   const composeProblem = (): { message: string; field: string } | null => {
     if (!composeData.companyId) return { message: "Elige la cuenta desde la que se envía.", field: "compose-account" };
@@ -821,6 +902,7 @@ function EmailsPageInner() {
     if (cc.invalid.length > 0) return { message: `Revisa la dirección «${cc.invalid[0]}» en «CC».`, field: "compose-cc" };
     if (!composeData.subject.trim()) return { message: "Escribe el asunto.", field: "compose-subject" };
     if (!composeData.bodyHtml.trim() && composeKind !== "forward") return { message: "Escribe el mensaje.", field: "compose-body" };
+    if (showSchedulePicker && !composeData.scheduledAt) return { message: "Elige la fecha y la hora, o quita la programación.", field: "compose-schedule" };
     if (composeData.scheduledAt && new Date(composeData.scheduledAt).getTime() <= Date.now()) return { message: "La hora programada ya pasó. Elige otra.", field: "compose-schedule" };
     return null;
   };
@@ -831,6 +913,7 @@ function EmailsPageInner() {
     const problem = composeProblem();
     if (problem) {
       setComposeError(problem.message);
+      setComposeErrorField(problem.field);
       if (problem.field === "compose-body") setPreviewCompose(false);
       else if (problem.field !== "compose-schedule") setShowFields(true);
       setTimeout(() => document.getElementById(problem.field)?.focus());
@@ -839,6 +922,7 @@ function EmailsPageInner() {
     const saver = saverRef.current;
     if (!saver) return;
     setComposeError("");
+    setComposeErrorField(null);
     setIsSending(true);
     let sent = false;
     try {
@@ -867,6 +951,7 @@ function EmailsPageInner() {
       }
       addToast(data.scheduled ? `Correo programado para el ${formatWhen(composeData.scheduledAt)}.` : "Correo enviado.", "success");
       sent = true;
+      setThreadVersion((n) => n + 1);
       await leaveCompose();
       if (draftId && openId === draftId) await closeEmail();
       if (folder === "sent" || folder === "drafts") void loadEmails("background");
@@ -879,7 +964,7 @@ function EmailsPageInner() {
   };
 
   // Al responder, la IA lee el correo original: la instrucción es opcional.
-  const aiReplyTo = composeKind === "reply" ? replyToId : null;
+  const aiReplyTo = isAnswer(composeKind) ? replyToId : null;
   const canDraftWithAi = Boolean(aiPrompt.trim() || aiReplyTo);
   const handleAiDraft = async () => {
     if (!canDraftWithAi || aiLoading) return;
@@ -942,9 +1027,9 @@ function EmailsPageInner() {
       if (!search?.getClientRects().length) return;
       event.preventDefault();
       search.focus();
-    } else if (key === "r" && open?.type === "RECEIVED" && !open.isSpam) {
+    } else if (key === "r" && open && open.type !== "DRAFT" && !open.isSpam && !isPendingSend(open)) {
       event.preventDefault();
-      void openReply(open);
+      void (open.type === "SENT" ? openFollowUp(open) : openReply(open));
     } else if (key === "e") {
       const email: Actionable | null = (index === -1 ? undefined : emails.find((item) => item.id === focused?.dataset.emailRow)) ?? open;
       if (!email || email.type === "DRAFT" || email.isArchived || email.isSpam) return;
@@ -964,6 +1049,10 @@ function EmailsPageInner() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Una sola parada de Tab en la lista: la última fila enfocada, la abierta o la primera.
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
+  const tabStopId = [focusedRow, openId].find((id) => id && emails.some((e) => e.id === id)) ?? emails[0]?.id;
 
   const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
   const lastSyncLabel = formatLastEmailSync(lastSyncedAt);
@@ -1015,7 +1104,7 @@ function EmailsPageInner() {
                     </div>
                     <ModelSelector value={aiModelId} onChange={setAiModelId} disabled={aiLoading} />
                   </div>
-                  {aiReplyTo && <p className="mb-2 text-xs text-text-secondary">Lee el correo que respondes. Revisa el texto antes de enviarlo.</p>}
+                  {aiReplyTo && <p className="mb-2 text-xs text-text-secondary">Lee el correo {composeKind === "followup" ? "que enviaste" : "que respondes"}. Revisa el texto antes de enviarlo.</p>}
                   <textarea
                     rows={2}
                     aria-label="Qué quieres comunicar"
@@ -1050,7 +1139,7 @@ function EmailsPageInner() {
                       loading={aiLoading}
                     >
                       {!aiLoading && <HugeiconsIcon icon={SparklesIcon} size={12} />}
-                      {aiLoading ? "Generando…" : aiReplyTo && !aiPrompt.trim() ? "Proponer respuesta" : "Generar"}
+                      {aiLoading ? "Generando…" : aiReplyTo && !aiPrompt.trim() ? (composeKind === "followup" ? "Proponer seguimiento" : "Proponer respuesta") : "Generar"}
                     </Button>
                   </div>
                   {/* Result */}
@@ -1097,12 +1186,13 @@ function EmailsPageInner() {
               )}
               {showFields && <div className="flex flex-col divide-y divide-line px-5">
                 {/* Company selector */}
-                <div className="py-3 flex items-center gap-3">
+                <div className={FIELD_ROW}>
                   <label htmlFor="compose-account" className="text-xs text-text-secondary w-16 shrink-0">Cuenta</label>
                   <select
                     id="compose-account"
                     value={composeData.companyId}
-                    onChange={(e) => setComposeData((p) => ({ ...p, companyId: e.target.value }))}
+                    {...fieldError("compose-account")}
+                    onChange={(e) => editField({ companyId: e.target.value })}
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary"
                   >
                     <option value="" disabled>Elige la cuenta de envío</option>
@@ -1116,9 +1206,9 @@ function EmailsPageInner() {
                   </select>
                 </div>
                 {/* To — with contact autocomplete */}
-                <div className="py-3 flex items-center gap-3 relative">
+                <div className={`relative ${FIELD_ROW}`}>
                   <label htmlFor="compose-to" className="text-xs text-text-secondary w-16 shrink-0">Para</label>
-                  <div className="flex-1 relative">
+                  <div className="min-w-0 flex-1">
                     <input
                       id="compose-to"
                       ref={contactInputRef}
@@ -1131,9 +1221,10 @@ function EmailsPageInner() {
                       aria-autocomplete="list"
                       aria-activedescendant={contactMatches[contactIndex] ? `compose-contact-${contactMatches[contactIndex].id}` : undefined}
                       placeholder="nombre@empresa.com"
+                      {...fieldError("compose-to")}
                       value={composeData.to}
                       onChange={(e) => {
-                        setComposeData((p) => ({ ...p, to: e.target.value }));
+                        editField({ to: e.target.value });
                         setContactIndex(-1);
                         setShowContactDropdown(true);
                       }}
@@ -1161,7 +1252,7 @@ function EmailsPageInner() {
                         id="compose-contacts"
                         role="listbox"
                         aria-label="Contactos"
-                        className="crm-floating-menu absolute top-full left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-surface border border-line bg-surface-elevated p-1"
+                        className="crm-floating-menu absolute inset-x-3 top-full z-50 mt-1 max-h-60 overflow-y-auto rounded-surface border border-line bg-surface-elevated p-1"
                       >
                         {contactMatches.map((c, index) => (
                           <div
@@ -1174,10 +1265,10 @@ function EmailsPageInner() {
                               e.preventDefault();
                               pickContact(c.email!);
                             }}
-                            className={`flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-control px-3 text-left lg:min-h-9 ${index === contactIndex ? "bg-nav-active" : "hover:bg-nav-hover"}`}
+                            className={`flex min-h-11 cursor-pointer flex-col justify-center rounded-control px-3 py-1.5 text-left ${index === contactIndex ? "bg-nav-active" : "hover:bg-nav-hover"}`}
                           >
-                            <span className="shrink-0 text-sm font-medium text-text-primary">{c.firstName} {c.lastName || ""}</span>
-                            <span className="min-w-0 truncate text-xs text-text-secondary">{c.email}</span>
+                            <span className="truncate text-sm font-medium text-text-primary">{c.firstName} {c.lastName || ""}</span>
+                            <span className="break-all text-xs text-text-secondary">{c.email}</span>
                           </div>
                         ))}
                       </div>
@@ -1190,7 +1281,7 @@ function EmailsPageInner() {
                   )}
                 </div>
                 {/* CC */}
-                {showCc && <div className="py-3 flex items-center gap-3">
+                {showCc && <div className={FIELD_ROW}>
                   <label htmlFor="compose-cc" className="text-xs text-text-secondary w-16 shrink-0">CC</label>
                   <input
                     id="compose-cc"
@@ -1198,19 +1289,21 @@ function EmailsPageInner() {
                     autoComplete="off"
                     placeholder="Varias direcciones, separadas por comas"
                     value={composeData.cc}
-                    onChange={(e) => setComposeData((p) => ({ ...p, cc: e.target.value }))}
+                    {...fieldError("compose-cc")}
+                    onChange={(e) => editField({ cc: e.target.value })}
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary"
                   />
                 </div>}
                 {/* Subject */}
-                <div className="py-3 flex items-center gap-3">
+                <div className={FIELD_ROW}>
                   <label htmlFor="compose-subject" className="text-xs text-text-secondary w-16 shrink-0">Asunto</label>
                   <input
                     id="compose-subject"
                     type="text"
                     placeholder="De qué trata"
                     value={composeData.subject}
-                    onChange={(e) => setComposeData((p) => ({ ...p, subject: e.target.value }))}
+                    {...fieldError("compose-subject")}
+                    onChange={(e) => editField({ subject: e.target.value })}
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary"
                   />
                 </div>
@@ -1253,7 +1346,8 @@ function EmailsPageInner() {
                     placeholder="Escribe tu mensaje aquí…"
                     rows={inline ? 5 : 9}
                     value={composeData.bodyHtml}
-                    onChange={(e) => setComposeData((p) => ({ ...p, bodyHtml: e.target.value }))}
+                    {...fieldError("compose-body")}
+                    onChange={(e) => editField({ bodyHtml: e.target.value })}
                     className="w-full text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary resize-none"
                   />
                 ) : (
@@ -1320,9 +1414,6 @@ function EmailsPageInner() {
                 </div>
               )}
 
-              {composeData.scheduledAt && (
-                <p className="px-5 pb-2 text-xs text-text-secondary">Se enviará el {formatWhen(composeData.scheduledAt)}, hora de este dispositivo.</p>
-              )}
               <p role="status" className="min-h-6 px-5 pb-2 text-xs text-text-secondary">
                 {draftStatus === "saving" ? "Guardando…" : draftStatus === "saved" ? "Guardado en Borradores" : draftStatus === "error" ? (
                   <span className="text-danger">
@@ -1331,10 +1422,28 @@ function EmailsPageInner() {
                   </span>
                 ) : !composeData.companyId ? "Elige la cuenta y se guardará solo." : null}
               </p>
-              {composeError && <p id="compose-error" role="alert" className="px-5 pb-3 text-sm font-medium text-danger">{composeError}</p>}
-
-              <div className="sticky bottom-0 z-10 px-3 sm:px-5 py-3 border-t border-line flex flex-wrap justify-between items-center gap-2 shrink-0 bg-[color-mix(in_srgb,var(--color-surface-sidebar)_50%,var(--color-surface-elevated))]">
-                <div className="flex items-center gap-2">
+              {/* Error y hora van en el pie, siempre a la vista junto a «Enviar». */}
+              <div className="sticky bottom-0 z-10 flex shrink-0 flex-col gap-2 border-t border-line bg-[color-mix(in_srgb,var(--color-surface-sidebar)_50%,var(--color-surface-elevated))] px-3 py-3 sm:px-5">
+                {composeError && <p id="compose-error" role="alert" className="text-sm font-medium text-danger">{composeError}</p>}
+                {showSchedulePicker && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
+                    <label htmlFor="compose-schedule">Enviar el</label>
+                    <input
+                      type="datetime-local"
+                      value={composeData.scheduledAt}
+                      id="compose-schedule"
+                      min={toLocalInput(new Date(Date.now() + 60_000))}
+                      {...fieldError("compose-schedule")}
+                      onChange={(e) => editField({ scheduledAt: e.target.value })}
+                      className="min-h-11 rounded-control border border-line bg-surface-elevated px-2 py-1.5 text-sm text-text-primary lg:min-h-9"
+                    />
+                    {composeData.scheduledAt && <span>{formatWhen(composeData.scheduledAt)}, hora de este dispositivo</span>}
+                    <button type="button" onClick={clearSchedule} className="ml-auto min-h-11 rounded-control px-2 font-medium hover:bg-nav-hover hover:text-text-primary lg:min-h-9">
+                      Quitar hora
+                    </button>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void discardCompose()}
@@ -1343,66 +1452,35 @@ function EmailsPageInner() {
                   >
                     Descartar
                   </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    className="hidden"
-                    onChange={handleFilesSelected}
-                  />
-                  <button
-                    type="button"
-                    title="Adjuntar archivos (máx. 10 MB c/u, 20 MB total)"
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm transition-colors border ${
-                      attachments.length > 0
-                        ? "border-line bg-nav-active text-[var(--nav-active-ink)]"
-                        : "border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover hover:text-text-primary"
-                    }`}
-                  >
-                    <HugeiconsIcon icon={FileAttachmentIcon} size={14} aria-hidden="true" />
-                    <span className="max-sm:sr-only">Adjuntar</span>
-                  </button>
-                </div>
-                <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                  {/* Schedule */}
-                  <div className="flex items-center gap-1">
-                    {showSchedulePicker && (
-                      <input
-                        type="datetime-local"
-                        value={composeData.scheduledAt}
-                        id="compose-schedule"
-                        aria-label="Fecha y hora de envío"
-                        min={toLocalInput(new Date(Date.now() + 60_000))}
-                        onChange={(e) => setComposeData((p) => ({ ...p, scheduledAt: e.target.value }))}
-                        className="min-h-11 lg:min-h-10 text-xs border border-line rounded-control px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-focus/40"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      title="Programar envío"
-                      onClick={() => {
-                        setShowSchedulePicker((v) => !v);
-                        if (showSchedulePicker) setComposeData((p) => ({ ...p, scheduledAt: "" }));
-                      }}
-                      className={`flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1 px-3 py-2 rounded-control text-sm font-medium transition-colors border ${
-                        composeData.scheduledAt
-                          ? "border-line bg-nav-active text-[var(--nav-active-ink)]"
-                          : "border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover"
-                      }`}
-                    >
-                      <HugeiconsIcon icon={Clock01Icon} size={14} aria-hidden="true" />
-                      <span className="max-sm:sr-only">{composeData.scheduledAt ? "Programado" : "Programar"}</span>
-                    </button>
+                  <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFilesSelected} />
+                  {/* En móvil no caben los textos: van en un menú, nunca como iconos sueltos. */}
+                  <div className="sm:hidden">
+                    <ActionMenu
+                      portal
+                      label="Adjuntar o programar"
+                      triggerLabel="Opciones"
+                      items={[
+                        { key: "attach", label: "Adjuntar archivos", icon: FileAttachmentIcon, onSelect: () => fileInputRef.current?.click() },
+                        ...(showSchedulePicker ? [] : [{ key: "schedule", label: "Programar envío", icon: Clock01Icon, onSelect: openSchedule }]),
+                      ]}
+                    />
                   </div>
-                  <Button
-                    type="submit"
-                    disabled={isSending || loadingFiles}
-                  >
-                    <HugeiconsIcon icon={SentIcon} size={14} aria-hidden="true" />
+                  <button type="button" title="Adjuntar archivos (máx. 10 MB c/u, 20 MB total)" onClick={() => fileInputRef.current?.click()} className={FOOT_BUTTON}>
+                    <HugeiconsIcon icon={FileAttachmentIcon} size={14} aria-hidden="true" />
+                    Adjuntar
+                  </button>
+                  <span className="flex-1" />
+                  {!showSchedulePicker && (
+                    <button type="button" id="compose-schedule-open" onClick={openSchedule} className={FOOT_BUTTON}>
+                      <HugeiconsIcon icon={Clock01Icon} size={14} aria-hidden="true" />
+                      Programar
+                    </button>
+                  )}
+                  <Button type="submit" disabled={isSending || loadingFiles}>
+                    <HugeiconsIcon icon={showSchedulePicker ? Clock01Icon : SentIcon} size={14} aria-hidden="true" />
                     {isSending
-                      ? composeData.scheduledAt ? "Programando…" : "Enviando…"
-                      : composeData.scheduledAt ? "Programar" : "Enviar"}
+                      ? showSchedulePicker ? "Programando…" : "Enviando…"
+                      : showSchedulePicker ? "Programar" : "Enviar"}
                   </Button>
                 </div>
               </div>
@@ -1482,6 +1560,8 @@ function EmailsPageInner() {
                       email={email}
                       selected={openId === email.id}
                       showAccount={!selectedCompanyId && accounts.length > 1}
+                      tabStop={email.id === tabStopId}
+                      onFocus={() => setFocusedRow(email.id)}
                       onOpen={() => void openEmail(email.id)}
                       actions={[...moveActions(email), ...secondaryActions(email), deleteAction(email)]}
                     />
@@ -1519,6 +1599,7 @@ function EmailsPageInner() {
               email={openDetail.email}
               onClose={() => void closeEmail()}
               onReply={() => void openReply(openDetail.email)}
+              onFollowUp={() => void openFollowUp(openDetail.email)}
               onEditDraft={() => void openDraft(openDetail.email)}
               onArchive={() => void archive(openDetail.email)}
               onRestore={() => void restore(openDetail.email)}
@@ -1526,6 +1607,7 @@ function EmailsPageInner() {
               onCancelSchedule={() => void cancelSchedule(openDetail.email.id)}
               menu={[...replyActions(openDetail.email), ...secondaryActions(openDetail.email)]}
               context={<MailContextBar email={openDetail.email} className={inline ? "max-xl:hidden" : ""} />}
+              thread={openDetail.email.type !== "DRAFT" && <MailThread key={threadVersion} emailId={openDetail.id} onOpen={(email) => void openFromThread(email)} />}
               composer={inline && !closing && (
                 <section
                   aria-labelledby="compose-title"
@@ -1535,7 +1617,7 @@ function EmailsPageInner() {
                     e.preventDefault();
                     void finishCompose();
                   }}
-                  className="flex shrink-0 flex-col overflow-hidden border-t border-line bg-surface-elevated max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:max-h-[65dvh] max-lg:pb-[env(safe-area-inset-bottom)] lg:max-h-[45vh] xl:max-h-[55vh]"
+                  className={`flex shrink-0 flex-col overflow-hidden border-t border-line bg-surface-elevated max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:max-h-[65dvh] max-lg:pb-[env(safe-area-inset-bottom)] ${showSchedulePicker ? "lg:max-h-[58vh]" : "lg:max-h-[45vh]"} xl:max-h-[55vh]`}
                 >
                   {composer}
                 </section>

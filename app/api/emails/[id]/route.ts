@@ -11,12 +11,12 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const email = await prisma.email.findUnique({
@@ -28,7 +28,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     });
 
     if (!email || email.organizationId !== currentOrganizationId) {
-      return NextResponse.json({ error: "Email not found" }, { status: 404 });
+      return NextResponse.json({ error: "Este correo ya no existe." }, { status: 404 });
     }
 
     // Mark as read automatically on open
@@ -42,7 +42,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     return NextResponse.json({ ...email, isRead: true, seenNotificationIds }, { status: 200 });
   } catch (error: any) {
     console.error("GET /api/emails/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }
 
@@ -52,12 +52,12 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const email = await prisma.email.findUnique({
@@ -66,7 +66,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     });
 
     if (!email || email.organizationId !== currentOrganizationId) {
-      return NextResponse.json({ error: "Email not found" }, { status: 404 });
+      return NextResponse.json({ error: "Este correo ya no existe." }, { status: 404 });
     }
 
     const body = await req.json();
@@ -126,7 +126,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     return NextResponse.json({ ...updated, seenNotificationIds }, { status: 200 });
   } catch (error: any) {
     console.error("PATCH /api/emails/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }
 
@@ -136,12 +136,12 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
 
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const email = await prisma.email.findUnique({
@@ -150,7 +150,7 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     });
 
     if (!email || email.organizationId !== currentOrganizationId) {
-      return NextResponse.json({ error: "Email not found" }, { status: 404 });
+      return NextResponse.json({ error: "Este correo ya no existe." }, { status: 404 });
     }
 
     await prisma.$transaction(async (tx) => {
@@ -177,6 +177,6 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     return NextResponse.json({ message: "Email deleted", seenNotificationIds }, { status: 200 });
   } catch (error: any) {
     console.error("DELETE /api/emails/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

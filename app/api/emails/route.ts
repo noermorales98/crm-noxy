@@ -2,18 +2,20 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
 import { Prisma } from "@prisma/client";
-import { snippetOf } from "@/src/lib/email-compose";
+import { addressesIn, snippetOf } from "@/src/lib/email-compose";
+import { recipientLabel } from "@/src/lib/email-people";
+import { hasPermission } from "@/src/lib/permissions";
 
 export async function GET(req: Request) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const { searchParams } = new URL(req.url);
@@ -33,7 +35,7 @@ export async function GET(req: Request) {
         select: { organizationId: true },
       });
       if (!company || company.organizationId !== currentOrganizationId) {
-        return NextResponse.json({ error: "Company not found" }, { status: 404 });
+        return NextResponse.json({ error: "Esa cuenta ya no existe." }, { status: 404 });
       }
       where.companyId = companyId;
     }
@@ -92,10 +94,18 @@ export async function GET(req: Request) {
     const heads = emails.length
       ? await prisma.$queryRaw<{ id: string; head: string | null }[]>`SELECT id, LEFT(bodyText, 600) AS head FROM Email WHERE id IN (${Prisma.join(emails.map((e) => e.id))})`
       : [];
+    // En Enviados y Borradores importa a quién va: con permiso de Ventas, el nombre de su contacto.
+    const outgoing = emails.filter((email) => email.type !== "RECEIVED");
+    const recipients = [...new Set(outgoing.flatMap((email) => addressesIn(email.toAddress).slice(0, 1)))];
+    const known = recipients.length > 0 && hasPermission(session.role, session.permissions, "crm")
+      ? await prisma.contact.findMany({ where: { organizationId: currentOrganizationId, email: { in: recipients } }, orderBy: { updatedAt: "asc" }, select: { email: true, firstName: true, lastName: true } })
+      : [];
+    const names = new Map(known.map((c) => [c.email!.toLowerCase(), [c.firstName, c.lastName].filter(Boolean).join(" ")]));
     const headById = new Map(heads.map((row) => [row.id, row.head]));
     const rows = emails.map(({ messageId, _count, ...email }) => ({
       ...email,
       snippet: snippetOf(headById.get(email.id)),
+      toLabel: email.type === "RECEIVED" ? null : recipientLabel(email.toAddress, names),
       attachmentCount: _count.attachments,
       // Programado y aún sin salir: el envío real es el que le pone messageId.
       isPending: email.type === "SENT" && email.scheduledAt !== null && messageId === null,
@@ -104,6 +114,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ emails: rows, total, page, limit }, { status: 200 });
   } catch (error: any) {
     console.error("GET /api/emails error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

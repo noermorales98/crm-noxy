@@ -31,6 +31,8 @@ interface EmailContextValue {
   setFolder: (folder: EmailFolder) => void;
   /** Correos sin leer de Entrada, de todas las cuentas y contados en el servidor (no avisos ni solo lo cargado). */
   unreadCount: number;
+  /** Los mismos, por cuenta. */
+  unreadByCompany: Record<string, number>;
   refreshUnread: () => void;
   isSyncing: boolean;
   lastSyncedAt: Date | null;
@@ -53,6 +55,7 @@ export function EmailProvider({ children }: { children: ReactNode }) {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
   const [folder, setFolder] = useState<EmailFolder>("inbox");
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadByCompany, setUnreadByCompany] = useState<Record<string, number>>({});
   const [onCompose, setOnComposeRaw] = useState<() => void>(() => () => {});
   const [onSync, setOnSyncRaw] = useState<(reset?: boolean) => void>(() => () => {});
   const [onOpenConfig, setOnOpenConfigRaw] = useState<(company: Company | null) => void>(() => () => {});
@@ -67,7 +70,9 @@ export function EmailProvider({ children }: { children: ReactNode }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         // Si falla se conserva el último número; una respuesta tardía no pisa a la más reciente.
-        if (request === unreadRequest.current && typeof data?.count === "number") setUnreadCount(data.count);
+        if (request !== unreadRequest.current || typeof data?.count !== "number") return;
+        setUnreadCount(data.count);
+        setUnreadByCompany(data.byCompany ?? {});
       })
       .catch(() => {});
   }, [canMail]);
@@ -96,6 +101,7 @@ export function EmailProvider({ children }: { children: ReactNode }) {
         folder,
         setFolder,
         unreadCount,
+        unreadByCompany,
         refreshUnread,
         isSyncing,
         lastSyncedAt,

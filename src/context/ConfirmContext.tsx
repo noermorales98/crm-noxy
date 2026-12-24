@@ -120,7 +120,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={handleConfirm}
                 className={`px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-colors ${options.variant === "danger" ? "bg-red-600 hover:bg-red-700" :
-                    options.variant === "warning" ? "bg-amber-600 hover:bg-amber-700" :
+                    options.variant === "warning" ? "bg-amber-700 hover:bg-amber-800" :
                       "bg-action-primary hover:opacity-90"
                   }`}
               >

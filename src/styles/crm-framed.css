@@ -55,8 +55,8 @@
 }
 
 .noxy-product-frame > .hidden:has([data-sidebar-collapsed="true"]) { width: 64px; }
-/* Con un correo a medias, la burbuja del asistente taparía «Enviar»: se aparta mientras su panel esté cerrado. */
-body:has([data-mail-composer]) button[aria-controls="agent-panel"][aria-expanded="false"] { visibility: hidden; }
+/* Con un diálogo abierto o un correo a medias, la burbuja del asistente quedaría encima: se aparta mientras su panel esté cerrado. */
+body:has([data-mail-composer], [aria-modal="true"]) button[aria-controls="agent-panel"][aria-expanded="false"] { visibility: hidden; }
 
 /* Modo oscuro (fijo o automático según el dispositivo): la hoja y el vidrio toman las superficies del tema,
    para que no quede un fondo blanco detrás de tarjetas oscuras. */

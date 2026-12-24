@@ -13,23 +13,27 @@ type EmailRowProps = {
   showAccount: boolean;
   onOpen: () => void;
   actions: ActionMenuItem[];
+  /** La lista es una sola parada de Tab: solo una fila la recibe; entre filas se va con las flechas. */
+  tabStop: boolean;
+  onFocus: () => void;
 };
 
 /** Quién, qué y un extracto. Lo no leído pesa más que lo leído, no solo por el punto. */
-export function EmailRow({ email, selected, showAccount, onOpen, actions }: EmailRowProps) {
+export function EmailRow({ email, selected, showAccount, onOpen, actions, tabStop, onFocus }: EmailRowProps) {
   const unread = !email.isRead && email.type === "RECEIVED";
   const who =
     email.type === "DRAFT"
-      ? email.toAddress ? `Para: ${sanitizeEmail(email.toAddress)}` : "Sin destinatario"
+      ? email.toAddress ? `Para: ${email.toLabel ?? sanitizeEmail(email.toAddress)}` : "Sin destinatario"
       : email.type === "SENT"
-        ? `Para: ${sanitizeEmail(email.toAddress)}`
+        ? `Para: ${email.toLabel ?? sanitizeEmail(email.toAddress)}`
         : email.fromName || sanitizeEmail(email.fromAddress);
   const detail = [showAccount && email.company.name, email.snippet].filter(Boolean).join(" · ");
   return (
-    <li className={`group relative border-b border-line transition-colors ${selected ? "bg-nav-active" : "hover:bg-nav-hover"}`}>
+    <li onFocus={onFocus} className={`group relative border-b border-line transition-colors ${selected ? "bg-nav-active" : "hover:bg-nav-hover"}`}>
       <button
         type="button"
         onClick={onOpen}
+        tabIndex={tabStop ? 0 : -1}
         aria-current={selected ? "true" : undefined}
         data-email-row={email.id}
         className="block w-full py-3 pl-7 pr-14 text-left focus-visible:-outline-offset-2! lg:pr-4"
@@ -63,7 +67,7 @@ export function EmailRow({ email, selected, showAccount, onOpen, actions }: Emai
       </button>
       {actions.length > 0 && (
         <div className="absolute right-1 top-1 lg:right-2 lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover:opacity-100 lg:[&:has([aria-expanded=true])]:opacity-100">
-          <ActionMenu portal label={`Acciones: ${email.subject || "correo sin asunto"}`} items={actions} />
+          <ActionMenu portal tabIndex={tabStop ? undefined : -1} label={`Acciones: ${email.subject || "correo sin asunto"}`} items={actions} />
         </div>
       )}
     </li>

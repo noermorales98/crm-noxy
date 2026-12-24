@@ -9,12 +9,12 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
     const session = await auth();
     if (!session?.user?.id) {
-       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+       return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const company = await prisma.company.findUnique({
@@ -31,14 +31,14 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     });
 
     if (!company || company.organizationId !== currentOrganizationId) {
-       return NextResponse.json({ error: "Company not found" }, { status: 404 });
+       return NextResponse.json({ error: "Esa cuenta ya no existe." }, { status: 404 });
     }
 
     return NextResponse.json(company, { status: 200 });
 
   } catch (error: any) {
     console.error("GET /api/companies/[id]/smtp error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }
 
@@ -48,12 +48,12 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
 
     const session = await auth();
     if (!session?.user?.id) {
-       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+       return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "Falta la organización." }, { status: 400 });
     }
 
     const company = await prisma.company.findUnique({
@@ -62,7 +62,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     });
 
     if (!company || company.organizationId !== currentOrganizationId) {
-       return NextResponse.json({ error: "Company not found" }, { status: 404 });
+       return NextResponse.json({ error: "Esa cuenta ya no existe." }, { status: 404 });
     }
 
     const body = await req.json();
@@ -96,6 +96,6 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     return NextResponse.json({ message: "SMTP parameters saved successfully", company: updatedCompany }, { status: 200 });
   } catch (error: any) {
     console.error("PATCH /api/companies/[id]/smtp error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

@@ -29,3 +29,8 @@
 - Redactar: texto normal y la cita aparte (opciones: texto con cita aparte / editor con formato / HTML a la vista). El HTML pegado se respeta.
 - Carpeta y correo abierto en la dirección (opciones: dirección / estado interno), para que Atrás y los avisos lleven al correo.
 - Imágenes remotas bloqueadas solo en Spam (opciones: solo Spam / siempre / nunca).
+- Autoguardado en Borradores en vez del botón «Guardar borrador» (opciones: guardar solo / botón).
+- Responder se escribe debajo del correo (opciones: debajo / ventana encima).
+- La barra lateral y los controles compactos cambian los dos en 1024 px.
+- Conversación calculada por asunto y persona al abrir (opciones: calcular / guardar hilos en la base), para no migrar datos.
+- Tras archivar o borrar se abre el siguiente correo en escritorio (opciones: siguiente / volver a la lista). En móvil, a la lista.

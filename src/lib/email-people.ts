@@ -1,4 +1,5 @@
 // Personas de un correo: reglas puras (sin red ni base de datos).
+import { addressesIn } from "./email-compose.ts";
 
 /** Avisos automáticos (no-reply, notificaciones): no se ofrece guardarlos como contacto. */
 export const isAutomatedSender = (address: string): boolean =>
@@ -11,4 +12,11 @@ export function nameParts(fromName: string | null, address: string): { firstName
   const ordered = /^[^,]+,[^,]+$/.test(clean) ? clean.split(",").reverse().map((part) => part.trim()).join(" ") : clean;
   const [firstName, ...rest] = ordered.split(/\s+/);
   return { firstName, lastName: rest.join(" ") || null };
+}
+
+/** «Ana Ruiz y 2 más»: a quién va un correo, con el nombre del contacto si se conoce. */
+export function recipientLabel(toAddress: string, names: ReadonlyMap<string, string>): string | null {
+  const [first, ...rest] = addressesIn(toAddress);
+  if (!first) return null;
+  return `${names.get(first) ?? first}${rest.length > 0 ? ` y ${rest.length} más` : ""}`;
 }
