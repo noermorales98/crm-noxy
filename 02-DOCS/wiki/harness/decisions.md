@@ -22,3 +22,10 @@
 - Pipeline en móvil: lista por etapa por defecto, con el tablero a un toque (opciones: lista / solo tablero).
 - Temas: se documentan los 18 que existen (opciones: documentar / recortar a 10).
 - Sombra y cristal: se quitan la sombra profunda de «Nuevo correo» y el cristal de la barra inferior (opciones: mantener como excepción / quitar). Revierte la excepción del 2026-11-08.
+
+## 2026-12-24 — Correo
+
+- Contador del sidebar: correos sin leer de Entrada (opciones: correos sin leer / avisos sin leer). Los avisos siguen en la campana.
+- Redactar: texto normal y la cita aparte (opciones: texto con cita aparte / editor con formato / HTML a la vista). El HTML pegado se respeta.
+- Carpeta y correo abierto en la dirección (opciones: dirección / estado interno), para que Atrás y los avisos lleven al correo.
+- Imágenes remotas bloqueadas solo en Spam (opciones: solo Spam / siempre / nunca).
