@@ -14,7 +14,8 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     const { id } = await context.params;
 
     const company = await prisma.company.findFirst({
-      where: { id, organizationId: currentOrganizationId }
+      where: { id, organizationId: currentOrganizationId },
+      select: { id: true },
     });
 
     if (!company) {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
+import { OMIT_MAIL_SECRETS } from "@/src/lib/company-safe";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -14,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       include: {
         stage: { include: { pipeline: { include: { stages: { orderBy: { order: "asc" } } } } } },
         contact: true,
-        company: true,
+        company: { omit: OMIT_MAIL_SECRETS },
         activities: {
           orderBy: { createdAt: "desc" },
           include: { createdBy: { select: { id: true, name: true, email: true } } },

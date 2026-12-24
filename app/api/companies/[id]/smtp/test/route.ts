@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
 import nodemailer from "nodemailer";
+import { mailErrorMessage } from "@/src/lib/email-errors";
 
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   try {
@@ -10,12 +11,12 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
     const session = await auth();
     if (!session?.user?.id) {
-       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+       return NextResponse.json({ error: "Inicia sesión para probar el envío." }, { status: 401 });
     }
 
     const currentOrganizationId = (session as any).currentOrganizationId;
     if (!currentOrganizationId) {
-      return NextResponse.json({ error: "No organization context" }, { status: 400 });
+      return NextResponse.json({ error: "No hay una organización activa." }, { status: 400 });
     }
 
     // Fetch company + stored password from DB
@@ -25,7 +26,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     });
 
     if (!company || company.organizationId !== currentOrganizationId) {
-       return NextResponse.json({ error: "Company not found" }, { status: 404 });
+       return NextResponse.json({ error: "No se encontró la empresa." }, { status: 404 });
     }
 
     const body = await req.json();
@@ -35,11 +36,11 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const smtpPass = body.smtpPass || openMailSecret(company.smtpPass) || "";
 
     if (!testEmail || !smtpHost || !smtpPort || !smtpUser) {
-        return NextResponse.json({ error: "Missing required SMTP parameters for testing" }, { status: 400 });
+        return NextResponse.json({ error: "Faltan datos: servidor, puerto, usuario y correo de prueba." }, { status: 400 });
     }
 
     if (!smtpPass) {
-        return NextResponse.json({ error: "No SMTP password found. Save the settings first and then test." }, { status: 400 });
+        return NextResponse.json({ error: "Falta la contraseña. Escríbela o guarda primero la configuración." }, { status: 400 });
     }
 
     const transporter = nodemailer.createTransport({
@@ -59,14 +60,14 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const info = await transporter.sendMail({
       from: `"${smtpUser}" <${smtpFromEmail || smtpUser}>`,
       to: testEmail,
-      subject: "Test Connection - CRM Noxy",
-      html: "<p>Hello!</p><p>If you are seeing this, your SMTP settings have been configured successfully in your CRM.</p>",
+      subject: "Prueba de envío - CRM Noxy",
+      html: "<p>Hola:</p><p>Si ves este correo, el envío de tu cuenta funciona en el CRM.</p>",
     });
 
-    return NextResponse.json({ message: "Test email sent successfully!", messageId: info.messageId }, { status: 200 });
+    return NextResponse.json({ message: "Correo de prueba enviado.", messageId: info.messageId }, { status: 200 });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/companies/[id]/smtp/test error:", error);
-    return NextResponse.json({ error: error.message || "Failed to authenticate or send test email." }, { status: 500 });
+    return NextResponse.json({ error: mailErrorMessage(error) }, { status: 502 });
   }
 }

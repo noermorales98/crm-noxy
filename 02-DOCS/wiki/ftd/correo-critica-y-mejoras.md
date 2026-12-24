@@ -56,9 +56,8 @@ F15, F18–F20, F23–F30, F32–F36, F38–F44: menú móvil, filas, textos de 
 
 ## Fuera (pendiente)
 - F21 selección en lote y atajos · F22 enlazar correo con contacto y deal · F31 respuesta en línea · F37 tema Plata oscuro, global.
-- `/api/companies` devuelve al navegador todas las columnas, incluidas las contraseñas de correo cifradas.
 - Una respuesta programada sale sin la referencia del original.
-- Los mensajes de `/api/companies/…/smtp/test` están en inglés.
+- Hecho después: las contraseñas de correo ya no salen de `/api/companies`. Ver `empresas-sin-contrasenas.md`.
 
 ## Tareas
 - [x] Crítica escrita

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
+import { OMIT_MAIL_SECRETS } from "@/src/lib/company-safe";
 
 export async function GET(req: Request) {
   try {
@@ -21,6 +22,7 @@ export async function GET(req: Request) {
       orderBy: {
         createdAt: "desc",
       },
+      omit: OMIT_MAIL_SECRETS,
       include: {
         _count: {
           select: { contacts: true },
@@ -61,6 +63,7 @@ export async function POST(req: Request) {
         industry,
         organizationId: currentOrganizationId,
       },
+      omit: OMIT_MAIL_SECRETS,
     });
 
     return NextResponse.json(company, { status: 201 });
@@ -93,6 +96,7 @@ export async function PUT(req: Request) {
     // Verify company belongs to the user's current organization
     const existingCompany = await prisma.company.findUnique({
       where: { id },
+      select: { organizationId: true },
     });
 
     if (!existingCompany || existingCompany.organizationId !== currentOrganizationId) {
@@ -109,6 +113,7 @@ export async function PUT(req: Request) {
             industry,
             ...(typeof hideContacts === "boolean" ? { hideContacts } : {}),
           },
+      omit: OMIT_MAIL_SECRETS,
       include: {
         _count: {
           select: { contacts: true },

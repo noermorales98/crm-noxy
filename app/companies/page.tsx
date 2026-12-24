@@ -185,7 +185,7 @@ export default function CompaniesPage() {
       const res = await fetch(`/api/companies/${currentSmtpCompany.id}/smtp/test`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...smtpData, testEmail }) });
       const data = await res.json();
       if (res.ok) addToast("Correo de prueba enviado. Revisa tu bandeja.", "success");
-      else addToast(`Error: ${data.error}`, "error");
+      else addToast(data.error || "El envío no funciona. Revisa los datos.", "error");
     } catch { addToast("Error al probar la conexión.", "error"); } finally { setIsTestingSmtp(false); }
   };
 

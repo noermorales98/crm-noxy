@@ -131,7 +131,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
         body: JSON.stringify({ testEmail: testTo, smtpHost: form.smtpHost, smtpPort: form.smtpPort, smtpUser: form.smtpUser, smtpPass: form.smtpPass || undefined, smtpFromEmail: form.smtpFromEmail, smtpSecure: form.smtpSecure }),
       });
       if (res.ok) addToast(`El envío funciona. Mandamos una prueba a ${testTo}.`, "success");
-      else addToast("El envío no funciona. Revisa el servidor, el puerto, el usuario y la contraseña.", "error");
+      else addToast((await res.json().catch(() => ({}))).error || "El envío no funciona. Revisa el servidor, el puerto, el usuario y la contraseña.", "error");
     } catch {
       addToast("Sin conexión. No se pudo probar el envío.", "error");
     } finally {
