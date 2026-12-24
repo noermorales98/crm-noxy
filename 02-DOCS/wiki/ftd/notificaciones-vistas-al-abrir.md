@@ -18,10 +18,13 @@ El aviso de correo se guardaba sin decir de qué correo era (`entityId` vacío),
 - [x] Reglas en `src/lib/notification-seen.ts` con pruebas
 - [x] Servidor: `/api/emails/[id]` y `email-sync.ts`
 - [x] Pantalla: contexto de notificaciones, Correos y bandeja de proyecto
-- [ ] Probar en el navegador con sesión iniciada
+- [x] Probar en el navegador con sesión iniciada
 
 ## Evidencia
-- `npm test`: 2139 pasan, 0 fallan. Sin errores de tipos en los archivos tocados.
+- `npm test`: 2139 pasan, 0 fallan. `tsc --noEmit`: sin errores. `npm run build`: compila.
+- Servidor: archivar baja el contador (4 → 3); marcar como no leído no lo toca. Sin sesión responde 401 y con un correo inexistente 404.
+- Navegador, base local (2026-12-24), contador de la campana: 7 → 6 al abrir un correo recién sincronizado (con otro de igual asunto que siguió pendiente) → 5 al abrir uno con aviso antiguo sin id → 4 al entrar en `/settings/digest`. Campana y servidor coinciden en cada paso.
+- Sin probar en pantalla: los botones de archivar, spam y eliminar (spam y eliminar tampoco en el servidor), la bandeja de un proyecto y el cierre del aviso emergente.
 
 ## Siguiente paso
-Iniciar sesión en localhost:3000, abrir un correo con aviso pendiente y ver que baja el contador de la campana.
+Desplegar cuando se pida (push a `main`).
