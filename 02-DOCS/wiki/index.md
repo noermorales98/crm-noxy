@@ -61,4 +61,5 @@
 | FTD — Menú «Más» móvil: el teclado ya no tapa los resultados del buscador | `02-DOCS/wiki/ftd/mas-teclado-buscador.md` |
 | FTD — Notificaciones que se quitan al ver su contenido | `02-DOCS/wiki/ftd/notificaciones-vistas-al-abrir.md` |
 | FTD — Correo: crítica con Impeccable (17/40) y mejoras de bandeja, lectura y redacción | `02-DOCS/wiki/ftd/correo-critica-y-mejoras.md` |
+| FTD — Correo: responder sin tapar, autoguardado, contexto y atajos | `02-DOCS/wiki/ftd/correo-p1-responder-y-autoguardado.md` |
 | FTD — Empresas: las contraseñas de correo no salen al navegador | `02-DOCS/wiki/ftd/empresas-sin-contrasenas.md` |

@@ -19,6 +19,12 @@ export default function EmailFrame({ html, title, sandbox = "allow-same-origin a
   const onLoad = useCallback(() => {
     measure();
     observer.current?.disconnect();
+    // Las teclas pulsadas dentro del correo llegan a la página: sin esto los atajos dejan de ir tras hacer clic en él.
+    ref.current?.contentDocument?.addEventListener("keydown", (event) => {
+      const { key, code, metaKey, ctrlKey, altKey, shiftKey } = event;
+      const allowed = ref.current?.dispatchEvent(new KeyboardEvent("keydown", { key, code, metaKey, ctrlKey, altKey, shiftKey, bubbles: true, cancelable: true }));
+      if (allowed === false) event.preventDefault();
+    });
     const body = ref.current?.contentDocument?.body;
     if (body && typeof ResizeObserver !== "undefined") {
       observer.current = new ResizeObserver(measure);

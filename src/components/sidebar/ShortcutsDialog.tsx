@@ -20,6 +20,15 @@ export const SIDEBAR_SHORTCUTS: ReadonlyArray<{ keys: string[]; label: string }>
   { keys: ["?"], label: "Ver estos atajos" },
 ];
 
+/** Solo dentro de Correo, sin estar escribiendo. */
+export const MAIL_SHORTCUTS: ReadonlyArray<{ keys: string[]; label: string }> = [
+  { keys: ["↑", "↓"], label: "Moverse por la lista (Intro abre el correo)" },
+  { keys: ["C"], label: "Redactar" },
+  { keys: ["R"], label: "Responder el correo abierto" },
+  { keys: ["E"], label: "Archivar el correo abierto o señalado" },
+  { keys: ["/"], label: "Buscar en la carpeta" },
+];
+
 function isEditable(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 }
@@ -66,8 +75,12 @@ export default function ShortcutsDialog() {
             <HugeiconsIcon icon={Cancel01Icon} size={16} aria-hidden="true" />
           </button>
         </div>
-        <dl className="px-5 pb-5 pt-3">
-          {SIDEBAR_SHORTCUTS.map((shortcut) => (
+        <div className="max-h-[70vh] overflow-y-auto px-5 pb-5 pt-3">
+        {[{ title: null, items: SIDEBAR_SHORTCUTS }, { title: "En Correo", items: MAIL_SHORTCUTS }].map((group) => (
+        <section key={group.title ?? "general"}>
+        {group.title && <h3 className="pt-4 text-sm font-semibold text-text-primary">{group.title}</h3>}
+        <dl>
+          {group.items.map((shortcut) => (
             <div key={shortcut.label} className="flex items-center justify-between gap-4 border-b border-line py-2.5 last:border-b-0">
               <dt className="text-sm text-text-primary">{shortcut.label}</dt>
               <dd className="flex shrink-0 gap-1">
@@ -80,6 +93,9 @@ export default function ShortcutsDialog() {
             </div>
           ))}
         </dl>
+        </section>
+        ))}
+        </div>
       </div>
     </div>,
     document.body,

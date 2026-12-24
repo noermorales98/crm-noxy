@@ -14,7 +14,7 @@ export async function POST(req: Request) {
 
     const body = await req.json().catch(() => null);
     const companyId = typeof body?.companyId === "string" ? body.companyId : "";
-    if (!companyId) return NextResponse.json({ error: "companyId es obligatorio" }, { status: 400 });
+    if (!companyId) return NextResponse.json({ error: "Elige la cuenta en la que se guarda el borrador." }, { status: 400 });
     const draft = normalizeDraft(body);
     if (!draft.ok) return NextResponse.json({ error: draft.error }, { status: 400 });
     const attachments = parseAttachments(body.attachments);
@@ -24,11 +24,12 @@ export async function POST(req: Request) {
       where: { id: companyId, organizationId },
       select: { id: true, name: true, smtpFromEmail: true, smtpUser: true },
     });
-    if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 });
+    if (!company) return NextResponse.json({ error: "Esa cuenta ya no existe." }, { status: 404 });
 
     // Idempotente: si el mismo borrador ya existe (la IA se vuelve a mostrar o se reintenta), se devuelve ese y no se duplica.
     // Con adjuntos no se compara: darlo por repetido perdería los archivos.
-    const dup = attachments.files.length > 0 ? null : await prisma.email.findFirst({
+    // El guardado automático (`autosave`) tampoco: seguiría escribiendo encima de un borrador anterior.
+    const dup = attachments.files.length > 0 || body.autosave === true ? null : await prisma.email.findFirst({
       where: { organizationId, companyId: company.id, type: "DRAFT", toAddress: draft.data.toAddress, subject: draft.data.subject, bodyText: draft.data.bodyText },
       select: { id: true, subject: true, toAddress: true, companyId: true },
     });
@@ -50,6 +51,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ email }, { status: 201 });
   } catch (error) {
     console.error("POST /api/emails/drafts error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "No se pudo guardar el borrador. Vuelve a intentarlo." }, { status: 500 });
   }
 }

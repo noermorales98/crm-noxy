@@ -87,9 +87,15 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
       // Si llega la lista de adjuntos, sustituye a la guardada; si no llega, no se toca.
       const attachments = "attachments" in body ? parseAttachments(body.attachments) : null;
       if (attachments && !attachments.ok) return NextResponse.json({ error: attachments.error }, { status: 400 });
+      // Cambiar la cuenta de envío mueve el borrador a esa cuenta, siempre dentro de la organización.
+      const company = typeof body.companyId === "string" && body.companyId
+        ? await prisma.company.findFirst({ where: { id: body.companyId, organizationId: currentOrganizationId }, select: { id: true, name: true, smtpFromEmail: true, smtpUser: true } })
+        : null;
+      if (body.companyId && !company) return NextResponse.json({ error: "Esa cuenta ya no existe." }, { status: 400 });
+      const sender = company ? { companyId: company.id, fromAddress: company.smtpFromEmail || company.smtpUser || "", fromName: company.name } : {};
       const saved = await prisma.email.update({
         where: { id },
-        data: { ...draft.data, ...(attachments ? { attachments: { deleteMany: {}, create: attachmentRows(attachments.files) } } : {}) },
+        data: { ...draft.data, ...sender, ...(attachments ? { attachments: { deleteMany: {}, create: attachmentRows(attachments.files) } } : {}) },
       });
       return NextResponse.json(saved, { status: 200 });
     }

@@ -45,7 +45,8 @@
 .noxy-product-frame [data-crm-sheet] :is(table,.tabular-nums) { font-variant-numeric: tabular-nums; }
 .noxy-product-frame .crm-enter { animation: none; }
 .noxy-product-frame .crm-lift { box-shadow: none; transform: none; }
-@media (max-width:1100px) {
+/* El mismo corte que `lg` de Tailwind (1024 px): la barra lateral y los controles compactos nunca faltan a la vez. */
+@media (max-width:1023.98px) {
   .noxy-product-frame > .hidden { display: none; }
   .noxy-product-frame [data-crm-sheet] { margin: 0; border: 0; border-radius: var(--frame-flat-radius); }
 }
@@ -54,10 +55,8 @@
 }
 
 .noxy-product-frame > .hidden:has([data-sidebar-collapsed="true"]) { width: 64px; }
-@media (min-width:1024px) and (max-width:1100px) {
-  .noxy-product-frame > div.lg\:hidden { display: block; }
-  .noxy-product-frame header button[aria-controls="assistant-sidebar"] { display: flex; }
-}
+/* Con un correo a medias, la burbuja del asistente taparía «Enviar»: se aparta mientras su panel esté cerrado. */
+body:has([data-mail-composer]) button[aria-controls="agent-panel"][aria-expanded="false"] { visibility: hidden; }
 
 /* Modo oscuro (fijo o automático según el dispositivo): la hoja y el vidrio toman las superficies del tema,
    para que no quede un fondo blanco detrás de tarjetas oscuras. */

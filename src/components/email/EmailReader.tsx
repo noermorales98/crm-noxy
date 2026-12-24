@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Archive01Icon,
@@ -84,9 +84,13 @@ type EmailReaderProps = {
   menu: ActionMenuItem[];
   /** En móvil todo va en el menú: también archivar y eliminar. */
   compactMenu: ActionMenuItem[];
+  /** Quién es esta persona en el CRM. */
+  context?: ReactNode;
+  /** La respuesta que se está escribiendo: va debajo y el correo sigue a la vista. */
+  composer?: ReactNode;
 };
 
-export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, onRestore, onDelete, onCancelSchedule, menu, compactMenu }: EmailReaderProps) {
+export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, onRestore, onDelete, onCancelSchedule, menu, compactMenu, context, composer }: EmailReaderProps) {
   const [showImages, setShowImages] = useState(false);
   const from = email.fromName ? `${email.fromName} <${sanitizeEmail(email.fromAddress)}>` : sanitizeEmail(email.fromAddress);
   const to = sanitizeEmail(email.toAddress, "sin destinatario");
@@ -104,9 +108,9 @@ export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, o
 
   return (
     <article className="flex min-h-0 flex-1 flex-col" aria-labelledby="email-subject">
-      <header className="flex shrink-0 items-start gap-1 border-b border-line bg-surface-elevated px-1 py-1 lg:gap-4 lg:px-6 lg:py-4">
+      <header className="flex shrink-0 items-start gap-1 border-b border-line bg-surface-elevated px-1 py-1 lg:gap-4 lg:px-6 lg:py-4 lg:max-xl:flex-col lg:max-xl:gap-2">
         <BackButton onClose={onClose} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 lg:max-xl:w-full">
           <h2 id="email-subject" className="hidden text-balance break-words text-lg font-semibold leading-snug text-text-primary lg:block">{email.subject || "(sin asunto)"}</h2>
           <div className="mt-1.5 hidden flex-col gap-0.5 text-xs text-text-secondary lg:flex">{people}</div>
           {/* Móvil: una fila que se despliega entera al tocarla. */}
@@ -131,13 +135,13 @@ export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, o
             </Button>
           )}
           {email.type === "RECEIVED" && !email.isSpam && (
-            <Button size="sm" variant="secondary" onClick={onReply} aria-label="Responder" className="max-sm:px-3">
+            <Button size="sm" variant="secondary" onClick={onReply} disabled={Boolean(composer)} aria-label="Responder" title="Responder (R)" className="max-sm:px-3">
               <HugeiconsIcon icon={MailReplyIcon} size={14} aria-hidden="true" />
               <span className="max-sm:hidden">Responder</span>
             </Button>
           )}
           {canArchive && (
-            <Button size="sm" variant="ghost" onClick={onArchive} className="max-lg:hidden">
+            <Button size="sm" variant="ghost" onClick={onArchive} title="Archivar (E)" className="max-lg:hidden">
               <HugeiconsIcon icon={Archive01Icon} size={14} aria-hidden="true" />
               Archivar
             </Button>
@@ -165,7 +169,9 @@ export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, o
         </div>
       </header>
 
-      <div className="crm-mobile-bottom-clearance flex flex-1 flex-col gap-3 overflow-y-auto p-3 lg:p-6">
+      {context}
+
+      <div className={`${composer ? "max-lg:pb-[66dvh]" : "crm-mobile-bottom-clearance"} flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 lg:p-6`}>
         {isPending && email.scheduledAt && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-surface border border-line bg-surface-elevated px-4 py-2 text-sm text-text-primary">
             <p className="flex items-center gap-2">
@@ -215,6 +221,7 @@ export function EmailReader({ email, onClose, onReply, onEditDraft, onArchive, o
           )}
         </div>
       </div>
+      {composer}
     </article>
   );
 }

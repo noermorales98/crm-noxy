@@ -37,9 +37,11 @@ import { Button, EmptyState, ErrorState, useDialog, type ActionMenuItem } from "
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 import { AccountDialog } from "@/src/components/email/AccountDialog";
 import { EmailReader, EmailReaderError, EmailReaderSkeleton, mailDocument } from "@/src/components/email/EmailReader";
+import { MailContextBar } from "@/src/components/email/MailContextBar";
 import { EmailRow, EmailRowsSkeleton } from "@/src/components/email/EmailRow";
 import { FOLDER_LABEL, formatFileSize, formatWhen, isFolder, sanitizeEmail, type EmailDetail, type EmailSummary, type MailCompany } from "@/src/components/email/types";
 import { composeHtml, forwardSubject, htmlToPlain, localInputToIso, parseRecipients, quoteOf, replyAllCc, replySubject, splitComposed, toLocalInput } from "@/src/lib/email-compose";
+import { createDraftSaver, type DraftRequests, type DraftSaver, type DraftSnapshot, type DraftStatus } from "@/src/lib/draft-saver";
 
 const FOLDERS = Object.keys(FOLDER_LABEL) as EmailFolder[];
 const PAGE_SIZE = 50;
@@ -53,7 +55,7 @@ const EMPTY_COMPOSE: ComposeFields = { to: "", cc: "", subject: "", bodyHtml: ""
 const EMPTY_FOLDER: Record<EmailFolder, { title: string; body: string }> = {
   inbox: { title: "Entrada al día", body: "Los correos nuevos aparecerán aquí al actualizarse." },
   sent: { title: "Aún no has enviado correos", body: "Aquí verás los enviados y los programados." },
-  drafts: { title: "Sin borradores", body: "Guarda un correo a medias y lo encontrarás aquí." },
+  drafts: { title: "Sin borradores", body: "Lo que dejes a medias se guarda solo y aparece aquí." },
   archived: { title: "Nada archivado", body: "Archiva lo que ya atendiste para sacarlo de Entrada sin borrarlo." },
   spam: { title: "Sin spam", body: "Lo que marques como spam llegará aquí." },
 };
@@ -61,11 +63,23 @@ const EMPTY_FOLDER: Record<EmailFolder, { title: string; body: string }> = {
 type ListState = { key: string; status: "ready" | "error"; emails: EmailSummary[]; total: number };
 type DetailState = { id: string; status: "ready"; email: EmailDetail } | { id: string; status: "error" };
 
+const snapshotOf = (fields: ComposeFields, quoteHtml: string, files: File[]): DraftSnapshot => ({
+  to: fields.to,
+  cc: fields.cc,
+  subject: fields.subject,
+  bodyHtml: composeHtml(fields.bodyHtml, quoteHtml),
+  companyId: fields.companyId,
+  files,
+});
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+
 const mailUrl = (folder: EmailFolder, emailId?: string) => `/emails?box=${folder}${emailId ? `&correo=${encodeURIComponent(emailId)}` : ""}`;
 
 export default function EmailsPage() {
   return (
-    <Suspense fallback={<div className="w-full lg:w-88"><EmailRowsSkeleton /></div>}>
+    <Suspense fallback={<div className="w-full lg:w-72 xl:w-88"><EmailRowsSkeleton /></div>}>
       <EmailsPageInner />
     </Suspense>
   );
@@ -201,9 +215,11 @@ function EmailsPageInner() {
   const openDetail = detail && detail.id === openId ? detail : null;
   const openedFromList = useRef(false);
   const readerRef = useRef<HTMLDivElement>(null);
+  /** Guarda y cierra el redactor si hay uno abierto. Falso: la persona prefirió seguir escribiendo. */
+  const finishRef = useRef<() => Promise<boolean>>(async () => true);
 
-  const openEmail = (id: string) => {
-    if (id === openId) return;
+  const openEmail = async (id: string) => {
+    if (id === openId || !(await finishRef.current())) return;
     // Del primero se vuelve a la lista con Atrás; saltar de uno a otro no llena el historial.
     if (openId) window.history.replaceState(null, "", mailUrl(folder, id));
     else {
@@ -211,8 +227,8 @@ function EmailsPageInner() {
       window.history.pushState(null, "", mailUrl(folder, id));
     }
   };
-  const closeEmail = () => {
-    if (!openId) return;
+  const closeEmail = async () => {
+    if (!openId || !(await finishRef.current())) return;
     if (openedFromList.current) window.history.back();
     else window.history.replaceState(null, "", mailUrl(folder));
   };
@@ -298,7 +314,7 @@ function EmailsPageInner() {
   const moveEmail = async (id: string, patch: object, undo: object | null, done: string, failure: string) => {
     if (!(await patchEmail(id, patch, failure))) return;
     removeRow(id);
-    if (openId === id) closeEmail();
+    if (openId === id) void closeEmail();
     addToast(done, "success", undo ? {
       label: "Deshacer",
       onClick: () => void patchEmail(id, undo, "No se pudo deshacer.").then((ok) => { if (ok) void loadRef.current("background"); }),
@@ -333,7 +349,7 @@ function EmailsPageInner() {
       syncSeen((await res.json().catch(() => ({}))).seenNotificationIds);
       refreshUnread();
       removeRow(e.id);
-      if (openId === e.id) closeEmail();
+      if (openId === e.id) void closeEmail();
       addToast(draft ? "Borrador eliminado." : "Correo eliminado.", "success");
     } catch {
       addToast("No se pudo eliminar. Vuelve a intentarlo.", "error");
@@ -367,8 +383,8 @@ function EmailsPageInner() {
   ];
   const deleteAction = (e: Actionable): ActionMenuItem => ({ key: "delete", label: e.type === "DRAFT" ? "Eliminar borrador" : "Eliminar correo", icon: Delete01Icon, tone: "danger", onSelect: () => void remove(e) });
   const replyActions = (e: EmailDetail): ActionMenuItem[] => [
-    ...(e.type === "RECEIVED" && !e.isSpam && ccForAll(e) ? [{ key: "reply-all", label: "Responder a todos", icon: MailReplyAllIcon, onSelect: () => openReply(e, true) }] : []),
-    ...(e.type !== "DRAFT" ? [{ key: "forward", label: "Reenviar", icon: Forward01Icon, onSelect: () => openForward(e) }] : []),
+    ...(e.type === "RECEIVED" && !e.isSpam && ccForAll(e) ? [{ key: "reply-all", label: "Responder a todos", icon: MailReplyAllIcon, onSelect: () => void openReply(e, true) }] : []),
+    ...(e.type !== "DRAFT" ? [{ key: "forward", label: "Reenviar", icon: Forward01Icon, onSelect: () => void openForward(e) }] : []),
   ];
 
   // ── Cuentas y sincronización ────────────────────────────────────────────────
@@ -463,9 +479,14 @@ function EmailsPageInner() {
   const [showCc, setShowCc] = useState(false);
   const [composeError, setComposeError] = useState("");
   const [isSending, setIsSending] = useState(false);
-  // Borrador que se está editando en el compositor (null = correo nuevo).
-  const [draftId, setDraftId] = useState<string | null>(null);
-  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  // Se guarda solo como borrador mientras se escribe.
+  const saverRef = useRef<DraftSaver | null>(null);
+  const [draftStatus, setDraftStatus] = useState<DraftStatus>("idle");
+  /** Responder ocurre dentro del correo abierto; lo demás, en una ventana. */
+  const [composeInline, setComposeInline] = useState(false);
+  const [closing, setClosing] = useState(false);
+  // Al responder, destinatario y asunto ya están puestos: se enseñan en una línea.
+  const [showFields, setShowFields] = useState(true);
   const [attachments, setAttachments] = useState<File[]>([]);
   const [loadingFiles, setLoadingFiles] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -502,21 +523,59 @@ function EmailsPageInner() {
       .catch(() => {});
   };
 
-  // Lo que había al abrir: cerrar una respuesta sin tocar no pregunta nada.
-  const composeStart = useRef({ fields: EMPTY_COMPOSE, files: 0 });
+  const fileToBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve((reader.result as string).split(",")[1] || "");
+      reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
+      reader.readAsDataURL(file);
+    });
+  const attachmentPayload = (files: readonly File[]) =>
+    Promise.all(files.map(async (f) => ({ filename: f.name, contentType: f.type || "application/octet-stream", data: await fileToBase64(f) })));
+
+  const sendDraft = (url: string, method: "POST" | "PATCH", body: object) =>
+    fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const draftRequests: DraftRequests = {
+    create: async ({ files, ...fields }) => {
+      const res = await sendDraft("/api/emails/drafts", "POST", { ...fields, autosave: true, attachments: await attachmentPayload(files) });
+      if (!res.ok) throw new Error(String(res.status));
+      return (await res.json()).email.id as string;
+    },
+    update: async (id, { files, ...fields }, withFiles) => {
+      const res = await sendDraft(`/api/emails/${id}`, "PATCH", { ...fields, ...(withFiles ? { attachments: await attachmentPayload(files) } : {}) });
+      if (res.status === 404) return false;
+      if (!res.ok) throw new Error(String(res.status));
+      return true;
+    },
+    remove: async (id) => {
+      const res = await fetch(`/api/emails/${id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    },
+  };
+
   const composeSession = useRef(0);
-  const startCompose = (kind: ComposeKind, fields: Partial<ComposeFields>, extra: { quote?: string; replyTo?: string; draft?: string; filesFrom?: EmailDetail } = {}) => {
+  const composeOpener = useRef<HTMLElement | null>(null);
+  // El redactor tiene su propia entrada en el historial: Atrás lo cierra a él y no al correo de debajo.
+  const composeEntry = useRef(false);
+  const startCompose = async (kind: ComposeKind, fields: Partial<ComposeFields>, extra: { quote?: string; replyTo?: string; draft?: string; filesFrom?: EmailDetail } = {}) => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Con otro a medias, primero se guarda ese.
+    if (saverRef.current && !(await finishRef.current())) return;
     const senders = companies.filter((c) => c.smtpHost);
     const preferred = fields.companyId || selectedCompanyId || "";
     const companyId = senders.some((c) => c.id === preferred) ? preferred : senders.length === 1 ? senders[0].id : "";
     const data = { ...EMPTY_COMPOSE, ...fields, companyId };
     const session = ++composeSession.current;
-    composeStart.current = { fields: data, files: 0 };
+    composeOpener.current = opener;
+    saverRef.current = createDraftSaver(snapshotOf(data, extra.quote ?? "", []), extra.draft ?? null, draftRequests, setDraftStatus);
+    setDraftStatus("idle");
     setComposeKind(kind);
+    setComposeInline(kind === "reply");
+    setShowFields(kind !== "reply" || !companyId);
+    setClosing(false);
     setComposeData(data);
     setQuoteHtml(extra.quote ?? "");
     setReplyToId(extra.replyTo ?? null);
-    setDraftId(extra.draft ?? null);
     setShowCc(Boolean(data.cc));
     setComposeError("");
     setAttachments([]);
@@ -526,13 +585,17 @@ function EmailsPageInner() {
     setShowContactDropdown(false);
     setShowAiDraft(false);
     setAiResult(null);
+    setAiPrompt("");
     setIsComposing(true);
+    window.history.pushState(null, "", window.location.href);
+    composeEntry.current = true;
     loadContacts();
 
     const source = extra.filesFrom;
     if (!source?.attachments.length) return;
     // Los archivos del original viajan con el reenvío o el borrador.
     setLoadingFiles(true);
+    saverRef.current.setLoadingFiles(true);
     Promise.all(
       source.attachments.map(async (att) => {
         const res = await fetch(`/api/emails/${source.id}/attachments/${att.id}`);
@@ -542,21 +605,21 @@ function EmailsPageInner() {
     )
       .then((files) => {
         if (session !== composeSession.current) return;
-        composeStart.current.files = files.length;
+        saverRef.current?.filesLoaded(files);
         setAttachments((prev) => [...files, ...prev]);
         setLoadingFiles(false);
       })
       .catch(() => {
         if (session !== composeSession.current) return;
         // Seguir sin ellos los perdería al guardar: mejor no abrir a medias.
-        setIsComposing(false);
+        void leaveCompose();
         addToast("No se pudieron cargar los adjuntos. Vuelve a intentarlo.", "error");
       });
   };
 
   const openNewComposeRef = useRef<() => void>(() => {});
   useEffect(() => {
-    openNewComposeRef.current = () => startCompose("new", {});
+    openNewComposeRef.current = () => void startCompose("new", {});
   });
   useCreateIntent("correo", () => openNewComposeRef.current(), companiesReady);
 
@@ -565,14 +628,14 @@ function EmailsPageInner() {
   useEffect(() => {
     if (composeLinkDone.current || !companiesReady || searchParams.get("compose") !== "true") return;
     composeLinkDone.current = true;
-    startCompose("new", { to: searchParams.get("to") ?? "", subject: searchParams.get("subject") ?? "", bodyHtml: searchParams.get("body") ?? "" });
     window.history.replaceState(null, "", mailUrl(folder));
+    void startCompose("new", { to: searchParams.get("to") ?? "", subject: searchParams.get("subject") ?? "", bodyHtml: searchParams.get("body") ?? "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companiesReady, searchParams]);
 
   const openDraft = (email: EmailDetail) => {
     const { body, quoteHtml: quote } = splitComposed(email.bodyHtml || email.bodyText || "");
-    startCompose(
+    return startCompose(
       "draft",
       { to: email.toAddress, cc: email.ccAddress ?? "", subject: email.subject === "(sin asunto)" ? "" : email.subject, bodyHtml: body, companyId: email.companyId },
       { quote, draft: email.id, filesFrom: email },
@@ -591,43 +654,150 @@ function EmailsPageInner() {
   const openForward = (email: EmailDetail) =>
     startCompose("forward", { subject: forwardSubject(email.subject), companyId: email.companyId }, { quote: quoteOf(email), filesFrom: email });
 
-  // Cerrar el redactor: si se cambió algo, se pregunta antes de perderlo (Escape = seguir escribiendo).
-  const composeDialogRef = useRef<HTMLDivElement>(null);
-  const closeComposeNow = () => {
+  // ── Guardar y cerrar el redactor ────────────────────────────────────────────
+  useEffect(() => {
+    const saver = saverRef.current;
+    if (!isComposing || !saver) return;
+    saver.update(snapshotOf(composeData, quoteHtml, attachments));
+    if (isSending || !saver.needsSave()) return;
+    const timer = setTimeout(() => void saver.save(), 1500);
+    return () => clearTimeout(timer);
+  }, [isComposing, isSending, loadingFiles, composeData, quoteHtml, attachments]);
+  // Al irse a otra pantalla del CRM se guarda lo último; al cerrar la pestaña, el navegador avisa si falta algo.
+  useEffect(() => () => {
+    const saver = saverRef.current;
+    if (saver?.needsSave()) void saver.save();
+  }, []);
+  useEffect(() => {
+    if (!isComposing) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (isSending || saverRef.current?.needsSave()) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isComposing, isSending]);
+
+  /** Quita el redactor de la pantalla y su entrada del historial. No guarda ni borra. */
+  const leaveCompose = async () => {
     composeSession.current++;
+    saverRef.current = null;
     setIsComposing(false);
-  };
-  const requestCloseCompose = async () => {
-    if (isSending || isSavingDraft) return;
-    const start = composeStart.current;
-    const changed = attachments.length !== start.files || (["to", "cc", "subject", "bodyHtml"] as const).some((k) => composeData[k].trim() !== start.fields[k].trim());
-    if (!changed) return closeComposeNow();
-    const discard = await confirm({
-      title: composeKind === "draft" ? "¿Descartar los cambios?" : "¿Descartar este correo?",
-      description: "Lo escrito se perderá. Si quieres conservarlo, usa «Guardar borrador».",
-      confirmText: "Descartar",
-      cancelText: "Seguir escribiendo",
-      variant: "warning",
+    setClosing(false);
+    const opener = composeOpener.current;
+    setTimeout(() => {
+      if (document.activeElement === document.body && opener?.isConnected) opener.focus();
     });
-    if (discard) closeComposeNow();
+    if (!composeEntry.current) return;
+    composeEntry.current = false;
+    // Quien siga navegando después tiene que esperar a que esta vuelta atrás termine.
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        window.removeEventListener("popstate", done);
+        clearTimeout(limit);
+        resolve();
+      };
+      const limit = setTimeout(done, 500);
+      window.addEventListener("popstate", done);
+      window.history.back();
+    });
   };
-  useDialog(composeDialogRef, isComposing, () => void requestCloseCompose());
+  /** El borrador cambió: se relee donde se esté viendo. */
+  const refreshDraft = (id: string | null) => {
+    if (id && openId === id) setDetailAttempt((n) => n + 1);
+    if (folder === "drafts") void loadRef.current("background");
+  };
+
+  const composeDialogRef = useRef<HTMLDivElement>(null);
+  const closingRef = useRef<Promise<boolean> | null>(null);
+  const saveAndClose = async (): Promise<boolean> => {
+    const saver = saverRef.current;
+    if (!saver) return true;
+    if (isSending) return false;
+    setClosing(true);
+    const result = await saver.finish();
+    if (result === "failed") {
+      setClosing(false);
+      const discard = await confirm({
+        title: "No se pudo guardar",
+        description: loadingFiles
+          ? "Los adjuntos aún se están cargando. Espera un momento o descarta el correo."
+          : composeData.companyId
+            ? "Revisa tu conexión y vuelve a intentarlo. Si lo descartas, se pierde lo que falta por guardar."
+            : "Elige la cuenta de envío para guardarlo en Borradores. Si lo descartas, se pierde lo escrito.",
+        confirmText: "Descartar",
+        cancelText: "Seguir escribiendo",
+        variant: "warning",
+      });
+      if (!discard) return false;
+    }
+    const id = saver.draftId;
+    await leaveCompose();
+    refreshDraft(id);
+    if (result === "saved" && id) {
+      addToast(composeData.scheduledAt ? "Guardado en Borradores, sin la hora programada." : "Guardado en Borradores.", "success", {
+        label: "Abrir",
+        onClick: () => window.history.pushState(null, "", mailUrl("drafts", id)),
+      });
+    }
+    return true;
+  };
+  const finishCompose = () =>
+    (closingRef.current ??= saveAndClose().finally(() => {
+      closingRef.current = null;
+    }));
+  useEffect(() => {
+    finishRef.current = finishCompose;
+  });
+  const discardCompose = async () => {
+    const saver = saverRef.current;
+    if (!saver || isSending) return;
+    const editing = composeKind === "draft";
+    if (saver.hasChanges()) {
+      const ok = await confirm({
+        title: editing ? "¿Descartar los cambios?" : "¿Descartar este correo?",
+        description: editing ? "El borrador volverá a como estaba al abrirlo." : "Se borrará lo escrito, también de Borradores. Esto no se puede deshacer.",
+        confirmText: "Descartar",
+        cancelText: "Seguir escribiendo",
+        variant: "warning",
+      });
+      if (!ok) return;
+    }
+    const discarded = await saver.discard();
+    await leaveCompose();
+    refreshDraft(saver.draftId);
+    if (!discarded) addToast("No se pudo descartar. Sigue en Borradores.", "error");
+  };
+
+  useEffect(() => {
+    const onBack = () => {
+      if (!composeEntry.current) return;
+      composeEntry.current = false;
+      void finishRef.current().then((closed) => {
+        if (closed) return;
+        window.history.pushState(null, "", window.location.href);
+        composeEntry.current = true;
+      });
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
+  // Se cambió de carpeta o de correo con una respuesta a medias: se guarda y se cierra.
+  useEffect(() => {
+    if (!isComposing || !composeInline || openId === replyToId) return;
+    composeEntry.current = false;
+    void finishRef.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
+
+  // Si el correo que se responde ya no está a la vista, lo escrito sigue en una ventana.
+  const inline = isComposing && composeInline && openId === replyToId && openDetail?.status === "ready";
+  useDialog(composeDialogRef, isComposing && !inline && !(closing && composeInline), () => void finishCompose());
   // Se empieza por lo que falta: el mensaje al responder, el destinatario en lo demás.
   useEffect(() => {
     if (!isComposing) return;
     if (composeKind === "reply" || composeKind === "draft") bodyRef.current?.focus();
     else contactInputRef.current?.focus();
   }, [isComposing, composeKind]);
-
-  const fileToBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve((reader.result as string).split(",")[1] || "");
-      reader.onerror = () => reject(new Error("No se pudo leer el archivo"));
-      reader.readAsDataURL(file);
-    });
-  const attachmentPayload = () =>
-    Promise.all(attachments.map(async (f) => ({ filename: f.name, contentType: f.type || "application/octet-stream", data: await fileToBase64(f) })));
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -662,13 +832,18 @@ function EmailsPageInner() {
     if (problem) {
       setComposeError(problem.message);
       if (problem.field === "compose-body") setPreviewCompose(false);
+      else if (problem.field !== "compose-schedule") setShowFields(true);
       setTimeout(() => document.getElementById(problem.field)?.focus());
       return;
     }
+    const saver = saverRef.current;
+    if (!saver) return;
     setComposeError("");
     setIsSending(true);
+    let sent = false;
     try {
-      const files = await attachmentPayload();
+      const draftId = await saver.pause();
+      const files = await attachmentPayload(attachments);
       const res = await fetch("/api/emails/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -691,57 +866,30 @@ function EmailsPageInner() {
         return;
       }
       addToast(data.scheduled ? `Correo programado para el ${formatWhen(composeData.scheduledAt)}.` : "Correo enviado.", "success");
-      closeComposeNow();
-      if (draftId && openId === draftId) closeEmail();
+      sent = true;
+      await leaveCompose();
+      if (draftId && openId === draftId) await closeEmail();
       if (folder === "sent" || folder === "drafts") void loadEmails("background");
     } catch {
       setComposeError("Sin conexión. El correo no se envió.");
     } finally {
+      if (!sent) saver.resume();
       setIsSending(false);
     }
   };
 
-  // Guarda lo escrito, la cita y los adjuntos como borrador (crea o actualiza). No envía nada.
-  const handleSaveDraft = async () => {
-    if (!composeData.companyId) {
-      setComposeError("Elige la cuenta en la que se guarda el borrador.");
-      document.getElementById("compose-account")?.focus();
-      return;
-    }
-    setComposeError("");
-    setIsSavingDraft(true);
-    try {
-      const payload = { to: composeData.to, cc: composeData.cc, subject: composeData.subject, bodyHtml: composeHtml(composeData.bodyHtml, quoteHtml), attachments: await attachmentPayload() };
-      const res = await fetch(draftId ? `/api/emails/${draftId}` : "/api/emails/drafts", {
-        method: draftId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draftId ? payload : { ...payload, companyId: composeData.companyId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setComposeError(data.error || "No se pudo guardar el borrador.");
-        return;
-      }
-      addToast(composeData.scheduledAt ? "Borrador guardado, sin la hora programada." : "Borrador guardado.", "success");
-      closeComposeNow();
-      if (draftId && openId === draftId) setDetailAttempt((n) => n + 1);
-      if (folder === "drafts") void loadEmails("background");
-    } catch {
-      setComposeError("Sin conexión. El borrador no se guardó.");
-    } finally {
-      setIsSavingDraft(false);
-    }
-  };
-
+  // Al responder, la IA lee el correo original: la instrucción es opcional.
+  const aiReplyTo = composeKind === "reply" ? replyToId : null;
+  const canDraftWithAi = Boolean(aiPrompt.trim() || aiReplyTo);
   const handleAiDraft = async () => {
-    if (!aiPrompt.trim() || aiLoading) return;
+    if (!canDraftWithAi || aiLoading) return;
     setAiLoading(true);
     setAiResult(null);
     try {
       const res = await fetch("/api/ai/draft-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: aiPrompt, recipientEmail: composeData.to || undefined, tone: aiTone, modelId: aiModelId }),
+        body: JSON.stringify({ prompt: aiPrompt, recipientEmail: composeData.to || undefined, tone: aiTone, modelId: aiModelId, replyToId: aiReplyTo || undefined }),
       });
       const data = (await res.json()) as { subject?: string; body?: string; error?: string };
       if (!res.ok || !data.subject) {
@@ -767,140 +915,63 @@ function EmailsPageInner() {
     addToast("Texto de la IA añadido.", "success", { label: "Deshacer", onClick: () => setComposeData((p) => ({ ...p, subject, bodyHtml })) });
   };
 
+  // ── Atajos ──────────────────────────────────────────────────────────────────
+  const onShortcut = (event: KeyboardEvent) => {
+    const { target } = event;
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || isComposing || isTyping(target)) return;
+    if (document.querySelector('[aria-modal="true"], [role="menu"]')) return;
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-email-row]")];
+    const focused = target instanceof Element ? target.closest("li")?.querySelector<HTMLElement>("[data-email-row]") ?? null : null;
+    const index = focused ? rows.indexOf(focused) : -1;
+    const key = event.key.toLowerCase();
+    if (key === "arrowdown" || key === "arrowup") {
+      // Fuera de la lista las flechas siguen desplazando el correo.
+      if (event.shiftKey || (index === -1 && (openId || target !== document.body))) return;
+      const next = rows[index === -1 ? 0 : index + (key === "arrowdown" ? 1 : -1)];
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+      return;
+    }
+    const open = openDetail?.status === "ready" ? openDetail.email : null;
+    if (key === "c") {
+      event.preventDefault();
+      openNewComposeRef.current();
+    } else if (key === "/") {
+      const search = document.getElementById("mail-search");
+      if (!search?.getClientRects().length) return;
+      event.preventDefault();
+      search.focus();
+    } else if (key === "r" && open?.type === "RECEIVED" && !open.isSpam) {
+      event.preventDefault();
+      void openReply(open);
+    } else if (key === "e") {
+      const email: Actionable | null = (index === -1 ? undefined : emails.find((item) => item.id === focused?.dataset.emailRow)) ?? open;
+      if (!email || email.type === "DRAFT" || email.isArchived || email.isSpam) return;
+      event.preventDefault();
+      const next = index === -1 ? null : rows[index + 1] ?? rows[index - 1];
+      void archive(email).then(() => {
+        if (document.activeElement === document.body) next?.focus();
+      });
+    }
+  };
+  const shortcutRef = useRef(onShortcut);
+  useEffect(() => {
+    shortcutRef.current = onShortcut;
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => shortcutRef.current(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
   const lastSyncLabel = formatLastEmailSync(lastSyncedAt);
   const noReception = companiesReady && folder === "inbox" && !query && (selectedCompany ? !selectedCompany.imapHost : !companies.some((c) => c.imapHost));
   const countLabel = !current || current.status === "error" ? "" : query ? `${total} ${total === 1 ? "resultado" : "resultados"}` : `${total} ${total === 1 ? "correo" : "correos"}`;
 
-  return (
+  const composer = isComposing && (
     <>
-      <div data-mail className="flex min-h-0 flex-1 overflow-hidden bg-surface-app font-sans">
-        <section
-          aria-label={FOLDER_LABEL[folder]}
-          className={`w-full shrink-0 flex-col overflow-hidden border-line bg-surface-elevated lg:w-88 lg:border-r ${openId ? "hidden lg:flex" : "flex"}`}
-        >
-          <div className="shrink-0 border-b border-line px-4 py-3">
-            <div className="relative">
-              <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-              <input
-                type="search"
-                aria-label={`Buscar en ${FOLDER_LABEL[folder]}`}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                placeholder={`Buscar en ${FOLDER_LABEL[folder]}`}
-                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary lg:min-h-9"
-              />
-            </div>
-            <div className="mt-2 flex min-h-4 flex-wrap items-center gap-x-1.5 text-xs text-text-secondary" aria-live="polite">
-              {selectedCompany && <span>{selectedCompany.name} ·</span>}
-              {countLabel && <span>{countLabel} ·</span>}
-              {isSyncing ? (
-                <span>Actualizando…</span>
-              ) : syncFailed ? (
-                <span className="text-danger">
-                  No se pudo actualizar.{" "}
-                  <button type="button" onClick={() => void handleSync()} className="font-semibold underline underline-offset-2 max-lg:min-h-0! max-lg:py-2">Reintentar</button>
-                </span>
-              ) : lastSyncLabel ? (
-                <span>Actualizado {lastSyncLabel}</span>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="crm-mobile-bottom-clearance flex-1 overflow-y-auto">
-            {!current ? (
-              <EmailRowsSkeleton />
-            ) : current.status === "error" ? (
-              <ErrorState title={`No se pudieron cargar los correos de ${FOLDER_LABEL[folder]}`} onRetry={() => void loadEmails("fresh")} />
-            ) : emails.length === 0 ? (
-              query ? (
-                <EmptyState title={`Nada coincide con «${query}»`} body={`Se buscó en ${FOLDER_LABEL[folder]}: personas, asunto y texto.`} action={<Button variant="outline" size="sm" onClick={clearSearch}>Quitar la búsqueda</Button>} />
-              ) : noReception ? (
-                <EmptyState
-                  title={selectedCompany ? `${selectedCompany.name} aún no recibe correos` : "Conecta tu correo"}
-                  body={selectedCompany ? "Esta cuenta solo tiene configurado el envío. Añade los datos de recepción." : "Verás aquí lo que llega a tus cuentas y podrás responder sin salir del CRM."}
-                  action={<Button size="sm" onClick={() => setAccountDialog({ companyId: selectedCompany?.id ?? accounts[0]?.id ?? null })}>{selectedCompany || accounts[0] ? "Configurar recepción" : "Conectar cuenta"}</Button>}
-                />
-              ) : (
-                <EmptyState
-                  title={EMPTY_FOLDER[folder].title}
-                  body={EMPTY_FOLDER[folder].body}
-                  action={
-                    folder === "inbox" ? (
-                      <Button variant="outline" size="sm" onClick={() => void handleSync()} loading={isSyncing}>Actualizar ahora</Button>
-                    ) : folder === "drafts" || folder === "sent" ? (
-                      <Button variant="outline" size="sm" onClick={() => openNewComposeRef.current()}>Redactar</Button>
-                    ) : undefined
-                  }
-                />
-              )
-            ) : (
-              <>
-                <ul>
-                  {emails.map((email) => (
-                    <EmailRow
-                      key={email.id}
-                      email={email}
-                      selected={openId === email.id}
-                      showAccount={!selectedCompanyId && accounts.length > 1}
-                      onOpen={() => openEmail(email.id)}
-                      actions={[...moveActions(email), ...secondaryActions(email), deleteAction(email)]}
-                    />
-                  ))}
-                </ul>
-                {total > emails.length && (
-                  <div className="flex flex-col items-center gap-2 px-4 py-4 text-center">
-                    <p className="text-xs text-text-secondary">Se muestran {emails.length} de {total}</p>
-                    {limitRef.current < 500 ? (
-                      <Button variant="outline" size="sm" onClick={() => void loadEmails("more")} loading={loadingMore}>Cargar más</Button>
-                    ) : (
-                      <p className="text-xs text-text-secondary">Usa la búsqueda para llegar a los anteriores.</p>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </section>
-
-        <div ref={readerRef} tabIndex={-1} className={`min-w-0 flex-1 flex-col overflow-hidden bg-surface-app outline-none! ${openId ? "flex" : "hidden lg:flex"}`}>
-          {!openId ? (
-            <div className="flex flex-1 flex-col items-center justify-center">
-              <HugeiconsIcon icon={Mail01Icon} size={32} className="text-text-secondary opacity-40" aria-hidden="true" />
-              <p className="mt-3 text-sm text-text-secondary">Elige un correo para leerlo aquí</p>
-            </div>
-          ) : !openDetail ? (
-            <EmailReaderSkeleton onClose={closeEmail} />
-          ) : openDetail.status === "error" ? (
-            <EmailReaderError onRetry={() => { setDetail(null); setDetailAttempt((n) => n + 1); }} onClose={closeEmail} />
-          ) : (
-            <EmailReader
-              key={openDetail.id}
-              email={openDetail.email}
-              onClose={closeEmail}
-              onReply={() => openReply(openDetail.email)}
-              onEditDraft={() => openDraft(openDetail.email)}
-              onArchive={() => void archive(openDetail.email)}
-              onRestore={() => void restore(openDetail.email)}
-              onDelete={() => void remove(openDetail.email)}
-              onCancelSchedule={() => void cancelSchedule(openDetail.email.id)}
-              menu={[...replyActions(openDetail.email), ...secondaryActions(openDetail.email)]}
-              compactMenu={[...replyActions(openDetail.email), ...moveActions(openDetail.email), ...secondaryActions(openDetail.email), deleteAction(openDetail.email)]}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Compose Modal */}
-      {isComposing && (
-        <div data-mail className="fixed inset-0 z-[60] flex items-end justify-center bg-brand-obsidian/45 p-2 sm:items-center sm:p-4">
-          <div
-            ref={composeDialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="compose-title"
-            className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-2xl flex flex-col max-h-[85vh] border border-line"
-          >
             {/* Header */}
             <div className="px-5 py-3 border-b border-line flex items-center justify-between gap-3 shrink-0">
               <h2 id="compose-title" className="min-w-0 truncate text-sm font-semibold text-text-primary">
@@ -922,9 +993,10 @@ function EmailsPageInner() {
                   Redactar con IA
                 </button>
                 <button
-                  onClick={() => void requestCloseCompose()}
+                  onClick={() => void finishCompose()}
                   type="button"
-                  aria-label="Cerrar"
+                  aria-label="Guardar y cerrar"
+                  title="Guardar y cerrar"
                   className="inline-flex size-9 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
                 >
                   <HugeiconsIcon icon={Cancel01Icon} size={16} />
@@ -943,10 +1015,11 @@ function EmailsPageInner() {
                     </div>
                     <ModelSelector value={aiModelId} onChange={setAiModelId} disabled={aiLoading} />
                   </div>
+                  {aiReplyTo && <p className="mb-2 text-xs text-text-secondary">Lee el correo que respondes. Revisa el texto antes de enviarlo.</p>}
                   <textarea
                     rows={2}
                     aria-label="Qué quieres comunicar"
-                    placeholder="Describe lo que quieres comunicar... (ej: seguimiento a propuesta enviada la semana pasada)"
+                    placeholder={aiReplyTo ? "Opcional: qué quieres contestar. Ej.: acepto, pero la próxima semana" : "Describe lo que quieres comunicar. Ej.: seguimiento a la propuesta de la semana pasada"}
                     value={aiPrompt}
                     onChange={(e) => setAiPrompt(e.target.value)}
                     className="w-full text-sm border border-line rounded-control px-3 py-2 bg-surface-elevated focus:outline-none focus:border-focus resize-none text-text-primary placeholder:text-text-secondary"
@@ -973,11 +1046,11 @@ function EmailsPageInner() {
                       type="button"
                       size="sm"
                       onClick={handleAiDraft}
-                      disabled={!aiPrompt.trim()}
+                      disabled={!canDraftWithAi}
                       loading={aiLoading}
                     >
                       {!aiLoading && <HugeiconsIcon icon={SparklesIcon} size={12} />}
-                      {aiLoading ? "Generando…" : "Generar"}
+                      {aiLoading ? "Generando…" : aiReplyTo && !aiPrompt.trim() ? "Proponer respuesta" : "Generar"}
                     </Button>
                   </div>
                   {/* Result */}
@@ -1010,7 +1083,19 @@ function EmailsPageInner() {
                   )}
                 </div>
               )}
-              <div className="flex flex-col divide-y divide-line px-5">
+              {!showFields && (
+                <div className="flex items-center gap-2 border-b border-line px-5 py-1 text-xs text-text-secondary">
+                  <p className="min-w-0 flex-1 truncate">
+                    Para: <span className="text-text-primary">{composeData.to}</span>
+                    {composeData.cc && <> · CC: <span className="text-text-primary">{composeData.cc}</span></>}
+                    {" · "}Desde {companies.find((c) => c.id === composeData.companyId)?.name}
+                  </p>
+                  <button type="button" onClick={() => { setShowFields(true); setTimeout(() => contactInputRef.current?.focus()); }} className="min-h-11 shrink-0 rounded-control px-2 font-medium hover:bg-nav-hover hover:text-text-primary lg:min-h-8">
+                    Cambiar
+                  </button>
+                </div>
+              )}
+              {showFields && <div className="flex flex-col divide-y divide-line px-5">
                 {/* Company selector */}
                 <div className="py-3 flex items-center gap-3">
                   <label htmlFor="compose-account" className="text-xs text-text-secondary w-16 shrink-0">Cuenta</label>
@@ -1129,7 +1214,7 @@ function EmailsPageInner() {
                     className="flex-1 text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary"
                   />
                 </div>
-              </div>
+              </div>}
 
               {/* Body with write/preview toggle */}
               <div className="flex-1 px-5 pt-3 pb-2 flex flex-col gap-2">
@@ -1166,7 +1251,7 @@ function EmailsPageInner() {
                     id="compose-body"
                     ref={bodyRef}
                     placeholder="Escribe tu mensaje aquí…"
-                    rows={9}
+                    rows={inline ? 5 : 9}
                     value={composeData.bodyHtml}
                     onChange={(e) => setComposeData((p) => ({ ...p, bodyHtml: e.target.value }))}
                     className="w-full text-sm bg-transparent focus:outline-none text-text-primary placeholder:text-text-secondary resize-none"
@@ -1238,16 +1323,25 @@ function EmailsPageInner() {
               {composeData.scheduledAt && (
                 <p className="px-5 pb-2 text-xs text-text-secondary">Se enviará el {formatWhen(composeData.scheduledAt)}, hora de este dispositivo.</p>
               )}
+              <p role="status" className="min-h-6 px-5 pb-2 text-xs text-text-secondary">
+                {draftStatus === "saving" ? "Guardando…" : draftStatus === "saved" ? "Guardado en Borradores" : draftStatus === "error" ? (
+                  <span className="text-danger">
+                    No se pudo guardar.{" "}
+                    <button type="button" onClick={() => void saverRef.current?.save()} className="font-semibold underline underline-offset-2 max-lg:min-h-0! max-lg:py-2">Reintentar</button>
+                  </span>
+                ) : !composeData.companyId ? "Elige la cuenta y se guardará solo." : null}
+              </p>
               {composeError && <p id="compose-error" role="alert" className="px-5 pb-3 text-sm font-medium text-danger">{composeError}</p>}
 
               <div className="sticky bottom-0 z-10 px-3 sm:px-5 py-3 border-t border-line flex flex-wrap justify-between items-center gap-2 shrink-0 bg-[color-mix(in_srgb,var(--color-surface-sidebar)_50%,var(--color-surface-elevated))]">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => void requestCloseCompose()}
+                    onClick={() => void discardCompose()}
+                    disabled={isSending}
                     className="min-h-11 lg:min-h-10 rounded-control bg-surface-elevated px-3 py-2 text-sm text-text-secondary hover:bg-nav-hover hover:text-text-primary transition-colors"
                   >
-                    Cancelar
+                    Descartar
                   </button>
                   <input
                     ref={fileInputRef}
@@ -1301,19 +1395,9 @@ function EmailsPageInner() {
                       <span className="max-sm:sr-only">{composeData.scheduledAt ? "Programado" : "Programar"}</span>
                     </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveDraft()}
-                    disabled={isSending || isSavingDraft || loadingFiles}
-                    title="Guardar borrador"
-                    className="flex min-h-11 min-w-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 py-2 rounded-control text-sm font-medium transition-colors border border-line bg-surface-elevated text-text-secondary hover:bg-nav-hover disabled:opacity-50"
-                  >
-                    <HugeiconsIcon icon={PencilEdit01Icon} size={14} aria-hidden="true" />
-                    <span className="max-sm:sr-only">{isSavingDraft ? "Guardando…" : "Guardar borrador"}</span>
-                  </button>
                   <Button
                     type="submit"
-                    disabled={isSending || isSavingDraft || loadingFiles}
+                    disabled={isSending || loadingFiles}
                   >
                     <HugeiconsIcon icon={SentIcon} size={14} aria-hidden="true" />
                     {isSending
@@ -1323,6 +1407,156 @@ function EmailsPageInner() {
                 </div>
               </div>
             </form>
+    </>
+  );
+
+  return (
+    <>
+      <div data-mail className="flex min-h-0 flex-1 overflow-hidden bg-surface-app font-sans">
+        <section
+          aria-label={FOLDER_LABEL[folder]}
+          className={`w-full shrink-0 flex-col overflow-hidden border-line bg-surface-elevated lg:w-72 xl:w-88 lg:border-r ${openId ? "hidden lg:flex" : "flex"}`}
+        >
+          <div className="shrink-0 border-b border-line px-4 py-3">
+            <div className="relative">
+              <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
+              <input
+                id="mail-search"
+                type="search"
+                aria-label={`Buscar en ${FOLDER_LABEL[folder]}`}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder={`Buscar en ${FOLDER_LABEL[folder]}`}
+                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary lg:min-h-9"
+              />
+            </div>
+            <div className="mt-2 flex min-h-4 flex-wrap items-center gap-x-1.5 text-xs text-text-secondary" aria-live="polite">
+              {selectedCompany && <span>{selectedCompany.name} ·</span>}
+              {countLabel && <span>{countLabel} ·</span>}
+              {isSyncing ? (
+                <span>Actualizando…</span>
+              ) : syncFailed ? (
+                <span className="text-danger">
+                  No se pudo actualizar.{" "}
+                  <button type="button" onClick={() => void handleSync()} className="font-semibold underline underline-offset-2 max-lg:min-h-0! max-lg:py-2">Reintentar</button>
+                </span>
+              ) : lastSyncLabel ? (
+                <span>Actualizado {lastSyncLabel}</span>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="crm-mobile-bottom-clearance flex-1 overflow-y-auto">
+            {!current ? (
+              <EmailRowsSkeleton />
+            ) : current.status === "error" ? (
+              <ErrorState title={`No se pudieron cargar los correos de ${FOLDER_LABEL[folder]}`} onRetry={() => void loadEmails("fresh")} />
+            ) : emails.length === 0 ? (
+              query ? (
+                <EmptyState title={`Nada coincide con «${query}»`} body={`Se buscó en ${FOLDER_LABEL[folder]}: personas, asunto y texto.`} action={<Button variant="outline" size="sm" onClick={clearSearch}>Quitar la búsqueda</Button>} />
+              ) : noReception ? (
+                <EmptyState
+                  title={selectedCompany ? `${selectedCompany.name} aún no recibe correos` : "Conecta tu correo"}
+                  body={selectedCompany ? "Esta cuenta solo tiene configurado el envío. Añade los datos de recepción." : "Verás aquí lo que llega a tus cuentas y podrás responder sin salir del CRM."}
+                  action={<Button size="sm" onClick={() => setAccountDialog({ companyId: selectedCompany?.id ?? accounts[0]?.id ?? null })}>{selectedCompany || accounts[0] ? "Configurar recepción" : "Conectar cuenta"}</Button>}
+                />
+              ) : (
+                <EmptyState
+                  title={EMPTY_FOLDER[folder].title}
+                  body={EMPTY_FOLDER[folder].body}
+                  action={
+                    folder === "inbox" ? (
+                      <Button variant="outline" size="sm" onClick={() => void handleSync()} loading={isSyncing}>Actualizar ahora</Button>
+                    ) : folder === "drafts" || folder === "sent" ? (
+                      <Button variant="outline" size="sm" onClick={() => openNewComposeRef.current()}>Redactar</Button>
+                    ) : undefined
+                  }
+                />
+              )
+            ) : (
+              <>
+                <ul>
+                  {emails.map((email) => (
+                    <EmailRow
+                      key={email.id}
+                      email={email}
+                      selected={openId === email.id}
+                      showAccount={!selectedCompanyId && accounts.length > 1}
+                      onOpen={() => void openEmail(email.id)}
+                      actions={[...moveActions(email), ...secondaryActions(email), deleteAction(email)]}
+                    />
+                  ))}
+                </ul>
+                {total > emails.length && (
+                  <div className="flex flex-col items-center gap-2 px-4 py-4 text-center">
+                    <p className="text-xs text-text-secondary">Se muestran {emails.length} de {total}</p>
+                    {limitRef.current < 500 ? (
+                      <Button variant="outline" size="sm" onClick={() => void loadEmails("more")} loading={loadingMore}>Cargar más</Button>
+                    ) : (
+                      <p className="text-xs text-text-secondary">Usa la búsqueda para llegar a los anteriores.</p>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+
+        <div ref={readerRef} tabIndex={-1} className={`min-w-0 flex-1 flex-col overflow-hidden bg-surface-app outline-none! ${openId ? "flex" : "hidden lg:flex"}`}>
+          {!openId ? (
+            <div className="flex flex-1 flex-col items-center justify-center">
+              <HugeiconsIcon icon={Mail01Icon} size={32} className="text-text-secondary opacity-40" aria-hidden="true" />
+              <p className="mt-3 text-sm text-text-secondary">Elige un correo para leerlo aquí</p>
+              <p className="mt-1 text-xs text-text-secondary">↑ ↓ para moverte, Intro para abrirlo y ? para ver los atajos</p>
+            </div>
+          ) : !openDetail ? (
+            <EmailReaderSkeleton onClose={() => void closeEmail()} />
+          ) : openDetail.status === "error" ? (
+            <EmailReaderError onRetry={() => { setDetail(null); setDetailAttempt((n) => n + 1); }} onClose={() => void closeEmail()} />
+          ) : (
+            <EmailReader
+              key={openDetail.id}
+              email={openDetail.email}
+              onClose={() => void closeEmail()}
+              onReply={() => void openReply(openDetail.email)}
+              onEditDraft={() => void openDraft(openDetail.email)}
+              onArchive={() => void archive(openDetail.email)}
+              onRestore={() => void restore(openDetail.email)}
+              onDelete={() => void remove(openDetail.email)}
+              onCancelSchedule={() => void cancelSchedule(openDetail.email.id)}
+              menu={[...replyActions(openDetail.email), ...secondaryActions(openDetail.email)]}
+              context={<MailContextBar email={openDetail.email} className={inline ? "max-xl:hidden" : ""} />}
+              composer={inline && !closing && (
+                <section
+                  aria-labelledby="compose-title"
+                  data-mail-composer
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape" || e.defaultPrevented) return;
+                    e.preventDefault();
+                    void finishCompose();
+                  }}
+                  className="flex shrink-0 flex-col overflow-hidden border-t border-line bg-surface-elevated max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:max-h-[65dvh] max-lg:pb-[env(safe-area-inset-bottom)] lg:max-h-[45vh] xl:max-h-[55vh]"
+                >
+                  {composer}
+                </section>
+              )}
+              compactMenu={[...replyActions(openDetail.email), ...moveActions(openDetail.email), ...secondaryActions(openDetail.email), deleteAction(openDetail.email)]}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Compose Modal: todo menos responder va en una ventana. */}
+      {isComposing && !inline && !(closing && composeInline) && (
+        <div data-mail data-mail-composer className="fixed inset-0 z-[60] flex items-end justify-center bg-brand-obsidian/45 p-2 sm:items-center sm:p-4">
+          <div
+            ref={composeDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="compose-title"
+            className="bg-surface-elevated rounded-surface overflow-hidden w-full max-w-2xl flex flex-col max-h-[85vh] border border-line"
+          >
+            {composer}
           </div>
         </div>
       )}
@@ -1336,7 +1570,7 @@ function EmailsPageInner() {
           onSaved={fetchCompanies}
           onRemoved={(companyId) => {
             if (selectedCompanyId === companyId) emailCtx.setSelectedCompanyId(null);
-            closeEmail();
+            void closeEmail();
             void fetchCompanies();
             void loadEmails("fresh");
             refreshUnread();
