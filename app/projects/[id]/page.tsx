@@ -2,7 +2,7 @@ import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckmarkSquare01Icon, FolderIcon, UserMultipleIcon, Mail01Icon } from "@hugeicons/core-free-icons";
+import { CheckmarkSquare01Icon, FolderIcon, UserMultipleIcon, MailsIcon } from "@hugeicons/core-free-icons";
 import PageIcon from "@/src/components/kb/PageIcon";
 import { KpiWidget } from "@/src/components/dashboard/KpiWidget";
 import { Block, Chip, DataList, EmptyState } from "@/src/components/ui";
@@ -55,7 +55,7 @@ export default async function ProjectOverviewPage(props: { params: Promise<{ id:
     { label: "Tareas pendientes", value: pendingTasksCount, icon: CheckmarkSquare01Icon, href: `/projects/${id}/tareas` },
     { label: "Docs vinculados", value: docsCount, icon: FolderIcon, href: `/projects/${id}/docs` },
     { label: "Registrados", value: submissionsCount, icon: UserMultipleIcon, href: `/projects/${id}/registros` },
-    { label: "Campañas", value: campaignsCount, icon: Mail01Icon, href: `/projects/${id}/info` },
+    { label: "Campañas", value: campaignsCount, icon: MailsIcon, href: `/projects/${id}/info` },
   ];
 
   return (

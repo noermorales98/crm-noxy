@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Building04Icon, Money02Icon, UserMultipleIcon, Mail01Icon, BrowserIcon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Building04Icon, Money02Icon, UserMultipleIcon, Mail01Icon, MailsIcon, BrowserIcon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 
 export default async function ProjectInfoPage(props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;
@@ -93,7 +93,7 @@ export default async function ProjectInfoPage(props: { params: Promise<{ id: str
 
         <div className="bg-surface-elevated border border-line rounded-lg p-6">
           <div className="flex items-center gap-2 mb-4">
-            <HugeiconsIcon icon={Mail01Icon} size={18} color="#f97316" />
+            <HugeiconsIcon icon={MailsIcon} size={18} color="#f97316" />
             <h3 className="font-bold text-text-primary text-sm">Campañas</h3>
             <span className="ml-auto bg-surface-sidebar text-text-secondary text-xs font-bold px-2 py-0.5 rounded-full">{project.campaigns.length}</span>
           </div>

@@ -6,7 +6,7 @@ import {
   Calendar01Icon,
   CalendarCheckIn01Icon,
   Task01Icon,
-  Mail01Icon,
+  MailsIcon,
   FolderKanbanIcon,
   DollarCircleIcon,
   Analytics01Icon,
@@ -227,13 +227,13 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     id: "campaigns_active",
     label: "Campañas activas",
     category: "Campañas",
-    icon: Mail01Icon,
+    icon: MailsIcon,
     size: "sm",
     dataKeys: ["campaignsCount"],
     kind: "stat",
     stat: (d) => ({ label: "Campañas activas", value: String(d.campaignsCount ?? 0), href: "/campaigns" }),
     render: (d) => (
-      <KpiWidget icon={Mail01Icon} {...KPI_TONE.red} value={String(d.campaignsCount ?? 0)} label="Campañas activas" href="/campaigns" />
+      <KpiWidget icon={MailsIcon} {...KPI_TONE.red} value={String(d.campaignsCount ?? 0)} label="Campañas activas" href="/campaigns" />
     ),
   },
   {
@@ -432,7 +432,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     id: "latest_campaigns_widget",
     label: "Últimas campañas (lista)",
     category: "Campañas",
-    icon: Mail01Icon,
+    icon: MailsIcon,
     size: "md",
     dataKeys: ["latestCampaigns"],
     render: (d) => {
