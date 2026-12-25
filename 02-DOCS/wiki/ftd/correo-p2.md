@@ -15,11 +15,13 @@ La segunda crítica (23/40) dejó 27 avisos P2. F12 ya lo resolvió el autoguard
 - **Navegación y textos (F23, F27)**: «Campañas» una sola vez en escritorio y rutas de correo sin errores en inglés.
 - **Asunto**: sin la cadena «Re: Rv: Re:»; un icono dice si es respuesta o reenvío. Al responder o reenviar sale un solo prefijo.
 - **Barra lateral**: «Redactar» queda a 12 px de la primera carpeta (antes se tocaban) y su icono se alinea con los demás.
+- **Iconos de la barra**: Borradores lleva un documento, cada cuenta una arroba y Campañas unos sobres apilados; ninguno repite el de «Redactar», «Entrada» o «Correo».
 
 ## Tareas
 - [x] Los 26 avisos
 - [x] Asunto sin prefijos repetidos (pedido tras verlo en pantalla)
 - [x] Espacio entre «Redactar» y las carpetas (crítica de Impeccable pedida el 2026-12-24)
+- [x] Iconos propios para Borradores, cuentas y Campañas
 - [x] Pruebas de conversación, destinatario, fecha, carpeta y contrato de la página
 
 ## Evidencia
