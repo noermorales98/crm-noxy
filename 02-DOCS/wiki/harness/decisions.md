@@ -42,3 +42,8 @@
 - Borrar espera 7 segundos con «Deshacer» (opciones: esperar / papelera en la base).
 - Lo de dentro de una carpeta borrada pasa al inicio de Docs; nunca se borra con ella.
 - Vista dividida en escritorio en vez de un editor visual nuevo (opciones: dividida / editor visual).
+- Una sugerencia dudosa no se aplica: se marca como perdida (opciones: marcarla / buscar otra frase igual).
+- Cambiar o quitar desde una pestaña desactualizada se rechaza y pide recargar. Una nota sí se guarda, sin sitio.
+- Lo que escribe el cliente es texto normal: un asterisco se ve, no pone cursiva.
+- Mover algo a una carpeta compartida pregunta antes; si no se puede comprobar, no se mueve.
+- El aviso de nota nueva reutiliza el tipo `NEW_FORM_LEAD` (opciones: reutilizar / tipo nuevo con migración).
