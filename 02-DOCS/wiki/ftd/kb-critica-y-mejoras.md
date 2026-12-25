@@ -26,7 +26,13 @@ La crítica de `/kb` dejó 54 avisos (2 P0, 13 P1, 24 P2, 15 P3). La dueña pidi
 ## Tareas
 - [x] Los 54 avisos
 - [x] Pruebas de borradores, huella, lista, formatos, historial y contraste
-EVID
+- [x] Revisión independiente: 8 fallos encontrados y corregidos (uno grave: texto escrito durante un choque)
+
+## Evidencia
+- Tipos, estilo, compilación y 2194 pruebas en verde.
+- Navegador a 1280, 1060 y 390 px con páginas inventadas en memoria: abrir no guarda, borrador, choque, fallo con reintento, dos borrados con «Deshacer», compartir, historial, sugerencias y vista del cliente.
+- Lecturas reales de la base local: lista, página, historial y búsqueda responden bien; la clave del enlace no sale.
+- **Sin probar**: guardar, borrar y compartir contra la base real, la descarga del PDF, la IA, Notion y un teléfono de verdad.
 
 ## Límites
 - El editor sigue siendo texto con formato Markdown; no hay editor visual nuevo.
@@ -34,4 +40,4 @@ EVID
 - Empresas y tipos de cita no tienen página propia: la relación lleva a su lista.
 
 ## Siguiente paso
-Fusionado en main el 2026-12-25 (29c533b).
+Fusionado en `main` local el 2026-12-25, sin subir. Falta que una persona revise `app/api/public/kb/**` y desplegar cuando se pida.

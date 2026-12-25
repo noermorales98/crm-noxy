@@ -550,9 +550,10 @@ export default function KbEditor({
                       aria-label="Texto de la página"
                       aria-describedby="kb-editor-help"
                       placeholder="Escribe aquí. Usa los botones de arriba para títulos, listas y enlaces."
-                      className="block min-h-[50vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent py-6 font-mono text-sm leading-7 outline-none placeholder:opacity-60"
+                      className={`block min-h-[50vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent py-6 font-mono text-sm leading-7 outline-none placeholder:opacity-60 ${twoColumns ? "lg:px-6!" : ""}`}
                       style={{
-                        ...(twoColumns ? { paddingInline: 24 } : KB_COLUMN),
+                        // Por debajo de 1024 px solo hay una columna: mismo margen que el título.
+                        ...KB_COLUMN,
                         color: theme.text,
                         ...(SUPPORTS_FIELD_SIZING ? { fieldSizing: "content" as const } : {}),
                       }}
