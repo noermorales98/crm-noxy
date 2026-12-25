@@ -10,6 +10,8 @@ interface KbPublicPageNavProps {
   nav: PublicPageNav;
   folderTitle?: string;
   hasLeftSidebar?: boolean;
+  /** Solo si hay texto sin guardar: pregunta antes de salir. */
+  onNavigate?: (href: string) => void;
 }
 
 function NavButton({
@@ -48,17 +50,26 @@ export default function KbPublicPageNav({
   nav,
   folderTitle,
   hasLeftSidebar = false,
+  onNavigate,
 }: KbPublicPageNavProps) {
   const homeHref = `/docs/s/${token}`;
   const prevHref = nav.prev ? `/docs/s/${token}/${nav.prev.id}` : undefined;
   const nextHref = nav.next ? `/docs/s/${token}/${nav.next.id}` : undefined;
+
+  const ask = (event: React.MouseEvent<HTMLElement>) => {
+    const href = (event.target as HTMLElement).closest("a")?.getAttribute("href");
+    if (!onNavigate || !href || event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onNavigate(href);
+  };
 
   const desktopPrevLeft = hasLeftSidebar
     ? "md:left-[calc(18rem+0.75rem)] lg:left-[calc(20rem+0.75rem)]"
     : "md:left-6";
 
   return (
-    <>
+    <div className="contents" onClickCapture={ask}>
       {/* Mobile navbar — fixed at viewport top */}
       <nav
         className="fixed inset-x-0 top-0 z-50 border-b border-line bg-surface-elevated md:hidden"
@@ -125,6 +136,6 @@ export default function KbPublicPageNav({
           <HugeiconsIcon icon={ArrowRight01Icon} aria-hidden="true" size={20} />
         </Link>
       )}
-    </>
+    </div>
   );
 }

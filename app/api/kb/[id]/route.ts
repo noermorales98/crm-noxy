@@ -144,8 +144,10 @@ export async function PATCH(req: Request, { params }: Params) {
       await createKbPageRevisionIfChanged(id, orgId, undefined, existing).catch((err) => console.error("[kb PATCH] previous revision failed:", err));
     }
 
+    // La condición sobre el texto cierra el hueco entre comprobar y escribir: si alguien guardó en medio, no coincide nada.
+    const guarded = typeof baseVersion === "string";
     const page = await prisma.kbPage.updateMany({
-      where: { id, organizationId: orgId },
+      where: { id, organizationId: orgId, ...(guarded && { title: existing.title, content: existing.content }) },
       data: {
         ...(title !== undefined && { title }),
         ...(emoji !== undefined && { emoji }),
@@ -159,6 +161,15 @@ export async function PATCH(req: Request, { params }: Params) {
       },
     });
 
+    if (page.count === 0 && guarded) {
+      const now = await prisma.kbPage.findFirst({ where: { id, organizationId: orgId }, select: { title: true, content: true } });
+      if (now) {
+        return NextResponse.json(
+          { error: "La página cambió desde que la abriste", current: { title: now.title, content: now.content ?? "", version: kbTextVersion(now) } },
+          { status: 409 },
+        );
+      }
+    }
     if (page.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const updated = await prisma.kbPage.findFirst({

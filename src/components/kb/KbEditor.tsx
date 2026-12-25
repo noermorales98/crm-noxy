@@ -23,7 +23,7 @@ import { useOptionalKbContext } from "@/src/context/KbContext";
 import { useToast } from "@/src/context/ToastContext";
 import { sendToNotion } from "@/src/lib/notion-client";
 import { KB_RENAMED_EVENT, type KbRenamedDetail } from "@/src/lib/kb-client";
-import { clearKbDraft, draftDecision, loadKbDraft, type KbDocFields, type KbDraft } from "@/src/lib/kb-draft";
+import { clearOldKbDraft, draftDecision, loadKbDraft, loadOldKbDraft, sameKbFields, saveOldKbDraft, type KbDocFields, type KbDraft } from "@/src/lib/kb-draft";
 import { applyKbFormat, type KbFormat } from "@/src/lib/kb-text-format";
 import { kbTextVersion } from "@/src/lib/kb-version";
 import { useDocUndoRedo, type DocSnapshot } from "@/src/lib/use-doc-undo-redo";
@@ -98,7 +98,11 @@ export default function KbEditor({
   const start: KbDocFields = restored ?? server;
   const isNew = !isFolder && !start.content.trim();
 
-  const [oldDraft, setOldDraft] = useState<KbDraft | null>(found?.decision === "ask" ? found.draft : null);
+  const [oldDraft, setOldDraft] = useState<KbDraft | null>(() => {
+    if (found?.decision === "ask") return found.draft;
+    const waiting = isFolder ? null : loadOldKbDraft(pageId);
+    return waiting && !sameKbFields(waiting, server) ? waiting : null;
+  });
   const [pendingSuggestions, setPendingSuggestions] = useState(initialPendingSuggestions);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [emoji, setEmoji] = useState(start.emoji);
@@ -147,7 +151,7 @@ export default function KbEditor({
     [onTitleSaved, pageId, syncTree],
   );
   const { state: saveState, draftKept, conflict, saveNow, adopt, settleConflict } = useKbAutosave({
-    pageId, isFolder, fields, server, serverUpdatedAt: initialUpdatedAt, keepStoredDraft: Boolean(oldDraft), onSaved,
+    pageId, isFolder, fields, server, serverUpdatedAt: initialUpdatedAt, onSaved,
   });
 
   const applyFields = useCallback(
@@ -167,7 +171,7 @@ export default function KbEditor({
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    if (found?.decision === "discard") clearKbDraft(pageId);
+    if (found?.decision === "ask") saveOldKbDraft(pageId, found.draft);
     if (found?.decision === "restore") addToast("Recuperamos lo que no se había guardado", "info");
     if (isFolder) return;
     if (isNew) {
@@ -378,11 +382,12 @@ export default function KbEditor({
   const recoverDraft = () => {
     if (!oldDraft) return;
     applyFields(oldDraft);
+    clearOldKbDraft(pageId);
     setOldDraft(null);
     setMode("edit");
   };
   const discardDraft = () => {
-    clearKbDraft(pageId);
+    clearOldKbDraft(pageId);
     setOldDraft(null);
   };
 

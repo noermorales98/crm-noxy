@@ -13,7 +13,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { hasPermission } from "@/src/lib/permissions";
 import { deleteKbPage, kbRequest, moveKbPage } from "@/src/lib/kb-client";
-import { clearKbDraft } from "@/src/lib/kb-draft";
+import { clearKbDraft, clearOldKbDraft } from "@/src/lib/kb-draft";
 import { moveBetweenLists, reorderList } from "@/src/lib/kb-tree-dnd";
 
 export interface KbNode {
@@ -36,7 +36,7 @@ interface KbContextValue {
   notifyChanged: () => void;
   /** Páginas quitadas de la vista a la espera de borrarse; todavía se pueden recuperar. */
   hiddenIds: ReadonlySet<string>;
-  removeWithUndo: (page: { id: string; parentId: string | null }, onFail: () => void) => void;
+  removeWithUndo: (page: { id: string; parentId: string | null }, onFail: () => void, onCommit?: () => void) => void;
   undoRemove: (id: string) => void;
   isExpanded: (id: string) => boolean;
   toggleExpand: (id: string) => Promise<void>;
@@ -237,7 +237,7 @@ export function KbProvider({ children }: { children: ReactNode }) {
   );
 
   const removeWithUndo = useCallback(
-    (page: { id: string; parentId: string | null }, onFail: () => void) => {
+    (page: { id: string; parentId: string | null }, onFail: () => void, onCommit?: () => void) => {
       const { id, parentId } = page;
       if (pendingRemovals.current.has(id)) return;
       setHidden(id, true);
@@ -248,10 +248,12 @@ export function KbProvider({ children }: { children: ReactNode }) {
       setChildrenCache({ ...cacheRef.current });
       const timer = setTimeout(async () => {
         pendingRemovals.current.delete(id);
+        onCommit?.();
         const result = await deleteKbPage(id);
         // Un 404 es que ya no estaba: para quien borra, es lo mismo.
         if (result.ok || result.status === 404) {
           clearKbDraft(id);
+          clearOldKbDraft(id);
           await syncTreeRef.current({ type: "delete", id, parentId });
           setHidden(id, false);
         } else {

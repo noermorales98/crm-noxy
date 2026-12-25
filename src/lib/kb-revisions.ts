@@ -29,7 +29,9 @@ export async function createKbPageRevisionIfChanged(
   pageId: string,
   organizationId: string,
   savedById: string | undefined,
-  snapshot: KbRevisionSnapshot
+  snapshot: KbRevisionSnapshot,
+  /** Para ediciones desde un enlace: si la última versión tampoco tiene autor y es más reciente que esto, no se crea otra. */
+  anonymousGapMs = 0,
 ) {
   const last = await prisma.kbPageRevision.findFirst({
     where: { pageId },
@@ -42,9 +44,12 @@ export async function createKbPageRevisionIfChanged(
       content: true,
       markdownTheme: true,
       isPublished: true,
+      savedById: true,
+      createdAt: true,
     },
   });
 
+  if (last && !savedById && !last.savedById && Date.now() - last.createdAt.getTime() < anonymousGapMs) return null;
   if (last && snapshotsEqual(last, snapshot)) return null;
 
   const revision = await prisma.kbPageRevision.create({
@@ -70,8 +75,14 @@ export async function createKbPageRevisionIfChanged(
   });
 
   if (overflow.length > 0) {
+    // La última versión escrita por el equipo se queda siempre, aunque después haya muchas sin autor.
+    const lastByTeam = await prisma.kbPageRevision.findFirst({
+      where: { pageId, savedById: { not: null } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
     await prisma.kbPageRevision.deleteMany({
-      where: { id: { in: overflow.map((r) => r.id) } },
+      where: { id: { in: overflow.map((r) => r.id).filter((id) => id !== lastByTeam?.id) } },
     });
   }
 

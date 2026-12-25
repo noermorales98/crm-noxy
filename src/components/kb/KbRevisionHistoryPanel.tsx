@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { KbDialog } from "@/src/components/kb/KbDialog";
@@ -44,11 +44,15 @@ export default function KbRevisionHistoryPanel({ pageId, onClose, onRestore }: {
   }, [load]);
   const groups = useMemo(() => groupKbRevisions(revisions ?? []), [revisions]);
 
+  const asked = useRef("");
   const view = async (item: KbRevisionListItem) => {
+    asked.current = item.id;
     setSelected(item);
     setDetail(null);
     setDetailFailed(false);
     const result = await kbRequest<KbRevision>(`/api/kb/${pageId}/revisions/${item.id}`, "No se pudo leer la versión");
+    // Si ya se abrió otra versión, esta respuesta llega tarde: nunca se enseña ni se restaura la que no es.
+    if (asked.current !== item.id) return;
     if (result.ok) setDetail(result.data);
     else setDetailFailed(true);
   };

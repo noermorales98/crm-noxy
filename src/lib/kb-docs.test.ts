@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { draftDecision, type KbDocFields, type KbDraft } from "./kb-draft.ts";
+import { clearKbDraft, draftDecision, loadKbDraft, loadOldKbDraft, saveKbDraft, saveOldKbDraft, type KbDocFields, type KbDraft } from "./kb-draft.ts";
 import { kbTextVersion } from "./kb-version.ts";
 import { kbAncestors, kbIsShared, kbMoveTargets, sortKbRows, type KbListRow } from "./kb-list.ts";
 import { applyKbFormat } from "./kb-text-format.ts";
@@ -23,6 +23,19 @@ test("la huella cambia con el título y con el texto, y trata nulo como vacío",
   assert.equal(kbTextVersion({ title: "a", content: null }), kbTextVersion({ title: "a", content: "" }));
   assert.notEqual(kbTextVersion({ title: "a", content: "b" }), kbTextVersion({ title: "ab", content: "" }));
   assert.notEqual(kbTextVersion({ title: "a", content: "b" }), kbTextVersion({ title: "a", content: "c" }));
+});
+
+test("un borrador antiguo apartado no se mezcla con el actual", () => {
+  const store = new Map<string, string>();
+  const g = globalThis as unknown as { window?: unknown; localStorage?: unknown };
+  g.window = {};
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) } });
+  saveOldKbDraft("p", draft({ content: "viejo" }));
+  saveKbDraft("p", draft({ content: "nuevo" }));
+  clearKbDraft("p");
+  assert.equal(loadKbDraft("p"), null);
+  assert.equal(loadOldKbDraft("p")?.content, "viejo");
+  delete g.window;
 });
 
 const row = (id: string, parentId: string | null, isFolder = false, extra: Partial<KbListRow> = {}): KbListRow => ({ id, title: id, parentId, isFolder, updatedAt: "2026-01-01", ...extra });

@@ -50,6 +50,15 @@ export function clearKbDraft(pageId: string) {
   }
 }
 
+/**
+ * Un borrador antiguo que espera respuesta se aparta aquí. Así lo que se escribe mientras tanto
+ * conserva su propia copia y ninguno pisa al otro.
+ */
+const oldDraftId = (pageId: string) => `${pageId}_old`;
+export const loadOldKbDraft = (pageId: string) => loadKbDraft(oldDraftId(pageId));
+export const saveOldKbDraft = (pageId: string, draft: KbDraft) => saveKbDraft(oldDraftId(pageId), draft);
+export const clearOldKbDraft = (pageId: string) => clearKbDraft(oldDraftId(pageId));
+
 export function sameKbFields(a: KbDocFields, b: KbDocFields): boolean {
   return (
     a.title === b.title &&

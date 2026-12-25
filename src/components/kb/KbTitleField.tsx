@@ -38,6 +38,8 @@ export const KbTitleField = forwardRef<HTMLTextAreaElement, Props>(function KbTi
       ref={inner}
       data-kb-title
       rows={1}
+      // El límite de la base: un título más largo haría fallar el guardado entero.
+      maxLength={191}
       value={value}
       onChange={(event) => onChange(event.target.value.replace(/\s*\n+\s*/g, " "))}
       onKeyDown={onKeyDown}

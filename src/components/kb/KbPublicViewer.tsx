@@ -24,6 +24,7 @@ import type { KbShareRole, KbSuggestionType } from "@prisma/client";
 import { Button, EmptyState, ErrorState, Segmented, Skeleton, buttonClass } from "@/src/components/ui";
 import { KbDialog } from "@/src/components/kb/KbDialog";
 import { KbTitleField } from "@/src/components/kb/KbTitleField";
+import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
 import { kbRequest } from "@/src/lib/kb-client";
 import { kbTimeAgo } from "@/src/lib/kb-time";
@@ -265,6 +266,7 @@ export default function KbPublicViewer({
 }) {
   const router = useRouter();
   const { addToast } = useToast();
+  const { confirm } = useConfirm();
   const [guestName, setGuestName] = useState<string | null>(null);
   const [guestEmail, setGuestEmail] = useState("");
   const [guestReady, setGuestReady] = useState(false);
@@ -285,7 +287,7 @@ export default function KbPublicViewer({
   const [deleteConfirm, setDeleteConfirm] = useState<Suggestion | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const savingRef = useRef(false);
+  const savingRef = useRef<Promise<{ title: string; content: string } | null> | null>(null);
   const proseContainerRef = useRef<HTMLDivElement>(null);
 
   const role = shareMeta.role;
@@ -303,27 +305,6 @@ export default function KbPublicViewer({
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pageId]);
-
-  useEffect(() => {
-    if (!showPageNav || !pageNav) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (selectionModal || editModal || deleteConfirm || showOnboarding || commentsOpen) return;
-      const target = e.target as HTMLElement;
-      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
-
-      if (e.key === "ArrowLeft" && pageNav.prev) {
-        e.preventDefault();
-        router.push(`/docs/s/${token}/${pageNav.prev.id}`);
-      } else if (e.key === "ArrowRight" && pageNav.next) {
-        e.preventDefault();
-        router.push(`/docs/s/${token}/${pageNav.next.id}`);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showPageNav, pageNav, token, router, selectionModal, editModal, deleteConfirm, showOnboarding, commentsOpen]);
 
   useLayoutEffect(() => {
     const stored = getStoredGuestIdentity();
@@ -393,14 +374,14 @@ export default function KbPublicViewer({
 
   const save = useCallback(async () => {
     if (savingRef.current) return;
-    savingRef.current = true;
     setSaveState("saving");
-    const sent = { title: title.slice(0, 500), content };
-    const result = await kbRequest(`/api/public/kb/share/${token}/pages/${pageId}`, "No se guardó", { method: "PATCH", body: { ...sent, baseVersion: kbTextVersion(saved) } });
-    savingRef.current = false;
+    const sent = { title, content };
+    const work = kbRequest(`/api/public/kb/share/${token}/pages/${pageId}`, "No se guardó", { method: "PATCH", body: { ...sent, baseVersion: kbTextVersion(saved) } });
+    savingRef.current = work.then((result) => (result.ok ? sent : null));
+    const result = await work;
+    savingRef.current = null;
     if (result.ok) {
-      setSaved({ title, content });
-      if (sent.title !== title) setSaved(sent);
+      setSaved(sent);
       setSaveState("saved");
       return;
     }
@@ -408,6 +389,35 @@ export default function KbPublicViewer({
     if (current) setConflict(current);
     setSaveState(current ? "conflict" : "error");
   }, [title, content, saved, token, pageId]);
+
+  // Al pasar a otro documento, lo que faltaba por guardar se envía en el momento (la vista se monta de nuevo en cada uno).
+  const pendingRef = useRef({ dirty: false, title, content, saved });
+  useLayoutEffect(() => {
+    pendingRef.current = { dirty: dirty && !conflict, title, content, saved };
+  });
+  useEffect(
+    () => () => {
+      const pending = pendingRef.current;
+      if (!pending.dirty) return;
+      const flying = savingRef.current;
+      void (async () => {
+        const base = (await flying) ?? pending.saved;
+        if (base.title === pending.title && base.content === pending.content) return;
+        await kbRequest(`/api/public/kb/share/${token}/pages/${pageId}`, "No se guardó", { method: "PATCH", body: { title: pending.title, content: pending.content, baseVersion: kbTextVersion(base) } });
+      })();
+    },
+    [token, pageId],
+  );
+
+  // Con un choque o un fallo sin resolver, salir perdería el texto: se pregunta antes.
+  const mustAsk = dirty && (conflict !== null || saveState === "error");
+  const goTo = useCallback(
+    async (href: string) => {
+      if (mustAsk && !(await confirm({ title: "Hay texto sin guardar", description: "Si sales ahora, se pierde lo que escribiste.", confirmText: "Salir sin guardar", variant: "danger" }))) return;
+      router.push(href);
+    },
+    [confirm, mustAsk, router],
+  );
 
   // Solo se guarda si algo cambió: abrir el documento no lo escribe.
   useEffect(() => {
@@ -425,6 +435,27 @@ export default function KbPublicViewer({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  useEffect(() => {
+    if (!showPageNav || !pageNav) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (selectionModal || editModal || deleteConfirm || showOnboarding || commentsOpen) return;
+      const target = e.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
+
+      if (e.key === "ArrowLeft" && pageNav.prev) {
+        e.preventDefault();
+        void goTo(`/docs/s/${token}/${pageNav.prev.id}`);
+      } else if (e.key === "ArrowRight" && pageNav.next) {
+        e.preventDefault();
+        void goTo(`/docs/s/${token}/${pageNav.next.id}`);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showPageNav, pageNav, token, goTo, selectionModal, editModal, deleteConfirm, showOnboarding, commentsOpen]);
 
   const handleGuestDone = (name: string, email: string) => {
     setStoredGuestIdentity(name, email);
@@ -605,6 +636,7 @@ export default function KbPublicViewer({
             <KbPublicPageNav
               token={token}
               nav={pageNav}
+              onNavigate={mustAsk ? goTo : undefined}
               folderTitle={shareMeta.page.title}
               hasLeftSidebar={isCommentator && !!guestName}
             />

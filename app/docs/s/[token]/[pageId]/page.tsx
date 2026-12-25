@@ -28,5 +28,5 @@ export default function PublicSharePageView() {
   if (problem) return <PublicProblem missing={problem === "missing"} onRetry={() => { setProblem(null); void load(); }} />;
   if (!shareMeta) return <PublicLoadingShell />;
 
-  return <KbPublicViewer token={token} pageId={pageId} shareMeta={shareMeta} />;
+  return <KbPublicViewer key={pageId} token={token} pageId={pageId} shareMeta={shareMeta} />;
 }

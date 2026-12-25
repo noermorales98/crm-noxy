@@ -57,7 +57,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
     const body = await req.json().catch(() => ({}));
     const data: { title?: string; content?: string } = {};
-    if (typeof body.title === "string") data.title = body.title.slice(0, 500);
+    if (typeof body.title === "string") data.title = body.title.slice(0, 191);
     if (typeof body.content === "string") data.content = body.content;
 
     if (Object.keys(data).length === 0) {
@@ -69,10 +69,11 @@ export async function PATCH(req: Request, { params }: Params) {
       return publicJson({ error: "La página cambió desde que la abriste", current: { title: page.title, content: page.content ?? "" } }, { status: 409 });
     }
     // Lo que se reemplaza desde un enlace también queda en el historial del equipo.
-    await createKbPageRevisionIfChanged(pageId, share.organizationId, undefined, page).catch((err) => console.error("[public kb page PATCH] revision failed:", err));
+    await createKbPageRevisionIfChanged(pageId, share.organizationId, undefined, page, 10 * 60 * 1000).catch((err) => console.error("[public kb page PATCH] revision failed:", err));
 
-    await prisma.kbPage.updateMany({
-      where: { id: pageId, organizationId: share.organizationId },
+    const guarded = typeof body.baseVersion === "string";
+    const written = await prisma.kbPage.updateMany({
+      where: { id: pageId, organizationId: share.organizationId, ...(guarded && { title: page.title, content: page.content }) },
       data,
     });
 
@@ -80,6 +81,9 @@ export async function PATCH(req: Request, { params }: Params) {
       where: { id: pageId, organizationId: share.organizationId },
     });
     if (!updated) return publicJson({ error: "Not found" }, { status: 404 });
+    if (written.count === 0) {
+      return publicJson({ error: "La página cambió desde que la abriste", current: { title: updated.title, content: updated.content ?? "" } }, { status: 409 });
+    }
 
     return publicJson(toPublicPagePayload(updated));
   } catch (err) {

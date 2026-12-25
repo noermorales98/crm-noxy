@@ -19,8 +19,6 @@ type Options = {
   /** Lo que había en el servidor al abrir. */
   server: KbDocFields;
   serverUpdatedAt?: string;
-  /** Hay un borrador antiguo sin resolver: no se toca hasta que la persona decida. */
-  keepStoredDraft: boolean;
   onSaved?: (fields: KbDocFields) => void;
 };
 
@@ -31,7 +29,7 @@ type Options = {
  * - Cada envío lleva la huella del texto que sustituye. Si el servidor tiene otro, para y avisa (`conflict`).
  * - Con cambios sin guardar hay copia en este equipo; se borra al guardar.
  */
-export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedAt, keepStoredDraft, onSaved }: Options) {
+export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedAt, onSaved }: Options) {
   const [saved, setSavedState] = useState(server);
   const [state, setState] = useState<KbSaveState>("idle");
   const [draftKept, setDraftKept] = useState(false);
@@ -42,7 +40,6 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
   const baseRef = useRef<string>("");
   const latestRef = useRef(fields);
   const conflictRef = useRef(false);
-  const holdDraftRef = useRef(keepStoredDraft);
   const onSavedRef = useRef(onSaved);
   const running = useRef<Promise<boolean> | null>(null);
   const queued = useRef(false);
@@ -52,7 +49,6 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
   useLayoutEffect(() => {
     if (!baseRef.current) baseRef.current = kbTextVersion(savedRef.current);
     latestRef.current = fields;
-    holdDraftRef.current = keepStoredDraft;
     onSavedRef.current = onSaved;
   });
 
@@ -62,7 +58,7 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
   }, []);
 
   const writeDraft = useCallback(() => {
-    if (isFolder || holdDraftRef.current || sameKbFields(latestRef.current, savedRef.current)) return;
+    if (isFolder || sameKbFields(latestRef.current, savedRef.current)) return;
     const kept = saveKbDraft(pageId, {
       ...latestRef.current,
       savedAt: Date.now(),
@@ -84,10 +80,19 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
         if (conflictRef.current) return false;
         if (sameKbFields(data, savedRef.current)) return true;
         setState("saving");
-        const { markdownTheme, content, ...rest } = data;
+        // Solo lo que cambió: así no se pisa el icono, el tema o la marca «Lista» que puso otra persona.
+        const before = savedRef.current;
+        const changed: Record<string, unknown> = Object.fromEntries(
+          Object.entries(data).filter(([key, value]) => value !== before[key as keyof KbDocFields]),
+        );
+        if ("emoji" in changed) changed.emoji = data.emoji || null;
+        if (isFolder) {
+          delete changed.content;
+          delete changed.markdownTheme;
+        }
         const result = await kbRequest<{ ok: true; version?: string | null }>(`/api/kb/${pageId}`, "No se guardó", {
           method: "PATCH",
-          body: { ...rest, emoji: data.emoji || null, ...(isFolder ? {} : { markdownTheme, content }), baseVersion: baseRef.current },
+          body: { ...changed, baseVersion: baseRef.current },
         });
         if (!result.ok) {
           const current = result.status === 409 ? (result.body as { current?: KbConflict } | null)?.current : undefined;
@@ -100,10 +105,6 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
         }
         setSaved(data);
         baseRef.current = result.data?.version ?? kbTextVersion(data);
-        if (!holdDraftRef.current && sameKbFields(latestRef.current, data)) {
-          clearKbDraft(pageId);
-          setDraftKept(false);
-        }
         setState("saved");
         onSavedRef.current?.(data);
       } while (queued.current);
@@ -118,9 +119,10 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
   const dirty = !sameKbFields(fields, saved);
 
   useEffect(() => {
-    if (!dirty || conflict) return;
+    if (!dirty) return;
     draftTimer.current = setTimeout(writeDraft, DRAFT_MS);
-    saveTimer.current = setTimeout(() => void run(), SAVE_MS);
+    // Con un choque sin resolver no se envía nada, pero la copia de este equipo sigue al día.
+    if (!conflict) saveTimer.current = setTimeout(() => void run(), SAVE_MS);
     return () => {
       if (draftTimer.current) clearTimeout(draftTimer.current);
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -128,14 +130,25 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
     // `fields` entra por sus valores: el objeto se crea en cada render.
   }, [dirty, conflict, run, writeDraft, fields.title, fields.emoji, fields.iconColor, fields.iconBg, fields.content, fields.isPublished, fields.markdownTheme]);
 
+  // En pantalla hay lo mismo que en el servidor (se guardó o se deshizo el cambio): la copia sobra y no debe volver.
+  useEffect(() => {
+    if (dirty) return;
+    clearKbDraft(pageId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refleja el borrado de la copia guardada en el navegador.
+    setDraftKept(false);
+  }, [dirty, pageId]);
+
   // Al salir de la página dentro del CRM, lo que faltaba se guarda en el momento.
   useEffect(
     () => () => {
-      if (conflictRef.current || sameKbFields(latestRef.current, savedRef.current)) return;
+      if (sameKbFields(latestRef.current, savedRef.current)) return;
       writeDraft();
-      void run();
+      if (conflictRef.current) return;
+      void run().then((ok) => {
+        if (ok && sameKbFields(latestRef.current, savedRef.current)) clearKbDraft(pageId);
+      });
     },
-    [run, writeDraft],
+    [pageId, run, writeDraft],
   );
 
   useEffect(() => {

@@ -53,7 +53,7 @@ export default function KbSharePanel({ pageId, isFolder, summary, onChange }: Pr
       >
         <HugeiconsIcon icon={shared ? Link01Icon : Share08Icon} size={17} aria-hidden="true" />
         <span className="max-sm:hidden">{label}</span>
-        {shared && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-success sm:hidden" />}
+        {shared && <span aria-hidden="true" className="absolute right-2 top-2.5 size-2 rounded-full bg-success sm:hidden" />}
       </button>
       {open && <ShareDialog pageId={pageId} isFolder={isFolder} sharedBy={summary.sharedBy} onChange={onChange} onClose={() => setOpen(false)} />}
     </>

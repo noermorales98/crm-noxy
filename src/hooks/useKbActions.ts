@@ -29,7 +29,7 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const kb = useKbContext();
-  const { addToast } = useToast();
+  const { addToast, dismissToast } = useToast();
   const { confirm } = useConfirm();
   const [creating, setCreating] = useState(false);
 
@@ -99,13 +99,19 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
         onNavigate?.();
         router.push(page.parentId ? `/kb/${page.parentId}` : "/kb");
       }
+      const toastId = `kb-undo-${page.id}`;
       const retry = () => {
-        kb.removeWithUndo(page, () => addToast(`No se eliminó «${name}»`, "error", { label: "Reintentar", onClick: retry }));
+        kb.removeWithUndo(
+          page,
+          () => addToast(`No se eliminó «${name}»`, "error", { label: "Reintentar", onClick: retry }),
+          // Se acabó el plazo: «Deshacer» ya no puede cumplir y se quita.
+          () => dismissToast(toastId),
+        );
       };
       retry();
-      addToast(`«${name}» eliminada`, "info", { label: "Deshacer", onClick: () => kb.undoRemove(page.id) });
+      addToast(`«${name}» eliminada`, "info", { id: toastId, label: "Deshacer", onClick: () => { kb.undoRemove(page.id); dismissToast(toastId); } });
     },
-    [addToast, confirm, kb, onNavigate, pathname, router],
+    [addToast, confirm, dismissToast, kb, onNavigate, pathname, router],
   );
 
   return { create, creating, move, rename, remove };
