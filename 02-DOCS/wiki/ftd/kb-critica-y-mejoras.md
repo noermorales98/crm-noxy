@@ -1,3 +1,11 @@
+---
+author: Noeli
+branch: kb-critica
+status: done
+merged: 2026-12-25
+merged_by: Noeli
+---
+
 # Docs: crítica con Impeccable (18/40) y mejoras
 
 ## Intención
@@ -26,4 +34,4 @@ EVID
 - Empresas y tipos de cita no tienen página propia: la relación lleva a su lista.
 
 ## Siguiente paso
-Revisión de `app/api/public/kb/**` por una persona y desplegar cuando se pida.
+Fusionado en main el 2026-12-25 (29c533b).
