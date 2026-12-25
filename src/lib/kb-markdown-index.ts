@@ -35,13 +35,37 @@ export const compactText = (text: string) => text.replace(/\s+/g, "");
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
-/** Leer Markdown con miles de marcas sin cerrar tarda segundos, y a esto se llega desde un enlace público. */
+/** Leer Markdown con miles de marcas seguidas tarda segundos, y a esto se llega desde un enlace público. */
 const MAX_LENGTH = 400_000;
-const MAX_MARKS = 6_000;
+const MAX_MARKS = 40_000;
+const MAX_LIST_ITEMS = 6_000;
+/** Lo que tarda un bloque crece con el cuadrado de sus marcas; repartidas en muchos párrafos no molestan. */
+const MAX_BLOCK_WORK = 30_000_000;
+
+function isTooHeavy(content: string): boolean {
+  if (content.length > MAX_LENGTH || (content.match(/^[ \t>]*(?:[-*+]|\d+[.)])[ \t]/gm)?.length ?? 0) > MAX_LIST_ITEMS) return true;
+  let marks = 0;
+  let work = 0;
+  for (const block of content.split(/\n[ \t]*\r?\n/)) {
+    const count = block.match(/[*_~`[\]<>&|@]|\S\.(?=\S)/g)?.length ?? 0;
+    marks += count;
+    work += count * count;
+  }
+  return marks > MAX_MARKS || work > MAX_BLOCK_WORK;
+}
 
 /** `null` si la página es demasiado larga o enrevesada para situar una selección. */
 export function buildMarkdownIndex(content: string): MarkdownIndex | null {
-  if (content.length > MAX_LENGTH || (content.match(/[*_~`[\]<&]/g)?.length ?? 0) > MAX_MARKS) return null;
+  if (isTooHeavy(content)) return null;
+  try {
+    return readMarkdown(content);
+  } catch {
+    // Miles de citas o listas anidadas agotan la pila del lector.
+    return null;
+  }
+}
+
+function readMarkdown(content: string): MarkdownIndex {
   const index: MarkdownIndex = { chars: "", start: [], end: [], inline: [], blocks: [] };
   const chars: string[] = [];
   const push = (char: string, start: number, end: number) => {
@@ -161,6 +185,8 @@ export type Located = { ok: true; from: number; to: number } | { ok: false; reas
 
 /** `startOffset` de una sugerencia cuyo texto cambió después: no se vuelve a buscar, caería en otra frase igual. */
 export const LOST_ANCHOR = -1;
+/** Cualquier posición negativa está perdida; las menores de -1 llevan la huella de su línea (`kb-anchor-rebase.ts`). */
+export const isLostAnchor = (startOffset: number | null | undefined) => typeof startOffset === "number" && startOffset < 0;
 
 /**
  * Encuentra el texto elegido. Si sigue donde estaba, es ese. Si se movió, solo vale cuando es el único igual:
@@ -169,7 +195,7 @@ export const LOST_ANCHOR = -1;
 export function locateText(index: MarkdownIndex, text: string, startOffset?: number | null): Located {
   const needle = compactText(text);
   const all = findAll(index.chars, needle);
-  if (all.length === 0 || startOffset === LOST_ANCHOR) return { ok: false, reason: "missing" };
+  if (all.length === 0 || isLostAnchor(startOffset)) return { ok: false, reason: "missing" };
   if (startOffset != null) {
     const exact = indexAtOffset(index, startOffset);
     if (all.includes(exact)) return { ok: true, from: exact, to: exact + needle.length };

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { rebaseAnchors } from "./kb-anchor-rebase.ts";
 import { buildMarkdownIndex as readIndex, compactText } from "./kb-markdown-index.ts";
-import { anchorSuggestion, applySuggestionToContent, rebaseAnchors, shiftAnchor } from "./kb-suggestions.ts";
+import { anchorSuggestion, applySuggestionToContent, shiftAnchor } from "./kb-suggestions.ts";
 import { kbNewExposure, type KbListRow } from "./kb-list.ts";
 
 const buildMarkdownIndex = (content: string) => {
@@ -136,7 +137,7 @@ test("si el equipo edita a mano, la sugerencia sigue a su frase", () => {
   // Poner en negrita no cambia lo que se lee; cambiar la palabra, sí.
   const [bold] = rebaseAnchors("un plazo corto", "un **plazo** corto", [{ startOffset: 3, endOffset: 8 }]);
   assert.deepEqual(bold, { startOffset: 5, endOffset: 10 });
-  assert.equal(rebaseAnchors("un plazo corto", "un pago corto", [{ startOffset: 3, endOffset: 8 }])[0].startOffset, -1);
+  assert.equal(rebaseAnchors("un plazo corto", "un pago corto", [{ startOffset: 3, endOffset: 8 }])[0].startOffset! < 0, true);
 });
 
 test("quitar la primera o la última palabra de una negrita no deja asteriscos", () => {
@@ -160,10 +161,39 @@ test("lo que escribe el cliente se ve tal cual, no se interpreta", () => {
   assert.equal(apply("Fecha", "Fecha", "1. Fecha"), "1\\. Fecha");
   assert.equal(apply("Cuesta", "Cuesta", "- Cuesta"), "\\- Cuesta");
   assert.equal(apply("nombre x", "x", "snake_case"), "nombre snake_case");
+  assert.equal(apply("- *uno mensual plazo*", "mensual", "mensual\nZZ"), "- *uno mensual*\n- *ZZ plazo*");
   assert.equal(apply("> uno dos", "dos", "dos\n\ntres"), "> uno dos\n>\n> tres");
 });
 
 test("una página pensada para bloquear el servidor no se analiza", () => {
   assert.equal(readIndex("*a_ ".repeat(20_000)), null);
   assert.equal(anchorSuggestion("*a_ ".repeat(20_000), { type: "COMMENT", selectedText: "a", suggestedText: null, startOffset: 1 }).ok, true);
+});
+
+/** Marca `word` dentro de la línea `line`, guarda `after` y devuelve la línea en la que queda; `null` si se da por perdida. */
+function follow(before: string, after: string, line: string, word: string) {
+  const start = before.indexOf(line) + line.indexOf(word);
+  const [moved] = rebaseAnchors(before, after, [{ startOffset: start, endOffset: start + word.length, selectedText: word }]);
+  if (moved.startOffset! < 0) return null;
+  assert.equal(after.slice(moved.startOffset!, moved.endOffset!), word);
+  return after.slice(0, moved.startOffset!).split("\n").pop() + after.slice(moved.startOffset!).split("\n")[0];
+}
+
+test("una sugerencia no pasa a otra línea parecida al borrar, mover o añadir", () => {
+  const luz = "Pago mensual de luz.";
+  const agua = "Pago mensual de agua.";
+  assert.equal(follow(`${luz}\n\n${agua}`, agua, luz, "mensual"), null);
+  assert.equal(follow(`${luz}\n\n${agua}`, agua, agua, "mensual"), agua);
+  assert.equal(follow("- mensual: pago\n- mensual: plazo", "- mensual: plazo\n- mensual: pago", "- mensual: pago", "mensual"), "- mensual: pago");
+  assert.equal(follow("- mensual: pago", "- mensual: plazo\n- mensual: pago", "- mensual: pago", "mensual"), "- mensual: pago");
+  assert.equal(follow("- mensual\n- mensual", "- mensual", "- mensual", "mensual"), null);
+});
+
+test("retocar otras partes no pierde la sugerencia, y deshacer la recupera", () => {
+  assert.equal(follow("Ola.\n\nPlazo corto.\n\nAdios.", "Hola.\n\nPlazo corto.\n\nAdiós.", "Plazo corto.", "Plazo"), "Plazo corto.");
+  assert.equal(follow("Un plazo corto.", "El plazo es corto.", "Un plazo corto.", "plazo"), "El plazo es corto.");
+  const before = "El plazo es corto.";
+  const lost = rebaseAnchors(before, "El es corto.", [{ startOffset: 3, endOffset: 8, selectedText: "plazo" }]);
+  assert.equal(lost[0].startOffset! < 0, true);
+  assert.deepEqual(rebaseAnchors("El es corto.", before, lost)[0], { startOffset: 3, endOffset: 8, selectedText: "plazo" });
 });

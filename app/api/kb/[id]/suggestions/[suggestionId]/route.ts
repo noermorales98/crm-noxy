@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { moveKbAnchors } from "@/src/lib/kb-content-save";
 import { applySuggestionToContent, shiftAnchor } from "@/src/lib/kb-suggestions";
 
 type Params = { params: Promise<{ id: string; suggestionId: string }> };
@@ -62,11 +63,8 @@ export async function PATCH(req: Request, { params }: Params) {
         where: { pageId: id, status: "PENDING", startOffset: { gte: 0 } },
         select: { id: true, startOffset: true, endOffset: true },
       });
-      for (const item of pending) {
-        const moved = shiftAnchor(item, edits);
-        if (moved.startOffset !== item.startOffset || moved.endOffset !== item.endOffset) await tx.kbSuggestion.update({ where: { id: item.id }, data: moved });
-      }
-    });
+      await moveKbAnchors(tx, pending, pending.map((item) => shiftAnchor(item, edits)));
+    }, { timeout: 15_000 });
   } catch (err) {
     if (err instanceof ChangedMeanwhile) return NextResponse.json({ error: err.message }, { status: 409 });
     throw err;
