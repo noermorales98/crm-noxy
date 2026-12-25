@@ -3,9 +3,11 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { kbRequest } from "@/src/lib/kb-client";
 import PageIcon from "@/src/components/kb/PageIcon";
-import KbPublicViewer, { type PublicTreeNode } from "@/src/components/kb/KbPublicViewer";
+import { PublicLoadingShell, PublicProblem, type PublicTreeNode } from "@/src/components/kb/KbPublicViewer";
 import type { KbShareRole } from "@prisma/client";
 
 type ShareMeta = {
@@ -19,19 +21,19 @@ function FolderLanding({ token, meta }: { token: string; meta: ShareMeta }) {
   const firstPage = findFirstPage(meta.tree);
 
   return (
-    <div className="min-h-screen bg-[#fafafa] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-surface-elevated flex items-center justify-center p-6">
       <div className="w-full max-w-md">
         <h1 className="text-2xl font-bold mb-2">{meta.page.title}</h1>
         <p className="text-sm text-text-secondary mb-6">Elige un documento</p>
         {meta.tree.length === 0 ? (
-          <p className="text-sm text-text-secondary italic">Esta carpeta está vacía</p>
+          <p className="text-sm text-text-secondary">Aún no hay documentos aquí.</p>
         ) : (
           <div className="space-y-1">
             {meta.tree.map((node) => (
               <Link
                 key={node.id}
                 href={`/docs/s/${token}/${node.id}`}
-                className="flex items-center gap-3 p-3 rounded-lg hover:bg-white transition-colors"
+                className="flex items-center min-h-12 gap-3 px-3 py-2 rounded-control hover:bg-nav-hover transition-colors"
               >
                 <PageIcon
                   emoji={node.emoji}
@@ -42,7 +44,7 @@ function FolderLanding({ token, meta }: { token: string; meta: ShareMeta }) {
                   block
                 />
                 <span className="flex-1 text-sm font-medium">{node.title || "Sin título"}</span>
-                <ChevronRight size={14} className="text-text-secondary" />
+                <HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary" />
               </Link>
             ))}
           </div>
@@ -50,7 +52,7 @@ function FolderLanding({ token, meta }: { token: string; meta: ShareMeta }) {
         {firstPage && (
           <Link
             href={`/docs/s/${token}/${firstPage.id}`}
-            className="inline-block mt-6 text-sm font-medium underline"
+            className="mt-6 inline-flex min-h-11 items-center text-sm font-medium underline"
           >
             Abrir primer documento
           </Link>
@@ -74,43 +76,24 @@ export default function PublicShareRootPage() {
   const router = useRouter();
   const token = params?.token as string;
   const [meta, setMeta] = useState<ShareMeta | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
 
-  useEffect(() => {
-    fetch(`/api/public/kb/share/${token}`)
-      .then(async (r) => {
-        if (!r.ok) {
-          const err = await r.json().catch(() => ({}));
-          throw new Error(err.error || "Enlace no válido");
-        }
-        return r.json();
-      })
-      .then((data: ShareMeta) => {
-        setMeta(data);
-        if (!data.page.isFolder) {
-          router.replace(`/docs/s/${token}/${data.page.id}`);
-        }
-      })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    const result = await kbRequest<ShareMeta>(`/api/public/kb/share/${token}`, "No se pudo abrir");
+    if (!result.ok) {
+      setProblem(result.status === 404 || result.status === 403 ? "missing" : "failed");
+      return;
+    }
+    if (result.data.page.isFolder) setMeta(result.data);
+    else router.replace(`/docs/s/${token}/${result.data.page.id}`);
   }, [token, router]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
+    void load();
+  }, [load]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-border-subtle border-t-text-primary rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  if (error || !meta) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4">
-        <p className="text-sm text-red-600">{error || "Enlace no disponible"}</p>
-      </div>
-    );
-  }
+  if (problem) return <PublicProblem missing={problem === "missing"} onRetry={() => { setProblem(null); void load(); }} />;
+  if (!meta) return <PublicLoadingShell />;
 
   return <FolderLanding token={token} meta={meta} />;
 }

@@ -5,6 +5,7 @@ import { prisma } from "@/src/lib/db";
 import { getFolderStatsAndTree } from "@/src/lib/kb-folder-stats";
 import { DEFAULT_MARKDOWN_THEME, isValidMarkdownTheme } from "@/src/lib/kb-markdown-themes";
 import { createKbPageRevisionIfChanged } from "@/src/lib/kb-revisions";
+import { kbTextVersion } from "@/src/lib/kb-version";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -18,6 +19,7 @@ const childSelect = {
   updatedAt: true,
   isFolder: true,
   isPublished: true,
+  share: { select: { isEnabled: true } },
   _count: { select: { children: true } },
 } as const;
 
@@ -37,6 +39,7 @@ export async function GET(_req: Request, { params }: Params) {
         orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
       },
       relations: { orderBy: { createdAt: "asc" } },
+      share: { select: { role: true, isEnabled: true, includeChildren: true } },
     },
   });
 
@@ -58,7 +61,7 @@ export async function GET(_req: Request, { params }: Params) {
     ancestorIds.length > 0
       ? await prisma.kbPage.findMany({
           where: { id: { in: ancestorIds }, organizationId: orgId },
-          select: { id: true, title: true, emoji: true, iconColor: true, iconBg: true },
+          select: { id: true, title: true, emoji: true, iconColor: true, iconBg: true, share: { select: { isEnabled: true, includeChildren: true } } },
         }).then((rows) => {
           const byId = new Map(rows.map((r) => [r.id, r]));
           return ancestorIds.map((aid) => byId.get(aid)).filter(Boolean) as Array<{
@@ -67,6 +70,7 @@ export async function GET(_req: Request, { params }: Params) {
             emoji: string | null;
             iconColor: string | null;
             iconBg: string | null;
+            share: { isEnabled: boolean; includeChildren: boolean } | null;
           }>;
         })
       : [];
@@ -81,7 +85,25 @@ export async function GET(_req: Request, { params }: Params) {
     }
   }
 
-  return NextResponse.json({ ...page, ancestorIds, ancestors, folderStats, tree });
+  // Compartida de verdad: por su propio enlace o por el de una carpeta que la contiene.
+  const sharedByAncestor = [...ancestors].reverse().find((a) => a.share?.isEnabled && a.share.includeChildren);
+  const { share, children, ...rest } = page;
+  const pendingCount = page.isFolder
+    ? 0
+    : await prisma.kbSuggestion.count({ where: { pageId: id, organizationId: orgId, status: "PENDING" } });
+
+  return NextResponse.json({
+    ...rest,
+    children: children.map(({ share: childShare, ...child }) => ({ ...child, isShared: Boolean(childShare?.isEnabled) })),
+    ancestorIds,
+    ancestors: ancestors.map(({ id: ancestorId, title, emoji, iconColor, iconBg }) => ({ id: ancestorId, title, emoji, iconColor, iconBg })),
+    folderStats,
+    tree,
+    isShared: Boolean(share?.isEnabled),
+    sharesChildren: Boolean(share?.isEnabled && share.includeChildren),
+    sharedBy: sharedByAncestor ? { id: sharedByAncestor.id, title: sharedByAncestor.title } : null,
+    pendingCount,
+  });
 }
 
 export async function PATCH(req: Request, { params }: Params) {
@@ -93,7 +115,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
   try {
     const body = await req.json();
-    const { title, emoji, iconColor, iconBg, content, isPublished, parentId, sortOrder, markdownTheme } = body;
+    const { title, emoji, iconColor, iconBg, content, isPublished, parentId, sortOrder, markdownTheme, baseVersion } = body;
 
     const themeValue =
       markdownTheme !== undefined
@@ -104,9 +126,23 @@ export async function PATCH(req: Request, { params }: Params) {
 
     const existing = await prisma.kbPage.findFirst({
       where: { id, organizationId: orgId },
-      select: { id: true, isFolder: true },
+      select: { id: true, isFolder: true, title: true, emoji: true, iconColor: true, iconBg: true, content: true, markdownTheme: true, isPublished: true },
     });
     if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+    // El editor manda la huella del texto que tenía delante: si ya no es la misma, no se pisa el cambio de otra persona.
+    const currentVersion = kbTextVersion(existing);
+    if (typeof baseVersion === "string" && baseVersion !== currentVersion) {
+      return NextResponse.json(
+        { error: "La página cambió desde que la abriste", current: { title: existing.title, content: existing.content ?? "", version: currentVersion } },
+        { status: 409 },
+      );
+    }
+
+    // Lo que hay ahora queda en el historial antes de reemplazarlo (si llegó por otra vía, aún no estaba).
+    if (!existing.isFolder && (title !== undefined || content !== undefined)) {
+      await createKbPageRevisionIfChanged(id, orgId, undefined, existing).catch((err) => console.error("[kb PATCH] previous revision failed:", err));
+    }
 
     const page = await prisma.kbPage.updateMany({
       where: { id, organizationId: orgId },
@@ -146,7 +182,7 @@ export async function PATCH(req: Request, { params }: Params) {
     }
 
     if (updated && !updated.isFolder) after(() => autoSync(orgId, "doc", id));
-    return NextResponse.json({ ok: true, updatedAt: updated?.updatedAt ?? null });
+    return NextResponse.json({ ok: true, updatedAt: updated?.updatedAt ?? null, version: updated ? kbTextVersion(updated) : null });
   } catch (err) {
     console.error("[kb PATCH]", err);
     return NextResponse.json(

@@ -1,119 +1,136 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { History, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { KbDialog } from "@/src/components/kb/KbDialog";
+import KbMarkdown from "@/src/components/kb/KbMarkdown";
+import { Button, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { kbRequest } from "@/src/lib/kb-client";
+import { groupKbRevisions, type KbRevisionListItem } from "@/src/lib/kb-revision-groups";
+import { getMarkdownTheme, type KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
 
-export type KbRevisionListItem = {
+export type KbRevision = {
   id: string;
   title: string;
-  createdAt: string;
-  preview: string;
+  emoji: string | null;
+  iconColor: string | null;
+  iconBg: string | null;
+  content: string | null;
+  markdownTheme: string;
   isPublished: boolean;
 };
 
-interface Props {
-  pageId: string;
-  open: boolean;
-  onClose: () => void;
-  onRestore: (revisionId: string) => void;
-  restoringId?: string | null;
-}
+const when = (date: string) => new Date(date).toLocaleString("es-MX", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export default function KbRevisionHistoryPanel({
-  pageId,
-  open,
-  onClose,
-  onRestore,
-  restoringId,
-}: Props) {
-  const [revisions, setRevisions] = useState<KbRevisionListItem[]>([]);
-  const [loading, setLoading] = useState(false);
+/** Historial: se elige una versión, se lee entera y solo entonces se restaura. */
+export default function KbRevisionHistoryPanel({ pageId, onClose, onRestore }: { pageId: string; onClose: () => void; onRestore: (revision: KbRevision) => void }) {
+  const { confirm } = useConfirm();
+  const [revisions, setRevisions] = useState<KbRevisionListItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<KbRevisionListItem | null>(null);
+  const [detail, setDetail] = useState<KbRevision | null>(null);
+  const [detailFailed, setDetailFailed] = useState(false);
 
-  // Al abrir (o cambiar de página) se marca la carga durante el render, no dentro del efecto.
-  const loadKey = open ? pageId : null;
-  const [prevLoadKey, setPrevLoadKey] = useState<string | null>(null);
-  if (loadKey !== prevLoadKey) {
-    setPrevLoadKey(loadKey);
-    if (loadKey !== null) setLoading(true);
-  }
-
+  const load = useCallback(async () => {
+    const result = await kbRequest<{ revisions: KbRevisionListItem[] }>(`/api/kb/${pageId}/revisions`, "No se pudo leer el historial");
+    if (result.ok) setRevisions(result.data.revisions);
+    setFailed(!result.ok);
+  }, [pageId]);
   useEffect(() => {
-    if (!open) return;
-    fetch(`/api/kb/${pageId}/revisions`)
-      .then((r) => (r.ok ? r.json() : { revisions: [] }))
-      .then((data) => setRevisions(data.revisions ?? []))
-      .catch(() => setRevisions([]))
-      .finally(() => setLoading(false));
-  }, [open, pageId]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
+    void load();
+  }, [load]);
+  const groups = useMemo(() => groupKbRevisions(revisions ?? []), [revisions]);
 
-  if (!open) return null;
+  const view = async (item: KbRevisionListItem) => {
+    setSelected(item);
+    setDetail(null);
+    setDetailFailed(false);
+    const result = await kbRequest<KbRevision>(`/api/kb/${pageId}/revisions/${item.id}`, "No se pudo leer la versión");
+    if (result.ok) setDetail(result.data);
+    else setDetailFailed(true);
+  };
 
+  const restore = async () => {
+    if (!detail || !selected) return;
+    const ok = await confirm({
+      title: "Restaurar esta versión",
+      description: `La página volverá al texto del ${when(selected.createdAt)}. Lo que hay ahora queda en el historial.`,
+      confirmText: "Restaurar",
+    });
+    if (ok) onRestore(detail);
+  };
+
+  const row = (item: KbRevisionListItem, isCurrent: boolean) => (
+    <button
+      type="button"
+      onClick={() => void view(item)}
+      className="block min-h-11 w-full rounded-control px-3 py-2.5 text-left outline-none hover:bg-nav-hover focus-visible:bg-nav-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
+    >
+      <span className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span className="font-medium">{when(item.createdAt)}</span>
+        <span className="text-text-secondary">{item.authorName ?? "Sin autor registrado"}</span>
+        {isCurrent && <span className="text-xs font-medium text-text-secondary-strong">La más reciente</span>}
+      </span>
+      <span className="mt-0.5 line-clamp-2 text-sm text-text-secondary">{item.preview.trim() || "Sin texto"}</span>
+    </button>
+  );
+
+  const theme = getMarkdownTheme(detail?.markdownTheme as KbMarkdownThemeId | undefined);
   return (
-    <div className="fixed inset-0 z-[60] flex justify-end">
-      <button
-        type="button"
-        className="absolute inset-0 bg-black/20"
-        aria-label="Cerrar historial"
-        onClick={onClose}
-      />
-      <aside className="relative w-full max-w-md h-full bg-white border-l border-border-subtle shadow-xl flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle">
-          <div className="flex items-center gap-2">
-            <History size={16} className="text-text-primary" />
-            <h2 className="text-sm font-semibold text-text-primary">Historial de cambios</h2>
+    <KbDialog
+      open
+      onClose={onClose}
+      placement="side"
+      title={selected ? when(selected.createdAt) : "Historial"}
+      description={selected ? selected.authorName ?? undefined : "Toca una versión para leerla antes de restaurarla."}
+      footer={
+        selected ? (
+          <>
+            <Button variant="ghost" onClick={() => setSelected(null)}>
+              <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" /> Todas las versiones
+            </Button>
+            <Button disabled={!detail} onClick={() => void restore()}>Restaurar esta versión</Button>
+          </>
+        ) : undefined
+      }
+    >
+      {selected ? (
+        detailFailed ? (
+          <ErrorState title="No se pudo leer la versión" onRetry={() => void view(selected)} />
+        ) : !detail ? (
+          <Skeleton shape="rows" count={5} label="Cargando la versión" />
+        ) : (
+          <div className="rounded-control px-4 py-5" style={{ backgroundColor: theme.bg, color: theme.text }}>
+            <h3 className="mb-4 text-2xl font-semibold leading-tight">{detail.title || "Sin título"}</h3>
+            {detail.content?.trim() ? <KbMarkdown content={detail.content} theme={detail.markdownTheme} /> : <p className="text-sm">Esta versión no tiene texto.</p>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-md text-text-secondary hover:bg-nav-hover"
-          >
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-3">
-          {loading ? (
-            <p className="text-xs text-text-secondary text-center py-8">Cargando historial...</p>
-          ) : revisions.length === 0 ? (
-            <p className="text-xs text-text-secondary text-center py-8">
-              Aún no hay versiones guardadas. Cada guardado crea una entrada en el historial.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {revisions.map((rev) => (
-                <li
-                  key={rev.id}
-                  className="border border-border-subtle rounded-lg p-3 hover:bg-surface-sidebar transition-colors"
-                >
-                  <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-text-primary truncate">{rev.title}</p>
-                      <p className="text-xs text-text-secondary">
-                        {new Date(rev.createdAt).toLocaleString("es-MX")}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={restoringId === rev.id}
-                      onClick={() => onRestore(rev.id)}
-                      className="shrink-0 text-xs px-2.5 py-1 rounded-md bg-black text-white font-medium hover:bg-neutral-800 disabled:opacity-50"
-                    >
-                      {restoringId === rev.id ? "Restaurando..." : "Restaurar"}
-                    </button>
-                  </div>
-                  {rev.preview ? (
-                    <p className="text-xs text-text-secondary line-clamp-2 leading-relaxed">
-                      {rev.preview}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-text-secondary italic">Sin contenido</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </aside>
-    </div>
+        )
+      ) : failed ? (
+        <ErrorState title="No se pudo leer el historial" onRetry={() => void load()} />
+      ) : !revisions ? (
+        <Skeleton shape="rows" count={6} label="Cargando el historial" />
+      ) : groups.length === 0 ? (
+        <EmptyState title="Aún no hay versiones" body="Cada vez que se guarda la página queda aquí una copia." />
+      ) : (
+        <ul className="-mx-2 divide-y divide-line">
+          {groups.map((group, index) => (
+            <li key={group.latest.id} className="py-1">
+              {row(group.latest, index === 0)}
+              {group.older.length > 0 && (
+                <details className="pl-3">
+                  <summary className="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-text-secondary-strong hover:underline lg:min-h-8">
+                    {group.older.length === 1 ? "1 guardado anterior de ese rato" : `${group.older.length} guardados anteriores de ese rato`}
+                  </summary>
+                  <ul>{group.older.map((item) => <li key={item.id}>{row(item, false)}</li>)}</ul>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </KbDialog>
   );
 }

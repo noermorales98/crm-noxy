@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { MessageSquare, MousePointer2, Pencil, PencilLine, ShieldCheck, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Delete02Icon, Message01Icon, PencilEdit01Icon } from "@hugeicons/core-free-icons";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import KbPublicPageNav from "@/src/components/kb/KbPublicPageNav";
 import KbSuggestionAnchors from "@/src/components/kb/KbSuggestionAnchors";
@@ -19,7 +21,13 @@ import {
 } from "@/src/lib/kb-public-nav";
 import type { PublicTreeNode } from "@/src/lib/kb-share-access";
 import type { KbShareRole, KbSuggestionType } from "@prisma/client";
-import { Button } from "@/src/components/ui";
+import { Button, EmptyState, ErrorState, Segmented, Skeleton, buttonClass } from "@/src/components/ui";
+import { KbDialog } from "@/src/components/kb/KbDialog";
+import { KbTitleField } from "@/src/components/kb/KbTitleField";
+import { useToast } from "@/src/context/ToastContext";
+import { kbRequest } from "@/src/lib/kb-client";
+import { kbTimeAgo } from "@/src/lib/kb-time";
+import { kbTextVersion } from "@/src/lib/kb-version";
 
 type PublicPage = {
   id: string;
@@ -46,119 +54,81 @@ type Suggestion = {
 
 const TYPE_LABELS: Record<KbSuggestionType, string> = {
   COMMENT: "Nota",
-  REPLACE: "Sugerencia",
-  DELETE: "Eliminar",
-  INSERT: "Insertar",
+  REPLACE: "Cambio propuesto",
+  DELETE: "Propone quitar",
+  INSERT: "Propone añadir",
 };
 
-function PublicLoadingShell() {
+const COLUMN = { paddingInline: "max(clamp(16px, 4vw, 40px), calc((100% - 640px) / 2))" };
+
+export function PublicLoadingShell() {
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: "#fafafa" }}>
-      <div className="w-8 h-8 border-2 border-border-subtle border-t-text-primary rounded-full animate-spin" />
+    <div className="min-h-screen bg-surface-elevated px-4 py-16">
+      <div className="mx-auto max-w-[640px]"><Skeleton shape="rows" count={6} label="Abriendo el documento" /></div>
     </div>
   );
 }
 
-function GuestNameModal({ onDone }: { onDone: (name: string, email: string) => void }) {
+/** El enlace no abre nada: se dice por qué y qué hacer. Un fallo de conexión se puede reintentar. */
+export function PublicProblem({ missing, onRetry, homeHref }: { missing: boolean; onRetry: () => void; homeHref?: string }) {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-surface-elevated p-4">
+      <h1 className="sr-only">{missing ? "Este enlace no funciona" : "No se pudo abrir el documento"}</h1>
+      {missing ? (
+        <EmptyState
+          title="Este enlace no funciona"
+          body="Puede que lo hayan cambiado o que ya no se comparta. Pide un enlace nuevo a la persona que te lo envió."
+          action={homeHref ? <Link href={homeHref} className={buttonClass({ variant: "secondary" })}>Ver los demás documentos</Link> : undefined}
+        />
+      ) : (
+        <ErrorState title="No se pudo abrir el documento" onRetry={onRetry} />
+      )}
+    </main>
+  );
+}
+
+function GuestNameForm({ onDone }: { onDone: (name: string, email: string) => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
-      <div className="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
-        <h2 className="text-lg font-semibold text-text-primary mb-1">Identifícate</h2>
-        <p className="text-sm text-text-secondary mb-4">Tu nombre aparecerá en notas y ediciones.</p>
-        <label className="block text-xs font-medium text-text-secondary mb-1">Nombre *</label>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="crm-input w-full mb-3"
-          placeholder="Tu nombre"
-          autoFocus
-        />
-        <label className="block text-xs font-medium text-text-secondary mb-1">Email (opcional)</label>
-        <input
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          type="email"
-          className="crm-input w-full mb-4"
-          placeholder="tu@email.com"
-        />
-        <Button
-          type="button"
-          disabled={!name.trim()}
-          onClick={() => onDone(name.trim(), email.trim())}
-          className="w-full"
-        >
-          Continuar
-        </Button>
-      </div>
-    </div>
+    <main className="flex min-h-screen items-center justify-center bg-surface-app p-4">
+      <form
+        className="w-full max-w-sm rounded-surface border border-line bg-surface-elevated p-6"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim()) onDone(name.trim(), email.trim());
+        }}
+      >
+        <h1 className="mb-1 text-lg font-semibold text-text-primary">¿Cómo te llamas?</h1>
+        <p className="mb-4 text-sm text-text-secondary">Tu nombre aparecerá junto a lo que escribas.</p>
+        <label htmlFor="guest-name" className="mb-1 block text-sm font-medium text-text-primary">Nombre</label>
+        <input id="guest-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" required autoFocus className="crm-input mb-3 w-full" />
+        <label htmlFor="guest-email" className="mb-1 block text-sm font-medium text-text-primary">Correo (opcional)</label>
+        <input id="guest-email" value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email" className="crm-input mb-4 w-full" />
+        <Button type="submit" disabled={!name.trim()} className="w-full">Continuar</Button>
+      </form>
+    </main>
   );
 }
 
 function CommentatorOnboardingModal({ onClose }: { onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white rounded-surface border border-border-subtle p-6 sm:p-8 w-full max-w-md shadow-md">
-        <h2 className="text-xl font-semibold text-text-primary mb-1">Modo comentarista</h2>
-        <p className="text-sm text-text-secondary mb-4">
-          Puedes revisar este documento y proponer cambios. Nada se modifica directamente: tus aportes
-          quedan como sugerencias para que el equipo las apruebe.
-        </p>
-        <p className="mb-6 text-sm font-medium text-text-primary">
-          Se recomienda ampliamente leerlo y anotarlo en una computadora.
-        </p>
-        <ul className="space-y-4 mb-8">
-          <li className="flex gap-3">
-            <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-              <MousePointer2 size={16} />
-            </span>
-            <div>
-              <p className="text-sm font-medium text-text-primary">Selecciona texto</p>
-              <p className="text-xs text-text-secondary mt-0.5">
-                Arrastra sobre cualquier parte del documento para marcarla.
-              </p>
-            </div>
-          </li>
-          <li className="flex gap-3">
-            <span className="w-9 h-9 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-              <PencilLine size={16} />
-            </span>
-            <div>
-              <p className="text-sm font-medium text-text-primary">Añade notas o sugerencias</p>
-              <p className="text-xs text-text-secondary mt-0.5">
-                Deja un comentario, propón un cambio de texto o sugiere eliminar un fragmento.
-              </p>
-            </div>
-          </li>
-          <li className="flex gap-3">
-            <span className="w-9 h-9 rounded-lg bg-green-50 text-green-700 flex items-center justify-center shrink-0">
-              <ShieldCheck size={16} />
-            </span>
-            <div>
-              <p className="text-sm font-medium text-text-primary">Sin cambios directos</p>
-              <p className="text-xs text-text-secondary mt-0.5">
-                El documento original no se altera. En el teléfono, el lápiz abre tus notas.
-              </p>
-            </div>
-          </li>
-        </ul>
-        <Button
-          type="button"
-          onClick={onClose}
-          className="w-full"
-        >
-          Entendido, empezar
-        </Button>
-      </div>
-    </div>
+    <KbDialog open onClose={onClose} title="Cómo dejar notas" className="sm:max-w-md" footer={<Button onClick={onClose}>Empezar</Button>}>
+      <ol className="list-decimal space-y-3 pl-5 text-sm">
+        <li>Selecciona un trozo del documento.</li>
+        <li>Escribe una nota, propón otro texto o pide quitarlo.</li>
+        <li>El documento no cambia: el equipo revisa cada propuesta.</li>
+      </ol>
+      <p className="mt-4 text-sm text-text-secondary">Es más cómodo en una computadora.</p>
+    </KbDialog>
   );
 }
 
+type SuggestionData = { type: KbSuggestionType; suggestedText?: string; comment?: string };
+
 function SuggestionModal({
   selectedText,
-  title = "Nueva sugerencia",
+  title = "Nueva nota",
   submitLabel = "Enviar",
   initial,
   onClose,
@@ -169,183 +139,74 @@ function SuggestionModal({
   submitLabel?: string;
   initial?: { type: KbSuggestionType; suggestedText?: string | null; comment?: string | null };
   onClose: () => void;
-  onSubmit: (data: {
-    type: KbSuggestionType;
-    suggestedText?: string;
-    comment?: string;
-  }) => void | Promise<void>;
+  onSubmit: (data: SuggestionData) => Promise<void>;
 }) {
-  const initialMode =
-    initial?.type === "REPLACE" ? "replace" : initial?.type === "DELETE" ? "delete" : "comment";
-  const [mode, setMode] = useState<"comment" | "replace" | "delete">(initialMode);
+  const [mode, setMode] = useState<"comment" | "replace" | "delete">(initial?.type === "REPLACE" ? "replace" : initial?.type === "DELETE" ? "delete" : "comment");
   const [suggestedText, setSuggestedText] = useState(initial?.suggestedText ?? selectedText);
   const [comment, setComment] = useState(initial?.comment ?? "");
   const [submitting, setSubmitting] = useState(false);
+  // Una nota sin texto, o un cambio igual al original, no dice nada.
+  const empty = mode === "comment" ? !comment.trim() : mode === "replace" ? suggestedText === selectedText && !comment.trim() : false;
 
-  const handleSubmit = async () => {
-    if (submitting) return;
+  const submit = async () => {
     setSubmitting(true);
-    try {
-      const type: KbSuggestionType =
-        mode === "comment" ? "COMMENT" : mode === "replace" ? "REPLACE" : "DELETE";
-      await onSubmit({
-        type,
-        suggestedText: mode === "replace" ? suggestedText : mode === "delete" ? "" : undefined,
-        comment: comment || undefined,
-      });
-    } finally {
-      setSubmitting(false);
-    }
+    await onSubmit({
+      type: mode === "comment" ? "COMMENT" : mode === "replace" ? "REPLACE" : "DELETE",
+      suggestedText: mode === "replace" ? suggestedText : mode === "delete" ? "" : undefined,
+      comment: comment || undefined,
+    });
+    setSubmitting(false);
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 sm:p-6"
-      onClick={() => !submitting && onClose()}
+    <KbDialog
+      open
+      onClose={() => !submitting && onClose()}
+      title={title}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={submitting}>Cancelar</Button>
+          <Button onClick={() => void submit()} loading={submitting} disabled={empty}>{submitLabel}</Button>
+        </>
+      }
     >
-      <div
-        className="bg-white rounded-surface border border-border-subtle p-6 sm:p-8 w-full max-w-2xl shadow-md max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="text-lg font-semibold mb-3">{title}</h3>
-        <p className="text-sm text-text-secondary mb-5 line-clamp-5 bg-surface-sidebar rounded-lg p-4 leading-relaxed">
-          &quot;{selectedText}&quot;
-        </p>
-        <div className="flex flex-wrap gap-2 mb-5">
-          {(["comment", "replace", "delete"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              disabled={submitting}
-              onClick={() => setMode(m)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 ${
-                mode === m ? "bg-nav-active" : "bg-surface-sidebar hover:bg-nav-hover"
-              }`}
-            >
-              {m === "comment" ? "Nota" : m === "replace" ? "Sugerir cambio" : "Eliminar"}
-            </button>
-          ))}
-        </div>
-        {mode === "replace" && (
-          <textarea
-            value={suggestedText}
-            onChange={(e) => setSuggestedText(e.target.value)}
-            disabled={submitting}
-            className="crm-input w-full mb-4 text-sm min-h-[120px] leading-relaxed disabled:opacity-60"
-            placeholder="Texto propuesto"
-          />
-        )}
-        <textarea
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          disabled={submitting}
-          className="crm-input w-full mb-6 text-sm min-h-[120px] leading-relaxed disabled:opacity-60"
-          placeholder="Comentario (opcional)"
-        />
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            className="flex-1 py-2.5 text-sm rounded-lg hover:bg-surface-sidebar disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={submitting}
-            loading={submitting}
-            className="flex-1"
-          >
-            {submitting
-              ? submitLabel === "Guardar"
-                ? "Guardando…"
-                : "Enviando…"
-              : submitLabel}
-          </Button>
-        </div>
+      <p className="mb-4 line-clamp-5 rounded-control bg-surface-sidebar p-3 text-sm leading-relaxed text-text-secondary-strong">«{selectedText}»</p>
+      <div className="mb-4">
+        <Segmented label="Qué propones" value={mode} onChange={(value) => setMode(value as typeof mode)} options={[{ value: "comment", label: "Nota" }, { value: "replace", label: "Cambiar" }, { value: "delete", label: "Quitar" }]} />
       </div>
-    </div>
+      {mode === "replace" && (
+        <>
+          <label htmlFor="suggestion-text" className="mb-1 block text-sm font-medium">Texto propuesto</label>
+          <textarea id="suggestion-text" value={suggestedText} onChange={(event) => setSuggestedText(event.target.value)} className="crm-input mb-4 min-h-28 w-full leading-relaxed" />
+        </>
+      )}
+      <label htmlFor="suggestion-comment" className="mb-1 block text-sm font-medium">{mode === "comment" ? "Nota" : "Comentario (opcional)"}</label>
+      <textarea id="suggestion-comment" value={comment} onChange={(event) => setComment(event.target.value)} className="crm-input min-h-28 w-full leading-relaxed" />
+    </KbDialog>
   );
 }
 
-function DeleteConfirmModal({
-  suggestion,
-  onClose,
-  onConfirm,
-  deleting,
-}: {
-  suggestion: Suggestion;
-  onClose: () => void;
-  onConfirm: () => void;
-  deleting?: boolean;
-}) {
+function DeleteConfirmModal({ suggestion, onClose, onConfirm, deleting }: { suggestion: Suggestion; onClose: () => void; onConfirm: () => void; deleting: boolean }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div className="bg-white rounded-xl p-5 w-full max-w-sm shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <h3 className="text-sm font-semibold text-text-primary mb-1">Eliminar comentario</h3>
-        <p className="text-xs text-text-secondary mb-4">
-          Esta acción no se puede deshacer. El comentario se quitará del documento.
-        </p>
-        {suggestion.selectedText && (
-          <p className="text-xs text-text-secondary mb-3 line-clamp-3 bg-surface-sidebar rounded p-2">
-            &quot;{suggestion.selectedText}&quot;
-          </p>
-        )}
-        {suggestion.comment && (
-          <p className="text-xs italic text-text-secondary mb-4 line-clamp-2">{suggestion.comment}</p>
-        )}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={deleting}
-            className="flex-1 py-2 text-sm rounded-lg hover:bg-surface-sidebar disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={deleting}
-            className="flex-1 py-2 text-sm rounded-lg bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-50"
-          >
-            {deleting ? "Eliminando…" : "Eliminar"}
-          </button>
-        </div>
-      </div>
-    </div>
+    <KbDialog
+      open
+      onClose={onClose}
+      title="Eliminar la nota"
+      description="No se puede deshacer."
+      className="sm:max-w-sm"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={deleting}>Cancelar</Button>
+          <Button onClick={onConfirm} loading={deleting} className="bg-danger! text-white!">Eliminar</Button>
+        </>
+      }
+    >
+      <p className="line-clamp-4 text-sm text-text-secondary-strong">{suggestion.comment || suggestion.suggestedText || `«${suggestion.selectedText ?? ""}»`}</p>
+    </KbDialog>
   );
 }
 
-type CommentsPanelVariant = "sidebar" | "sheet";
-
-function commentsPanelClass(variant: CommentsPanelVariant): string {
-  switch (variant) {
-    case "sidebar":
-      return "hidden md:flex md:w-72 lg:w-80 shrink-0 flex-col border-r border-border-subtle bg-white md:sticky md:top-0 md:h-screen";
-    case "sheet":
-      return "flex max-h-[75vh] w-full flex-col overflow-hidden bg-white";
-    default: {
-      const exhaustive: never = variant;
-      return exhaustive;
-    }
-  }
-}
-
-function CommentsSidebar({
-  suggestions,
-  guestName,
-  accentColor,
-  activeSuggestionId,
-  missingAnchorIds,
-  onSelect,
-  onEdit,
-  onDelete,
-  variant = "sidebar",
-  onClose,
-}: {
+type CommentsProps = {
   suggestions: Suggestion[];
   guestName: string;
   accentColor: string;
@@ -353,139 +214,39 @@ function CommentsSidebar({
   missingAnchorIds: Set<string>;
   onSelect: (id: string) => void;
   onEdit: (suggestion: Suggestion) => void;
-  onDelete: (id: string) => void;
-  variant?: CommentsPanelVariant;
-  onClose?: () => void;
-}) {
+  onDelete: (suggestion: Suggestion) => void;
+};
+
+const NOTE_ACTION = "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus";
+
+function CommentsList({ suggestions, guestName, accentColor, activeSuggestionId, missingAnchorIds, onSelect, onEdit, onDelete }: CommentsProps) {
+  if (suggestions.length === 0) return <EmptyState title="Aún no hay notas" body="Selecciona un trozo del documento para dejar la primera." />;
   return (
-    <aside
-      className={commentsPanelClass(variant)}
-      style={{ ["--comment-accent" as string]: accentColor }}
-    >
-      <div className="px-4 py-5 border-b border-border-subtle shrink-0">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-sm font-semibold text-text-primary">Comentarios realizados</h2>
-          {variant === "sheet" && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-md p-1 text-text-secondary hover:bg-surface-sidebar hover:text-text-primary"
-              aria-label="Cerrar notas"
-            >
-              <X size={16} />
+    <ul className="flex flex-col gap-3" style={{ ["--comment-accent" as string]: accentColor }}>
+      {suggestions.map((item) => {
+        const isMine = item.authorName === guestName;
+        return (
+          <li key={item.id} className={`kb-comment-card rounded-control border p-3 text-sm text-text-primary ${activeSuggestionId === item.id ? "is-active" : "border-line"}`}>
+            <button type="button" aria-pressed={activeSuggestionId === item.id} onClick={() => onSelect(item.id)} className="block min-h-11 w-full rounded-[6px] text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-medium">{item.authorName}{isMine && " (tú)"}</span>
+                <span className="text-xs text-text-secondary-strong">{TYPE_LABELS[item.type]} · {kbTimeAgo(item.createdAt)}</span>
+              </span>
+              {item.selectedText && <span className="mt-1.5 line-clamp-3 block text-text-secondary-strong">«{item.selectedText}»</span>}
+              {item.suggestedText && item.type === "REPLACE" && <span className="mt-1 block font-medium text-success">{item.suggestedText}</span>}
+              {item.comment && <span className="mt-1.5 block">{item.comment}</span>}
+              {missingAnchorIds.has(item.id) && item.selectedText && <span className="mt-1.5 block text-xs font-medium text-warning">Ese texto ya no está en el documento.</span>}
             </button>
-          )}
-        </div>
-        {variant === "sheet" && (
-          <p className="mt-1 text-xs text-text-secondary">
-            Selecciona un fragmento del documento para anotar.
-          </p>
-        )}
-        <p className="text-xs text-text-secondary mt-1">
-          {suggestions.length === 0
-            ? "Aún no hay comentarios en este documento"
-            : `${suggestions.length} comentario${suggestions.length !== 1 ? "s" : ""} pendiente${suggestions.length !== 1 ? "s" : ""}`}
-        </p>
-      </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        {suggestions.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-subtle p-4 text-center">
-            <MessageSquare size={20} className="mx-auto mb-2 text-text-secondary opacity-50" />
-            <p className="text-xs text-text-secondary leading-relaxed">
-              Selecciona texto en el documento para añadir tu primer comentario o sugerencia.
-            </p>
-          </div>
-        ) : (
-          suggestions.map((s) => {
-            const isMine = s.authorName === guestName;
-            const isActive = activeSuggestionId === s.id;
-            const missingAnchor = missingAnchorIds.has(s.id);
-            return (
-              <article
-                key={s.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => onSelect(s.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelect(s.id);
-                  }
-                }}
-                className={`kb-comment-card rounded-xl border p-3 text-xs ${
-                  isActive
-                    ? "is-active"
-                    : isMine
-                      ? "border-amber-200 bg-amber-50/60"
-                      : "border-border-subtle bg-surface-sidebar/50"
-                }`}
-              >
-                <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                  <p className="text-sm font-medium text-text-primary">
-                    {s.authorName}
-                    {isMine && (
-                      <span className="ml-1.5 text-xs font-normal text-amber-700">(tú)</span>
-                    )}
-                  </p>
-                  <span
-                    className="text-xs  shrink-0"
-                    style={{ color: accentColor }}
-                  >
-                    {TYPE_LABELS[s.type]}
-                  </span>
-                </div>
-                {missingAnchor && s.selectedText && (
-                  <p className="text-xs text-amber-700 mb-1.5">Texto no encontrado en el documento</p>
-                )}
-                {s.selectedText && (
-                  <p className="text-text-secondary mb-1.5 pl-2 border-l-2 line-clamp-3" style={{ borderColor: accentColor }}>
-                    &quot;{s.selectedText}&quot;
-                  </p>
-                )}
-                {s.suggestedText && s.type === "REPLACE" && (
-                  <p className="text-green-800 mb-1">→ {s.suggestedText}</p>
-                )}
-                {s.type === "DELETE" && (
-                  <p className="text-red-700 mb-1">Sugiere eliminar</p>
-                )}
-                {s.comment && <p className="italic text-text-secondary">{s.comment}</p>}
-                <div className="flex items-center justify-between gap-2 mt-2">
-                  <p className="text-xs text-text-secondary opacity-70">
-                    {new Date(s.createdAt).toLocaleString("es-MX")}
-                  </p>
-                  {isMine && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        title="Editar"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEdit(s);
-                        }}
-                        className="p-1 rounded-md hover:bg-white/80 text-text-secondary hover:text-text-primary"
-                      >
-                        <Pencil size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        title="Eliminar"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(s.id);
-                        }}
-                        className="p-1 rounded-md hover:bg-red-50 text-text-secondary hover:text-red-600"
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })
-        )}
-      </div>
-    </aside>
+            {isMine && (
+              <div className="-mb-1.5 -ml-1.5 mt-1 flex">
+                <button type="button" onClick={() => onEdit(item)} aria-label="Editar la nota" title="Editar" className={NOTE_ACTION}><HugeiconsIcon icon={PencilEdit01Icon} size={16} /></button>
+                <button type="button" onClick={() => onDelete(item)} aria-label="Eliminar la nota" title="Eliminar" className={NOTE_ACTION}><HugeiconsIcon icon={Delete02Icon} size={16} /></button>
+              </div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -503,13 +264,17 @@ export default function KbPublicViewer({
   };
 }) {
   const router = useRouter();
+  const { addToast } = useToast();
   const [guestName, setGuestName] = useState<string | null>(null);
   const [guestEmail, setGuestEmail] = useState("");
   const [guestReady, setGuestReady] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [page, setPage] = useState<PublicPage | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "conflict">("idle");
+  const [saved, setSaved] = useState({ title: "", content: "" });
+  const [conflict, setConflict] = useState<{ title: string; content: string } | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -520,7 +285,7 @@ export default function KbPublicViewer({
   const [deleteConfirm, setDeleteConfirm] = useState<Suggestion | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savingRef = useRef(false);
   const proseContainerRef = useRef<HTMLDivElement>(null);
 
   const role = shareMeta.role;
@@ -543,7 +308,7 @@ export default function KbPublicViewer({
     if (!showPageNav || !pageNav) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (selectionModal || editModal || deleteConfirm || showOnboarding) return;
+      if (selectionModal || editModal || deleteConfirm || showOnboarding || commentsOpen) return;
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
 
@@ -558,11 +323,12 @@ export default function KbPublicViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showPageNav, pageNav, token, router, selectionModal, editModal, deleteConfirm, showOnboarding]);
+  }, [showPageNav, pageNav, token, router, selectionModal, editModal, deleteConfirm, showOnboarding, commentsOpen]);
 
   useLayoutEffect(() => {
     const stored = getStoredGuestIdentity();
     if (stored.name) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- preferencias del navegador: solo se conocen después de montar.
       setGuestName(stored.name);
       setGuestEmail(stored.email);
     }
@@ -572,6 +338,7 @@ export default function KbPublicViewer({
   useEffect(() => {
     if (!guestName || !isCommentator) return;
     const seen = localStorage.getItem(COMMENTATOR_ONBOARDING_KEY);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- preferencias del navegador: solo se conocen después de montar.
     if (!seen) setShowOnboarding(true);
   }, [guestName, isCommentator]);
 
@@ -582,58 +349,82 @@ export default function KbPublicViewer({
 
   const loadPage = useCallback(async () => {
     setLoading(true);
-    setError(null);
-    const res = await fetch(`/api/public/kb/share/${token}/pages/${pageId}`);
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      setError(err.error || "No se pudo cargar");
+    setProblem(null);
+    const result = await kbRequest<PublicPage>(`/api/public/kb/share/${token}/pages/${pageId}`, "No se pudo abrir");
+    if (!result.ok) {
+      setProblem(result.status === 404 || result.status === 403 ? "missing" : "failed");
       setLoading(false);
       return;
     }
-    const data: PublicPage = await res.json();
-    setPage(data);
-    setTitle(data.title);
-    setContent(data.content);
+    const data = result.data;
     if (data.isFolder) {
       router.replace(`/docs/s/${token}`);
       return;
     }
+    setPage(data);
+    setTitle(data.title);
+    setContent(data.content);
+    setSaved({ title: data.title, content: data.content });
+    setSaveState("idle");
+    setConflict(null);
     setLoading(false);
   }, [token, pageId, router]);
 
   const loadSuggestions = useCallback(async () => {
     if (!isCommentator) return;
-    const res = await fetch(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`);
-    if (res.ok) setSuggestions(await res.json());
-  }, [token, pageId, isCommentator]);
+    const result = await kbRequest<Suggestion[]>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, "No se pudieron leer las notas");
+    if (result.ok) setSuggestions(result.data);
+    else addToast(result.error, "error");
+  }, [token, pageId, isCommentator, addToast]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
     loadPage();
     setActiveSuggestionId(null);
     setMissingAnchorIds(new Set());
   }, [loadPage]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
     loadSuggestions();
   }, [loadSuggestions]);
 
+  const dirty = role === "EDITOR" && page !== null && !loading && (title !== saved.title || content !== saved.content);
+
   const save = useCallback(async () => {
-    if (role !== "EDITOR" || !page) return;
-    await fetch(`/api/public/kb/share/${token}/pages/${pageId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, content }),
-    });
-  }, [role, page, token, pageId, title, content]);
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaveState("saving");
+    const sent = { title: title.slice(0, 500), content };
+    const result = await kbRequest(`/api/public/kb/share/${token}/pages/${pageId}`, "No se guardó", { method: "PATCH", body: { ...sent, baseVersion: kbTextVersion(saved) } });
+    savingRef.current = false;
+    if (result.ok) {
+      setSaved({ title, content });
+      if (sent.title !== title) setSaved(sent);
+      setSaveState("saved");
+      return;
+    }
+    const current = result.status === 409 ? (result.body as { current?: { title: string; content: string } } | null)?.current : undefined;
+    if (current) setConflict(current);
+    setSaveState(current ? "conflict" : "error");
+  }, [title, content, saved, token, pageId]);
+
+  // Solo se guarda si algo cambió: abrir el documento no lo escribe.
+  useEffect(() => {
+    if (!dirty || conflict) return;
+    const timer = setTimeout(() => void save(), 1500);
+    return () => clearTimeout(timer);
+  }, [dirty, conflict, save]);
 
   useEffect(() => {
-    if (role !== "EDITOR") return;
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(save, 1500);
-    return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
     };
-  }, [title, content, role, save]);
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   const handleGuestDone = (name: string, email: string) => {
     setStoredGuestIdentity(name, email);
@@ -650,17 +441,12 @@ export default function KbPublicViewer({
     setSelectionModal({ text, hintOffset: anchor?.startOffset });
   };
 
-  const submitSuggestion = async (data: {
-    type: KbSuggestionType;
-    suggestedText?: string;
-    comment?: string;
-  }) => {
+  const submitSuggestion = async (data: SuggestionData) => {
     if (!selectionModal || !guestName) return;
     const anchor = findSelectionInMarkdown(content, selectionModal.text, selectionModal.hintOffset);
-    const res = await fetch(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, {
+    const result = await kbRequest<Suggestion>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, "No se envió", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         authorName: guestName,
         authorEmail: guestEmail || undefined,
         type: data.type,
@@ -670,65 +456,39 @@ export default function KbPublicViewer({
         startOffset: anchor?.startOffset,
         endOffset: anchor?.endOffset,
         hintOffset: selectionModal.hintOffset,
-      }),
+      },
     });
-    if (res.ok) {
-      const created: Suggestion = await res.json();
-      setSelectionModal(null);
-      window.getSelection()?.removeAllRanges();
-      setSuggestions((prev) => [...prev, created]);
-      setActiveSuggestionId(created.id);
-    }
+    // La ventana sigue abierta con lo escrito: se puede volver a enviar.
+    if (!result.ok) return addToast(`${result.error}. Lo que escribiste sigue aquí`, "error");
+    setSelectionModal(null);
+    window.getSelection()?.removeAllRanges();
+    setSuggestions((prev) => [...prev, result.data]);
+    setActiveSuggestionId(result.data.id);
+    addToast("Enviado al equipo", "success");
   };
 
-  const submitEditSuggestion = async (data: {
-    type: KbSuggestionType;
-    suggestedText?: string;
-    comment?: string;
-  }) => {
+  const submitEditSuggestion = async (data: SuggestionData) => {
     if (!editModal || !guestName) return;
-    const res = await fetch(
-      `/api/public/kb/share/${token}/pages/${pageId}/suggestions/${editModal.id}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          authorName: guestName,
-          type: data.type,
-          suggestedText: data.suggestedText,
-          comment: data.comment,
-        }),
-      }
-    );
-    if (res.ok) {
-      const updated: Suggestion = await res.json();
-      setSuggestions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
-      setEditModal(null);
-      setActiveSuggestionId(updated.id);
-    }
+    const result = await kbRequest<Suggestion>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions/${editModal.id}`, "No se guardó", {
+      method: "PATCH",
+      body: { authorName: guestName, type: data.type, suggestedText: data.suggestedText, comment: data.comment },
+    });
+    if (!result.ok) return addToast(`${result.error}. Lo que escribiste sigue aquí`, "error");
+    setSuggestions((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
+    setEditModal(null);
+    setActiveSuggestionId(result.data.id);
   };
 
   const deleteSuggestion = async (suggestionId: string) => {
     if (!guestName) return;
 
     setDeleting(true);
-    try {
-      const res = await fetch(
-        `/api/public/kb/share/${token}/pages/${pageId}/suggestions/${suggestionId}`,
-        {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ authorName: guestName }),
-        }
-      );
-      if (res.ok) {
-        setSuggestions((prev) => prev.filter((s) => s.id !== suggestionId));
-        setActiveSuggestionId((prev) => (prev === suggestionId ? null : prev));
-        setDeleteConfirm(null);
-      }
-    } finally {
-      setDeleting(false);
-    }
+    const result = await kbRequest(`/api/public/kb/share/${token}/pages/${pageId}/suggestions/${suggestionId}`, "No se eliminó", { method: "DELETE", body: { authorName: guestName } });
+    setDeleting(false);
+    if (!result.ok && result.status !== 404) return addToast(result.error, "error");
+    setSuggestions((prev) => prev.filter((item) => item.id !== suggestionId));
+    setActiveSuggestionId((prev) => (prev === suggestionId ? null : prev));
+    setDeleteConfirm(null);
   };
 
   const handleSelectSuggestion = useCallback((id: string) => {
@@ -747,51 +507,65 @@ export default function KbPublicViewer({
   }
 
   if (needsGuestIdentity && !guestName) {
-    return <GuestNameModal onDone={handleGuestDone} />;
+    return <GuestNameForm onDone={handleGuestDone} />;
   }
 
   if (loading) {
     return <PublicLoadingShell />;
   }
 
-  if (error || !page) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-4" style={{ backgroundColor: "#fafafa" }}>
-        <p className="text-sm text-red-600">{error || "Documento no disponible"}</p>
-      </div>
-    );
+  if (problem || !page) {
+    return <PublicProblem missing={problem === "missing"} onRetry={() => void loadPage()} homeHref={shareMeta.page.isFolder ? `/docs/s/${token}` : undefined} />;
   }
-
-  if (page.isFolder) return null;
 
   const themeId = (page.markdownTheme || "minimal") as KbMarkdownThemeId;
   const themeTokens = getMarkdownTheme(themeId);
-  const contentPad = {
-    paddingLeft: "max(24px, calc((100% - 740px) / 2))",
-    paddingRight: "max(24px, calc((100% - 740px) / 2))",
+  const comments = {
+    suggestions,
+    guestName: guestName ?? "",
+    accentColor: themeTokens.accent,
+    activeSuggestionId,
+    missingAnchorIds,
   };
 
   const documentBody = (
     <>
       {role === "EDITOR" ? (
         <>
-          <input
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full text-4xl font-semibold tracking-tight bg-transparent border-none outline-none mb-8 placeholder:opacity-40"
-            placeholder="Sin título"
-          />
+          <div className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="opacity-80">Editas como {guestName}</span>
+            {saveState === "error" ? (
+              <span role="alert" className="flex items-center gap-1 font-medium">
+                No se guardó
+                <button type="button" onClick={() => void save()} className="min-h-11 px-2 font-semibold underline underline-offset-2">Reintentar</button>
+              </span>
+            ) : (
+              <span role="status">{saveState === "conflict" ? "Sin guardar" : dirty || saveState === "saving" ? "Guardando…" : saveState === "saved" ? "Guardado" : "Se guarda solo"}</span>
+            )}
+          </div>
+          {conflict && (
+            <div role="alert" className="mb-4 rounded-control bg-warning-soft p-3 text-sm text-text-primary">
+              <p className="mb-2"><span className="font-medium">Alguien cambió este documento mientras escribías.</span> Lo tuyo no se ha guardado todavía.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => { setSaved(conflict); setConflict(null); setSaveState("idle"); }}>Guardar el mío</Button>
+                <Button size="sm" variant="secondary" onClick={() => { setTitle(conflict.title); setContent(conflict.content); setSaved(conflict); setConflict(null); setSaveState("idle"); }}>Usar la otra versión</Button>
+              </div>
+            </div>
+          )}
+          <h1 className="sr-only">{title || "Sin título"}</h1>
+          <KbTitleField value={title} onChange={setTitle} placeholder="Sin título" label="Título" className="mb-6 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl" />
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            className="min-h-[70vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent font-mono text-sm leading-7 outline-none placeholder:opacity-40"
-            placeholder="Escribe aquí..."
-            spellCheck={false}
+            aria-label="Texto del documento"
+            className="min-h-[70vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent font-mono text-sm leading-7 outline-none [field-sizing:content] placeholder:opacity-60"
+            placeholder="Escribe aquí"
+            spellCheck
           />
         </>
       ) : (
         <>
-          <h1 className="text-4xl font-semibold tracking-tight mb-10">{title || "Sin título"}</h1>
+          <h1 className="mb-8 text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{title || "Sin título"}</h1>
           <div
             ref={proseContainerRef}
             onMouseUp={handlePreviewMouseUp}
@@ -815,19 +589,12 @@ export default function KbPublicViewer({
         style={isCommentator ? undefined : { backgroundColor: themeTokens.bg, color: themeTokens.text }}
       >
         {isCommentator && guestName && (
-          <CommentsSidebar
-            suggestions={suggestions}
-            guestName={guestName}
-            accentColor={themeTokens.accent}
-            activeSuggestionId={activeSuggestionId}
-            missingAnchorIds={missingAnchorIds}
-            onSelect={handleSelectSuggestion}
-            onEdit={setEditModal}
-            onDelete={(id) => {
-              const s = suggestions.find((item) => item.id === id);
-              if (s) setDeleteConfirm(s);
-            }}
-          />
+          <aside aria-label="Notas" className="hidden shrink-0 flex-col border-r border-line bg-surface-elevated text-text-primary md:sticky md:top-0 md:flex md:h-screen md:w-72 lg:w-80">
+            <h2 className="shrink-0 border-b border-line px-4 py-4 text-base font-semibold">Notas {suggestions.length > 0 && <span className="font-normal tabular-nums text-text-secondary">{suggestions.length}</span>}</h2>
+            <div className="min-h-0 flex-1 overflow-y-auto p-3">
+              <CommentsList {...comments} onSelect={handleSelectSuggestion} onEdit={setEditModal} onDelete={setDeleteConfirm} />
+            </div>
+          </aside>
         )}
 
         <main
@@ -844,7 +611,7 @@ export default function KbPublicViewer({
           )}
           <div
             className={showPageNav ? "mt-7 md:mt-0" : ""}
-            style={contentPad}
+            style={COLUMN}
           >
             {documentBody}
           </div>
@@ -856,50 +623,25 @@ export default function KbPublicViewer({
           <button
             type="button"
             onClick={() => setCommentsOpen(true)}
-            className="fixed bottom-5 right-5 z-40 flex size-14 items-center justify-center rounded-full bg-action-primary text-action-primary-foreground shadow-lg md:hidden"
+            className="fixed bottom-5 right-5 z-40 flex size-14 items-center justify-center rounded-full bg-action-primary text-action-primary-foreground md:hidden"
             style={{ marginBottom: "env(safe-area-inset-bottom, 0px)" }}
-            aria-label="Notas"
+            aria-label={suggestions.length > 0 ? `Ver notas: ${suggestions.length}` : "Ver notas"}
           >
-            <PencilLine size={22} />
+            <HugeiconsIcon icon={Message01Icon} size={22} aria-hidden="true" />
             {suggestions.length > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold text-white">
+              <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-surface-elevated bg-text-primary px-1 text-xs font-semibold tabular-nums text-surface-elevated">
                 {suggestions.length}
               </span>
             )}
           </button>
-          {commentsOpen && (
-            <div
-              className="fixed inset-0 z-50 flex items-end bg-black/40 md:hidden"
-              onClick={() => setCommentsOpen(false)}
-            >
-              <div
-                className="w-full overflow-hidden rounded-t-2xl"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <CommentsSidebar
-                  variant="sheet"
-                  suggestions={suggestions}
-                  guestName={guestName}
-                  accentColor={themeTokens.accent}
-                  activeSuggestionId={activeSuggestionId}
-                  missingAnchorIds={missingAnchorIds}
-                  onClose={() => setCommentsOpen(false)}
-                  onSelect={(id) => {
-                    handleSelectSuggestion(id);
-                    setCommentsOpen(false);
-                  }}
-                  onEdit={(suggestion) => {
-                    setCommentsOpen(false);
-                    setEditModal(suggestion);
-                  }}
-                  onDelete={(id) => {
-                    const match = suggestions.find((item) => item.id === id);
-                    if (match) setDeleteConfirm(match);
-                  }}
-                />
-              </div>
-            </div>
-          )}
+          <KbDialog open={commentsOpen} onClose={() => setCommentsOpen(false)} title="Notas" description="Selecciona un trozo del documento para dejar otra.">
+            <CommentsList
+              {...comments}
+              onSelect={(id) => { handleSelectSuggestion(id); setCommentsOpen(false); }}
+              onEdit={(suggestion) => { setCommentsOpen(false); setEditModal(suggestion); }}
+              onDelete={(suggestion) => { setCommentsOpen(false); setDeleteConfirm(suggestion); }}
+            />
+          </KbDialog>
         </>
       )}
 
@@ -925,7 +667,7 @@ export default function KbPublicViewer({
       {editModal && (
         <SuggestionModal
           selectedText={editModal.selectedText ?? ""}
-          title="Editar comentario"
+          title="Editar la nota"
           submitLabel="Guardar"
           initial={{
             type: editModal.type,

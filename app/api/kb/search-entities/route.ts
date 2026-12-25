@@ -9,9 +9,9 @@ const ENTITY_LABELS: Record<string, string> = {
   FORM: "Formulario",
   CLIENT: "Cliente",
   COMPANY: "Empresa",
-  APPOINTMENT_TYPE: "Tipo de Cita",
+  APPOINTMENT_TYPE: "Tipo de cita",
   CONTACT: "Contacto",
-  DEAL: "Negocio",
+  DEAL: "Deal",
 };
 
 export async function GET(req: Request) {

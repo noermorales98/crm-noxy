@@ -3,6 +3,7 @@ import { autoSync } from "@/src/lib/notion-sync";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
 import { defaultIconForNewPage } from "@/src/lib/kb-icons";
+import { markdownContentSnippet } from "@/src/lib/kb-search-snippet";
 
 const kbPageSelect = {
   id: true,
@@ -15,8 +16,16 @@ const kbPageSelect = {
   isFolder: true,
   isPublished: true,
   updatedAt: true,
+  share: { select: { isEnabled: true, includeChildren: true } },
   _count: { select: { children: true, relations: true } },
 } as const;
+
+type WithShare = { share: { isEnabled: boolean; includeChildren: boolean } | null };
+
+/** El enlace público no sale entero (lleva su clave): solo si está activo y si incluye lo de dentro. */
+function toRow<T extends WithShare>({ share, ...page }: T) {
+  return { ...page, isShared: Boolean(share?.isEnabled), sharesChildren: Boolean(share?.isEnabled && share.includeChildren) };
+}
 
 export async function GET(req: Request) {
   const session = await auth();
@@ -27,6 +36,18 @@ export async function GET(req: Request) {
   const parentId = searchParams.get("parentId");
   const all = searchParams.get("all") === "true";
 
+  // Búsqueda en el título y en el texto; el trozo encontrado vuelve en `snippet`.
+  const q = searchParams.get("q")?.trim() ?? "";
+  if (q) {
+    const found = await prisma.kbPage.findMany({
+      where: { organizationId: orgId, OR: [{ title: { contains: q } }, { content: { contains: q } }] },
+      select: { ...kbPageSelect, content: true },
+      orderBy: { updatedAt: "desc" },
+      take: 100,
+    });
+    return NextResponse.json(found.map(({ content, ...page }) => ({ ...toRow(page), snippet: markdownContentSnippet(content, q) })));
+  }
+
   const where: { organizationId: string; parentId?: string | null } = { organizationId: orgId };
   if (!all) where.parentId = parentId ?? null;
 
@@ -36,7 +57,7 @@ export async function GET(req: Request) {
     orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
   });
 
-  return NextResponse.json(pages);
+  return NextResponse.json(pages.map(toRow));
 }
 
 export async function POST(req: Request) {

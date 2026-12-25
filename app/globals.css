@@ -337,7 +337,7 @@ body {
   @media (pointer: coarse) {
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]),
     select,
-    textarea {
+    textarea:not([data-kb-title]) {
       font-size: 16px !important;
     }
   }
@@ -755,7 +755,6 @@ body {
   border: 1px solid color-mix(in srgb, var(--kb-quote-bar) 22%, transparent);
   border-radius: var(--kb-radius-md);
   background: color-mix(in srgb, var(--kb-quote-bar) 10%, var(--kb-bg));
-  backdrop-filter: blur(6px);
 }
 
 .kb-prose.kb-quote--bubble blockquote {
@@ -831,9 +830,10 @@ body {
   list-style-type: decimal;
 }
 
-.kb-prose ul.contains-task-list {
+/* En una lista mezclada, los puntos normales conservan su viñeta: solo las tareas la quitan. */
+.kb-prose li.task-list-item {
   list-style: none;
-  padding-left: 0;
+  margin-left: -1.25rem;
 }
 
 .kb-prose li.task-list-item {
@@ -847,6 +847,9 @@ body {
   margin-top: 0.45rem;
   width: 1rem;
   height: 1rem;
+  /* El marco del CRM pide 44 px a todo campo; esta casilla es solo un dibujo. */
+  min-width: 0 !important;
+  min-height: 0 !important;
   accent-color: var(--kb-accent);
   border-radius: var(--kb-radius-checkbox);
   flex-shrink: 0;
@@ -857,7 +860,10 @@ body {
 }
 
 .kb-prose li.task-list-item input[type="checkbox"]:checked {
-  background: var(--kb-accent);
+  background: var(--kb-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 5 8.6l4.5-5'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+.kb-prose--midnight li.task-list-item input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230F1419' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 5 8.6l4.5-5'/%3E%3C/svg%3E");
 }
 
 .kb-prose .kb-hr {
@@ -903,11 +909,9 @@ body {
 .kb-prose th {
   padding: 0.625rem 1rem;
   text-align: left;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: color-mix(in srgb, var(--kb-text) 70%, transparent);
+  color: color-mix(in srgb, var(--kb-text) 88%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--kb-accent) 15%, transparent);
 }
 
@@ -915,6 +919,18 @@ body {
   padding: 0.625rem 1rem;
   border-bottom: 1px solid color-mix(in srgb, var(--kb-accent) 10%, transparent);
   color: var(--kb-text);
+}
+
+/* Las columnas no se aplastan letra a letra: la tabla se desliza dentro de su marco. */
+.kb-prose th,
+.kb-prose td {
+  min-width: 7.5rem;
+  overflow-wrap: break-word;
+  vertical-align: top;
+}
+.kb-prose .kb-table-wrap:focus-visible {
+  outline: 2px solid var(--kb-link);
+  outline-offset: 2px;
 }
 
 .kb-prose tr:last-child td {
@@ -1040,8 +1056,8 @@ body {
 }
 
 .kb-comment-card.is-active {
-  border-color: color-mix(in srgb, var(--comment-accent, #f59e0b) 65%, #d1d5db) !important;
-  background: color-mix(in srgb, var(--comment-accent, #f59e0b) 8%, white) !important;
+  border-color: color-mix(in srgb, var(--comment-accent, #f59e0b) 65%, var(--color-line)) !important;
+  background: color-mix(in srgb, var(--comment-accent, #f59e0b) 8%, var(--color-surface-elevated)) !important;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--comment-accent, #f59e0b) 20%, transparent);
 }
 

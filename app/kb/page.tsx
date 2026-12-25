@@ -1,227 +1,180 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useHeader } from "@/src/context/HeaderContext";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, ArrowRight01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
-import PageIcon from "@/src/components/kb/PageIcon";
-import { KbItemMenu } from "@/src/components/kb/KbMobileMenus";
-import { useOptionalKbContext } from "@/src/context/KbContext";
-import { DataList, EmptyState, Enter, ErrorState, PageHeader, Skeleton } from "@/src/components/ui";
+import { Add01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
+import { KbRecents, KbRow, type KbRowData } from "@/src/components/kb/KbRow";
+import { useKbContext } from "@/src/context/KbContext";
+import { useKbActions } from "@/src/hooks/useKbActions";
+import { Button, DataList, EmptyState, Enter, ErrorState, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
+import { kbRequest } from "@/src/lib/kb-client";
+import { kbIsShared, kbLocation, sortKbRows, type KbListRow, type KbSort } from "@/src/lib/kb-list";
 
-interface KbPage {
-  id: string;
-  title: string;
-  emoji: string | null;
-  iconColor: string | null;
-  iconBg: string | null;
-  parentId: string | null;
-  isFolder: boolean;
-  isPublished: boolean;
-  updatedAt: string;
-  _count: { children: number; relations: number };
-}
-
-const primaryAction =
-  "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10";
-const secondaryAction =
-  "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-10";
-
-function timeAgo(date: string) {
-  const diff = (Date.now() - new Date(date).getTime()) / 1000;
-  if (diff < 60) return "hace un momento";
-  if (diff < 3600) return `hace ${Math.floor(diff / 60)}m`;
-  if (diff < 86400) return `hace ${Math.floor(diff / 3600)}h`;
-  if (diff < 604800) return `hace ${Math.floor(diff / 86400)}d`;
-  return new Date(date).toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
-}
+type KbPage = KbListRow & Omit<KbRowData, "childCount"> & { _count: { children: number; relations: number }; snippet?: string };
+type View = "folders" | "all";
 
 export default function KbHomePage() {
-  const router = useRouter();
-  const kb = useOptionalKbContext();
+  return (
+    <Suspense>
+      <KbHome />
+    </Suspense>
+  );
+}
+
+function KbHome() {
+  // El buscador general llega con `/kb?q=…`.
+  const linkedQuery = useSearchParams().get("q") ?? "";
+  const kb = useKbContext();
+  const { create, creating } = useKbActions();
   const { setConfig, resetState } = useHeader();
-  const [pages, setPages] = useState<KbPage[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [pages, setPages] = useState<KbPage[] | null>(null);
   const [loadError, setLoadError] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [view, setView] = useState<View>("folders");
+  const [sort, setSort] = useState<KbSort>("recent");
+  const [query, setQuery] = useState(linkedQuery);
+  const [prevLinked, setPrevLinked] = useState(linkedQuery);
+  if (linkedQuery !== prevLinked) {
+    setPrevLinked(linkedQuery);
+    setQuery(linkedQuery);
+  }
+  /** Resultado de una búsqueda, con el texto que lo produjo: uno viejo nunca se enseña como si fuera el actual. */
+  const [found, setFound] = useState<{ query: string; pages: KbPage[] | null } | null>(null);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const text = query.trim();
 
   useEffect(() => {
-    setConfig({ title: "Knowledge Base", pageHeader: true });
+    setConfig({ title: "Docs", pageHeader: true });
     return () => resetState();
   }, []); // eslint-disable-line
 
-  const loadPages = useCallback(
-    () =>
-      fetch("/api/kb?all=true")
-        .then(async (res) => {
-          if (res.ok) setPages(await res.json());
-          else setLoadError(true);
-        })
-        .catch(() => setLoadError(true))
-        .then(() => setLoading(false)),
-    [],
+  const loadPages = useCallback(async () => {
+    const result = await kbRequest<KbPage[]>("/api/kb?all=true", "No se pudieron leer las páginas");
+    if (result.ok) setPages(result.data);
+    setLoadError(!result.ok);
+  }, []);
+  // Se relee cuando algo se crea, se mueve o se borra, aquí o en el árbol lateral.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
+    void loadPages();
+  }, [loadPages, kb.revision]);
+
+  useEffect(() => {
+    if (!text) return;
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const result = await kbRequest<KbPage[]>(`/api/kb?q=${encodeURIComponent(text)}`, "No se pudo buscar");
+      if (!stale) setFound({ query: text, pages: result.ok ? result.data : null });
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [text, searchAttempt, kb.revision]);
+
+  const visible = useMemo(() => (pages ?? []).filter((page) => !kb.hiddenIds.has(page.id)), [pages, kb.hiddenIds]);
+  const byId = useMemo(() => new Map(visible.map((page) => [page.id, page])), [visible]);
+  const recent = useMemo(
+    () => sortKbRows(visible.filter((page) => !page.isFolder), "recent").slice(0, 4).map((page) => ({ ...page, childCount: page._count.children, location: kbLocation(byId, page.id) })),
+    [visible, byId],
   );
+  const rows = useMemo(() => {
+    const sorted = sortKbRows(view === "folders" ? visible.filter((page) => !page.parentId || !byId.has(page.parentId)) : visible, sort);
+    // En el inicio, las carpetas van primero: son por donde se entra.
+    return view === "folders" ? [...sorted.filter((page) => page.isFolder), ...sorted.filter((page) => !page.isFolder)] : sorted;
+  }, [visible, byId, view, sort]);
 
-  const fetchPages = useCallback(() => {
-    setLoading(true);
-    setLoadError(false);
-    return loadPages();
-  }, [loadPages]);
-
-  // La carga inicial parte de loading=true / loadError=false, no hace falta re-marcarlos.
-  useEffect(() => { void loadPages(); }, [loadPages]);
-
-  const createPage = async (isFolder = false) => {
-    setCreating(true);
-    const res = await fetch("/api/kb", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: isFolder ? "Nueva carpeta" : "Sin título", isFolder }),
-    });
-    if (res.ok) {
-      const page = await res.json();
-      await kb?.syncTree({ type: "create", parentId: null });
-      if (!isFolder) router.push(`/kb/${page.id}`);
-      else fetchPages();
-    }
-    setCreating(false);
-  };
-
-  const rootPages = pages.filter((page) => !page.parentId);
-  const docs = pages.filter((p) => !p.isFolder);
-  // Lo último que se tocó: en una herramienta de documentos importa más volver que contar.
-  const recent = [...docs].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()).slice(0, 4);
+  const current = found?.query === text ? found : null;
+  const results = useMemo(() => current?.pages && sortKbRows(current.pages.filter((page) => !kb.hiddenIds.has(page.id)), sort), [current, kb.hiddenIds, sort]);
 
   const createActions = (
     <>
-      <button type="button" onClick={() => createPage(true)} disabled={creating} className={secondaryAction}>
-        <HugeiconsIcon icon={Folder01Icon} size={16} />
+      <Button variant="secondary" onClick={() => void create(true)} disabled={creating}>
+        <HugeiconsIcon icon={Folder01Icon} size={16} aria-hidden="true" />
         Nueva carpeta
-      </button>
-      <button type="button" onClick={() => createPage(false)} disabled={creating} className={primaryAction}>
-        <HugeiconsIcon icon={Add01Icon} size={16} />
+      </Button>
+      <Button onClick={() => void create(false)} disabled={creating}>
+        <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
         <ShortLabel verb="Nueva" noun="página" />
-      </button>
+      </Button>
     </>
   );
 
-  const empty = (
-    <EmptyState
-      title="Tu knowledge base está vacío"
-      body="Crea tu primera página para documentar procesos, guías y más."
-      action={<div className="flex flex-wrap justify-center gap-2">{createActions}</div>}
+  const renderRow = (page: KbPage, withLocation: boolean) => (
+    <KbRow
+      page={{ ...page, childCount: page._count.children }}
+      location={withLocation ? kbLocation(byId, page.id) || "Inicio de Docs" : undefined}
+      shared={kbIsShared(byId, page.id)}
+      snippet={page.snippet}
     />
   );
 
-  const renderPage = (page: KbPage, withMenu: boolean) => (
-    <div className="flex w-full min-w-0 items-center gap-2">
-      <Link href={`/kb/${page.id}`} className="group flex min-h-14 min-w-0 flex-1 items-center gap-3.5 rounded-control py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-ink">
-        <PageIcon emoji={page.emoji} iconColor={page.iconColor} iconBg={page.iconBg} isFolder={page.isFolder} size={16} block className="shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-text-primary">{page.title || "Sin título"}</span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-secondary">
-            {page.isFolder && <span>Carpeta</span>}
-            <span>{timeAgo(page.updatedAt)}</span>
-            {page._count.children > 0 && (
-              <span>
-                {page._count.children} {page.isFolder ? "página" : "subpágina"}{page._count.children > 1 ? "s" : ""}
-              </span>
-            )}
-            {/* Solo se marca la excepción: lo publicado es lo normal y no lleva etiqueta. */}
-            {!page.isFolder && !page.isPublished && <span className="text-text-secondary-strong">Borrador</span>}
-            {!page.isFolder && page._count.relations > 0 && (
-              <span>
-                {page._count.relations} relación{page._count.relations > 1 ? "es" : ""}
-              </span>
-            )}
-          </span>
-        </span>
-        <HugeiconsIcon icon={ArrowRight01Icon} size={16} className="hidden shrink-0 text-text-secondary opacity-0 transition-opacity duration-150 group-hover:opacity-100 sm:block" />
-      </Link>
-      {withMenu && (
-        <KbItemMenu id={page.id} title={page.title} parentId={null} isFolder={page.isFolder} onChanged={() => void fetchPages()} />
-      )}
-    </div>
-  );
-
   return (
-    <main className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+    <main data-kb className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
       <Enter index={0}>
-        <PageHeader
-          title="Docs"
-          subtitle="Documentación, guías y notas del equipo"
-          actions={
-            <>
-              {/* En escritorio las carpetas se crean desde el «+» de Docs en la barra lateral. */}
-              <button type="button" onClick={() => createPage(true)} disabled={creating} className={`${secondaryAction} lg:hidden`}>
-                <HugeiconsIcon icon={Folder01Icon} size={16} />
-                Nueva carpeta
-              </button>
-              <button type="button" onClick={() => createPage(false)} disabled={creating} className={primaryAction}>
-                <HugeiconsIcon icon={Add01Icon} size={16} />
-                <ShortLabel verb="Nueva" noun="página" />
-              </button>
-            </>
-          }
-        />
+        <PageHeader title="Docs" subtitle="Documentación, guías y notas del equipo" actions={createActions} />
       </Enter>
 
-      {recent.length > 0 && (
+      {visible.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            aria-label="Buscar en Docs"
+            placeholder="Buscar en títulos y texto"
+            className="crm-input min-w-0 flex-1 basis-60 sm:max-w-sm"
+          />
+          <select value={sort} onChange={(event) => setSort(event.target.value as KbSort)} aria-label="Ordenar" className="crm-input w-auto shrink-0">
+            <option value="recent">Lo último primero</option>
+            <option value="title">Por nombre</option>
+          </select>
+          {!text && (
+            <Segmented label="Qué páginas ver" value={view} onChange={(value) => setView(value as View)} options={[{ value: "folders", label: "Por carpetas" }, { value: "all", label: "Todas" }]} />
+          )}
+        </div>
+      )}
+
+      {!text && visible.length > 4 && (
         <Enter index={1}>
-          <section aria-labelledby="kb-recientes" className="mb-6">
-            <h2 id="kb-recientes" className="mb-2.5 text-sm font-semibold text-text-secondary-strong">Recientes</h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {recent.map((page) => (
-                <Link
-                  key={page.id}
-                  href={`/kb/${page.id}`}
-                  className="crm-lift group flex min-h-28 flex-col rounded-surface max-lg:[&:nth-child(n+3)]:hidden lg:min-h-32 border border-line bg-surface-elevated p-4 outline-none transition-[box-shadow,transform] duration-200 hover:shadow-[0_6px_20px_-10px_rgb(0_0_0/0.18)] focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none"
-                >
-                  <PageIcon emoji={page.emoji} iconColor={page.iconColor} iconBg={page.iconBg} isFolder={false} size={18} block />
-                  <span className="mt-auto line-clamp-2 pt-4 text-sm font-semibold leading-snug text-text-primary">{page.title || "Sin título"}</span>
-                  <span className="mt-1 text-xs text-text-secondary">{timeAgo(page.updatedAt)}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
+          <KbRecents id="kb-recientes" pages={recent} />
         </Enter>
       )}
 
       <Enter index={2}>
-        <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
+        <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated" aria-labelledby="kb-lista">
           <header className="flex min-h-14 items-center gap-2 border-b border-line px-4 sm:px-5">
-            <h2 className="text-base font-semibold text-text-primary">
-              <span className="lg:hidden">Inicio Docs</span>
-              <span className="hidden lg:inline">Todas las páginas</span>
-            </h2>
-            <span className="rounded-full bg-surface-sidebar px-2 py-0.5 text-xs font-semibold tabular-nums text-text-secondary">
-              <span className="lg:hidden">{rootPages.length}</span>
-              <span className="hidden lg:inline">{pages.length}</span>
-            </span>
+            <h2 id="kb-lista" className="text-base font-semibold text-text-primary">{text ? "Resultados" : view === "folders" ? "Inicio de Docs" : "Todas las páginas"}</h2>
+            <span role="status" className="text-sm tabular-nums text-text-secondary">{text ? results?.length : pages ? rows.length : ""}</span>
           </header>
-          {loading && pages.length === 0 ? (
+          {text ? (
+            !current ? (
+              <Skeleton shape="rows" count={4} label="Buscando" />
+            ) : !results ? (
+              <ErrorState title="No se pudo buscar" onRetry={() => { setFound(null); setSearchAttempt((n) => n + 1); }} />
+            ) : (
+              <DataList
+                label="Resultados"
+                rows={results}
+                getKey={(page) => page.id}
+                renderRow={(page) => renderRow(page, true)}
+                empty={<EmptyState title={`Nada con «${text}»`} body="Prueba con otra palabra o menos letras." action={<Button variant="secondary" onClick={() => setQuery("")}>Quitar búsqueda</Button>} />}
+              />
+            )
+          ) : loadError && !pages ? (
+            <ErrorState title="No se pudieron leer las páginas" onRetry={() => { setLoadError(false); void loadPages(); }} />
+          ) : !pages ? (
             <Skeleton shape="rows" count={4} label="Cargando páginas" />
-          ) : loadError && pages.length === 0 ? (
-            <ErrorState title="No se pudieron cargar las páginas" onRetry={() => void fetchPages()} />
           ) : (
-            <>
-              {/* Móvil: páginas raíz con su menú de acciones (en escritorio, el árbol de la sidebar). */}
-              <div className="lg:hidden">
-                <DataList
-                  label="Inicio Docs"
-                  rows={rootPages}
-                  getKey={(p) => p.id}
-                  renderRow={(p) => renderPage(p, true)}
-                  empty={pages.length > 0 ? <EmptyState title="Inicio Docs está vacío" body="Las páginas existentes están dentro de carpetas." /> : empty}
-                />
-              </div>
-              <div className="hidden lg:block">
-                <DataList label="Páginas y carpetas" rows={pages} getKey={(p) => p.id} renderRow={(p) => renderPage(p, false)} empty={empty} />
-              </div>
-            </>
+            <DataList
+              label={view === "folders" ? "Inicio de Docs" : "Todas las páginas"}
+              rows={rows}
+              getKey={(page) => page.id}
+              renderRow={(page) => renderRow(page, view === "all")}
+              empty={<EmptyState title="Aún no hay páginas" body="Escribe aquí procesos, guías y notas del equipo. Las carpetas las agrupan." action={<div className="flex flex-wrap justify-center gap-2">{createActions}</div>} />}
+            />
           )}
         </section>
       </Enter>

@@ -2,52 +2,19 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { ChevronRight, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { FolderAddIcon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { KbItemMenu } from "@/src/components/kb/KbItemMenu";
 import PageIcon from "@/src/components/kb/PageIcon";
 import { useKbContext, type KbNode } from "@/src/context/KbContext";
 import { fromDroppableId, toDroppableId } from "@/src/lib/kb-tree-dnd";
+import { useKbActions } from "@/src/hooks/useKbActions";
+import { useToast } from "@/src/context/ToastContext";
 import { rowClass } from "@/src/components/sidebar-parts";
 
 const ICON_SIZE = 16;
-
-function DeleteModal({
-  name,
-  onConfirm,
-  onCancel,
-}: {
-  name: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center" onClick={onCancel}>
-      <div className="absolute inset-0 bg-brand-obsidian/35" />
-      <div className="relative bg-white rounded-lg p-6 w-72 mx-4" onClick={(e) => e.stopPropagation()}>
-        <p className="text-sm font-semibold text-text-primary mb-1">¿Eliminar página?</p>
-        <p className="text-xs text-text-secondary mb-1 truncate font-medium">&quot;{name}&quot;</p>
-        <p className="text-xs text-text-secondary mb-5">Las subpáginas se conservarán pero perderán su padre.</p>
-        <div className="flex gap-2">
-          <button
-            onClick={onCancel}
-            className="flex-1 py-2 text-sm text-text-primary rounded-control hover:bg-surface-sidebar transition-colors"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={onConfirm}
-            className="flex-1 py-2 text-sm bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors"
-          >
-            Eliminar
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function KbCollapsedDropSlot({
   parentId,
@@ -101,14 +68,12 @@ function KbTreeNode({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const kb = useKbContext();
   const rowRef = useRef<HTMLDivElement>(null);
   const isActive = pathname === `/kb/${page.id}`;
   const expanded = kb.isExpanded(page.id);
   const children = kb.getChildren(page.id);
   const loaded = children !== null;
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const hasChildren = page._count.children > 0 || (loaded && (children?.length ?? 0) > 0);
   const isDragging = draggingId !== null;
 
@@ -127,46 +92,11 @@ function KbTreeNode({
     await kb.toggleExpand(page.id);
   };
 
-  const createChild = async (isFolder = false) => {
-    const res = await fetch("/api/kb", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: isFolder ? "Nueva carpeta" : "Sin título", parentId: page.id, isFolder }),
-    });
-    if (res.ok) {
-      const child = await res.json();
-      await kb.syncTree({ type: "create", parentId: page.id });
-      await kb.ensureExpanded([page.id]);
-      if (!isFolder) {
-        onNavigate?.();
-        router.push(`/kb/${child.id}`);
-      }
-    }
-  };
-
-  const deletePage = async () => {
-    await fetch(`/api/kb/${page.id}`, { method: "DELETE" });
-    setDeleteConfirm(false);
-    await kb.syncTree({ type: "delete", id: page.id, parentId });
-    if (pathname === `/kb/${page.id}`) {
-      onNavigate?.();
-      router.push("/kb");
-    }
-  };
-
   // Sangría estilo Craft: la flecha va al borde y cada nivel entra 16 px.
   const rowPad = 6 + depth * 16;
 
   return (
     <>
-      {deleteConfirm && (
-        <DeleteModal
-          name={page.title || "Sin título"}
-          onConfirm={deletePage}
-          onCancel={() => setDeleteConfirm(false)}
-        />
-      )}
-
       <Draggable draggableId={page.id} index={index}>
         {(provided, snapshot) => (
           <div
@@ -181,17 +111,21 @@ function KbTreeNode({
               className={`${rowClass(isActive)} group cursor-pointer ${snapshot.isDragging ? "rounded-control bg-surface-elevated shadow-md ring-1 ring-border-subtle" : ""}`}
               style={{ paddingLeft: `${rowPad}px`, paddingRight: "8px", gap: "2px" }}
             >
-              <button
-                onClick={handleToggle}
-                aria-label={expanded ? "Contraer" : "Expandir"}
-                className={`size-5 min-h-0! min-w-0! flex items-center justify-center shrink-0 rounded-[6px] text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary ${
-                  !hasChildren ? "opacity-0 pointer-events-none" : ""
-                }`}
-              >
-                {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-              </button>
+              {hasChildren ? (
+                <button
+                  type="button"
+                  onClick={handleToggle}
+                  aria-label={`${expanded ? "Contraer" : "Expandir"} ${page.title || "Sin título"}`}
+                  aria-expanded={expanded}
+                  className="-ml-1.5 flex h-11 w-8 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-[6px] text-text-secondary outline-none transition-colors hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:ml-0 lg:size-5"
+                >
+                  <HugeiconsIcon icon={expanded ? ArrowDown01Icon : ArrowRight01Icon} size={13} aria-hidden="true" />
+                </button>
+              ) : (
+                <span aria-hidden="true" className="size-5 shrink-0" />
+              )}
 
-              <Link href={`/kb/${page.id}`} onClick={onNavigate} className="flex min-w-0 flex-1 items-center gap-2">
+              <Link href={`/kb/${page.id}`} onClick={onNavigate} aria-current={isActive ? "page" : undefined} title={page.title || "Sin título"} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 outline-none lg:min-h-0">
                 {/* Icono suelto en su color, sin círculo: el árbol se lee por los títulos, no por las insignias. */}
                 <span className="flex size-5 shrink-0 items-center justify-center">
                   <PageIcon
@@ -205,41 +139,9 @@ function KbTreeNode({
                 <span className="truncate">{page.title || "Sin título"}</span>
               </Link>
 
-              <div
-                className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-control bg-surface-sidebar pl-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"
-              >
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    createChild(false);
-                  }}
-                  className="w-5 h-5 min-h-0! min-w-0! flex items-center justify-center rounded text-text-secondary hover:text-text-primary hover:bg-nav-hover"
-                  title="Nueva página"
-                >
-                  <Plus size={11} />
-                </button>
-                {page.isFolder && (
-                  <button
-                    onClick={(e) => {
-                      e.preventDefault();
-                      createChild(true);
-                    }}
-                    className="w-5 h-5 min-h-0! min-w-0! flex items-center justify-center rounded text-text-secondary hover:text-text-primary hover:bg-nav-hover"
-                    title="Nueva carpeta"
-                  >
-                    <HugeiconsIcon icon={FolderAddIcon} size={11} color="currentColor" />
-                  </button>
-                )}
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setDeleteConfirm(true);
-                  }}
-                  className="w-5 h-5 min-h-0! min-w-0! flex items-center justify-center rounded text-text-secondary hover:text-red-600 hover:bg-red-50"
-                  title="Eliminar"
-                >
-                  <Trash2 size={11} />
-                </button>
+              {/* Con ratón aparece al pasar o al enfocar; en táctil siempre está a la vista. */}
+              <div className="shrink-0 transition-opacity lg:absolute lg:right-0.5 lg:top-1/2 lg:-translate-y-1/2 lg:rounded-control lg:bg-surface-sidebar lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover:opacity-100 lg:has-[[aria-expanded=true]]:opacity-100">
+                <KbItemMenu withCreate onNavigate={onNavigate} page={{ id: page.id, title: page.title, parentId, isFolder: page.isFolder, childCount: page._count.children }} />
               </div>
             </div>
           </div>
@@ -327,25 +229,10 @@ function KbDroppableList({
 }
 
 export default function KbSidebarTree({ onNavigate }: { onNavigate?: () => void }) {
-  const router = useRouter();
   const kb = useKbContext();
+  const { create } = useKbActions({ onNavigate });
+  const { addToast } = useToast();
   const [draggingId, setDraggingId] = useState<string | null>(null);
-
-  const createRoot = async (isFolder = false) => {
-    const res = await fetch("/api/kb", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: isFolder ? "Nueva carpeta" : "Sin título", isFolder }),
-    });
-    if (res.ok) {
-      const page = await res.json();
-      await kb.syncTree({ type: "create", parentId: null });
-      if (!isFolder) {
-        onNavigate?.();
-        router.push(`/kb/${page.id}`);
-      }
-    }
-  };
 
   const onDragEnd = useCallback(
     (result: DropResult) => {
@@ -366,22 +253,27 @@ export default function KbSidebarTree({ onNavigate }: { onNavigate?: () => void 
       requestAnimationFrame(() => {
         clearDrag();
         requestAnimationFrame(() => {
-          void kb.movePage({
+          const params = {
             id: draggableId,
             fromParentId: fromDroppableId(source.droppableId),
             toParentId: fromDroppableId(destination.droppableId),
             fromIndex: source.index,
             toIndex: destination.index,
-          });
+          };
+          const attempt = async () => {
+            if (!(await kb.movePage(params))) addToast("No se movió. Todo sigue donde estaba", "error", { label: "Reintentar", onClick: () => void attempt() });
+          };
+          void attempt();
         });
       });
     },
-    [kb]
+    [kb, addToast]
   );
 
   return (
-    <div className="flex flex-col">
-      <div className="max-h-[60dvh] overflow-y-auto py-1">
+    <div data-kb className="flex flex-col">
+      {/* Sin alto propio: se desplaza con el resto de la barra lateral, no dentro de ella. */}
+      <div className="py-1">
         {kb.rootLoading && kb.rootPages.length === 0 ? (
           <div className="flex flex-col gap-1 px-3 pt-1">
             {[1, 2, 3].map((i) => (
@@ -389,13 +281,14 @@ export default function KbSidebarTree({ onNavigate }: { onNavigate?: () => void 
             ))}
           </div>
         ) : kb.rootPages.length === 0 ? (
-          <div className="text-center py-8">
-            <p className="text-xs text-text-secondary mb-2">Sin páginas</p>
+          <div className="px-3 py-3 text-sm text-text-secondary">
+            {kb.rootError ? "No se pudo leer Docs." : "Aún no hay páginas."}
             <button
-              onClick={() => createRoot(false)}
-              className="text-xs text-action-ink font-medium underline"
+              type="button"
+              onClick={() => (kb.rootError ? void kb.refreshRoot() : void create(false))}
+              className="flex min-h-11 items-center font-medium text-text-primary underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8"
             >
-              Crear primera página
+              {kb.rootError ? "Reintentar" : "Crear la primera"}
             </button>
           </div>
         ) : (

@@ -1,154 +1,21 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
-  Link01Icon, Add01Icon, Cancel01Icon, Search01Icon, FolderKanbanIcon,
-  File01Icon, UserMultipleIcon, Building04Icon, Calendar01Icon, User02Icon, Briefcase01Icon,
+  Add01Icon, Briefcase01Icon, Building04Icon, Calendar01Icon, Cancel01Icon, File01Icon, FolderKanbanIcon, Link01Icon, User02Icon, UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
+import { KbDialog } from "@/src/components/kb/KbDialog";
+import { ErrorState, Skeleton } from "@/src/components/ui";
+import { useToast } from "@/src/context/ToastContext";
+import { kbRequest } from "@/src/lib/kb-client";
 import { displayRelationLabel } from "@/src/lib/kb-relations";
-import {
-  getMarkdownTheme,
-  themeCssVars,
-  type KbMarkdownThemeId,
-} from "@/src/lib/kb-markdown-themes";
+import { getMarkdownTheme, themeCssVars, type KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
 
 type KbRelationType = "PROJECT" | "FORM" | "CLIENT" | "COMPANY" | "APPOINTMENT_TYPE" | "CONTACT" | "DEAL";
 
-interface Relation {
-  id: string;
-  entityType: KbRelationType;
-  entityId: string;
-  entityLabel: string;
-}
-
-interface SearchResult {
-  id: string;
-  label: string;
-  subtitle?: string;
-  type: KbRelationType;
-  typeLabel: string;
-}
-
-const ENTITY_CFG: Record<KbRelationType, { label: string; icon: IconSvgElement; color: string; bg: string; href: (id: string) => string }> = {
-  PROJECT:          { label: "Proyecto",       icon: FolderKanbanIcon, color: "text-violet-600", bg: "bg-violet-50 border-violet-100", href: id => `/projects/${id}` },
-  FORM:             { label: "Formulario",     icon: File01Icon,    color: "text-blue-600",   bg: "bg-blue-50 border-blue-100",    href: id => `/forms/${id}` },
-  CLIENT:           { label: "Cliente",        icon: UserMultipleIcon, color: "text-green-600",  bg: "bg-green-50 border-green-100",  href: id => `/clients/${id}` },
-  COMPANY:          { label: "Empresa",        icon: Building04Icon, color: "text-amber-600",  bg: "bg-amber-50 border-amber-100",  href: id => `/companies/${id}` },
-  APPOINTMENT_TYPE: { label: "Tipo de Cita",   icon: Calendar01Icon, color: "text-rose-600",   bg: "bg-rose-50 border-rose-100",    href: id => `/appointment-types/${id}` },
-  CONTACT:          { label: "Contacto",       icon: User02Icon,    color: "text-cyan-600",   bg: "bg-cyan-50 border-cyan-100",    href: id => `/contacts/${id}` },
-  DEAL:             { label: "Negocio",        icon: Briefcase01Icon, color: "text-orange-600", bg: "bg-orange-50 border-orange-100",href: () => `/pipeline` },
-};
-
-// ─── Add relation popover ─────────────────────────────────────────────────────
-
-function AddRelationPopover({
-  pageId,
-  onAdded,
-  onClose,
-}: {
-  pageId: string;
-  onAdded: (rel: Relation) => void;
-  onClose: () => void;
-}) {
-  const [q, setQ] = useState("");
-  const [filterType, setFilterType] = useState<KbRelationType | "">("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [adding, setAdding] = useState<string | null>(null);
-  const ref = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { ref.current?.focus(); }, []);
-
-  // Close on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) onClose();
-    };
-    setTimeout(() => document.addEventListener("mousedown", handler), 50);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [onClose]);
-
-  useEffect(() => {
-    const t = setTimeout(async () => {
-      setLoading(true);
-      const p = new URLSearchParams({ q });
-      if (filterType) p.set("type", filterType);
-      const res = await fetch(`/api/kb/search-entities?${p}`);
-      if (res.ok) setResults(await res.json());
-      setLoading(false);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, filterType]);
-
-  const add = async (item: SearchResult) => {
-    setAdding(item.id);
-    const res = await fetch(`/api/kb/${pageId}/relations`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ entityType: item.type, entityId: item.id, entityLabel: item.label }),
-    });
-    if (res.ok) onAdded(await res.json());
-    setAdding(null);
-  };
-
-  const types: KbRelationType[] = ["PROJECT", "FORM", "CLIENT", "COMPANY", "APPOINTMENT_TYPE", "CONTACT", "DEAL"];
-
-  return (
-    <div
-      ref={containerRef}
-      className="crm-floating-menu absolute top-full left-0 mt-2 z-50 bg-surface-elevated rounded-lg border border-line w-80 overflow-hidden"
-    >
-      {/* Filter chips */}
-      <div className="flex gap-1 flex-wrap p-3 border-b border-line">
-        <button onClick={() => setFilterType("")} className={`px-2 py-0.5 rounded-full text-xs font-medium transition-colors ${filterType === "" ? "bg-action-primary text-action-primary-foreground" : "bg-surface-sidebar text-text-secondary hover:bg-nav-active"}`}>Todo</button>
-        {types.map(t => (
-          <button key={t} onClick={() => setFilterType(t)} className={`px-2 py-0.5 rounded-full text-xs font-medium transition-colors ${filterType === t ? "bg-action-primary text-action-primary-foreground" : "bg-surface-sidebar text-text-secondary hover:bg-nav-active"}`}>
-            {ENTITY_CFG[t].label}
-          </button>
-        ))}
-      </div>
-      {/* Search */}
-      <div className="px-3 pt-2 pb-1 relative">
-        <HugeiconsIcon icon={Search01Icon} size={14} className="absolute left-6 top-1/2 -translate-y-0 text-text-secondary mt-0.5" />
-        <input ref={ref} value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar..."
-          className="w-full pl-8 pr-3 py-2 text-sm rounded-lg border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:border-line transition-all" />
-      </div>
-      {/* Results */}
-      <div className="max-h-56 overflow-y-auto p-2">
-        {loading ? (
-          <div className="flex flex-col gap-1">{[1,2,3].map(i => <div key={i} className="h-9 rounded-lg bg-surface-sidebar animate-pulse" />)}</div>
-        ) : results.length === 0 ? (
-          <p className="text-center text-xs text-text-secondary py-4">{q ? "Sin resultados" : "Escribe para buscar"}</p>
-        ) : results.map(item => {
-          const cfg = ENTITY_CFG[item.type];
-          const Icon = cfg.icon;
-          return (
-            <button key={`${item.type}-${item.id}`} onClick={() => add(item)} disabled={adding === item.id}
-              className="flex items-center gap-2.5 w-full px-3 py-2 rounded-lg hover:bg-surface-sidebar transition-colors text-left disabled:opacity-50">
-              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${cfg.bg}`}>
-                <HugeiconsIcon icon={Icon} size={12} className={cfg.color} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-text-primary truncate">{item.label}</p>
-                <p className="text-xs text-text-secondary truncate">
-                  {item.subtitle || item.typeLabel}
-                </p>
-              </div>
-              {adding === item.id
-                ? <div className="w-3 h-3 border-2 border-line border-t-action-primary rounded-full animate-spin" />
-                : <HugeiconsIcon icon={Add01Icon} size={12} className="text-text-secondary" />}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ─── Main inline component ────────────────────────────────────────────────────
+type SearchResult = { id: string; label: string; subtitle?: string; type: KbRelationType; typeLabel: string };
 
 export interface KbRelation {
   id: string;
@@ -158,97 +25,156 @@ export interface KbRelation {
   createdAt: string;
 }
 
-interface KbRelationsInlineProps {
-  pageId: string;
-  initialRelations: KbRelation[];
-  markdownTheme?: KbMarkdownThemeId | string | null;
-}
+/** Empresas y tipos de cita no tienen ficha propia: el enlace lleva a su lista. */
+const ENTITY: Record<KbRelationType, { label: string; icon: IconSvgElement; href: (id: string) => string }> = {
+  DEAL: { label: "Deal", icon: Briefcase01Icon, href: (id) => `/pipeline/${id}` },
+  CONTACT: { label: "Contacto", icon: User02Icon, href: (id) => `/contacts/${id}` },
+  PROJECT: { label: "Proyecto", icon: FolderKanbanIcon, href: (id) => `/projects/${id}` },
+  CLIENT: { label: "Cliente", icon: UserMultipleIcon, href: (id) => `/boveda/${id}` },
+  COMPANY: { label: "Empresa", icon: Building04Icon, href: () => "/companies" },
+  FORM: { label: "Formulario", icon: File01Icon, href: (id) => `/forms/${id}` },
+  APPOINTMENT_TYPE: { label: "Tipo de cita", icon: Calendar01Icon, href: () => "/appointment-types" },
+};
+const TYPES = Object.keys(ENTITY) as KbRelationType[];
 
-export default function KbRelationsInline({
-  pageId,
-  initialRelations,
-  markdownTheme = "minimal",
-}: KbRelationsInlineProps) {
-  const [relations, setRelations] = useState<Relation[]>(initialRelations as Relation[]);
-  const [showAdd, setShowAdd] = useState(false);
-  const theme = getMarkdownTheme(markdownTheme);
-  const themedPills = theme.id !== "minimal";
+function AddRelationDialog({ pageId, onAdded, onClose }: { pageId: string; onAdded: (relation: KbRelation) => void; onClose: () => void }) {
+  const id = useId();
+  const { addToast } = useToast();
+  const [query, setQuery] = useState("");
+  const [type, setType] = useState<KbRelationType | "">("");
+  const [results, setResults] = useState<SearchResult[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [adding, setAdding] = useState<string | null>(null);
 
-  const remove = async (id: string) => {
-    await fetch(`/api/kb/${pageId}/relations/${id}`, { method: "DELETE" });
-    setRelations(prev => prev.filter(r => r.id !== id));
+  useEffect(() => {
+    let stale = false;
+    const timer = setTimeout(async () => {
+      const params = new URLSearchParams({ q: query.trim(), ...(type ? { type } : {}) });
+      const result = await kbRequest<SearchResult[]>(`/api/kb/search-entities?${params}`, "No se pudo buscar");
+      if (stale) return;
+      if (result.ok) setResults(result.data);
+      setFailed(!result.ok);
+    }, 250);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [query, type, attempt]);
+
+  const add = async (item: SearchResult) => {
+    setAdding(item.id);
+    const result = await kbRequest<KbRelation>(`/api/kb/${pageId}/relations`, "No se agregó la relación", {
+      method: "POST",
+      body: { entityType: item.type, entityId: item.id, entityLabel: item.label },
+    });
+    setAdding(null);
+    if (!result.ok) return addToast(result.error, "error");
+    onAdded(result.data);
+    onClose();
   };
-
-  const handleAdded = (rel: Relation) => {
-    setRelations(prev => prev.some(r => r.id === rel.id) ? prev : [...prev, rel]);
-    setShowAdd(false);
-  };
-
-  const wrapperProps = {
-    className: `kb-relations kb-relations--${theme.id} relative`.trim(),
-    ...(themedPills ? { style: themeCssVars(theme) } : {}),
-  };
-
-  if (relations.length === 0 && !showAdd) {
-    return (
-      <div {...wrapperProps}>
-        <button
-          onClick={() => setShowAdd(true)}
-          className="flex min-h-11 items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary transition-colors"
-        >
-          <HugeiconsIcon icon={Link01Icon} size={14} />
-          <span>Agregar relación con el CRM</span>
-        </button>
-        {showAdd && (
-          <AddRelationPopover pageId={pageId} onAdded={handleAdded} onClose={() => setShowAdd(false)} />
-        )}
-      </div>
-    );
-  }
 
   return (
-    <div {...wrapperProps} className={`${wrapperProps.className} flex flex-wrap items-center gap-1.5`}>
-      {relations.map(rel => {
-        const cfg = ENTITY_CFG[rel.entityType as KbRelationType];
-        if (!cfg) return null;
-        const Icon = cfg.icon;
-        const pillClass = themedPills
-          ? "kb-relation-pill group flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors"
-          : `kb-relation-pill group flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-medium transition-colors ${cfg.bg} ${cfg.color}`;
+    <KbDialog open onClose={onClose} title="Relacionar con el CRM" description="La página quedará enlazada con la ficha que elijas.">
+      <div className="mb-3 grid gap-3 sm:grid-cols-[1fr_auto]">
+        <div>
+          <label htmlFor={`${id}-q`} className="mb-1 block text-sm font-medium">Buscar</label>
+          <input id={`${id}-q`} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nombre" className="crm-input w-full" />
+        </div>
+        <div>
+          <label htmlFor={`${id}-type`} className="mb-1 block text-sm font-medium">Tipo</label>
+          <select id={`${id}-type`} value={type} onChange={(event) => setType(event.target.value as KbRelationType | "")} className="crm-input w-full">
+            <option value="">Todos</option>
+            {TYPES.map((key) => <option key={key} value={key}>{ENTITY[key].label}</option>)}
+          </select>
+        </div>
+      </div>
+      {failed ? (
+        <ErrorState title="No se pudo buscar" onRetry={() => setAttempt((n) => n + 1)} />
+      ) : !results ? (
+        <Skeleton shape="rows" count={4} label="Buscando" />
+      ) : results.length === 0 ? (
+        <p className="py-6 text-center text-sm text-text-secondary">Nada con ese nombre.</p>
+      ) : (
+        <ul className="-mx-2">
+          {results.map((item) => (
+            <li key={`${item.type}-${item.id}`}>
+              <button type="button" disabled={adding !== null} onClick={() => void add(item)} className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-left outline-none hover:bg-nav-hover focus-visible:bg-nav-hover disabled:opacity-50">
+                <HugeiconsIcon icon={ENTITY[item.type].icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">{item.label}</span>
+                  <span className="block truncate text-xs text-text-secondary">{ENTITY[item.type].label}{item.subtitle ? ` · ${item.subtitle}` : ""}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </KbDialog>
+  );
+}
+
+export default function KbRelationsInline({ pageId, initialRelations, markdownTheme = "minimal" }: { pageId: string; initialRelations: KbRelation[]; markdownTheme?: KbMarkdownThemeId | string | null }) {
+  const { addToast } = useToast();
+  const [relations, setRelations] = useState(initialRelations);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const theme = getMarkdownTheme(markdownTheme);
+
+  const add = (relation: KbRelation) => setRelations((prev) => (prev.some((item) => item.id === relation.id) ? prev : [...prev, relation]));
+
+  const restore = async (relation: KbRelation) => {
+    const result = await kbRequest<KbRelation>(`/api/kb/${pageId}/relations`, "No se recuperó la relación", {
+      method: "POST",
+      body: { entityType: relation.entityType, entityId: relation.entityId, entityLabel: relation.entityLabel },
+    });
+    if (result.ok) add(result.data);
+    else addToast(result.error, "error");
+  };
+  const remove = async (relation: KbRelation) => {
+    setRemoving(relation.id);
+    const result = await kbRequest(`/api/kb/${pageId}/relations/${relation.id}`, "No se quitó la relación", { method: "DELETE" });
+    setRemoving(null);
+    if (!result.ok && result.status !== 404) return addToast(result.error, "error");
+    setRelations((prev) => prev.filter((item) => item.id !== relation.id));
+    addToast("Relación quitada", "info", { label: "Deshacer", onClick: () => void restore(relation) });
+  };
+
+  return (
+    <div className={`kb-relations kb-relations--${theme.id} flex flex-wrap items-center gap-1.5`} style={theme.id === "minimal" ? undefined : themeCssVars(theme)}>
+      {relations.map((relation) => {
+        const entity = ENTITY[relation.entityType as KbRelationType];
+        if (!entity) return null;
+        const name = displayRelationLabel(relation.entityType, relation.entityLabel);
         return (
-          <Link
-            key={rel.id}
-            href={cfg.href(rel.entityId)}
-            className={pillClass}
-          >
-            <HugeiconsIcon icon={Icon} size={12} />
-            <span className="max-w-[180px] truncate">
-              {displayRelationLabel(rel.entityType, rel.entityLabel)}
-            </span>
+          <span key={relation.id} className="kb-relation-pill inline-flex max-w-full items-center rounded-full border border-line bg-surface-sidebar text-sm font-medium text-text-primary">
+            <Link href={entity.href(relation.entityId)} title={`${entity.label}: ${name}`} className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-l-full pl-3 pr-1 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8">
+              <HugeiconsIcon icon={entity.icon} size={14} aria-hidden="true" className="shrink-0" />
+              <span className="sr-only">{entity.label}: </span>
+              <span className="max-w-48 truncate">{name}</span>
+            </Link>
             <button
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); remove(rel.id); }}
-              className="-my-2 -mr-2 ml-0.5 flex size-11 items-center justify-center rounded-full text-current opacity-100 transition-opacity hover:opacity-70 lg:size-8 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100"
+              type="button"
+              disabled={removing === relation.id}
+              onClick={() => void remove(relation)}
+              aria-label={`Quitar la relación con ${name}`}
               title="Quitar relación"
-              aria-label="Quitar relación"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none hover:opacity-70 focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40 lg:size-8"
             >
-              <HugeiconsIcon icon={Cancel01Icon} size={12} />
+              <HugeiconsIcon icon={Cancel01Icon} size={13} aria-hidden="true" />
             </button>
-          </Link>
+          </span>
         );
       })}
-
-      {/* Add button */}
-      <div className="relative">
-        <button
-          onClick={() => setShowAdd(v => !v)}
-          className="flex items-center gap-1 px-2 py-1 rounded-full border border-dashed border-line text-xs text-text-secondary hover:text-text-secondary hover:border-line transition-colors"
-        >
-          <HugeiconsIcon icon={Add01Icon} size={12} /> Agregar
-        </button>
-        {showAdd && (
-          <AddRelationPopover pageId={pageId} onAdded={handleAdded} onClose={() => setShowAdd(false)} />
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => setAdding(true)}
+        className="flex min-h-11 items-center gap-1.5 rounded-control pr-2 text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8"
+      >
+        <HugeiconsIcon icon={relations.length ? Add01Icon : Link01Icon} size={14} aria-hidden="true" />
+        {relations.length ? "Agregar" : "Relacionar con el CRM"}
+      </button>
+      {adding && <AddRelationDialog pageId={pageId} onAdded={add} onClose={() => setAdding(false)} />}
     </div>
   );
 }

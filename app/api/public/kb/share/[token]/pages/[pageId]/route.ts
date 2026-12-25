@@ -5,6 +5,8 @@ import {
   toPublicPagePayload,
 } from "@/src/lib/kb-share-access";
 import { prisma } from "@/src/lib/db";
+import { createKbPageRevisionIfChanged } from "@/src/lib/kb-revisions";
+import { kbTextVersion } from "@/src/lib/kb-version";
 
 type Params = { params: Promise<{ token: string; pageId: string }> };
 
@@ -61,6 +63,13 @@ export async function PATCH(req: Request, { params }: Params) {
     if (Object.keys(data).length === 0) {
       return publicJson({ error: "Nada que actualizar" }, { status: 400 });
     }
+
+    // Misma regla que en el CRM: si el texto cambió desde que se abrió, no se pisa.
+    if (typeof body.baseVersion === "string" && body.baseVersion !== kbTextVersion(page)) {
+      return publicJson({ error: "La página cambió desde que la abriste", current: { title: page.title, content: page.content ?? "" } }, { status: 409 });
+    }
+    // Lo que se reemplaza desde un enlace también queda en el historial del equipo.
+    await createKbPageRevisionIfChanged(pageId, share.organizationId, undefined, page).catch((err) => console.error("[public kb page PATCH] revision failed:", err));
 
     await prisma.kbPage.updateMany({
       where: { id: pageId, organizationId: share.organizationId },

@@ -89,7 +89,7 @@ test("floating menus use the structural overlay elevation without changing popup
   for (const path of [
     "src/components/PageControls.tsx",
     "src/components/NotificationsMenu.tsx",
-    "src/components/kb/KbSharePanel.tsx",
+    "src/components/kb/KbDialog.tsx",
     "app/assistant/[id]/_components/ModelSelector.tsx",
   ]) {
     assert.match(readFileSync(new URL(path, projectRoot), "utf8"), /crm-floating-menu/, `${path} should use the menu elevation`);

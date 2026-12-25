@@ -57,7 +57,7 @@ const RESULT_LABELS: Record<ResultType, string> = {
   page: "Sección",
   contact: "Contacto",
   company: "Empresa",
-  deal: "Venta",
+  deal: "Deal",
   kb: "Doc",
   client: "Cliente",
   task: "Tarea",
@@ -77,6 +77,8 @@ export default function SpotlightSearch({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const searchRun = useRef(0);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   // Modo «Preguntar»: consulta a la IA sin salir del buscador (misma conversación hasta cerrar).
@@ -103,20 +105,27 @@ export default function SpotlightSearch({
   }, [open]);
 
   const search = useCallback(async (q: string) => {
+    const run = ++searchRun.current;
+    setSearchFailed(false);
     if (!q.trim()) {
       setResults([]);
+      setLoading(false);
       return;
     }
     setLoading(true);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setResults(data);
-        setSelectedIndex(0);
-      }
+      if (!res.ok) throw new Error(`search ${res.status}`);
+      const data = await res.json();
+      if (run !== searchRun.current) return;
+      setResults(data);
+      setSelectedIndex(0);
+    } catch {
+      if (run !== searchRun.current) return;
+      setResults([]);
+      setSearchFailed(true);
     } finally {
-      setLoading(false);
+      if (run === searchRun.current) setLoading(false);
     }
   }, []);
 
@@ -316,7 +325,7 @@ export default function SpotlightSearch({
         {mode === "ask" && (
           <div className="min-h-32 overflow-y-auto px-4 py-4 max-lg:min-h-0 max-lg:flex-1 lg:max-h-96 lg:px-5" aria-live="polite">
             {thread.length === 0 ? (
-              <p className="text-sm text-text-secondary">Haz una consulta sobre tus contactos, ventas, tareas o citas. Escribe y pulsa Enter.</p>
+              <p className="text-sm text-text-secondary">Haz una consulta sobre tus contactos, deals, tareas o citas. Escribe y pulsa Enter.</p>
             ) : (
               <div className="flex flex-col gap-3">
                 {thread.map((message, index) => (
@@ -340,7 +349,14 @@ export default function SpotlightSearch({
           </div>
         )}
 
-        {mode === "search" && query && !loading && results.length === 0 && (
+        {mode === "search" && query && !loading && searchFailed && (
+          <div role="alert" className="px-5 py-8 text-center text-sm text-text-secondary">
+            <p>No se pudo buscar.</p>
+            <button type="button" onClick={() => void search(query)} className="mt-1 min-h-11 px-2 font-semibold text-text-primary underline underline-offset-2">Reintentar</button>
+          </div>
+        )}
+
+        {mode === "search" && query && !loading && !searchFailed && results.length === 0 && (
           <div className="px-5 py-10 text-center text-sm text-text-secondary">
             Sin resultados para &ldquo;{query}&rdquo;
           </div>
@@ -348,7 +364,7 @@ export default function SpotlightSearch({
 
         {mode === "search" && !query && (
           <div className="px-5 py-5 text-xs text-text-secondary leading-relaxed">
-            Busca secciones, contactos, empresas, ventas, docs (título y contenido markdown), clientes, tareas y más.
+            Busca secciones, contactos, empresas, deals, Docs (título y texto), clientes, tareas y más.
           </div>
         )}
 

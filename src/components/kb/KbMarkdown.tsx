@@ -24,13 +24,11 @@ function withoutLongDashLines(content: string): string {
 }
 
 function InlineMdIcon({ name, color }: { name: string; color: string }) {
-  const key = `${name}Icon` as keyof typeof HugeIconsAll;
+  const key = `${name.replace(/Icon$/, "")}Icon` as keyof typeof HugeIconsAll;
   const icon = (HugeIconsAll as Record<string, unknown>)[key];
   if (!icon) {
     return (
-      <span className="inline-flex items-center gap-0.5 bg-red-50 text-red-400 rounded px-1 font-mono text-xs">
-        [{name}]
-      </span>
+      <code>{name}</code>
     );
   }
   return (
@@ -53,12 +51,10 @@ function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accen
     strong: (p: ComponentProps<"strong">) => <strong {...p} />,
     em: (p: ComponentProps<"em">) => <em {...p} />,
     del: (p: ComponentProps<"del">) => <del {...p} />,
-    code: ({ inline, children, ...p }: { inline?: boolean; children?: React.ReactNode }) => {
-      const text = String(children).trim();
-      if (inline && text.startsWith("icon:")) {
-        return <InlineMdIcon name={text.slice(5)} color={accent} />;
-      }
-      return inline ? <code {...p}>{children}</code> : <code {...p}>{children}</code>;
+    // react-markdown ya no dice si el código va en línea; `icon:Nombre` solo se escribe así y en una sola palabra.
+    code: ({ children, className, ...p }: ComponentProps<"code">) => {
+      const name = !className && typeof children === "string" ? /^icon:([A-Za-z0-9]+)$/.exec(children)?.[1] : undefined;
+      return name ? <InlineMdIcon name={name} color={accent} /> : <code className={className} {...p}>{children}</code>;
     },
     pre: (p: ComponentProps<"pre">) => <pre {...p} />,
     blockquote: (p: ComponentProps<"blockquote">) => <blockquote {...p} />,
@@ -70,7 +66,7 @@ function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accen
     ),
     li: (p: ComponentProps<"li">) => <li {...p} />,
     table: (p: ComponentProps<"table">) => (
-      <div className="kb-table-wrap">
+      <div className="kb-table-wrap" tabIndex={0} role="region" aria-label="Tabla">
         <table {...p} />
       </div>
     ),

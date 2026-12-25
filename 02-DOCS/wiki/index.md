@@ -63,4 +63,5 @@
 | FTD — Correo: crítica con Impeccable (17/40) y mejoras de bandeja, lectura y redacción | `02-DOCS/wiki/ftd/correo-critica-y-mejoras.md` |
 | FTD — Correo: responder sin tapar, autoguardado, contexto y atajos | `02-DOCS/wiki/ftd/correo-p1-responder-y-autoguardado.md` |
 | FTD — Correo: conversación, seguimiento, programar, teclado y móvil (P2) | `02-DOCS/wiki/ftd/correo-p2.md` |
+| FTD — Docs: crítica con Impeccable (18/40) y sus 54 mejoras | `02-DOCS/wiki/ftd/kb-critica-y-mejoras.md` |
 | FTD — Empresas: las contraseñas de correo no salen al navegador | `02-DOCS/wiki/ftd/empresas-sin-contrasenas.md` |

@@ -1,238 +1,137 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, type MutableRefObject } from "react";
-import { Check, MessageSquare, X } from "lucide-react";
+import { useState, useEffect, useCallback, type RefObject } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import type { KbSuggestion, KbSuggestionType } from "@prisma/client";
 import KbSuggestionAnchors from "@/src/components/kb/KbSuggestionAnchors";
+import { Button, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
+import { useToast } from "@/src/context/ToastContext";
+import { kbRequest } from "@/src/lib/kb-client";
+import { kbTimeAgo } from "@/src/lib/kb-time";
 
 const TYPE_LABELS: Record<KbSuggestionType, string> = {
   COMMENT: "Nota",
-  REPLACE: "Sugerencia",
-  DELETE: "Eliminar",
-  INSERT: "Insertar",
+  REPLACE: "Propone cambiar",
+  DELETE: "Propone quitar",
+  INSERT: "Propone añadir",
 };
 
-type ReviewSuggestion = Pick<
-  KbSuggestion,
-  | "id"
-  | "authorName"
-  | "type"
-  | "startOffset"
-  | "endOffset"
-  | "selectedText"
-  | "suggestedText"
-  | "comment"
-  | "status"
-  | "createdAt"
->;
+type ReviewSuggestion = Pick<KbSuggestion, "id" | "authorName" | "type" | "startOffset" | "endOffset" | "selectedText" | "suggestedText" | "comment" | "status" | "createdAt">;
 
-export default function KbSuggestionsReviewSidebar({
-  pageId,
-  open,
-  onClose,
-  accentColor,
-  markdownContent,
-  proseContainerRef,
-  onContentPatched,
-  onPendingCountChange,
-}: {
+type Props = {
   pageId: string;
-  open: boolean;
   onClose: () => void;
   accentColor: string;
   markdownContent: string;
-  proseContainerRef: MutableRefObject<HTMLElement | null>;
-  onContentPatched?: (content: string) => void;
-  onPendingCountChange?: (count: number) => void;
-}) {
-  const [suggestions, setSuggestions] = useState<ReviewSuggestion[]>([]);
-  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
-  const [missingAnchorIds, setMissingAnchorIds] = useState<Set<string>>(new Set());
+  proseContainerRef: RefObject<HTMLElement | null>;
+  /** Guarda lo que falte: aceptar cambia el texto del servidor. Devuelve si quedó guardado. */
+  onBeforeAccept: () => Promise<boolean>;
+  onContentPatched: (content: string) => void;
+  onPendingCountChange: (count: number) => void;
+};
+
+/** Sugerencias pendientes: columna propia en escritorio (no tapa el texto) y hoja inferior en el teléfono. */
+export default function KbSuggestionsReviewSidebar({ pageId, onClose, accentColor, markdownContent, proseContainerRef, onBeforeAccept, onContentPatched, onPendingCountChange }: Props) {
+  const { addToast } = useToast();
+  const [suggestions, setSuggestions] = useState<ReviewSuggestion[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [missingIds, setMissingIds] = useState<Set<string>>(new Set());
   const [resolvingId, setResolvingId] = useState<string | null>(null);
 
-  const load = useCallback(
-    () =>
-      fetch(`/api/kb/${pageId}/suggestions`).then(async (res) => {
-        if (!res.ok) return;
-        const data: ReviewSuggestion[] = await res.json();
-        const pending = data.filter((s) => s.status === "PENDING");
-        setSuggestions(pending);
-        onPendingCountChange?.(pending.length);
-        setActiveSuggestionId((prev) => {
-          if (prev && pending.some((s) => s.id === prev)) return prev;
-          return pending[0]?.id ?? null;
-        });
-      }),
-    [pageId, onPendingCountChange],
-  );
-
+  const load = useCallback(async () => {
+    const result = await kbRequest<ReviewSuggestion[]>(`/api/kb/${pageId}/suggestions`, "No se pudieron leer las sugerencias");
+    setFailed(!result.ok);
+    if (!result.ok) return;
+    const pending = result.data.filter((item) => item.status === "PENDING");
+    setSuggestions(pending);
+    onPendingCountChange(pending.length);
+    setActiveId((prev) => (prev && pending.some((item) => item.id === prev) ? prev : pending[0]?.id ?? null));
+  }, [pageId, onPendingCountChange]);
   useEffect(() => {
-    if (open) load();
-  }, [open, load, markdownContent]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
+    void load();
+  }, [load]);
 
-  // Al cerrar se limpia la sugerencia activa durante el render, no dentro del efecto.
-  const [prevOpen, setPrevOpen] = useState(open);
-  if (open !== prevOpen) {
-    setPrevOpen(open);
-    if (!open) setActiveSuggestionId(null);
-  }
-
-  const resolve = async (suggestionId: string, action: "accept" | "reject") => {
-    setResolvingId(suggestionId);
-    const res = await fetch(`/api/kb/${pageId}/suggestions/${suggestionId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (action === "accept" && data.content && onContentPatched) {
-        onContentPatched(data.content);
-      }
-      await load();
-      setActiveSuggestionId((prev) => (prev === suggestionId ? null : prev));
+  const resolve = async (suggestion: ReviewSuggestion, action: "accept" | "reject") => {
+    setResolvingId(suggestion.id);
+    if (action === "accept" && !(await onBeforeAccept())) {
+      setResolvingId(null);
+      addToast("Antes de aceptar hay que guardar la página", "error");
+      return;
     }
+    const result = await kbRequest<{ content?: string }>(`/api/kb/${pageId}/suggestions/${suggestion.id}`, action === "accept" ? "No se aplicó la sugerencia" : "No se rechazó la sugerencia", { method: "PATCH", body: { action } });
     setResolvingId(null);
+    if (!result.ok) {
+      const reason = (result.body as { error?: string } | null | undefined)?.error;
+      addToast(reason && (result.status === 409 || result.status === 400) ? reason : result.error, "error");
+      if (result.status === 400) await load();
+      return;
+    }
+    if (typeof result.data.content === "string") onContentPatched(result.data.content);
+    addToast(action === "accept" ? (suggestion.type === "COMMENT" ? "Nota resuelta" : "Cambio aplicado al texto") : "Sugerencia rechazada", "success");
+    await load();
   };
 
-  const handleAnchorsChange = useCallback(
-    (result: { anchoredIds: Set<string>; missingIds: Set<string> }) => {
-      setMissingAnchorIds(result.missingIds);
-    },
-    []
-  );
-
-  if (!open) return null;
+  const onAnchorsChange = useCallback((result: { missingIds: Set<string> }) => setMissingIds(result.missingIds), []);
 
   return (
     <>
-      {suggestions.length > 0 && (
+      {suggestions && suggestions.length > 0 && (
         <KbSuggestionAnchors
           suggestions={suggestions}
-          activeSuggestionId={activeSuggestionId}
-          onSelect={setActiveSuggestionId}
+          activeSuggestionId={activeId}
+          onSelect={setActiveId}
           proseContainerRef={proseContainerRef}
           markdownContent={markdownContent}
-          onAnchorsChange={handleAnchorsChange}
+          onAnchorsChange={onAnchorsChange}
         />
       )}
-
       <aside
-        className="kb-suggestions-review-sidebar fixed right-4 top-[4.5rem] bottom-4 w-80 z-30 bg-white rounded-xl shadow-2xl border border-border-subtle flex flex-col overflow-hidden"
+        data-kb-review
+        aria-label="Sugerencias pendientes"
+        className="flex min-h-0 shrink-0 flex-col border-line bg-surface-elevated text-text-primary max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:h-[50dvh] max-lg:rounded-t-2xl max-lg:border-t lg:w-80 lg:border-l xl:w-96"
         style={{ ["--comment-accent" as string]: accentColor }}
       >
-        <div className="px-4 py-4 border-b border-border-subtle shrink-0 flex items-start justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">Sugerencias pendientes</h2>
-            <p className="text-xs text-text-secondary mt-1">
-              {suggestions.length === 0
-                ? "No hay sugerencias pendientes"
-                : `${suggestions.length} pendiente${suggestions.length !== 1 ? "s" : ""} · clic para ubicar en el documento`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-text-secondary hover:bg-surface-sidebar hover:text-text-primary shrink-0"
-            title="Cerrar"
-          >
-            <X size={16} />
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2">
+          <h2 className="text-base font-semibold">
+            Sugerencias {suggestions && suggestions.length > 0 && <span className="font-normal tabular-nums text-text-secondary">{suggestions.length}</span>}
+          </h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar sugerencias" className="flex size-11 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:size-9">
+            <HugeiconsIcon icon={Cancel01Icon} size={16} />
           </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-3 space-y-3">
-          {suggestions.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border-subtle p-4 text-center">
-              <MessageSquare size={20} className="mx-auto mb-2 text-text-secondary opacity-50" />
-              <p className="text-xs text-text-secondary leading-relaxed">
-                Las sugerencias de comentaristas aparecerán aquí cuando las recibas.
-              </p>
-            </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+          {failed ? (
+            <ErrorState title="No se pudieron leer las sugerencias" onRetry={() => void load()} />
+          ) : !suggestions ? (
+            <Skeleton shape="rows" count={3} label="Cargando sugerencias" />
+          ) : suggestions.length === 0 ? (
+            <EmptyState title="Todo revisado" body="Las sugerencias de quien abra el enlace como comentarista aparecerán aquí." />
           ) : (
-            suggestions.map((s) => {
-              const isActive = activeSuggestionId === s.id;
-              const isResolving = resolvingId === s.id;
-              const missingAnchor = missingAnchorIds.has(s.id);
-
-              return (
-                <article
-                  key={s.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setActiveSuggestionId(s.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setActiveSuggestionId(s.id);
-                    }
-                  }}
-                  className={`kb-comment-card rounded-xl border p-3 text-xs ${
-                    isActive ? "is-active" : "border-border-subtle bg-surface-sidebar/50"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-text-primary">{s.authorName}</p>
-                      <span
-                        className="text-xs "
-                        style={{ color: accentColor }}
-                      >
-                        {TYPE_LABELS[s.type]}
-                      </span>
-                    </div>
-                    <div className="flex gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isResolving}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void resolve(s.id, "accept");
-                        }}
-                        className="p-1.5 rounded-lg bg-green-50 text-green-700 hover:bg-green-100 disabled:opacity-50"
-                        title="Aceptar"
-                      >
-                        <Check size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isResolving}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void resolve(s.id, "reject");
-                        }}
-                        className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-50"
-                        title="Rechazar"
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
+            <ul className="flex flex-col gap-3">
+              {suggestions.map((item) => (
+                <li key={item.id} className={`kb-comment-card rounded-control border p-3 text-sm ${activeId === item.id ? "is-active" : "border-line"}`}>
+                  <button type="button" aria-pressed={activeId === item.id} onClick={() => setActiveId(item.id)} className="block w-full rounded-[6px] text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-medium">{item.authorName}</span>
+                      <span className="text-xs text-text-secondary-strong">{TYPE_LABELS[item.type]} · {kbTimeAgo(item.createdAt)}</span>
+                    </span>
+                    {item.selectedText && <span className="mt-1.5 line-clamp-3 block text-text-secondary-strong">«{item.selectedText}»</span>}
+                    {item.suggestedText && item.type !== "COMMENT" && <span className="mt-1 block font-medium text-success">{item.suggestedText}</span>}
+                    {item.comment && <span className="mt-1.5 block">{item.comment}</span>}
+                    {missingIds.has(item.id) && item.selectedText && <span className="mt-1.5 block text-xs font-medium text-warning">Ese texto ya no está en la página.</span>}
+                  </button>
+                  <div className="mt-3 flex gap-2">
+                    <Button size="sm" loading={resolvingId === item.id} disabled={resolvingId !== null} onClick={() => void resolve(item, "accept")}>
+                      {item.type === "COMMENT" ? "Resolver" : "Aplicar"}
+                    </Button>
+                    <Button size="sm" variant="ghost" disabled={resolvingId !== null} onClick={() => void resolve(item, "reject")}>Rechazar</Button>
                   </div>
-
-                  {missingAnchor && s.selectedText && (
-                    <p className="text-xs text-amber-700 mb-1.5">Texto no encontrado en el documento</p>
-                  )}
-
-                  {s.selectedText && (
-                    <p
-                      className="text-text-secondary mb-1.5 pl-2 border-l-2 line-clamp-3"
-                      style={{ borderColor: accentColor }}
-                    >
-                      &quot;{s.selectedText}&quot;
-                    </p>
-                  )}
-                  {s.suggestedText && s.type === "REPLACE" && (
-                    <p className="text-green-800 mb-1">→ {s.suggestedText}</p>
-                  )}
-                  {s.type === "DELETE" && (
-                    <p className="text-red-700 mb-1">Propone eliminar el texto seleccionado</p>
-                  )}
-                  {s.comment && <p className="italic text-text-secondary">{s.comment}</p>}
-                  <p className="text-xs text-text-secondary mt-2 opacity-70">
-                    {new Date(s.createdAt).toLocaleString("es-MX")}
-                  </p>
-                </article>
-              );
-            })
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       </aside>

@@ -1,4 +1,4 @@
-export type KbDraft = {
+export type KbDocFields = {
   title: string;
   emoji: string;
   iconColor: string | null;
@@ -6,8 +6,13 @@ export type KbDraft = {
   content: string;
   markdownTheme: string;
   isPublished: boolean;
+};
+
+export type KbDraft = KbDocFields & {
   savedAt: number;
   serverUpdatedAt: string;
+  /** Huella del texto del servidor sobre el que se escribió. Los borradores antiguos no la tienen. */
+  baseVersion?: string;
 };
 
 function draftKey(pageId: string) {
@@ -25,12 +30,14 @@ export function loadKbDraft(pageId: string): KbDraft | null {
   }
 }
 
-export function saveKbDraft(pageId: string, draft: KbDraft) {
-  if (typeof window === "undefined") return;
+/** Devuelve si de verdad se guardó: sin espacio o en modo privado puede fallar, y entonces no se puede prometer. */
+export function saveKbDraft(pageId: string, draft: KbDraft): boolean {
+  if (typeof window === "undefined") return false;
   try {
     localStorage.setItem(draftKey(pageId), JSON.stringify(draft));
+    return true;
   } catch {
-    // ignore quota errors
+    return false;
   }
 }
 
@@ -43,25 +50,29 @@ export function clearKbDraft(pageId: string) {
   }
 }
 
-export function draftDiffersFromServer(
-  draft: KbDraft,
-  server: {
-    title: string;
-    emoji: string;
-    iconColor: string | null;
-    iconBg: string | null;
-    content: string;
-    markdownTheme: string;
-    isPublished: boolean;
-  }
-) {
+export function sameKbFields(a: KbDocFields, b: KbDocFields): boolean {
   return (
-    draft.title !== server.title ||
-    draft.emoji !== server.emoji ||
-    draft.iconColor !== server.iconColor ||
-    draft.iconBg !== server.iconBg ||
-    draft.content !== server.content ||
-    draft.markdownTheme !== server.markdownTheme ||
-    draft.isPublished !== server.isPublished
+    a.title === b.title &&
+    a.emoji === b.emoji &&
+    a.iconColor === b.iconColor &&
+    a.iconBg === b.iconBg &&
+    a.content === b.content &&
+    a.markdownTheme === b.markdownTheme &&
+    a.isPublished === b.isPublished
   );
+}
+
+/**
+ * Qué hacer con el borrador de este equipo al abrir la página:
+ * - `discard`: dice lo mismo que el servidor; sobra.
+ * - `restore`: se escribió sobre el texto que hay ahora; es trabajo sin guardar y se recupera.
+ * - `ask`: el texto del servidor cambió después; nunca se pisa sin preguntar.
+ */
+export function draftDecision(
+  draft: KbDraft,
+  server: KbDocFields & { version: string; updatedAt: string | undefined },
+): "discard" | "restore" | "ask" {
+  if (sameKbFields(draft, server)) return "discard";
+  if (draft.baseVersion) return draft.baseVersion === server.version ? "restore" : "ask";
+  return draft.serverUpdatedAt === server.updatedAt ? "restore" : "ask";
 }

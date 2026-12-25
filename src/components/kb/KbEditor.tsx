@@ -1,141 +1,44 @@
 "use client";
 
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, forwardRef, useImperativeHandle } from "react";
-
-export type KbEditorHandle = {
-  insertAtEnd: (text: string) => void;
-  setContent: (text: string) => void;
-  getSelection: () => { text: string; start: number; end: number };
-  insertBelowSelection: (text: string) => void;
-  replaceSelection: (text: string) => void;
-};
-import { HugeiconsIcon } from "@hugeicons/react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import KbRelationsInline, { type KbRelation } from "@/src/components/kb/KbRelationsInline";
-import KbEditorNavbar, { type KbBreadcrumb } from "@/src/components/kb/KbEditorNavbar";
+import KbEditorNavbar, { type KbBreadcrumb, type KbViewMode } from "@/src/components/kb/KbEditorNavbar";
+import { KbEditorToolbar, LINK_FORMAT, useModKey } from "@/src/components/kb/KbEditorToolbar";
 import KbIconPicker from "@/src/components/kb/KbIconPicker";
 import PageIcon from "@/src/components/kb/PageIcon";
-import KbFolderView, { type KbTreeNodeDto } from "@/src/components/kb/KbFolderView";
+import KbFolderView, { type KbChildRow, type KbTreeNodeDto } from "@/src/components/kb/KbFolderView";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
-import { getHugeIconComponent, searchHugeIcons } from "@/src/lib/kb-icons";
+import { KbTitleField } from "@/src/components/kb/KbTitleField";
+import KbSuggestionsReviewSidebar from "@/src/components/kb/KbSuggestionsReviewSidebar";
+import KbEditorAiBar from "@/src/components/kb/KbEditorAiBar";
+import KbRevisionHistoryPanel, { type KbRevision } from "@/src/components/kb/KbRevisionHistoryPanel";
+import type { KbShareSummary } from "@/src/components/kb/KbSharePanel";
+import { Button } from "@/src/components/ui";
 import type { KbFolderStats } from "@/src/lib/kb-folder-stats";
 import type { KbIconSelection } from "@/src/lib/kb-icons";
-import {
-  DEFAULT_MARKDOWN_THEME,
-  getMarkdownTheme,
-  type KbMarkdownThemeId,
-} from "@/src/lib/kb-markdown-themes";
-import KbPdfExportConfirmModal from "@/src/components/kb/KbPdfExportConfirmModal";
+import { DEFAULT_MARKDOWN_THEME, getMarkdownTheme, type KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
 import { renderPagesToPdf } from "@/src/lib/kb-pdf-export";
 import { slugifyPdfFilename } from "@/src/lib/kb-pdf-tree";
 import { useOptionalKbContext } from "@/src/context/KbContext";
 import { useToast } from "@/src/context/ToastContext";
 import { sendToNotion } from "@/src/lib/notion-client";
-import KbSuggestionsReviewSidebar from "@/src/components/kb/KbSuggestionsReviewSidebar";
-import KbEditorAiBar from "@/src/components/kb/KbEditorAiBar";
-import KbRevisionHistoryPanel from "@/src/components/kb/KbRevisionHistoryPanel";
-import {
-  clearKbDraft,
-  draftDiffersFromServer,
-  loadKbDraft,
-  saveKbDraft,
-} from "@/src/lib/kb-draft";
+import { KB_RENAMED_EVENT, type KbRenamedDetail } from "@/src/lib/kb-client";
+import { clearKbDraft, draftDecision, loadKbDraft, type KbDocFields, type KbDraft } from "@/src/lib/kb-draft";
+import { applyKbFormat, type KbFormat } from "@/src/lib/kb-text-format";
+import { kbTextVersion } from "@/src/lib/kb-version";
 import { useDocUndoRedo, type DocSnapshot } from "@/src/lib/use-doc-undo-redo";
+import { useKbAutosave } from "@/src/hooks/useKbAutosave";
 import { extractLeadingMarkdownTitle } from "@/src/lib/kb-markdown-title";
-import { CheckListIcon, CodeIcon, HashtagIcon, Heading01Icon, Heading02Icon, Heading03Icon, Image01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, Link01Icon, MinusSignIcon, QuoteDownIcon, SourceCodeIcon, Table01Icon, TextBoldIcon, TextItalicIcon, TextStrikethroughIcon } from "@hugeicons/core-free-icons";
 
-function MarkdownIconPicker({ onInsert, onClose }: { onInsert: (syntax: string) => void; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [q, setQ] = useState("");
-  useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
-    setTimeout(() => document.addEventListener("mousedown", h), 50);
-    return () => document.removeEventListener("mousedown", h);
-  }, [onClose]);
+/** Columna de lectura de ~640 px; en el teléfono, 16-20 px a cada lado. */
+export const KB_COLUMN = { paddingInline: "max(clamp(16px, 4vw, 40px), calc((100% - 640px) / 2))" };
+const SPLIT_KEY = "kb-split-view";
 
-  const filtered = searchHugeIcons(q, 48, 0);
-
-  return (
-    <div ref={ref} className="crm-floating-menu absolute top-full left-0 mt-1 z-50 bg-surface-elevated rounded-lg border border-line p-3 w-60">
-      <p className="text-xs text-text-secondary mb-2 font-medium">Insertar ícono HugeIcon</p>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar icono..." className="crm-input mb-2 text-xs py-1.5" />
-      <p className="text-xs text-text-secondary mb-1.5">Sintaxis: <code className="bg-surface-sidebar px-1 rounded">&#96;icon:Nombre&#96;</code></p>
-      <div className="flex flex-wrap gap-1 max-h-36 overflow-y-auto">
-        {filtered.map((name) => {
-          const ic = getHugeIconComponent(name);
-          if (!ic) return null;
-          return (
-            <button key={name} onClick={() => { onInsert(`\`icon:${name}\``); onClose(); }}
-              title={name} className="w-9 h-9 flex flex-col items-center justify-center rounded-lg hover:bg-nav-hover transition-colors gap-0.5">
-              <HugeiconsIcon icon={ic as never} size={15} />
-              <span className="text-xs text-text-secondary leading-none truncate w-full text-center px-0.5">{name.replace(/\d+$/, "")}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-const SUPPORTS_FIELD_SIZING =
-  typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
-
-function adjustTextareaHeight(
-  ta: HTMLTextAreaElement,
-  scrollEl: HTMLElement,
-  minHeight: number
-) {
-  const prevScrollTop = scrollEl.scrollTop;
-  const anchorTop = ta.getBoundingClientRect().top;
-
-  const needed = Math.max(ta.scrollHeight, minHeight);
-  const prevHeight = ta.offsetHeight;
-
-  if (needed !== prevHeight) {
-    ta.style.height = `${needed}px`;
-    const deltaTop = ta.getBoundingClientRect().top - anchorTop;
-    scrollEl.scrollTop = prevScrollTop + deltaTop;
-  }
-}
-
-// ─── Toolbar insert helper ────────────────────────────────────────────────────
-
-function insertFormat(
-  ta: HTMLTextAreaElement,
-  setValue: (v: string) => void,
-  wrap?: { before: string; after?: string },
-  line?: string,
-  block?: string
-) {
-  const s = ta.selectionStart, e = ta.selectionEnd;
-  const val = ta.value, sel = val.slice(s, e);
-  let nv = val, ns = s, ne = e;
-
-  if (wrap) {
-    const { before, after = before } = wrap;
-    nv = val.slice(0, s) + before + sel + after + val.slice(e);
-    ns = s + before.length; ne = ns + sel.length;
-  } else if (line) {
-    const ls = val.lastIndexOf("\n", s - 1) + 1;
-    nv = val.slice(0, ls) + line + val.slice(ls);
-    ns = ne = s + line.length;
-  } else if (block) {
-    const pre = s > 0 ? "\n" : "", suf = e < val.length ? "\n" : "";
-    nv = val.slice(0, s) + pre + block + suf + val.slice(e);
-    ns = ne = s + pre.length + block.length;
-  }
-
-  setValue(nv);
-  requestAnimationFrame(() => {
-    ta.selectionStart = ns;
-    ta.selectionEnd = ne;
-    ta.focus({ preventScroll: true });
-  });
-}
-
-// ─── Props ────────────────────────────────────────────────────────────────────
+const SUPPORTS_FIELD_SIZING = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
 interface KbEditorProps {
   pageId: string;
+  parentId: string | null;
   initialTitle: string;
   initialEmoji: string | null;
   initialIconColor: string | null;
@@ -145,590 +48,357 @@ interface KbEditorProps {
   initialMarkdownTheme?: KbMarkdownThemeId | string | null;
   initialRelations: KbRelation[];
   initialUpdatedAt?: string;
+  initialPendingSuggestions: number;
+  /** Se abre para escribir (menú «Editar»). Una página vacía se abre así siempre. */
+  startEditing: boolean;
+  onTitleSaved: (title: string) => void;
+  share: KbShareSummary;
+  onShareChange: (shared: { isShared: boolean; sharesChildren: boolean }) => void;
   ancestors: KbBreadcrumb[];
   isFolder?: boolean;
   folderStats?: KbFolderStats | null;
-  folderChildren?: Array<{
-    id: string;
-    title: string;
-    emoji: string | null;
-    iconColor: string | null;
-    iconBg: string | null;
-    isFolder: boolean;
-    isPublished: boolean;
-    updatedAt: string;
-    _count?: { children: number };
-  }>;
+  folderChildren?: KbChildRow[];
   folderTree?: KbTreeNodeDto[];
-  onFolderRefresh?: () => void;
 }
 
-type ViewMode = "edit" | "preview";
+function readSplit(): boolean {
+  try {
+    return localStorage.getItem(SPLIT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
-type SavePayload = {
-  title: string;
-  emoji: string;
-  iconColor: string | null;
-  iconBg: string | null;
-  content: string;
-  isPublished: boolean;
-  markdownTheme: KbMarkdownThemeId;
-};
-
-// ─── Component ────────────────────────────────────────────────────────────────
-
-const KbEditor = forwardRef<KbEditorHandle, KbEditorProps>(function KbEditor({
-  pageId, initialTitle, initialEmoji, initialIconColor, initialIconBg,
-  initialContent, initialPublished, initialMarkdownTheme, initialRelations,
-  initialUpdatedAt,
-  ancestors,
-  isFolder = false, folderStats, folderChildren = [], folderTree = [],
-  onFolderRefresh,
-}, ref) {
+/** Editor de una página o carpeta. Se monta con la página ya leída, nunca en el servidor. */
+export default function KbEditor({
+  pageId, parentId, initialTitle, initialEmoji, initialIconColor, initialIconBg, initialContent, initialPublished, initialMarkdownTheme,
+  initialRelations, initialUpdatedAt, initialPendingSuggestions, startEditing, onTitleSaved, share, onShareChange, ancestors, isFolder = false,
+  folderStats, folderChildren = [], folderTree = [],
+}: KbEditorProps) {
   const kb = useOptionalKbContext();
   const { addToast } = useToast();
-  const [pendingSuggestions, setPendingSuggestions] = useState(0);
-  const [reviewOpen, setReviewOpen] = useState(false);
-  const [emoji, setEmoji] = useState(initialEmoji || "");
-  const [iconColor, setIconColor] = useState<string | null>(initialIconColor);
-  const [iconBg, setIconBg] = useState<string | null>(initialIconBg);
-  const [isPublished, setIsPublished] = useState(initialPublished);
-  const [markdownTheme, setMarkdownTheme] = useState<KbMarkdownThemeId>(
-    (initialMarkdownTheme as KbMarkdownThemeId) || DEFAULT_MARKDOWN_THEME
-  );
-  const [mode, setMode] = useState<ViewMode>("preview");
-  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [showIconPicker, setShowIconPicker] = useState(false);
-  const [showMdIconPicker, setShowMdIconPicker] = useState(false);
-  const [exportPdfLoading, setExportPdfLoading] = useState(false);
-  const [exportPdfModalOpen, setExportPdfModalOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [notionLoading, setNotionLoading] = useState(false);
-  const handleSendToNotion = useCallback(async () => {
-    setNotionLoading(true);
-    const result = await sendToNotion("doc", pageId);
-    setNotionLoading(false);
-    addToast(result.message, result.ok ? "success" : "error");
-  }, [pageId, addToast]);
-  const [restoringRevisionId, setRestoringRevisionId] = useState<string | null>(null);
-  const [hasLocalDraft, setHasLocalDraft] = useState(false);
+  const mod = useModKey();
 
-  const taRef = useRef<HTMLTextAreaElement>(null);
-  const titleInputRef = useRef<HTMLInputElement>(null);
-  const lastSelectionRef = useRef({ start: 0, end: 0, text: "" });
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const proseContainerRef = useRef<HTMLDivElement>(null);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const skipNextAutoSave = useRef(true);
-  const restoredDraftRef = useRef(false);
-  const lastSavedRef = useRef<SavePayload>({
+  const [server] = useState<KbDocFields>(() => ({
     title: initialTitle,
     emoji: initialEmoji || "",
     iconColor: initialIconColor,
     iconBg: initialIconBg,
     content: initialContent,
     isPublished: initialPublished,
-    markdownTheme: (initialMarkdownTheme as KbMarkdownThemeId) || DEFAULT_MARKDOWN_THEME,
+    markdownTheme: initialMarkdownTheme || DEFAULT_MARKDOWN_THEME,
+  }));
+  // Borrador de este equipo: se recupera solo si se escribió sobre el texto que hay ahora; si no, se pregunta.
+  const [found] = useState(() => {
+    const draft = isFolder ? null : loadKbDraft(pageId);
+    if (!draft) return null;
+    return { draft, decision: draftDecision(draft, { ...server, version: kbTextVersion(server), updatedAt: initialUpdatedAt }) };
   });
+  const restored = found?.decision === "restore" ? found.draft : null;
+  const start: KbDocFields = restored ?? server;
+  const isNew = !isFolder && !start.content.trim();
+
+  const [oldDraft, setOldDraft] = useState<KbDraft | null>(found?.decision === "ask" ? found.draft : null);
+  const [pendingSuggestions, setPendingSuggestions] = useState(initialPendingSuggestions);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [emoji, setEmoji] = useState(start.emoji);
+  const [iconColor, setIconColor] = useState(start.iconColor);
+  const [iconBg, setIconBg] = useState(start.iconBg);
+  const [isPublished, setIsPublished] = useState(start.isPublished);
+  const [markdownTheme, setMarkdownTheme] = useState(start.markdownTheme as KbMarkdownThemeId);
+  const [mode, setMode] = useState<KbViewMode>(!isFolder && (startEditing || isNew || restored) ? "edit" : "preview");
+  const [split, setSplit] = useState(readSplit);
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [notionLoading, setNotionLoading] = useState(false);
+
+  const taRef = useRef<HTMLTextAreaElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  const lastSelectionRef = useRef({ start: 0, end: 0, text: "" });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const proseContainerRef = useRef<HTMLDivElement>(null);
+  /** Tras Escape, el siguiente Tab sale del texto en vez de meter sangría. */
+  const leaveWithTab = useRef(false);
 
   const getSelectionForHistory = useCallback(() => {
     const ta = taRef.current;
-    if (ta && document.activeElement === ta) {
-      return { start: ta.selectionStart, end: ta.selectionEnd };
-    }
-    const ls = lastSelectionRef.current;
-    return { start: ls.start, end: ls.end };
+    if (ta && document.activeElement === ta) return { start: ta.selectionStart, end: ta.selectionEnd };
+    return { start: lastSelectionRef.current.start, end: lastSelectionRef.current.end };
   }, []);
-
-  const {
-    content,
-    title,
-    setContent,
-    setContentImmediate,
-    setTitle,
-    setDocImmediate,
-    undo: undoDoc,
-    redo: redoDoc,
-    reset: resetDocHistory,
-  } = useDocUndoRedo(initialContent, initialTitle, {
+  const { content, title, setContent, setContentImmediate, setTitle, setDocImmediate, undo, redo } = useDocUndoRedo(start.content, start.title, {
     getSelection: getSelectionForHistory,
   });
 
-  const editorApiRef = useRef<KbEditorHandle>({
-    insertAtEnd: () => {},
-    setContent: () => {},
-    getSelection: () => ({ text: "", start: 0, end: 0 }),
-    insertBelowSelection: () => {},
-    replaceSelection: () => {},
-  });
-
-  const insertTextAtEnd = useCallback((text: string) => {
-    if (!text) return;
-    if (mode === "preview") setMode("edit");
-    skipNextAutoSave.current = false;
-    setContentImmediate((prev) => {
-      const trimmed = prev.trimEnd();
-      return trimmed ? `${trimmed}\n\n${text}` : text;
-    });
-  }, [mode, setContentImmediate]);
-
-  const insertTextAfter = useCallback((text: string, pos: number) => {
-    if (!text) return;
-    if (mode === "preview") setMode("edit");
-    skipNextAutoSave.current = false;
-    setContentImmediate((prev) => {
-      const insertAt = Math.min(Math.max(0, pos), prev.length);
-      const before = prev.slice(0, insertAt);
-      const after = prev.slice(insertAt);
-      const gap =
-        before.length > 0
-          ? before.endsWith("\n\n")
-            ? ""
-            : before.endsWith("\n")
-              ? "\n"
-              : "\n\n"
-          : "";
-      const tail = after.length > 0 && !after.startsWith("\n") ? "\n" : "";
-      return `${before}${gap}${text}${tail}${after}`;
-    });
-  }, [mode, setContentImmediate]);
-
-  const applyMarkdownWithTitle = useCallback(
-    (rawContent: string) => {
-      const extracted = extractLeadingMarkdownTitle(rawContent);
-      if (!extracted) return false;
-      skipNextAutoSave.current = false;
-      setDocImmediate({
-        content: extracted.contentWithoutTitle,
-        title: extracted.title,
-      });
-      void kb?.syncTree({
+  const fields = useMemo<KbDocFields>(
+    () => ({ title, emoji, iconColor, iconBg, content, isPublished, markdownTheme }),
+    [title, emoji, iconColor, iconBg, content, isPublished, markdownTheme],
+  );
+  const syncTree = kb?.syncTree;
+  const onSaved = useCallback(
+    (saved: KbDocFields) => {
+      onTitleSaved(saved.title);
+      void syncTree?.({
         type: "update",
         id: pageId,
-        patch: { title: extracted.title },
+        patch: { title: saved.title, emoji: saved.emoji || null, iconColor: saved.iconColor, iconBg: saved.iconBg },
       });
-      return true;
     },
-    [setDocImmediate, kb, pageId]
+    [onTitleSaved, pageId, syncTree],
+  );
+  const { state: saveState, draftKept, conflict, saveNow, adopt, settleConflict } = useKbAutosave({
+    pageId, isFolder, fields, server, serverUpdatedAt: initialUpdatedAt, keepStoredDraft: Boolean(oldDraft), onSaved,
+  });
+
+  const applyFields = useCallback(
+    (next: KbDocFields) => {
+      setEmoji(next.emoji);
+      setIconColor(next.iconColor);
+      setIconBg(next.iconBg);
+      setIsPublished(next.isPublished);
+      setMarkdownTheme(next.markdownTheme as KbMarkdownThemeId);
+      setDocImmediate({ content: next.content, title: next.title });
+    },
+    [setDocImmediate],
   );
 
-  const applyContentEdit = useCallback(
-    (next: string) => {
-      if (mode === "preview") setMode("edit");
-      if (applyMarkdownWithTitle(next)) return;
-      skipNextAutoSave.current = false;
-      setContentImmediate(next);
-    },
-    [mode, applyMarkdownWithTitle, setContentImmediate]
-  );
-
-  const readSelection = useCallback(() => {
-    const ta = taRef.current;
-    if (ta && ta.selectionStart !== ta.selectionEnd) {
-      return {
-        start: ta.selectionStart,
-        end: ta.selectionEnd,
-        text: ta.value.slice(ta.selectionStart, ta.selectionEnd),
-      };
+  // Al abrir: un borrador que ya está en el servidor sobra; uno recuperado se anuncia; una página vacía espera el título.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    if (found?.decision === "discard") clearKbDraft(pageId);
+    if (found?.decision === "restore") addToast("Recuperamos lo que no se había guardado", "info");
+    if (isFolder) return;
+    if (isNew) {
+      titleRef.current?.focus({ preventScroll: true });
+      if (server.title === "Sin título") titleRef.current?.select();
+    } else if (startEditing) {
+      taRef.current?.focus({ preventScroll: true });
+      taRef.current?.setSelectionRange(0, 0);
     }
-    return { ...lastSelectionRef.current };
-  }, []);
+    if (startEditing) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [addToast, found, isFolder, isNew, pageId, server.title, startEditing]);
+
+  // El nombre cambió desde el árbol o una lista: el servidor ya lo tiene.
+  useEffect(() => {
+    const onRenamed = (event: Event) => {
+      const detail = (event as CustomEvent<KbRenamedDetail>).detail;
+      if (detail.id !== pageId) return;
+      adopt({ title: detail.title });
+      setTitle(detail.title);
+    };
+    window.addEventListener(KB_RENAMED_EVENT, onRenamed);
+    return () => window.removeEventListener(KB_RENAMED_EVENT, onRenamed);
+  }, [adopt, pageId, setTitle]);
+
+  // ─── Texto y selección ──────────────────────────────────────────────────────
 
   const syncSelection = useCallback(() => {
     const ta = taRef.current;
     if (!ta) return;
-    lastSelectionRef.current = {
-      start: ta.selectionStart,
-      end: ta.selectionEnd,
-      text: ta.value.slice(ta.selectionStart, ta.selectionEnd),
-    };
+    lastSelectionRef.current = { start: ta.selectionStart, end: ta.selectionEnd, text: ta.value.slice(ta.selectionStart, ta.selectionEnd) };
   }, []);
+  const readSelection = useCallback(() => {
+    syncSelection();
+    return { ...lastSelectionRef.current };
+  }, [syncSelection]);
 
-  const handlePaste = useCallback(
-    (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-      const pasted = e.clipboardData.getData("text/plain");
-      if (!pasted) return;
-
-      const ta = e.currentTarget;
-      const start = ta.selectionStart;
-      const end = ta.selectionEnd;
-      const before = content.slice(0, start);
-      const after = content.slice(end);
-
-      if (before.trim() !== "") return;
-
-      const newContent = before + pasted + after;
-      const extracted = extractLeadingMarkdownTitle(newContent);
-      if (!extracted) return;
-
-      e.preventDefault();
-      skipNextAutoSave.current = false;
-      setDocImmediate({
-        content: extracted.contentWithoutTitle,
-        title: extracted.title,
-      });
-      void kb?.syncTree({
-        type: "update",
-        id: pageId,
-        patch: { title: extracted.title },
-      });
-
+  const select = useCallback(
+    (from: number, to: number) => {
       requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = before.length;
+        const ta = taRef.current;
+        if (!ta) return;
+        ta.focus({ preventScroll: true });
+        ta.setSelectionRange(Math.min(from, ta.value.length), Math.min(to, ta.value.length));
         syncSelection();
       });
     },
-    [content, setDocImmediate, kb, pageId, syncSelection]
+    [syncSelection],
   );
 
-  const restoreSelectionFromSnapshot = useCallback((snap: DocSnapshot) => {
-    if (snap.selStart === undefined || snap.selEnd === undefined) return;
-    requestAnimationFrame(() => {
+  const format = useCallback(
+    (kind: KbFormat) => {
       const ta = taRef.current;
-      if (!ta) return;
-      const start = Math.min(snap.selStart!, ta.value.length);
-      const end = Math.min(snap.selEnd!, ta.value.length);
-      ta.selectionStart = start;
-      ta.selectionEnd = end;
-      ta.focus({ preventScroll: true });
-      syncSelection();
-    });
-  }, [syncSelection]);
-
-  const handleUndoRedoKey = useCallback(
-    (e: KeyboardEvent | React.KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return false;
-
-      if (e.key === "z" && !e.shiftKey) {
-        e.preventDefault();
-        const snap = undoDoc();
-        if (snap) restoreSelectionFromSnapshot(snap);
-        return true;
-      }
-
-      if (e.key === "y" || (e.key === "z" && e.shiftKey)) {
-        e.preventDefault();
-        const snap = redoDoc();
-        if (snap) restoreSelectionFromSnapshot(snap);
-        return true;
-      }
-
-      return false;
+      // Sin haber tocado el texto, el cursor de un campo recién abierto puede estar en cualquier sitio: se usa el último conocido.
+      const { start: from, end: to } = ta && document.activeElement === ta ? { start: ta.selectionStart, end: ta.selectionEnd } : lastSelectionRef.current;
+      const next = applyKbFormat(content, from, to, kind);
+      setContentImmediate(next.value);
+      select(next.start, next.end);
     },
-    [undoDoc, redoDoc, restoreSelectionFromSnapshot]
+    [content, select, setContentImmediate],
   );
 
-  useImperativeHandle(ref, () => {
-    const api: KbEditorHandle = {
-      insertAtEnd: insertTextAtEnd,
-      setContent: applyContentEdit,
-      getSelection: () => {
-        const sel = readSelection();
-        return { text: sel.text, start: sel.start, end: sel.end };
-      },
-      insertBelowSelection: (text: string) => {
-        const sel = readSelection();
-        insertTextAfter(text, sel.end);
-      },
-      replaceSelection: (text: string) => {
-        const sel = readSelection();
-        const base = content;
-        let next: string | null = null;
-        if (sel.end > sel.start) {
-          const s = Math.min(Math.max(0, sel.start), base.length);
-          const e = Math.min(Math.max(s, sel.end), base.length);
-          next = base.slice(0, s) + text + base.slice(e);
-        } else if (sel.text) {
-          const idx = base.indexOf(sel.text);
-          if (idx !== -1) {
-            next = base.slice(0, idx) + text + base.slice(idx + sel.text.length);
-          }
-        }
-        if (next) applyContentEdit(next);
-      },
-    };
-    editorApiRef.current = api;
-    return api;
-  }, [insertTextAtEnd, insertTextAfter, applyContentEdit, readSelection, content]);
-
-  const save = useCallback(async (data: SavePayload) => {
-    setSaveStatus("saving");
-    try {
-      const payload: Record<string, unknown> = {
-        title: data.title,
-        emoji: data.emoji || null,
-        iconColor: data.iconColor,
-        iconBg: data.iconBg,
-        content: data.content,
-        isPublished: data.isPublished,
-      };
-      if (!isFolder) {
-        payload.markdownTheme = data.markdownTheme;
-      }
-
-      const res = await fetch(`/api/kb/${pageId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+  const insertAfter = useCallback(
+    (text: string, pos: number) => {
+      if (!text) return;
+      setContentImmediate((prev) => {
+        const at = Math.min(Math.max(0, pos), prev.length);
+        return applyKbFormat(prev, at, at, { kind: "block", text }).value;
       });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        console.error("[KbEditor save]", res.status, err);
-      } else {
-        lastSavedRef.current = data;
-        clearKbDraft(pageId);
-        setHasLocalDraft(false);
-        void kb?.syncTree({
-          type: "update",
-          id: pageId,
-          patch: {
-            title: data.title,
-            emoji: data.emoji || null,
-            iconColor: data.iconColor,
-            iconBg: data.iconBg,
-          },
-        });
-      }
-      setSaveStatus(res.ok ? "saved" : "error");
-      if (res.ok) setTimeout(() => setSaveStatus("idle"), 2000);
-    } catch (e) {
-      console.error("[KbEditor save]", e);
-      setSaveStatus("error");
-    }
-  }, [pageId, isFolder, kb]);
-
-  useEffect(() => {
-    if (isFolder) return;
-    fetch(`/api/kb/${pageId}/share`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.pendingCount !== undefined) setPendingSuggestions(data.pendingCount);
-      })
-      .catch(() => {});
-  }, [pageId, isFolder, content]);
-
-  const handleContentPatched = useCallback((newContent: string) => {
-    skipNextAutoSave.current = true;
-    setContentImmediate(newContent);
-    void kb?.syncTree({ type: "update", id: pageId, patch: { title } });
-  }, [kb, pageId, title, setContentImmediate]);
-
-  const openSuggestionsReview = useCallback(() => {
-    setMode("preview");
-    setReviewOpen(true);
-  }, []);
-
-  const handleModeChange = useCallback((next: ViewMode) => {
-    if (next === "edit") setReviewOpen(false);
-    setMode(next);
-  }, []);
-
-  const savePayload = (): SavePayload => ({
-    title, emoji, iconColor, iconBg, content, isPublished, markdownTheme,
-  });
-
-  const serverSnapshot = useCallback(
-    () => ({
-      title: initialTitle,
-      emoji: initialEmoji || "",
-      iconColor: initialIconColor,
-      iconBg: initialIconBg,
-      content: initialContent,
-      markdownTheme: (initialMarkdownTheme as KbMarkdownThemeId) || DEFAULT_MARKDOWN_THEME,
-      isPublished: initialPublished,
-    }),
-    [
-      initialTitle,
-      initialEmoji,
-      initialIconColor,
-      initialIconBg,
-      initialContent,
-      initialMarkdownTheme,
-      initialPublished,
-    ]
+    },
+    [setContentImmediate],
   );
 
-  useEffect(() => {
-    restoredDraftRef.current = false;
-    resetDocHistory({ content: initialContent, title: initialTitle });
-    lastSavedRef.current = {
-      title: initialTitle,
-      emoji: initialEmoji || "",
-      iconColor: initialIconColor,
-      iconBg: initialIconBg,
-      content: initialContent,
-      isPublished: initialPublished,
-      markdownTheme: (initialMarkdownTheme as KbMarkdownThemeId) || DEFAULT_MARKDOWN_THEME,
-    };
-  }, [pageId, initialTitle, initialEmoji, initialIconColor, initialIconBg, initialContent, initialPublished, initialMarkdownTheme, resetDocHistory]);
+  const applyWithTitle = useCallback(
+    (next: string) => {
+      const extracted = extractLeadingMarkdownTitle(next);
+      if (extracted) setDocImmediate({ content: extracted.contentWithoutTitle, title: extracted.title });
+      else setContentImmediate(next);
+    },
+    [setContentImmediate, setDocImmediate],
+  );
 
-  useEffect(() => {
-    if (isFolder || restoredDraftRef.current) return;
-    restoredDraftRef.current = true;
-    const draft = loadKbDraft(pageId);
-    if (!draft) return;
-    if (!draftDiffersFromServer(draft, serverSnapshot())) return;
+  // Pegar un documento entero al principio: su primer título pasa a ser el de la página.
+  const handlePaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const pasted = event.clipboardData.getData("text/plain");
+    const ta = event.currentTarget;
+    const before = content.slice(0, ta.selectionStart);
+    if (!pasted || before.trim() !== "") return;
+    const extracted = extractLeadingMarkdownTitle(before + pasted + content.slice(ta.selectionEnd));
+    if (!extracted) return;
+    event.preventDefault();
+    setDocImmediate({ content: extracted.contentWithoutTitle, title: extracted.title });
+    select(before.length, before.length);
+  };
 
-    setEmoji(draft.emoji);
-    setIconColor(draft.iconColor);
-    setIconBg(draft.iconBg);
-    resetDocHistory({ content: draft.content, title: draft.title });
-    setMarkdownTheme(draft.markdownTheme as KbMarkdownThemeId);
-    setIsPublished(draft.isPublished);
-    setHasLocalDraft(true);
-    setMode("edit");
-    addToast("Borrador local restaurado", "success");
-  }, [pageId, isFolder, serverSnapshot, addToast, resetDocHistory]);
+  const handleUndoRedo = useCallback(
+    (event: React.KeyboardEvent): boolean => {
+      if (!event.ctrlKey && !event.metaKey) return false;
+      const key = event.key.toLowerCase();
+      const isRedo = key === "y" || (key === "z" && event.shiftKey);
+      if (!isRedo && key !== "z") return false;
+      event.preventDefault();
+      const snap: DocSnapshot | null = isRedo ? redo() : undo();
+      if (snap?.selStart !== undefined && snap.selEnd !== undefined && document.activeElement === taRef.current) select(snap.selStart, snap.selEnd);
+      return true;
+    },
+    [redo, select, undo],
+  );
 
-  useEffect(() => {
-    if (isFolder) return;
-    if (draftTimer.current) clearTimeout(draftTimer.current);
-    draftTimer.current = setTimeout(() => {
-      const payload = savePayload();
-      saveKbDraft(pageId, {
-        ...payload,
-        savedAt: Date.now(),
-        serverUpdatedAt: initialUpdatedAt ?? new Date(0).toISOString(),
-      });
-      setHasLocalDraft(
-        payload.title !== lastSavedRef.current.title ||
-          payload.emoji !== lastSavedRef.current.emoji ||
-          payload.iconColor !== lastSavedRef.current.iconColor ||
-          payload.iconBg !== lastSavedRef.current.iconBg ||
-          payload.content !== lastSavedRef.current.content ||
-          payload.isPublished !== lastSavedRef.current.isPublished ||
-          payload.markdownTheme !== lastSavedRef.current.markdownTheme
-      );
-    }, 400);
-    return () => {
-      if (draftTimer.current) clearTimeout(draftTimer.current);
-    };
-  }, [title, emoji, iconColor, iconBg, content, isPublished, markdownTheme, pageId, isFolder, initialUpdatedAt]);
-
-  const isDirty =
-    title !== lastSavedRef.current.title ||
-    emoji !== lastSavedRef.current.emoji ||
-    iconColor !== lastSavedRef.current.iconColor ||
-    iconBg !== lastSavedRef.current.iconBg ||
-    content !== lastSavedRef.current.content ||
-    isPublished !== lastSavedRef.current.isPublished ||
-    markdownTheme !== lastSavedRef.current.markdownTheme;
-
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      if (saveStatus === "saving" || isDirty) {
-        e.preventDefault();
-        e.returnValue = "";
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (handleUndoRedo(event)) return;
+    if (event.ctrlKey || event.metaKey) {
+      const shortcut = ({ b: { kind: "wrap", before: "**" }, i: { kind: "wrap", before: "*" }, k: LINK_FORMAT } as Record<string, KbFormat>)[event.key.toLowerCase()];
+      if (shortcut) {
+        event.preventDefault();
+        format(shortcut);
       }
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [saveStatus, isDirty]);
-
-  const handleRestoreRevision = useCallback(async (revisionId: string) => {
-    setRestoringRevisionId(revisionId);
-    try {
-      const res = await fetch(`/api/kb/${pageId}/revisions/${revisionId}`);
-      const rev = await res.json();
-      if (!res.ok) {
-        addToast(rev.error ?? "No se pudo cargar la versión", "error");
-        return;
-      }
-      const restored: SavePayload = {
-        title: rev.title,
-        emoji: rev.emoji ?? "",
-        iconColor: rev.iconColor ?? null,
-        iconBg: rev.iconBg ?? null,
-        content: rev.content ?? "",
-        isPublished: rev.isPublished,
-        markdownTheme: (rev.markdownTheme as KbMarkdownThemeId) || DEFAULT_MARKDOWN_THEME,
-      };
-      setEmoji(restored.emoji);
-      setIconColor(restored.iconColor);
-      setIconBg(restored.iconBg);
-      resetDocHistory({ content: restored.content, title: restored.title });
-      setIsPublished(restored.isPublished);
-      setMarkdownTheme(restored.markdownTheme);
-      setMode("edit");
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      skipNextAutoSave.current = true;
-      await save(restored);
-      setHistoryOpen(false);
-      addToast("Versión restaurada", "success");
-    } catch {
-      addToast("Error al restaurar versión", "error");
-    } finally {
-      setRestoringRevisionId(null);
-    }
-  }, [pageId, save, addToast, resetDocHistory]);
-
-  useEffect(() => {
-    if (skipNextAutoSave.current) {
-      skipNextAutoSave.current = false;
       return;
     }
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    setSaveStatus("saving");
-    saveTimer.current = setTimeout(() => save(savePayload()), 1200);
-  }, [title, emoji, iconColor, iconBg, content, isPublished, markdownTheme]); // eslint-disable-line
-
-  useLayoutEffect(() => {
-    const ta = taRef.current;
-    const scrollEl = scrollContainerRef.current;
-    if (!ta || !scrollEl || mode !== "edit") return;
-    if (SUPPORTS_FIELD_SIZING) return;
-    adjustTextareaHeight(ta, scrollEl, window.innerHeight * 0.5);
-  }, [content, mode]);
-
-  // Ctrl+S, Ctrl+Z, Ctrl+Y
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-        e.preventDefault();
-        if (saveTimer.current) clearTimeout(saveTimer.current);
-        save(savePayload());
-        return;
-      }
-
-      const target = e.target as Node | null;
-      const inTitle = titleInputRef.current && target === titleInputRef.current;
-      const inContent = taRef.current && target === taRef.current;
-      if (!inTitle && !inContent) return;
-
-      handleUndoRedoKey(e);
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [title, emoji, content, isPublished, markdownTheme, save, handleUndoRedoKey]);
-
-  const fmt = (wrap?: { before: string; after?: string }, line?: string, block?: string) => {
-    if (taRef.current) insertFormat(taRef.current, setContentImmediate, wrap, line, block);
+    if (event.key === "Escape") {
+      leaveWithTab.current = true;
+      return;
+    }
+    if (event.key === "Tab" && !event.shiftKey && !leaveWithTab.current) {
+      event.preventDefault();
+      format({ kind: "insert", text: "  " });
+      return;
+    }
+    if (event.key !== "Shift") leaveWithTab.current = false;
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (handleUndoRedoKey(e)) return;
-    if ((e.ctrlKey || e.metaKey) && e.key === "b") { e.preventDefault(); fmt({ before: "**" }); }
-    if ((e.ctrlKey || e.metaKey) && e.key === "i") { e.preventDefault(); fmt({ before: "*" }); }
-    if ((e.ctrlKey || e.metaKey) && e.key === "k") { e.preventDefault(); fmt({ before: "[", after: "](url)" }); }
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const ta = e.currentTarget;
-      const nv = ta.value.slice(0, ta.selectionStart) + "  " + ta.value.slice(ta.selectionEnd);
-      setContentImmediate(nv);
-      requestAnimationFrame(() => {
-        ta.selectionStart = ta.selectionEnd = ta.selectionStart + 2;
-        ta.focus({ preventScroll: true });
-      });
+  // ⌘S guarda ya, esté donde esté el foco.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void saveNow();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [saveNow]);
+
+  // Navegadores sin `field-sizing`: el campo crece con el texto sin mover lo que se está leyendo.
+  useLayoutEffect(() => {
+    const ta = taRef.current;
+    const scroller = scrollRef.current;
+    if (SUPPORTS_FIELD_SIZING || !ta || !scroller || mode !== "edit") return;
+    const top = scroller.scrollTop;
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight}px`;
+    scroller.scrollTop = top;
+  }, [content, mode, split]);
+
+  // ─── Acciones de la barra ───────────────────────────────────────────────────
+
+  const changeMode = (next: KbViewMode) => {
+    if (next === "edit") setReviewOpen(false);
+    setMode(next);
+  };
+  const changeSplit = (next: boolean) => {
+    setSplit(next);
+    try {
+      localStorage.setItem(SPLIT_KEY, next ? "1" : "0");
+    } catch {
+      // Sin almacenamiento: la vista vale para esta visita.
     }
   };
 
-  const toolBtn = (icon: React.ReactNode, title: string, action: () => void) => (
-    <button type="button" title={title} onClick={action}
-      className="w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-nav-hover transition-colors">
-      {icon}
-    </button>
+  const downloadPdf = async () => {
+    setPdfLoading(true);
+    try {
+      await renderPagesToPdf([{ title: title || "Sin título", content, markdownTheme }], `${slugifyPdfFilename(title || "documento")}.pdf`);
+      addToast("PDF descargado", "success");
+    } catch (error) {
+      console.error("[KbEditor PDF]", error);
+      addToast("No se generó el PDF", "error", { label: "Reintentar", onClick: () => void downloadPdf() });
+    } finally {
+      setPdfLoading(false);
+    }
+  };
+
+  const sendNotion = async () => {
+    setNotionLoading(true);
+    // Notion recibe lo que hay en el servidor: primero se guarda lo que falte.
+    const saved = await saveNow();
+    const result = saved ? await sendToNotion("doc", pageId) : { ok: false, message: "No se envió a Notion: antes hay que guardar la página" };
+    setNotionLoading(false);
+    addToast(result.message, result.ok ? "success" : "error");
+  };
+
+  const restoreRevision = (revision: KbRevision) => {
+    const previous = fields;
+    applyFields({
+      title: revision.title,
+      emoji: revision.emoji ?? "",
+      iconColor: revision.iconColor,
+      iconBg: revision.iconBg,
+      content: revision.content ?? "",
+      markdownTheme: revision.markdownTheme || DEFAULT_MARKDOWN_THEME,
+      // Volver a un texto anterior no cambia si la página está lista.
+      isPublished,
+    });
+    setHistoryOpen(false);
+    setMode("preview");
+    addToast("Versión restaurada", "success", { label: "Deshacer", onClick: () => applyFields(previous) });
+  };
+
+  const recoverDraft = () => {
+    if (!oldDraft) return;
+    applyFields(oldDraft);
+    setOldDraft(null);
+    setMode("edit");
+  };
+  const discardDraft = () => {
+    clearKbDraft(pageId);
+    setOldDraft(null);
+  };
+
+  const keepTheirs = () => {
+    if (!conflict) return;
+    setDocImmediate({ title: conflict.title, content: conflict.content });
+    settleConflict();
+    addToast("Tienes la versión más reciente", "info", { label: "Volver a la mía", onClick: () => setDocImmediate({ title, content }) });
+  };
+
+  const handleContentPatched = useCallback(
+    (next: string) => {
+      adopt({ content: next });
+      setContentImmediate(next);
+    },
+    [adopt, setContentImmediate],
   );
 
   const handleIconSelect = (selection: KbIconSelection) => {
@@ -737,272 +407,217 @@ const KbEditor = forwardRef<KbEditorHandle, KbEditorProps>(function KbEditor({
     setIconBg(selection.iconBg);
   };
 
-  const handleExportPdf = useCallback(() => {
-    setExportPdfModalOpen(true);
-  }, []);
-
-  const handleExportPdfConfirm = useCallback(async () => {
-    setExportPdfLoading(true);
-    try {
-      await renderPagesToPdf(
-        [
-          {
-            title: title || "Sin título",
-            content,
-            markdownTheme,
-          },
-        ],
-        `${slugifyPdfFilename(title || "documento")}.pdf`
-      );
-      addToast("PDF descargado.", "success");
-      setExportPdfModalOpen(false);
-    } catch (err) {
-      console.error("[KbEditor export PDF]", err);
-      addToast("Error al generar PDF.", "error");
-    } finally {
-      setExportPdfLoading(false);
-    }
-  }, [title, content, markdownTheme, addToast]);
-
-  const contentPad = { paddingLeft: "max(40px, calc((100% - 740px) / 2))", paddingRight: "max(40px, calc((100% - 740px) / 2))" };
-  const themeTokens = getMarkdownTheme(isFolder ? null : markdownTheme);
-  const pageBg = isFolder ? undefined : themeTokens.bg;
-  const pageText = isFolder ? undefined : themeTokens.text;
-  const pageBorder = isFolder ? undefined : `color-mix(in srgb, ${themeTokens.accent} 18%, transparent)`;
+  const theme = getMarkdownTheme(isFolder ? null : markdownTheme);
+  const line = `color-mix(in srgb, ${theme.accent} 18%, transparent)`;
+  const editing = mode === "edit";
+  const twoColumns = editing && split;
+  const deferredContent = useDeferredValue(content);
+  const words = useMemo(() => deferredContent.split(/\s+/).filter(Boolean).length, [deferredContent]);
 
   return (
-    <div className="flex h-full min-w-0 w-full flex-col overflow-x-hidden">
-
+    <div data-kb className="flex h-full min-w-0 w-full flex-col overflow-x-hidden">
       <KbEditorNavbar
-        pageId={pageId}
+        page={{ id: pageId, title: initialTitle, parentId, isFolder, childCount: isFolder ? folderChildren.length : undefined }}
         pageTitle={title}
         ancestors={ancestors}
-        isPublished={isPublished}
-        onTogglePublished={() => setIsPublished((v) => !v)}
-        saveStatus={saveStatus}
+        share={share}
+        onShareChange={onShareChange}
+        isReady={isPublished}
+        onToggleReady={() => setIsPublished((value) => !value)}
+        saveState={saveState}
+        draftKept={draftKept}
+        onRetrySave={() => void saveNow()}
         mode={mode}
-        onModeChange={handleModeChange}
-        isFolder={isFolder}
+        onModeChange={changeMode}
+        split={split}
+        onSplitChange={changeSplit}
         markdownTheme={markdownTheme}
         onMarkdownThemeChange={setMarkdownTheme}
         pendingSuggestions={pendingSuggestions}
-        onOpenSuggestionsReview={openSuggestionsReview}
-        onExportPdf={handleExportPdf}
-        exportPdfLoading={exportPdfLoading}
-        onOpenHistory={() => setHistoryOpen(true)}
-        onSendToNotion={handleSendToNotion}
-        notionLoading={notionLoading}
-        hasLocalDraft={hasLocalDraft}
-      />
-
-      {!isFolder && (
-        <KbRevisionHistoryPanel
-          pageId={pageId}
-          open={historyOpen}
-          onClose={() => setHistoryOpen(false)}
-          onRestore={handleRestoreRevision}
-          restoringId={restoringRevisionId}
-        />
-      )}
-
-      <KbPdfExportConfirmModal
-        open={exportPdfModalOpen}
-        onClose={() => !exportPdfLoading && setExportPdfModalOpen(false)}
-        onConfirm={handleExportPdfConfirm}
-        generating={exportPdfLoading}
-      />
-
-      {!isFolder && (
-        <KbSuggestionsReviewSidebar
-          pageId={pageId}
-          open={reviewOpen}
-          onClose={() => setReviewOpen(false)}
-          accentColor={themeTokens.accent}
-          markdownContent={content}
-          proseContainerRef={proseContainerRef}
-          onContentPatched={handleContentPatched}
-          onPendingCountChange={setPendingSuggestions}
-        />
-      )}
-
-      <div
-        ref={scrollContainerRef}
-        className={`crm-mobile-bottom-clearance min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain transition-colors duration-300 ${isFolder ? "bg-surface-elevated" : ""}`}
-        style={{
-          overflowAnchor: "none",
-          ...(pageBg ? { backgroundColor: pageBg, color: pageText } : {}),
+        onOpenSuggestions={() => {
+          setMode("preview");
+          setReviewOpen(true);
         }}
-      >
-      {isFolder && folderStats ? (
-        <KbFolderView
-          folderId={pageId}
-          title={title}
-          emoji={emoji}
-          iconColor={iconColor}
-          iconBg={iconBg}
-          folderStats={folderStats}
-          childRows={folderChildren}
-          tree={folderTree}
-          ancestors={ancestors}
-          onTitleChange={setTitle}
-          onIconChange={handleIconSelect}
-          onRefresh={() => onFolderRefresh?.()}
-        />
-      ) : (
-        <>
-        <div className="pt-8 pb-0" style={contentPad}>
-        <div className="relative inline-block mb-3">
-          <button onClick={() => setShowIconPicker(v => !v)} className="flex size-11 items-center justify-center rounded-control hover:opacity-80 transition-opacity" title="Cambiar icono y colores" aria-label="Cambiar icono y colores">
-            <PageIcon
+        onDownloadPdf={() => void downloadPdf()}
+        pdfLoading={pdfLoading}
+        onOpenHistory={() => setHistoryOpen(true)}
+        onSendToNotion={() => void sendNotion()}
+        notionLoading={notionLoading}
+      />
+
+      {oldDraft && (
+        <Notice
+          text={`En este equipo hay un borrador sin guardar${oldDraft.savedAt ? ` del ${new Date(oldDraft.savedAt).toLocaleString("es-MX", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}` : ""}, y la página cambió después.`}
+          detail="Si lo recuperas, lo que hay ahora queda en el historial."
+        >
+          <Button size="sm" variant="secondary" onClick={recoverDraft}>Recuperar borrador</Button>
+          <Button size="sm" variant="ghost" onClick={discardDraft}>Descartar</Button>
+        </Notice>
+      )}
+      {conflict && (
+        <Notice text="La página cambió en otro sitio mientras escribías. Tu texto no se ha guardado todavía." detail="Si guardas el tuyo, la otra versión queda en el historial.">
+          <Button size="sm" onClick={settleConflict}>Guardar el mío</Button>
+          <Button size="sm" variant="secondary" onClick={keepTheirs}>Usar la otra versión</Button>
+        </Notice>
+      )}
+
+      {historyOpen && <KbRevisionHistoryPanel pageId={pageId} onClose={() => setHistoryOpen(false)} onRestore={restoreRevision} />}
+
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <div
+          ref={scrollRef}
+          data-kb-scroll
+          className={`crm-mobile-bottom-clearance min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [&:has(textarea[data-kb-body]:focus)_[data-kb-toolbar]]:border-text-secondary-strong ${isFolder ? "bg-surface-elevated" : ""}`}
+          style={{ overflowAnchor: "none", ...(isFolder ? {} : { backgroundColor: theme.bg, color: theme.text }) }}
+        >
+          {isFolder ? (
+            <KbFolderView
+              folderId={pageId}
+              title={title}
               emoji={emoji}
               iconColor={iconColor}
               iconBg={iconBg}
-              isFolder={false}
-              size={28}
-              block
+              folderStats={folderStats ?? null}
+              childRows={folderChildren}
+              tree={folderTree}
+              isShared={share.isShared || Boolean(share.sharedBy)}
+              onTitleChange={setTitle}
+              onIconChange={handleIconSelect}
             />
-          </button>
-          {showIconPicker && (
-            <KbIconPicker
-              currentEmoji={emoji}
-              currentIconColor={iconColor}
-              currentIconBg={iconBg}
-              onSelect={handleIconSelect}
-              onClose={() => setShowIconPicker(false)}
-            />
-          )}
-        </div>
-
-        <input
-          ref={titleInputRef}
-          type="text"
-          value={title}
-          onChange={e => setTitle(e.target.value)}
-          placeholder="Sin título"
-          aria-label="Título de la página"
-          className="w-full text-4xl font-semibold tracking-tight bg-transparent border-none outline-none placeholder:opacity-40 leading-tight mb-3"
-          style={{ color: pageText ?? undefined }}
-          onKeyDown={e => {
-            if (handleUndoRedoKey(e)) return;
-            if (e.key === "Enter") {
-              e.preventDefault();
-              taRef.current?.focus({ preventScroll: true });
-            }
-          }}
-        />
-
-        <div className="mb-4">
-          <KbRelationsInline
-            pageId={pageId}
-            initialRelations={initialRelations}
-            markdownTheme={markdownTheme}
-          />
-        </div>
-
-        <div className="border-b mb-0" style={{ borderColor: pageBorder ?? undefined }} />
-        </div>
-
-        <>
-          {mode !== "preview" && (
-            <div className="py-1.5 border-b" style={{ ...contentPad, borderColor: pageBorder ?? undefined }}>
-              <div className="flex items-center gap-0.5 flex-wrap">
-                {toolBtn(<HugeiconsIcon icon={Heading01Icon} size={13} />, "H1", () => fmt(undefined, "# "))}
-                {toolBtn(<HugeiconsIcon icon={Heading02Icon} size={13} />, "H2", () => fmt(undefined, "## "))}
-                {toolBtn(<HugeiconsIcon icon={Heading03Icon} size={13} />, "H3", () => fmt(undefined, "### "))}
-                <div className="w-px h-4 bg-nav-active mx-1" />
-                {toolBtn(<HugeiconsIcon icon={TextBoldIcon} size={13} />, "Negrita Ctrl+B", () => fmt({ before: "**" }))}
-                {toolBtn(<HugeiconsIcon icon={TextItalicIcon} size={13} />, "Cursiva Ctrl+I", () => fmt({ before: "*" }))}
-                {toolBtn(<HugeiconsIcon icon={TextStrikethroughIcon} size={13} />, "Tachado", () => fmt({ before: "~~" }))}
-                <div className="w-px h-4 bg-nav-active mx-1" />
-                {toolBtn(<HugeiconsIcon icon={CodeIcon} size={13} />, "Código inline", () => fmt({ before: "`" }))}
-                {toolBtn(<HugeiconsIcon icon={SourceCodeIcon} size={13} />, "Bloque código", () => fmt(undefined, undefined, "```\n\n```"))}
-                {toolBtn(<HugeiconsIcon icon={QuoteDownIcon} size={13} />, "Cita", () => fmt(undefined, "> "))}
-                <div className="w-px h-4 bg-nav-active mx-1" />
-                {toolBtn(<HugeiconsIcon icon={LeftToRightListBulletIcon} size={13} />, "Lista", () => fmt(undefined, "- "))}
-                {toolBtn(<HugeiconsIcon icon={LeftToRightListNumberIcon} size={13} />, "Lista numerada", () => fmt(undefined, "1. "))}
-                {toolBtn(<HugeiconsIcon icon={CheckListIcon} size={13} />, "Lista de tareas", () => fmt(undefined, "- [ ] "))}
-                <div className="w-px h-4 bg-nav-active mx-1" />
-                {toolBtn(<HugeiconsIcon icon={Link01Icon} size={13} />, "Enlace Ctrl+K", () => fmt({ before: "[", after: "](url)" }))}
-                {toolBtn(<HugeiconsIcon icon={Image01Icon} size={13} />, "Imagen", () => fmt({ before: "![alt](", after: ")" }))}
-                {toolBtn(<HugeiconsIcon icon={Table01Icon} size={13} />, "Tabla", () => fmt(undefined, undefined, "| Col 1 | Col 2 | Col 3 |\n|-------|-------|-------|\n| A     | B     | C     |"))}
-                {toolBtn(<HugeiconsIcon icon={MinusSignIcon} size={13} />, "Separador", () => fmt(undefined, undefined, "---"))}
-                <div className="w-px h-4 bg-nav-active mx-1" />
-                {/* Icon insert button */}
-                <div className="relative">
+          ) : (
+            <>
+              {editing && <KbEditorToolbar onFormat={format} />}
+              {editing && <h1 className="sr-only">{title || "Sin título"}</h1>}
+              <div className="pt-6 sm:pt-8" style={KB_COLUMN}>
+                {editing ? (
                   <button
                     type="button"
-                    title="Insertar ícono HugeIcons"
-                    onClick={() => setShowMdIconPicker(v => !v)}
-                    className="w-7 h-7 flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-nav-hover transition-colors"
+                    onClick={() => setIconPickerOpen(true)}
+                    aria-label="Cambiar el icono de la página"
+                    title="Cambiar el icono"
+                    className="mb-2 flex size-11 items-center justify-center rounded-control outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-focus lg:size-11"
                   >
-                    <HugeiconsIcon icon={HashtagIcon} size={13} />
+                    <PageIcon emoji={emoji} iconColor={iconColor} iconBg={iconBg} isFolder={false} size={28} block />
                   </button>
-                  {showMdIconPicker && (
-                    <MarkdownIconPicker
-                      onInsert={syntax => {
-                        if (taRef.current) insertFormat(taRef.current, setContentImmediate, { before: syntax, after: "" });
+                ) : (
+                  <div className="mb-2 flex size-11 items-center justify-center" aria-hidden="true">
+                    <PageIcon emoji={emoji} iconColor={iconColor} iconBg={iconBg} isFolder={false} size={28} block />
+                  </div>
+                )}
+                {editing ? (
+                  <KbTitleField
+                    ref={titleRef}
+                    value={title}
+                    onChange={setTitle}
+                    placeholder="Sin título"
+                    label="Título de la página"
+                    className="mb-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
+                    onKeyDown={(event) => {
+                      if (handleUndoRedo(event)) return;
+                      if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        taRef.current?.focus({ preventScroll: true });
+                        taRef.current?.setSelectionRange(0, 0);
+                      }
+                    }}
+                  />
+                ) : (
+                  <h1 className="mb-3 text-3xl! font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl!" style={{ color: theme.text }}>{title || "Sin título"}</h1>
+                )}
+                <KbRelationsInline pageId={pageId} initialRelations={initialRelations} markdownTheme={markdownTheme} />
+                <div className="mt-4 border-b" style={{ borderColor: line }} />
+              </div>
+
+              {editing ? (
+                <>
+                  <div className={twoColumns ? "grid min-w-0 lg:grid-cols-2" : ""}>
+                    <textarea
+                      ref={taRef}
+                      data-kb-body
+                      value={content}
+                      onChange={(event) => setContent(event.target.value)}
+                      onPaste={handlePaste}
+                      onSelect={syncSelection}
+                      onKeyDown={handleKeyDown}
+                      onFocus={() => {
+                        leaveWithTab.current = false;
                       }}
-                      onClose={() => setShowMdIconPicker(false)}
+                      aria-label="Texto de la página"
+                      aria-describedby="kb-editor-help"
+                      placeholder="Escribe aquí. Usa los botones de arriba para títulos, listas y enlaces."
+                      className="block min-h-[50vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent py-6 font-mono text-sm leading-7 outline-none placeholder:opacity-60"
+                      style={{
+                        ...(twoColumns ? { paddingInline: 24 } : KB_COLUMN),
+                        color: theme.text,
+                        ...(SUPPORTS_FIELD_SIZING ? { fieldSizing: "content" as const } : {}),
+                      }}
+                      spellCheck
                     />
+                    {twoColumns && (
+                      <section aria-label="Resultado" className="min-w-0 border-l px-6 py-6 max-lg:hidden" style={{ borderColor: line }}>
+                        {deferredContent.trim() ? <KbMarkdown content={deferredContent} theme={markdownTheme} /> : <p className="text-sm opacity-70">Aquí verás cómo queda.</p>}
+                      </section>
+                    )}
+                  </div>
+                  <KbEditorAiBar
+                    content={content}
+                    onReadSelection={readSelection}
+                    onInsertAfter={insertAfter}
+                    onSetContent={applyWithTitle}
+                    onUndo={() => undo()}
+                    contentPad={KB_COLUMN}
+                  />
+                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 bg-surface-elevated py-2 text-xs text-text-secondary" style={KB_COLUMN}>
+                    <span className="tabular-nums">{words} {words === 1 ? "palabra" : "palabras"}</span>
+                    <span id="kb-editor-help" className="max-lg:hidden">Se guarda solo · {mod}S guarda ya · Esc y Tab para salir del texto</span>
+                  </div>
+                </>
+              ) : (
+                <div className="py-8" style={KB_COLUMN}>
+                  {content.trim() ? (
+                    <div ref={proseContainerRef}>
+                      <KbMarkdown content={content} theme={markdownTheme} />
+                    </div>
+                  ) : (
+                    <div className="py-6 text-sm">
+                      <p className="mb-3 opacity-80">Esta página está vacía.</p>
+                      <Button variant="secondary" onClick={() => changeMode("edit")}>Empezar a escribir</Button>
+                    </div>
                   )}
                 </div>
-              </div>
-            </div>
-          )}
-
-          {mode === "edit" && (
-            <>
-              <textarea
-                ref={taRef}
-                value={content}
-                onChange={e => setContent(e.target.value)}
-                onPaste={handlePaste}
-                onSelect={syncSelection}
-                onKeyUp={syncSelection}
-                onMouseUp={syncSelection}
-                onKeyDown={handleKeyDown}
-                placeholder={`Escribe en Markdown...\n\n# Título\n**negrita** *cursiva*\n- lista\n\`icon:Home01\` ← inserta un ícono`}
-                className="block min-h-[50vh] w-full min-w-0 max-w-full resize-none border-none font-mono text-sm leading-7 py-4 outline-none placeholder:opacity-40"
-                style={{
-                  ...contentPad,
-                  backgroundColor: "transparent",
-                  color: pageText ?? undefined,
-                  ...(SUPPORTS_FIELD_SIZING ? { fieldSizing: "content" as const } : {}),
-                }}
-                spellCheck={false}
-              />
-              <KbEditorAiBar
-                content={content}
-                onReadSelection={readSelection}
-                onInsertAtEnd={insertTextAtEnd}
-                onInsertAfter={insertTextAfter}
-                onSetContent={applyContentEdit}
-                borderColor={pageBorder ?? undefined}
-                contentPad={contentPad}
-              />
-              <div className="py-1.5 border-t text-xs opacity-40" style={{ ...contentPad, borderColor: pageBorder ?? undefined }}>
-                {content.split(/\s+/).filter(Boolean).length} palabras · {content.length} chars
-              </div>
+              )}
             </>
           )}
+        </div>
 
-          {mode === "preview" && (
-            <div className="py-10" style={contentPad}>
-              {content.trim() ? (
-                <div ref={proseContainerRef}>
-                  <KbMarkdown content={content} theme={markdownTheme} />
-                </div>
-              ) : (
-                <p className="text-sm italic opacity-40">El contenido aparecerá aquí...</p>
-              )}
-            </div>
-          )}
-        </>
-        </>
-      )}
+        {!isFolder && reviewOpen && (
+          <KbSuggestionsReviewSidebar
+            pageId={pageId}
+            onClose={() => setReviewOpen(false)}
+            accentColor={theme.accent}
+            markdownContent={content}
+            proseContainerRef={proseContainerRef}
+            onBeforeAccept={saveNow}
+            onContentPatched={handleContentPatched}
+            onPendingCountChange={setPendingSuggestions}
+          />
+        )}
       </div>
+
+      {iconPickerOpen && (
+        <KbIconPicker currentEmoji={emoji} currentIconColor={iconColor} currentIconBg={iconBg} onSelect={handleIconSelect} onClose={() => setIconPickerOpen(false)} />
+      )}
     </div>
   );
-});
+}
 
-export default KbEditor;
+function Notice({ text, detail, children }: { text: string; detail: string; children: React.ReactNode }) {
+  return (
+    <div role="alert" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line bg-warning-soft px-4 py-2.5 text-sm text-text-primary">
+      <p className="min-w-0 flex-1 basis-72">
+        <span className="font-medium">{text}</span> {detail}
+      </p>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}

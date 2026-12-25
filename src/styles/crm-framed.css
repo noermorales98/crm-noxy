@@ -39,6 +39,8 @@
   .noxy-product-frame [data-appt-detail] :is(button, input, select, summary, a[role="button"]) { min-width: revert-layer; min-height: revert-layer; }
   /* Correo (vista, diálogos y su lista en la barra lateral): igual que el detalle de cita. */
   .noxy-product-frame [data-mail] :is(button, input, select, summary, a[role="button"]) { min-width: revert-layer; min-height: revert-layer; }
+  /* Docs (inicio, editor y su árbol en la barra lateral). */
+  .noxy-product-frame [data-kb] :is(button, input, select, summary, a[role="button"]) { min-width: revert-layer; min-height: revert-layer; }
 }
 .noxy-product-frame [data-crm-sheet] :is(h1,h2,h3) { font-family: var(--frame-family); }
 .noxy-product-frame [data-crm-sheet] h1 { font-size: var(--frame-title); }
@@ -56,7 +58,7 @@
 
 .noxy-product-frame > .hidden:has([data-sidebar-collapsed="true"]) { width: 64px; }
 /* Con un diálogo abierto o un correo a medias, la burbuja del asistente quedaría encima: se aparta mientras su panel esté cerrado. */
-body:has([data-mail-composer], [aria-modal="true"]) button[aria-controls="agent-panel"][aria-expanded="false"] { visibility: hidden; }
+body:has([data-mail-composer], [data-kb-review], [aria-modal="true"]) button[aria-controls="agent-panel"][aria-expanded="false"] { visibility: hidden; }
 
 /* Modo oscuro (fijo o automático según el dispositivo): la hoja y el vidrio toman las superficies del tema,
    para que no quede un fondo blanco detrás de tarjetas oscuras. */

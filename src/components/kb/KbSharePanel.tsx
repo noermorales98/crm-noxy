@@ -1,332 +1,285 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Copy01Icon, Link01Icon, RefreshIcon, Share08Icon } from "@hugeicons/core-free-icons";
+import { Copy01Icon, Link01Icon, LinkSquare02Icon, RefreshIcon, Share08Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import type { KbShareRole } from "@prisma/client";
-import {
-  DEFAULT_SHARE_ICON_BG,
-  SHARE_FAVICON_ICONS,
-  iconStrokeForBackground,
-  shareFaviconIcon,
-} from "@/src/lib/share-favicon";
+import { KbDialog } from "@/src/components/kb/KbDialog";
+import { Button, ErrorState, Skeleton, buttonClass } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { useToast } from "@/src/context/ToastContext";
+import { kbRequest } from "@/src/lib/kb-client";
+import { DEFAULT_SHARE_ICON_BG, SHARE_FAVICON_ICONS, iconStrokeForBackground, shareFaviconIcon } from "@/src/lib/share-favicon";
 
-type ShareData = {
-  id: string;
-  token: string;
-  role: KbShareRole;
-  isEnabled: boolean;
-  includeChildren: boolean;
+type ShareData = { id: string; token: string; role: KbShareRole; isEnabled: boolean; includeChildren: boolean };
+type ShareResponse = { share: ShareData | null; publicTitle: string | null; shareTags: string | null; shareIcon: string | null; shareIconBg: string | null };
+
+/** Lo que la página ya sabe al abrirse, sin otra petición. */
+export type KbShareSummary = {
+  isShared: boolean;
+  /** Carpeta que la contiene y cuyo enlace también la enseña. */
+  sharedBy: { id: string; title: string } | null;
 };
 
-const ROLE_OPTIONS: { value: KbShareRole; label: string; desc: string }[] = [
-  { value: "READER", label: "Lector", desc: "Solo lectura" },
-  { value: "COMMENTATOR", label: "Comentarista", desc: "Notas y sugerencias sin editar" },
-  { value: "EDITOR", label: "Editor", desc: "Puede editar el documento" },
+const ROLES: Array<{ value: KbShareRole; label: string; desc: string }> = [
+  { value: "READER", label: "Lector", desc: "Solo puede leer." },
+  { value: "COMMENTATOR", label: "Comentarista", desc: "Lee y deja sugerencias. Tú decides si se aplican." },
+  { value: "EDITOR", label: "Editor", desc: "Puede cambiar el texto sin iniciar sesión." },
 ];
 
-export default function KbSharePanel({
-  pageId,
-  isFolder,
-  pendingSuggestions = 0,
-}: {
+type Props = {
   pageId: string;
-  isFolder?: boolean;
-  pendingSuggestions?: number;
-}) {
+  isFolder: boolean;
+  summary: KbShareSummary;
+  onChange: (shared: { isShared: boolean; sharesChildren: boolean }) => void;
+};
+
+export default function KbSharePanel({ pageId, isFolder, summary, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const [share, setShare] = useState<ShareData | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [publicTitle, setPublicTitle] = useState("");
-  const [shareTags, setShareTags] = useState("");
-  const [shareIcon, setShareIcon] = useState<string | null>(null);
-  const [shareIconBg, setShareIconBg] = useState(DEFAULT_SHARE_ICON_BG);
-  const savedMeta = useRef({ publicTitle: "", shareTags: "" });
-  const ref = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(
-    () =>
-      fetch(`/api/kb/${pageId}/share`).then(async (res) => {
-        if (res.ok) {
-          const data = await res.json();
-          setShare(data.share);
-          const nextTitle = typeof data.publicTitle === "string" ? data.publicTitle : "";
-          const nextTags = typeof data.shareTags === "string" ? data.shareTags : "";
-          setPublicTitle(nextTitle);
-          setShareTags(nextTags);
-          setShareIcon(typeof data.shareIcon === "string" ? data.shareIcon : null);
-          setShareIconBg(typeof data.shareIconBg === "string" ? data.shareIconBg : DEFAULT_SHARE_ICON_BG);
-          savedMeta.current = { publicTitle: nextTitle, shareTags: nextTags };
-        }
-      }),
-    [pageId],
-  );
-
-  useEffect(() => {
-    if (open) load();
-  }, [open, load]);
-
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    if (open) document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [open]);
-
-  const shareUrl =
-    typeof window !== "undefined" && share?.isEnabled
-      ? `${window.location.origin}/docs/s/${share.token}`
-      : "";
-  const previewBg = /^#[0-9a-fA-F]{6}$/.test(shareIconBg) ? shareIconBg : DEFAULT_SHARE_ICON_BG;
-  const previewIcon = shareFaviconIcon(shareIcon);
-
-  const enableShare = async (role: KbShareRole) => {
-    setLoading(true);
-    const res = await fetch(`/api/kb/${pageId}/share`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ role, includeChildren: isFolder }),
-    });
-    if (res.ok) setShare(await res.json());
-    setLoading(false);
-  };
-
-  const updateShare = async (patch: Record<string, unknown>) => {
-    setLoading(true);
-    const res = await fetch(`/api/kb/${pageId}/share`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) setShare(await res.json());
-    setLoading(false);
-  };
-
-  const saveFolderMeta = () => {
-    if (
-      publicTitle === savedMeta.current.publicTitle &&
-      shareTags === savedMeta.current.shareTags
-    ) {
-      return;
-    }
-    savedMeta.current = { publicTitle, shareTags };
-    void updateShare({ publicTitle, shareTags });
-  };
-
-  const saveFavicon = (icon: string | null, background: string) => {
-    setShareIcon(icon);
-    setShareIconBg(background);
-    void updateShare({
-      shareIcon: icon,
-      shareIconBg: icon ? background : null,
-    });
-  };
-
-  const copyLink = async () => {
-    if (!shareUrl) return;
-    await navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+  const shared = summary.isShared || Boolean(summary.sharedBy);
+  const label = shared ? "Compartido" : "Compartir";
   return (
-    <div className="relative" ref={ref}>
+    <>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`inline-flex h-10 min-h-0! min-w-0! items-center justify-center gap-1.5 rounded-control px-2.5 text-sm font-medium transition-colors sm:h-8 sm:text-xs ${
-          share?.isEnabled
-            ? "bg-blue-50 text-blue-700"
-            : "bg-surface-sidebar text-text-secondary hover:bg-nav-hover"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={shared ? "Compartido con un enlace. Ver opciones" : "Compartir"}
+        title={shared ? "Quien tenga el enlace puede abrirla" : "Compartir"}
+        className={`relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:h-9 ${
+          shared ? "text-success" : "text-text-secondary-strong hover:text-text-primary"
         }`}
-        title="Compartir"
       >
-        <HugeiconsIcon icon={Share08Icon} size={14} />
-        <span className="hidden sm:inline">Compartir</span>
-        {pendingSuggestions > 0 && (
-          <span className="ml-0.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-xs flex items-center justify-center">
-            {pendingSuggestions}
-          </span>
-        )}
+        <HugeiconsIcon icon={shared ? Link01Icon : Share08Icon} size={17} aria-hidden="true" />
+        <span className="max-sm:hidden">{label}</span>
+        {shared && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2 rounded-full bg-success sm:hidden" />}
       </button>
+      {open && <ShareDialog pageId={pageId} isFolder={isFolder} sharedBy={summary.sharedBy} onChange={onChange} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
 
-      {open && (
-        <div className="crm-floating-menu absolute right-0 top-full z-50 mt-1 max-h-[70vh] w-80 overflow-y-auto rounded-lg border border-line bg-surface-elevated p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-text-primary">Compartir públicamente</h3>
-            <button type="button" onClick={() => setOpen(false)} className="text-text-secondary hover:text-text-primary">
-              <HugeiconsIcon icon={Cancel01Icon} size={14} />
-            </button>
-          </div>
+function ShareDialog({ pageId, isFolder, sharedBy, onChange, onClose }: Omit<Props, "summary"> & { sharedBy: KbShareSummary["sharedBy"]; onClose: () => void }) {
+  const id = useId();
+  const { addToast } = useToast();
+  const { confirm } = useConfirm();
+  const [data, setData] = useState<ShareResponse | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [role, setRole] = useState<KbShareRole>("READER");
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-          {!share?.isEnabled ? (
-            <div className="space-y-3">
-              <p className="text-xs text-text-secondary">
-                Crea un enlace para que clientes o el público accedan a {isFolder ? "esta carpeta" : "este documento"}.
-              </p>
-              {ROLE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => enableShare(opt.value)}
-                  className="w-full text-left p-3 rounded-lg border border-line hover:bg-nav-hover transition-colors disabled:opacity-50"
-                >
-                  <p className="text-sm font-medium">{opt.label}</p>
-                  <p className="text-xs text-text-secondary">{opt.desc}</p>
-                </button>
-              ))}
-            </div>
+  const load = useCallback(async () => {
+    const result = await kbRequest<ShareResponse>(`/api/kb/${pageId}/share`, "No se pudo leer el enlace");
+    if (result.ok) setData(result.data);
+    setFailed(!result.ok);
+  }, [pageId]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
+    void load();
+    return () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    };
+  }, [load]);
+
+  const share = data?.share?.isEnabled ? data.share : null;
+  const url = share ? `${window.location.origin}/docs/s/${share.token}` : "";
+
+  const send = async (method: "POST" | "PATCH", body: Record<string, unknown>, fallback: string, done?: string): Promise<boolean> => {
+    setBusy(true);
+    const result = await kbRequest<ShareData>(`/api/kb/${pageId}/share`, fallback, { method, body });
+    setBusy(false);
+    if (!result.ok) {
+      addToast(result.error, "error");
+      return false;
+    }
+    setData((prev) => (prev ? { ...prev, share: result.data } : prev));
+    onChange({ isShared: result.data.isEnabled, sharesChildren: result.data.isEnabled && result.data.includeChildren });
+    if (done) addToast(done, "success");
+    return true;
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      addToast("No se copió. Selecciona el enlace y cópialo a mano", "error");
+    }
+  };
+
+  const regenerate = async () => {
+    const ok = await confirm({
+      title: "Cambiar el enlace",
+      description: "El enlace actual dejará de funcionar para todas las personas que lo tengan. Tendrás que enviarles el nuevo.",
+      confirmText: "Cambiar enlace",
+      variant: "danger",
+    });
+    if (ok) await send("PATCH", { regenerateToken: true }, "No se cambió el enlace", "Enlace nuevo listo para copiar");
+  };
+  const disable = async () => {
+    const ok = await confirm({
+      title: "Dejar de compartir",
+      description: `Nadie podrá abrir ${isFolder ? "esta carpeta" : "esta página"} con el enlace. El contenido no se borra.`,
+      confirmText: "Dejar de compartir",
+      variant: "danger",
+    });
+    if (ok) await send("PATCH", { isEnabled: false }, "No se desactivó el enlace", "Ya no se comparte");
+  };
+
+  const roleFields = (value: KbShareRole, onPick: (role: KbShareRole) => void) => (
+    <fieldset disabled={busy}>
+      <legend className="mb-1.5 text-sm font-medium">Qué puede hacer quien lo abra</legend>
+      <div className="divide-y divide-line rounded-control border border-line">
+        {ROLES.map((option) => (
+          <label key={option.value} className="flex min-h-11 cursor-pointer items-start gap-3 px-3 py-2.5 hover:bg-nav-hover">
+            <input type="radio" name={`${id}-role`} checked={value === option.value} onChange={() => onPick(option.value)} className="mt-0.5 size-4 min-h-0! min-w-0! shrink-0 accent-[var(--color-action-ink)]" />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{option.label}</span>
+              <span className="block text-xs text-text-secondary">{option.desc}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+
+  return (
+    <KbDialog
+      open
+      onClose={onClose}
+      placement="corner"
+      title={isFolder ? "Compartir carpeta" : "Compartir página"}
+      description={share ? `Quien tenga el enlace puede abrir ${isFolder ? "la carpeta y todo lo que contiene" : "la página"}.` : `Crea un enlace para que alguien de fuera abra ${isFolder ? "la carpeta y todo lo que contiene" : "esta página"}.`}
+    >
+      {failed ? (
+        <ErrorState title="No se pudo leer el enlace" onRetry={() => void load()} />
+      ) : !data ? (
+        <Skeleton shape="rows" count={3} label="Leyendo el enlace" />
+      ) : (
+        <div className="flex flex-col gap-5">
+          {sharedBy && (
+            <p className="rounded-control bg-surface-sidebar px-3 py-2 text-sm">
+              Ya se puede abrir con el enlace de la carpeta «{sharedBy.title || "Sin título"}». Para quitarlo, cambia el enlace de esa carpeta.
+            </p>
+          )}
+          {!share ? (
+            <>
+              {roleFields(role, setRole)}
+              <Button loading={busy} onClick={() => void send("POST", { role, includeChildren: isFolder }, "No se creó el enlace", "Enlace listo para copiar")}>Crear enlace</Button>
+            </>
           ) : (
-            <div className="space-y-3">
+            <>
               <div>
-                <label className="text-xs font-medium text-text-secondary mb-1 block">Rol del enlace</label>
-                <select
-                  value={share.role}
-                  disabled={loading}
-                  onChange={(e) => updateShare({ role: e.target.value })}
-                  className="crm-input w-full text-sm py-1.5"
-                >
-                  {ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <label htmlFor={`${id}-url`} className="mb-1.5 block text-sm font-medium">Enlace</label>
+                <div className="flex gap-2">
+                  <input id={`${id}-url`} readOnly value={url} onFocus={(event) => event.target.select()} className="crm-input min-w-0 flex-1 truncate" />
+                  <Button onClick={() => void copy()} className="shrink-0">
+                    <HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} size={16} aria-hidden="true" />
+                    <span role="status">{copied ? "Copiado" : "Copiar"}</span>
+                  </Button>
+                </div>
+                <a href={url} target="_blank" rel="noreferrer" className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-2 lg:min-h-8">
+                  <HugeiconsIcon icon={LinkSquare02Icon} size={15} aria-hidden="true" /> Ver como la verán
+                </a>
               </div>
-
-              {isFolder && (
-                <>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-text-secondary">Nombre al compartir</label>
-                    <input
-                      value={publicTitle}
-                      disabled={loading}
-                      onChange={(e) => setPublicTitle(e.target.value)}
-                      onBlur={saveFolderMeta}
-                      placeholder="Si lo dejas vacío, se usa el nombre de la carpeta"
-                      className="crm-input w-full py-1.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-text-secondary">Etiquetas</label>
-                    <input
-                      value={shareTags}
-                      disabled={loading}
-                      onChange={(e) => setShareTags(e.target.value)}
-                      onBlur={saveFolderMeta}
-                      placeholder="propuesta, diseño"
-                      className="crm-input w-full py-1.5 text-sm"
-                    />
-                  </div>
-                </>
-              )}
-
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <label className="text-xs font-medium text-text-secondary">Favicon</label>
-                  {shareIcon && (
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => saveFavicon(null, DEFAULT_SHARE_ICON_BG)}
-                      className="text-xs text-text-secondary hover:text-text-primary disabled:opacity-50"
-                    >
-                      Usar el del CRM
-                    </button>
-                  )}
-                </div>
-                <div className="mb-2 flex items-center gap-3">
-                  <span
-                    className="flex size-10 shrink-0 items-center justify-center rounded-lg"
-                    style={{ backgroundColor: previewBg }}
-                  >
-                    {previewIcon ? (
-                      <HugeiconsIcon
-                        icon={previewIcon.icon}
-                        size={22}
-                        color={iconStrokeForBackground(previewBg)}
-                      />
-                    ) : (
-                      <span className="text-xs font-medium text-white/80">CRM</span>
-                    )}
-                  </span>
-                  <label className="flex items-center gap-2 text-xs text-text-secondary">
-                    Fondo
-                    <input
-                      type="color"
-                      value={previewBg}
-                      disabled={loading || !shareIcon}
-                      onChange={(event) => saveFavicon(shareIcon, event.target.value)}
-                      className="h-8 w-10 cursor-pointer rounded border border-line bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-40"
-                      aria-label="Color de fondo del favicon"
-                    />
-                  </label>
-                </div>
-                <div className="grid grid-cols-6 gap-1">
-                  {SHARE_FAVICON_ICONS.map((item) => {
-                    const selected = shareIcon === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        disabled={loading}
-                        aria-label={item.id}
-                        aria-pressed={selected}
-                        onClick={() => saveFavicon(item.id, shareIconBg || DEFAULT_SHARE_ICON_BG)}
-                        className={`flex size-9 items-center justify-center rounded-lg border ${
-                          selected
-                            ? "border-action-ink bg-nav-active text-action-ink"
-                            : "border-transparent text-text-primary hover:bg-nav-hover"
-                        }`}
-                      >
-                        <HugeiconsIcon icon={item.icon} size={16} />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-medium text-text-secondary mb-1 block">Enlace</label>
-                <div className="flex gap-1">
-                  <input readOnly value={shareUrl} className="crm-input flex-1 text-xs py-1.5 truncate" />
-                  <button
-                    type="button"
-                    onClick={copyLink}
-                    className="p-2 rounded-lg bg-surface-sidebar hover:bg-nav-hover shrink-0"
-                    title="Copiar"
-                  >
-                    {copied ? <HugeiconsIcon icon={Link01Icon} size={14} className="text-green-600" /> : <HugeiconsIcon icon={Copy01Icon} size={14} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => updateShare({ regenerateToken: true })}
-                  className="flex-1 flex items-center justify-center gap-1 py-2 text-xs rounded-lg bg-surface-sidebar hover:bg-nav-hover disabled:opacity-50"
-                >
-                  <HugeiconsIcon icon={RefreshIcon} size={12} />
-                  Regenerar
+              {roleFields(share.role, (next) => void send("PATCH", { role: next }, "No se cambió el permiso", "Permiso actualizado"))}
+              <ShareLook data={data} isFolder={isFolder} busy={busy} onSave={(patch) => send("PATCH", patch, "No se guardó", undefined)} />
+              <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+                <button type="button" disabled={busy} onClick={() => void regenerate()} className={buttonClass({ variant: "ghost" })}>
+                  <HugeiconsIcon icon={RefreshIcon} size={15} aria-hidden="true" /> Cambiar enlace
                 </button>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => updateShare({ isEnabled: false })}
-                  className="flex-1 py-2 text-xs rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50"
-                >
-                  Desactivar
-                </button>
+                <button type="button" disabled={busy} onClick={() => void disable()} className={buttonClass({ variant: "ghost", className: "text-danger!" })}>Dejar de compartir</button>
               </div>
-            </div>
+            </>
           )}
         </div>
       )}
-    </div>
+    </KbDialog>
+  );
+}
+
+/** Nombre, etiquetas e icono de la pestaña: opcional y plegado, porque casi nunca se toca. */
+function ShareLook({ data, isFolder, busy, onSave }: { data: ShareResponse; isFolder: boolean; busy: boolean; onSave: (patch: Record<string, unknown>) => Promise<boolean> }) {
+  const id = useId();
+  const [title, setTitle] = useState(data.publicTitle ?? "");
+  const [tags, setTags] = useState(data.shareTags ?? "");
+  const [icon, setIcon] = useState(data.shareIcon);
+  const [color, setColor] = useState(data.shareIconBg && /^#[0-9a-fA-F]{6}$/.test(data.shareIconBg) ? data.shareIconBg : DEFAULT_SHARE_ICON_BG);
+  const saved = useRef({ title, tags, icon, color });
+  const current = shareFaviconIcon(icon);
+
+  const saveText = async () => {
+    if (title === saved.current.title && tags === saved.current.tags) return;
+    if (await onSave({ publicTitle: title, shareTags: tags })) saved.current = { ...saved.current, title, tags };
+  };
+  const saveIcon = async (nextIcon: string | null, nextColor: string) => {
+    setIcon(nextIcon);
+    setColor(nextColor);
+    if (await onSave({ shareIcon: nextIcon, shareIconBg: nextIcon ? nextColor : null })) saved.current = { ...saved.current, icon: nextIcon, color: nextColor };
+    else {
+      setIcon(saved.current.icon);
+      setColor(saved.current.color);
+    }
+  };
+
+  return (
+    <details className="group">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium underline-offset-2 hover:underline">
+        {isFolder ? "Nombre e icono que verá el cliente" : "Icono de la pestaña del navegador"}
+      </summary>
+      <div className="flex flex-col gap-4 pt-2">
+        {isFolder && (
+          <>
+            <div>
+              <label htmlFor={`${id}-title`} className="mb-1.5 block text-sm font-medium">Nombre al compartir</label>
+              <input id={`${id}-title`} value={title} onChange={(event) => setTitle(event.target.value)} onBlur={() => void saveText()} placeholder="Vacío: el nombre de la carpeta" className="crm-input w-full" />
+            </div>
+            <div>
+              <label htmlFor={`${id}-tags`} className="mb-1.5 block text-sm font-medium">Etiquetas</label>
+              <input id={`${id}-tags`} value={tags} onChange={(event) => setTags(event.target.value)} onBlur={() => void saveText()} placeholder="propuesta, diseño" className="crm-input w-full" />
+            </div>
+          </>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-control" style={{ backgroundColor: color }}>
+            {current ? <HugeiconsIcon icon={current.icon} size={22} color={iconStrokeForBackground(color)} /> : <span className="text-xs font-medium" style={{ color: iconStrokeForBackground(color) }}>CRM</span>}
+          </span>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            Color de fondo
+            {/* Se guarda al soltar el selector: arrastrar no manda una petición por tono. */}
+            <input
+              type="color"
+              value={color}
+              disabled={!icon}
+              onChange={(event) => setColor(event.target.value)}
+              onBlur={() => color !== saved.current.color && void saveIcon(icon, color)}
+              className="h-9 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+            />
+          </label>
+          {icon && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void saveIcon(null, DEFAULT_SHARE_ICON_BG)}>Usar el del CRM</Button>}
+        </div>
+        <div role="group" aria-label="Icono" className="grid grid-cols-6 gap-1 sm:grid-cols-7">
+          {SHARE_FAVICON_ICONS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={busy}
+              aria-label={item.label}
+              title={item.label}
+              aria-pressed={icon === item.id}
+              onClick={() => void saveIcon(item.id, color)}
+              className={`flex h-11 items-center justify-center rounded-control border outline-none focus-visible:ring-2 focus-visible:ring-focus ${icon === item.id ? "border-action-ink bg-nav-active" : "border-transparent hover:bg-nav-hover"}`}
+            >
+              <HugeiconsIcon icon={item.icon} size={18} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </details>
   );
 }

@@ -12,6 +12,8 @@ import {
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { hasPermission } from "@/src/lib/permissions";
+import { deleteKbPage, kbRequest, moveKbPage } from "@/src/lib/kb-client";
+import { clearKbDraft } from "@/src/lib/kb-draft";
 import { moveBetweenLists, reorderList } from "@/src/lib/kb-tree-dnd";
 
 export interface KbNode {
@@ -27,6 +29,15 @@ export interface KbNode {
 interface KbContextValue {
   rootPages: KbNode[];
   rootLoading: boolean;
+  /** El árbol no se pudo leer (distinto de no tener páginas). */
+  rootError: boolean;
+  /** Sube cada vez que cambia qué páginas hay o dónde están: las listas la escuchan para releerse. */
+  revision: number;
+  notifyChanged: () => void;
+  /** Páginas quitadas de la vista a la espera de borrarse; todavía se pueden recuperar. */
+  hiddenIds: ReadonlySet<string>;
+  removeWithUndo: (page: { id: string; parentId: string | null }, onFail: () => void) => void;
+  undoRemove: (id: string) => void;
   isExpanded: (id: string) => boolean;
   toggleExpand: (id: string) => Promise<void>;
   ensureExpanded: (ids: string[]) => Promise<void>;
@@ -53,6 +64,8 @@ export type KbSyncAction =
   | { type: "delete"; id: string; parentId: string | null };
 
 const STORAGE_KEY = "kb-tree-state";
+/** Un poco más que los 6 s del aviso con «Deshacer»: el botón nunca llega tarde. */
+const UNDO_MS = 7000;
 
 const KbContext = createContext<KbContextValue | null>(null);
 
@@ -95,6 +108,13 @@ export function KbProvider({ children }: { children: ReactNode }) {
     rootPagesRef.current = rootPages;
   }, [rootPages]);
 
+  const [rootError, setRootError] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const notifyChanged = useCallback(() => setRevision((n) => n + 1), []);
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(new Set());
+  const hiddenRef = useRef<Set<string>>(new Set());
+  const pendingRemovals = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; parentId: string | null; onFail: () => void }>());
+
   const persistExpanded = useCallback((next: Set<string>) => {
     setExpandedIds(next);
     saveExpandedToStorage(next);
@@ -106,8 +126,9 @@ export function KbProvider({ children }: { children: ReactNode }) {
       setRootLoading(false);
       return;
     }
-    const res = await fetch("/api/kb");
-    if (res.ok) setRootPages(await res.json());
+    const result = await kbRequest<KbNode[]>("/api/kb", "No se pudo leer Docs");
+    if (result.ok) setRootPages(result.data.filter((page) => !hiddenRef.current.has(page.id)));
+    setRootError(!result.ok);
     setRootLoading(false);
   }, [canKb]);
 
@@ -123,9 +144,9 @@ export function KbProvider({ children }: { children: ReactNode }) {
     }
     loadingRef.current.add(parentId);
     try {
-      const res = await fetch(`/api/kb?parentId=${parentId}`);
-      if (!res.ok) return [];
-      const data: KbNode[] = await res.json();
+      const result = await kbRequest<KbNode[]>(`/api/kb?parentId=${parentId}`, "No se pudo leer la carpeta");
+      if (!result.ok) return [];
+      const data = result.data.filter((page) => !hiddenRef.current.has(page.id));
       cacheRef.current[parentId] = data;
       setChildrenCache({ ...cacheRef.current });
       return data;
@@ -181,6 +202,7 @@ export function KbProvider({ children }: { children: ReactNode }) {
           if (expandedIds.has(parentId)) await loadChildren(parentId);
         }
         await refreshRoot();
+        notifyChanged();
         return;
       }
 
@@ -190,9 +212,82 @@ export function KbProvider({ children }: { children: ReactNode }) {
         invalidateChildren(action.parentId);
         if (expandedIds.has(action.parentId)) await loadChildren(action.parentId);
       }
+      notifyChanged();
     },
-    [expandedIds, invalidateChildren, loadChildren, refreshRoot]
+    [expandedIds, invalidateChildren, loadChildren, refreshRoot, notifyChanged]
   );
+
+  const syncTreeRef = useRef(syncTree);
+  useEffect(() => {
+    syncTreeRef.current = syncTree;
+  }, [syncTree]);
+
+  const setHidden = useCallback((id: string, hidden: boolean) => {
+    if (hidden) hiddenRef.current.add(id);
+    else hiddenRef.current.delete(id);
+    setHiddenIds(new Set(hiddenRef.current));
+  }, []);
+
+  const bringBack = useCallback(
+    async (id: string, parentId: string | null) => {
+      setHidden(id, false);
+      await syncTreeRef.current({ type: "create", parentId });
+    },
+    [setHidden]
+  );
+
+  const removeWithUndo = useCallback(
+    (page: { id: string; parentId: string | null }, onFail: () => void) => {
+      const { id, parentId } = page;
+      if (pendingRemovals.current.has(id)) return;
+      setHidden(id, true);
+      setRootPages((prev) => prev.filter((p) => p.id !== id));
+      for (const key of Object.keys(cacheRef.current)) {
+        cacheRef.current[key] = cacheRef.current[key].filter((c) => c.id !== id);
+      }
+      setChildrenCache({ ...cacheRef.current });
+      const timer = setTimeout(async () => {
+        pendingRemovals.current.delete(id);
+        const result = await deleteKbPage(id);
+        // Un 404 es que ya no estaba: para quien borra, es lo mismo.
+        if (result.ok || result.status === 404) {
+          clearKbDraft(id);
+          await syncTreeRef.current({ type: "delete", id, parentId });
+          setHidden(id, false);
+        } else {
+          await bringBack(id, parentId);
+          onFail();
+        }
+      }, UNDO_MS);
+      pendingRemovals.current.set(id, { timer, parentId, onFail });
+    },
+    [bringBack, setHidden]
+  );
+
+  const undoRemove = useCallback(
+    (id: string) => {
+      const pending = pendingRemovals.current.get(id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingRemovals.current.delete(id);
+      void bringBack(id, pending.parentId);
+    },
+    [bringBack]
+  );
+
+  // Si se cierra la pestaña antes de que pase el plazo, el borrado confirmado se envía igual.
+  useEffect(() => {
+    const pendingMap = pendingRemovals.current;
+    const flush = () => {
+      for (const [id, pending] of pendingMap) {
+        clearTimeout(pending.timer);
+        void deleteKbPage(id, true);
+      }
+      pendingMap.clear();
+    };
+    window.addEventListener("pagehide", flush);
+    return () => window.removeEventListener("pagehide", flush);
+  }, []);
 
   const refreshParents = useCallback(
     async (parentIds: (string | null)[]) => {
@@ -250,34 +345,23 @@ export function KbProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      try {
-        const res = await fetch("/api/kb/move", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id, parentId: toParentId, index: toIndex }),
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          console.error("[kb move]", err);
-          await refreshParents([fromParentId, toParentId]);
-          return false;
-        }
-        if (toParentId && toParentId !== fromParentId) {
-          invalidateChildren(toParentId);
-          await loadChildren(toParentId);
-        }
-        if (fromParentId && fromParentId !== toParentId) {
-          invalidateChildren(fromParentId);
-          await loadChildren(fromParentId);
-        }
-        return true;
-      } catch (e) {
-        console.error("[kb move]", e);
+      const result = await moveKbPage(id, toParentId, toIndex);
+      if (!result.ok) {
         await refreshParents([fromParentId, toParentId]);
         return false;
       }
+      if (toParentId && toParentId !== fromParentId) {
+        invalidateChildren(toParentId);
+        await loadChildren(toParentId);
+      }
+      if (fromParentId && fromParentId !== toParentId) {
+        invalidateChildren(fromParentId);
+        await loadChildren(fromParentId);
+      }
+      notifyChanged();
+      return true;
     },
-    [invalidateChildren, loadChildren, refreshParents]
+    [invalidateChildren, loadChildren, refreshParents, notifyChanged]
   );
 
   const ensureExpanded = useCallback(
@@ -324,10 +408,9 @@ export function KbProvider({ children }: { children: ReactNode }) {
       if (revealInFlight.current === pageId) return;
       revealInFlight.current = pageId;
       try {
-        const res = await fetch(`/api/kb/${pageId}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const ancestorIds: string[] = data.ancestorIds ?? [];
+        const result = await kbRequest<{ ancestorIds?: string[] }>(`/api/kb/${pageId}`, "No se pudo leer la página");
+        if (!result.ok) return;
+        const ancestorIds = result.data.ancestorIds ?? [];
         await ensureExpanded(ancestorIds);
         requestAnimationFrame(() => {
           const el = activeNodeRef.current;
@@ -356,6 +439,12 @@ export function KbProvider({ children }: { children: ReactNode }) {
       value={{
         rootPages,
         rootLoading,
+        rootError,
+        revision,
+        notifyChanged,
+        hiddenIds,
+        removeWithUndo,
+        undoRemove,
         isExpanded,
         toggleExpand,
         ensureExpanded,

@@ -114,7 +114,7 @@ const SCREENS: Record<string, Screen> = {
   mail: { pages: [], files: ["app/emails/page.tsx"], level: "pass" },
   campaigns: { pages: ["app/campaigns/page.tsx"], files: ["app/campaigns/page.tsx"] },
   kb: { pages: ["app/kb/page.tsx"], files: ["app/kb/page.tsx"] },
-  "kb-editor": { pages: [], files: ["app/kb/[id]/page.tsx", "src/components/kb/KbEditor.tsx", "src/components/kb/KbEditorNavbar.tsx", "src/components/kb/KbSharePanel.tsx", "src/components/kb/KbFolderView.tsx", "src/components/kb/KbMobileMenus.tsx", "src/components/kb/KbRelationsInline.tsx"], level: "pass" },
+  "kb-editor": { pages: [], files: ["app/kb/[id]/page.tsx", "src/components/kb/KbEditor.tsx", "src/components/kb/KbEditorNavbar.tsx", "src/components/kb/KbSharePanel.tsx", "src/components/kb/KbFolderView.tsx", "src/components/kb/KbItemMenu.tsx", "src/components/kb/KbRelationsInline.tsx"], level: "pass" },
   vault: { pages: [], files: ["app/boveda/page.tsx", "app/boveda/[clientId]/page.tsx", "src/components/vault/VaultPanel.tsx", "src/components/vault/AddClientModal.tsx", "src/components/vault/ImportExistingModal.tsx", "src/components/vault/SocialRow.tsx", "src/components/vault/VaultNav.tsx", "src/components/vault/VaultPasswordRow.tsx"], level: "pass" },
   content: {
     pages: [],

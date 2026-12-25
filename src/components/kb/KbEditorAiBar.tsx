@@ -2,288 +2,155 @@
 
 import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AiChatIcon } from "@hugeicons/core-free-icons";
+import { SparklesIcon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
-import KbEditorAiModal from "@/src/components/kb/KbEditorAiModal";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import KbEditorAiModal, { AI_RESULT_TITLES, type KbAiAction } from "@/src/components/kb/KbEditorAiModal";
 import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
+import { Button } from "@/src/components/ui";
+import { kbRequest } from "@/src/lib/kb-client";
 
 export type SelectionSnapshot = { start: number; end: number; text: string };
 
 interface Props {
   content: string;
   onReadSelection: () => SelectionSnapshot;
-  onInsertAtEnd: (text: string) => void;
   onInsertAfter: (text: string, pos: number) => void;
   onSetContent: (text: string) => void;
-  borderColor?: string;
-  contentPad?: React.CSSProperties;
+  onUndo: () => void;
+  contentPad: React.CSSProperties;
 }
 
-type AiAction = "summarize" | "improve" | "continue" | "draft";
+const ACTIONS: Array<{ key: KbAiAction; label: string }> = [
+  { key: "summarize", label: "Resumir" },
+  { key: "improve", label: "Mejorar" },
+  { key: "continue", label: "Continuar" },
+];
 
-const EMPTY_SELECTION: SelectionSnapshot = { start: 0, end: 0, text: "" };
+type Request = { action: KbAiAction; base: string; selection: SelectionSnapshot };
 
-function buildReplacedContent(
-  base: string,
-  replacement: string,
-  sel: SelectionSnapshot
-): string | null {
-  if (!replacement) return null;
-
-  const { start, end, text } = sel;
-  if (end > start) {
-    const s = Math.min(Math.max(0, start), base.length);
-    const e = Math.min(Math.max(s, end), base.length);
-    return base.slice(0, s) + replacement + base.slice(e);
-  }
-
-  if (text) {
-    const idx = base.indexOf(text);
-    if (idx !== -1) {
-      return base.slice(0, idx) + replacement + base.slice(idx + text.length);
-    }
-    const trimmed = text.trim();
-    if (trimmed && trimmed !== text) {
-      const tIdx = base.indexOf(trimmed);
-      if (tIdx !== -1) {
-        return base.slice(0, tIdx) + replacement + base.slice(tIdx + trimmed.length);
-      }
-    }
-  }
-
-  return null;
-}
-
-export default function KbEditorAiBar({
-  content,
-  onReadSelection,
-  onInsertAtEnd,
-  onInsertAfter,
-  onSetContent,
-  borderColor,
-  contentPad,
-}: Props) {
+/** Ayuda de IA al final del texto. Siempre dice sobre qué trabaja: lo elegido o la página entera. */
+export default function KbEditorAiBar({ content, onReadSelection, onInsertAfter, onSetContent, onUndo, contentPad }: Props) {
   const { addToast } = useToast();
+  const { confirm } = useConfirm();
   const { modelId, setModelId } = useStoredAiModel();
-  const [aiAction, setAiAction] = useState<AiAction | null>(null);
-  const [aiResult, setAiResult] = useState("");
-  const [aiLoading, setAiLoading] = useState(false);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [draftPrompt, setDraftPrompt] = useState("");
-  const [showDraftInput, setShowDraftInput] = useState(false);
-  const [frozenSelection, setFrozenSelection] = useState<SelectionSnapshot>(EMPTY_SELECTION);
-  const aiResultRef = useRef("");
-  const contentSnapshotRef = useRef("");
-  const selectionSnapshotRef = useRef<SelectionSnapshot>(EMPTY_SELECTION);
+  const [request, setRequest] = useState<Request | null>(null);
+  const [result, setResult] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const runId = useRef(0);
 
-  const captureSelection = () => {
-    const snap = onReadSelection();
-    selectionSnapshotRef.current = snap;
-    setFrozenSelection(snap);
-    return snap;
-  };
-
-  const runAi = async (action: AiAction, extra?: { prompt?: string }) => {
-    if (action !== "draft" && !content.trim()) {
-      addToast("La página no tiene contenido para analizar", "error");
-      return;
-    }
-
-    const sel = captureSelection();
-    contentSnapshotRef.current = content;
-    if ((action === "improve" || action === "continue") && !sel.text.trim()) {
-      addToast("Selecciona un fragmento en el editor para Mejorar o Continuar, o usa Resumir/Redactar.", "info");
-    }
-
-    setAiAction(action);
-    setAiResult("");
-    aiResultRef.current = "";
-    setModalOpen(true);
-    setAiLoading(true);
-
-    try {
-      const res = await fetch("/api/ai/draft-document", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          content,
-          selection: sel.text.trim() || undefined,
-          prompt: extra?.prompt,
-          modelId,
-        }),
+  const run = async (action: KbAiAction) => {
+    if (action !== "draft" && !content.trim()) return addToast("Escribe algo primero", "info");
+    const selection = onReadSelection();
+    const picked = selection.text.trim();
+    // Mejorar sin elegir nada trabaja sobre todo el texto: se confirma antes, no después.
+    if (action === "improve" && !picked) {
+      const ok = await confirm({
+        title: "Mejorar toda la página",
+        description: "No has elegido texto, así que la IA trabajará sobre la página entera. Verás el resultado antes de cambiar nada.",
+        confirmText: "Usar toda la página",
+        variant: "info",
       });
-      const data = (await res.json()) as { result?: string; error?: string };
-      if (!res.ok || !data.result) {
-        addToast(data.error ?? "Error al procesar", "error");
-        setModalOpen(false);
-        setAiAction(null);
-        return;
-      }
-      aiResultRef.current = data.result;
-      setAiResult(data.result);
+      if (!ok) return;
+    }
+    const current = ++runId.current;
+    setRequest({ action, base: content, selection });
+    setResult("");
+    setLoading(true);
+    const response = await kbRequest<{ result?: string }>("/api/ai/draft-document", "La IA no respondió", {
+      method: "POST",
+      body: { action, content, selection: picked || undefined, prompt: action === "draft" ? prompt : undefined, modelId },
+    });
+    if (current !== runId.current) return;
+    setLoading(false);
+    const text = response.ok ? response.data.result : undefined;
+    if (!text) {
+      setRequest(null);
+      const reason = response.ok ? undefined : (response.body as { error?: string } | null | undefined)?.error;
+      addToast(reason || "La IA no respondió", "error", { label: "Reintentar", onClick: () => void run(action) });
+      return;
+    }
+    setResult(text);
+  };
+
+  const close = () => {
+    runId.current++;
+    setLoading(false);
+    setRequest(null);
+    setResult("");
+  };
+  const finish = (message: string, apply: () => void) => {
+    apply();
+    close();
+    addToast(message, "success", { label: "Deshacer", onClick: onUndo });
+  };
+
+  const picked = request ? request.selection.end > request.selection.start && request.selection.text.trim().length > 0 : false;
+
+  const replace = () => {
+    if (!request) return;
+    const { base, selection } = request;
+    finish("Texto reemplazado", () => onSetContent(base.slice(0, selection.start) + result + base.slice(selection.end)));
+  };
+  const replaceAll = async () => {
+    const ok = await confirm({
+      title: "Reemplazar toda la página",
+      description: "El texto de la página se cambia por el de la IA. Puedes deshacerlo, y la versión anterior queda en el historial.",
+      confirmText: "Reemplazar todo",
+      variant: "danger",
+    });
+    if (ok) finish("Página reemplazada", () => onSetContent(result));
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(result);
+      addToast("Copiado", "success");
     } catch {
-      addToast("Error de conexión", "error");
-      setModalOpen(false);
-      setAiAction(null);
-    } finally {
-      setAiLoading(false);
+      addToast("No se copió. Selecciona el texto y cópialo a mano", "error");
     }
-  };
-
-  const closeModal = () => {
-    if (aiLoading) return;
-    setModalOpen(false);
-    setAiAction(null);
-    setAiResult("");
-    aiResultRef.current = "";
-  };
-
-  const applyAndClose = (message: string, fn: () => void) => {
-    fn();
-    addToast(message, "success");
-    closeModal();
-  };
-
-  const hasSelection = frozenSelection.text.trim().length > 0;
-  const insertPos = hasSelection ? frozenSelection.end : content.length;
-
-  const handleAiMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault();
-    captureSelection();
-  };
-
-  const handleReplaceSelection = () => {
-    const result = aiResultRef.current;
-    if (!result) return;
-
-    const snap = selectionSnapshotRef.current;
-    const base = contentSnapshotRef.current || content;
-    const next = buildReplacedContent(base, result, snap);
-
-    if (!next) {
-      addToast("No se pudo ubicar la selección en el documento", "error");
-      return;
-    }
-
-    applyAndClose("Selección reemplazada", () => onSetContent(next));
-  };
-
-  const handleReplaceAll = () => {
-    const result = aiResultRef.current;
-    if (!result) return;
-
-    if (!window.confirm("¿Reemplazar todo el documento con el resultado de la IA? Esta acción no se puede deshacer desde aquí.")) {
-      return;
-    }
-
-    applyAndClose("Documento reemplazado", () => onSetContent(result));
   };
 
   return (
-    <>
-      <div
-        className="border-t border-b py-2.5 flex flex-col gap-2"
-        style={{ ...contentPad, borderColor: borderColor ?? undefined }}
-      >
-        <div className="flex items-center gap-2 flex-wrap">
-          <HugeiconsIcon icon={AiChatIcon} size={14} color="#0B0B18" />
-          <span className="text-xs font-semibold text-text-primary mr-1">IA</span>
-          <ModelSelector value={modelId} onChange={setModelId} disabled={aiLoading} />
-          {(["summarize", "improve", "continue"] as const).map((a) => (
-            <button
-              key={a}
-              type="button"
-              onMouseDown={handleAiMouseDown}
-              onClick={() => {
-                setShowDraftInput(false);
-                void runAi(a);
-              }}
-              disabled={aiLoading}
-              className="text-xs px-3 py-1.5 rounded-lg text-text-secondary hover:bg-surface-elevated hover:text-text-primary transition-colors disabled:opacity-50"
-            >
-              {a === "summarize" ? "✦ Resumir" : a === "improve" ? "✦ Mejorar" : "✦ Continuar"}
-            </button>
-          ))}
-          <button
-            type="button"
-            onMouseDown={handleAiMouseDown}
-            onClick={() => setShowDraftInput((v) => !v)}
-            disabled={aiLoading}
-            className={`text-xs px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 ${
-              showDraftInput
-                ? "bg-neutral-100 text-text-primary font-medium"
-                : "text-text-secondary hover:bg-surface-elevated hover:text-text-primary"
-            }`}
-          >
-            ✦ Redactar
-          </button>
-        </div>
-
-        {showDraftInput && (
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={draftPrompt}
-              onChange={(e) => setDraftPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && draftPrompt.trim()) {
-                  captureSelection();
-                  void runAi("draft", { prompt: draftPrompt });
-                }
-              }}
-              placeholder="Describe qué quieres redactar..."
-              className="flex-1 text-xs px-3 py-1.5 rounded-lg border border-border-subtle bg-surface-app focus:outline-none focus:border-neutral-400 text-text-primary placeholder:text-text-secondary"
-            />
-            <button
-              type="button"
-              onMouseDown={handleAiMouseDown}
-              onClick={() => draftPrompt.trim() && void runAi("draft", { prompt: draftPrompt })}
-              disabled={!draftPrompt.trim() || aiLoading}
-              className="text-xs px-3 py-1.5 rounded-lg bg-black text-white font-medium hover:bg-neutral-800 disabled:opacity-40 transition-colors"
-            >
-              Generar
-            </button>
-          </div>
-        )}
-
-        <p className="text-xs text-text-secondary">
-          Tip: selecciona texto en el editor antes de Mejorar o Continuar para actuar solo sobre esa parte.
-        </p>
+    <section aria-label="Ayuda de IA" className="border-y border-line bg-surface-elevated py-2.5 text-text-primary" style={contentPad}>
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="mr-1 flex items-center gap-1.5 text-sm font-semibold"><HugeiconsIcon icon={SparklesIcon} size={16} aria-hidden="true" /> IA</span>
+        {ACTIONS.map(({ key, label }) => (
+          <Button key={key} size="sm" variant="ghost" disabled={loading} onMouseDown={(event) => event.preventDefault()} onClick={() => { setDraftOpen(false); void run(key); }}>{label}</Button>
+        ))}
+        <Button size="sm" variant="ghost" disabled={loading} aria-expanded={draftOpen} onClick={() => setDraftOpen((open) => !open)}>Redactar</Button>
+        <span className="ml-auto"><ModelSelector value={modelId} onChange={setModelId} disabled={loading} /></span>
       </div>
+      {draftOpen && (
+        <form
+          className="mt-2 flex flex-wrap gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (prompt.trim()) void run("draft");
+          }}
+        >
+          <input autoFocus value={prompt} onChange={(event) => setPrompt(event.target.value)} aria-label="Qué quieres redactar" placeholder="Qué quieres redactar" className="crm-input min-w-0 flex-1 basis-56" />
+          <Button type="submit" disabled={!prompt.trim() || loading}>Redactar</Button>
+        </form>
+      )}
+      <p className="mt-1 text-xs text-text-secondary">Elige una parte del texto para trabajar solo sobre ella.</p>
 
-      <KbEditorAiModal
-        open={modalOpen}
-        loading={aiLoading}
-        action={aiAction}
-        result={aiResult}
-        selectionPreview={
-          frozenSelection.text
-            ? frozenSelection.text.length > 80
-              ? `${frozenSelection.text.slice(0, 80)}…`
-              : frozenSelection.text
-            : null
-        }
-        hasSelection={hasSelection}
-        onClose={closeModal}
-        onInsertBelow={() => {
-          const result = aiResultRef.current;
-          if (!result) return;
-          applyAndClose("Insertado debajo", () => onInsertAfter(result, insertPos));
-        }}
-        onInsertAtEnd={() => {
-          const result = aiResultRef.current;
-          if (!result) return;
-          applyAndClose("Insertado al final del documento", () => onInsertAtEnd(result));
-        }}
-        onReplaceSelection={handleReplaceSelection}
-        onReplaceAll={handleReplaceAll}
-        onCopy={async () => {
-          await navigator.clipboard.writeText(aiResultRef.current).catch(() => {});
-          addToast("Copiado al portapapeles", "success");
-        }}
-      />
-    </>
+      {request && (
+        <KbEditorAiModal
+          title={AI_RESULT_TITLES[request.action]}
+          loading={loading}
+          result={result}
+          selection={picked ? request.selection.text : null}
+          usesWholePage={request.action !== "draft"}
+          onClose={close}
+          onInsert={() => finish("Añadido a la página", () => onInsertAfter(result, picked ? request.selection.end : request.base.length))}
+          onReplace={picked ? replace : undefined}
+          onReplaceAll={() => void replaceAll()}
+          onCopy={() => void copy()}
+        />
+      )}
+    </section>
   );
 }

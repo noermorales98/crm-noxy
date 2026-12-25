@@ -1,17 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useId, useMemo, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { SmilePlus } from "lucide-react";
+import { KbDialog } from "@/src/components/kb/KbDialog";
+import PageIcon from "@/src/components/kb/PageIcon";
+import { Button, Segmented } from "@/src/components/ui";
 import {
-  KB_COLOR_PRESETS,
-  DEFAULT_ICON_COLOR,
-  DEFAULT_ICON_BG,
-  searchHugeIcons,
-  getHugeIconComponent,
-  toHugeIconValue,
-  parseHugeIconName,
-  type KbIconSelection,
+  DEFAULT_ICON_BG, DEFAULT_ICON_COLOR, KB_COLOR_PRESETS, getHugeIconComponent, searchHugeIcons, toHugeIconValue, type KbIconSelection,
 } from "@/src/lib/kb-icons";
 
 const EMOJIS = [
@@ -20,196 +15,108 @@ const EMOJIS = [
   "✅", "❌", "⚠️", "💰", "💵", "📦", "🎁", "🏆", "🌟", "⭐", "✨", "🎨",
   "🔧", "⚙️", "🛠️", "🔬", "🧪", "💻", "📱", "📚", "🗺️", "🎭", "📡", "🏗️",
 ];
+const PAGE = 64;
 
-interface Props {
+type Props = {
   currentEmoji: string;
   currentIconColor: string | null;
   currentIconBg: string | null;
+  isFolder?: boolean;
   onSelect: (selection: KbIconSelection) => void;
   onClose: () => void;
-}
+};
 
-export default function KbIconPicker({
-  currentEmoji,
-  currentIconColor,
-  currentIconBg,
-  onSelect,
-  onClose,
-}: Props) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<"emoji" | "icon">(
-    currentEmoji.startsWith("icon:") ? "icon" : "emoji"
-  );
+/** Primero se elige el dibujo; el color va después. Nada se guarda hasta «Usar este icono». */
+export default function KbIconPicker({ currentEmoji, currentIconColor, currentIconBg, isFolder = false, onSelect, onClose }: Props) {
+  const id = useId();
+  const [tab, setTab] = useState<"emoji" | "icon">(currentEmoji.startsWith("icon:") ? "icon" : "emoji");
   const [query, setQuery] = useState("");
-  const [iconOffset, setIconOffset] = useState(0);
-  const [iconColor, setIconColor] = useState(currentIconColor || DEFAULT_ICON_COLOR);
-  const [iconBg, setIconBg] = useState(currentIconBg || DEFAULT_ICON_BG);
+  const [count, setCount] = useState(PAGE);
+  const [emoji, setEmoji] = useState(currentEmoji);
+  const [color, setColor] = useState(currentIconColor || DEFAULT_ICON_COLOR);
+  const [background, setBackground] = useState(currentIconBg || DEFAULT_ICON_BG);
+  const names = useMemo(() => searchHugeIcons(query, count, 0), [query, count]);
 
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    setTimeout(() => document.addEventListener("mousedown", h), 50);
-    return () => document.removeEventListener("mousedown", h);
-  }, [onClose]);
-
-  const iconNames = useMemo(() => searchHugeIcons(query, 64, iconOffset), [query, iconOffset]);
-
-  const apply = useCallback(
-    (emoji: string) => {
-      onSelect({ emoji, iconColor, iconBg });
-      onClose();
-    },
-    [iconColor, iconBg, onSelect, onClose]
-  );
-
-  const applyColors = useCallback(
-    (nextColor: string, nextBg: string) => {
-      setIconColor(nextColor);
-      setIconBg(nextBg);
-      onSelect({ emoji: currentEmoji, iconColor: nextColor, iconBg: nextBg });
-    },
-    [currentEmoji, onSelect]
-  );
-
-  const loadMore = () => {
-    if (iconNames.length >= 64) setIconOffset((o) => o + 64);
-  };
+  const cell = (selected: boolean) =>
+    `flex h-11 items-center justify-center rounded-control outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus ${selected ? "bg-nav-active ring-1 ring-action-ink" : ""}`;
 
   return (
-    <div
-      ref={ref}
-      className="crm-floating-menu absolute top-full left-0 mt-2 z-50 bg-surface-elevated rounded-lg border border-border-subtle p-4 w-80 max-h-[70vh] overflow-hidden flex flex-col"
+    <KbDialog
+      open
+      onClose={onClose}
+      title={isFolder ? "Icono de la carpeta" : "Icono de la página"}
+      className="sm:max-w-md"
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => { onSelect({ emoji: "", iconColor: color, iconBg: background }); onClose(); }}>Quitar icono</Button>
+          <Button onClick={() => { onSelect({ emoji, iconColor: color, iconBg: background }); onClose(); }}>Usar este icono</Button>
+        </>
+      }
     >
-      <div className="flex gap-1 mb-3 p-0.5 bg-surface-sidebar rounded-lg shrink-0">
-        {(["emoji", "icon"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => { setTab(t); setIconOffset(0); }}
-            className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
-              tab === t ? "bg-surface-elevated text-text-primary" : "text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            {t === "emoji" ? "Emojis" : "Iconos"}
-          </button>
-        ))}
-      </div>
-
-      <div className="mb-3 shrink-0">
-        <p className="text-xs font-semibold text-text-secondary  mb-2">Colores</p>
-        <div className="flex flex-wrap gap-1.5 mb-2">
-          {KB_COLOR_PRESETS.map((p) => (
-            <button
-              key={p.label}
-              type="button"
-              title={p.label}
-              onClick={() => applyColors(p.iconColor, p.iconBg)}
-              className={`w-7 h-7 rounded-lg border-2 transition-all ${
-                iconColor === p.iconColor && iconBg === p.iconBg ? "border-action-ink scale-105" : "border-transparent"
-              }`}
-              style={{ backgroundColor: p.iconBg }}
-            >
-              <span className="block w-2 h-2 rounded-full mx-auto" style={{ backgroundColor: p.iconColor }} />
-            </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <label className="flex-1 text-xs text-text-secondary">
-            Icono
-            <input
-              type="color"
-              value={iconColor}
-              onChange={(e) => applyColors(e.target.value, iconBg)}
-              className="w-full h-7 rounded cursor-pointer mt-0.5"
-            />
-          </label>
-          <label className="flex-1 text-xs text-text-secondary">
-            Fondo
-            <input
-              type="color"
-              value={iconBg}
-              onChange={(e) => applyColors(iconColor, e.target.value)}
-              className="w-full h-7 rounded cursor-pointer mt-0.5"
-            />
-          </label>
-        </div>
+      <div className="mb-3 flex items-center gap-3">
+        <PageIcon emoji={emoji} iconColor={color} iconBg={background} isFolder={isFolder} size={28} block />
+        <Segmented label="Tipo de icono" value={tab} onChange={(value) => setTab(value as "emoji" | "icon")} options={[{ value: "emoji", label: "Emojis" }, { value: "icon", label: "Iconos" }]} />
       </div>
 
       {tab === "emoji" ? (
-        <div className="overflow-y-auto min-h-0">
-          <div className="flex flex-wrap gap-1">
-            <button
-              type="button"
-              onClick={() => apply("")}
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-text-secondary hover:bg-nav-hover"
-              title="Sin icono"
-            >
-              <SmilePlus size={14} />
-            </button>
-            {EMOJIS.map((e) => (
-              <button
-                key={e}
-                type="button"
-                onClick={() => apply(e)}
-                className={`w-8 h-8 flex items-center justify-center rounded-lg text-xl hover:bg-nav-hover ${
-                  currentEmoji === e ? "ring-1 ring-action-ink" : ""
-                }`}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
+        <div role="group" aria-label="Emojis" className="grid grid-cols-7 gap-1 sm:grid-cols-9">
+          {EMOJIS.map((item) => (
+            <button key={item} type="button" aria-label={item} aria-pressed={emoji === item} onClick={() => setEmoji(item)} className={`${cell(emoji === item)} text-xl`}>{item}</button>
+          ))}
         </div>
       ) : (
-        <div className="flex flex-col min-h-0 flex-1">
-          <input
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setIconOffset(0); }}
-            placeholder="Buscar icono..."
-            className="crm-input mb-2 shrink-0 text-xs py-1.5"
-          />
-          <div
-            className="overflow-y-auto min-h-0 flex-1"
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              if (el.scrollTop + el.clientHeight >= el.scrollHeight - 24) loadMore();
-            }}
-          >
-            <div className="flex flex-wrap gap-1">
-              {iconNames.map((name) => {
-                const ic = getHugeIconComponent(name);
-                if (!ic) return null;
-                const val = toHugeIconValue(name);
-                const selected = currentEmoji === val;
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    title={name}
-                    onClick={() => apply(val)}
-                    className={`w-9 h-9 flex items-center justify-center rounded-lg hover:bg-nav-hover transition-colors ${
-                      selected ? "ring-1 ring-action-ink" : ""
-                    }`}
-                    style={{ backgroundColor: iconBg }}
-                  >
-                    <HugeiconsIcon icon={ic as never} size={16} color={iconColor} />
-                  </button>
-                );
-              })}
-            </div>
-            {iconNames.length === 0 && (
-              <p className="text-xs text-text-secondary py-2 text-center">Sin resultados</p>
+        <>
+          <label htmlFor={id} className="mb-1 block text-sm font-medium">Buscar (en inglés: «mail», «user», «star»)</label>
+          <input id={id} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setCount(PAGE); }} className="crm-input mb-2 w-full" />
+          <div role="group" aria-label="Iconos" className="grid max-h-60 grid-cols-7 gap-1 overflow-y-auto overscroll-contain p-0.5 sm:grid-cols-9">
+            {names.map((name) => {
+              const icon = getHugeIconComponent(name);
+              if (!icon) return null;
+              const value = toHugeIconValue(name);
+              return (
+                <button key={name} type="button" title={name} aria-label={name} aria-pressed={emoji === value} onClick={() => setEmoji(value)} className={cell(emoji === value)}>
+                  <HugeiconsIcon icon={icon as never} size={19} />
+                </button>
+              );
+            })}
+            {names.length >= count && (
+              <button type="button" onClick={() => setCount((n) => n + PAGE)} className="col-span-full min-h-11 rounded-control text-sm font-medium outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus">Ver más</button>
             )}
           </div>
-        </div>
+          {names.length === 0 && <p className="py-4 text-center text-sm text-text-secondary">No hay iconos con ese nombre.</p>}
+        </>
       )}
 
-      {tab === "icon" && parseHugeIconName(currentEmoji) && (
-        <p className="text-xs text-text-secondary mt-2 shrink-0 truncate">
-          Actual: {parseHugeIconName(currentEmoji)}
-        </p>
-      )}
-    </div>
+      <fieldset className="mt-5 border-t border-line pt-4">
+        <legend className="float-left mb-2 w-full text-sm font-medium">Color</legend>
+        <div className="clear-both flex flex-wrap gap-1.5">
+          {KB_COLOR_PRESETS.map((preset) => {
+            const selected = color === preset.iconColor && background === preset.iconBg;
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                aria-label={preset.label}
+                title={preset.label}
+                aria-pressed={selected}
+                onClick={() => { setColor(preset.iconColor); setBackground(preset.iconBg); }}
+                className={`flex size-11 items-center justify-center rounded-control border-2 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:size-9 ${selected ? "border-action-ink" : "border-transparent"}`}
+                style={{ backgroundColor: preset.iconBg }}
+              >
+                <span className="size-3 rounded-full" style={{ backgroundColor: preset.iconColor }} />
+              </button>
+            );
+          })}
+        </div>
+        <div className="mt-3 flex gap-4">
+          {([["Dibujo", color, setColor], ["Fondo", background, setBackground]] as const).map(([label, value, set]) => (
+            <label key={label} className="flex min-h-11 items-center gap-2 text-sm">
+              {label}
+              <input type="color" value={value} onChange={(event) => set(event.target.value)} className="h-9 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5" />
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    </KbDialog>
   );
 }

@@ -32,12 +32,19 @@ export async function GET(_req: Request, { params }: Params) {
     },
   });
 
+  // El autor se guarda solo como id: aquí se busca su nombre.
+  const authorIds = [...new Set(revisions.map((r) => r.savedById).filter((value): value is string => Boolean(value)))];
+  const authors = authorIds.length
+    ? await prisma.user.findMany({ where: { id: { in: authorIds } }, select: { id: true, name: true, email: true } })
+    : [];
+  const authorNames = new Map(authors.map((user) => [user.id, user.name || user.email]));
+
   return NextResponse.json({
     revisions: revisions.map((r) => ({
       id: r.id,
       title: r.title,
       createdAt: r.createdAt,
-      savedById: r.savedById,
+      authorName: r.savedById ? authorNames.get(r.savedById) ?? null : null,
       isPublished: r.isPublished,
       preview: (r.content ?? "").slice(0, 120),
     })),

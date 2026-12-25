@@ -19,7 +19,6 @@ export async function GET(req: Request) {
   if (!q) return Response.json([]);
 
   const includeArchived = wantsArchived(searchParams.get("includeArchived"));
-  const qLower = q.toLowerCase();
 
   const [
     pages,
@@ -69,7 +68,7 @@ export async function GET(req: Request) {
       },
       take: LIMIT * 2,
       orderBy: { updatedAt: "desc" },
-      select: { id: true, title: true, isFolder: true, content: true },
+      select: { id: true, title: true, isFolder: true, content: true, parent: { select: { title: true } } },
     }),
     prisma.client.findMany({
       where: {
@@ -114,22 +113,10 @@ export async function GET(req: Request) {
   ]);
 
   const kbResults = kbPages.slice(0, LIMIT).map((p) => {
-    const titleMatch = p.title.toLowerCase().includes(qLower);
-    const snippet = !p.isFolder ? markdownContentSnippet(p.content, q) : undefined;
-    const contentMatch = !!snippet;
-
-    let subtitle: string | undefined;
-    if (p.isFolder) {
-      subtitle = "Carpeta";
-    } else if (titleMatch && contentMatch) {
-      subtitle = snippet;
-    } else if (contentMatch) {
-      subtitle = snippet;
-    } else if (titleMatch) {
-      subtitle = "Documento";
-    } else {
-      subtitle = "Documento";
-    }
+    const snippet = p.isFolder ? undefined : markdownContentSnippet(p.content, q);
+    // Dónde está la página; el trozo de texto va detrás, solo si es ahí donde se encontró.
+    const location = p.parent ? p.parent.title || "Sin título" : "Inicio de Docs";
+    const subtitle = [p.isFolder ? `Carpeta en ${location}` : location, snippet].filter(Boolean).join(" · ");
 
     return {
       id: p.id,
@@ -139,6 +126,11 @@ export async function GET(req: Request) {
       href: `/kb/${p.id}`,
     };
   });
+
+  const moreInDocs =
+    kbPages.length > LIMIT
+      ? [{ id: "kb-all", type: "kb" as const, title: `Ver todo lo de «${q}» en Docs`, subtitle: "Abre la búsqueda de Docs", href: `/kb?q=${encodeURIComponent(q)}` }]
+      : [];
 
   const results = [
     ...pages.map((p) => ({
@@ -170,6 +162,7 @@ export async function GET(req: Request) {
       href: `/pipeline/${d.id}`,
     })),
     ...kbResults,
+    ...moreInDocs,
     ...clients.map((c) => ({
       id: c.id,
       type: "client" as const,

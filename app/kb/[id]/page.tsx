@@ -1,14 +1,17 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAi } from "@/src/hooks/useAi";
+import { useOptionalKbContext } from "@/src/context/KbContext";
 import KbEditor from "@/src/components/kb/KbEditor";
-import type { KbTreeNodeDto } from "@/src/components/kb/KbFolderView";
+import type { KbRelation } from "@/src/components/kb/KbRelationsInline";
+import type { KbChildRow, KbTreeNodeDto } from "@/src/components/kb/KbFolderView";
 import type { KbFolderStats } from "@/src/lib/kb-folder-stats";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { File01Icon } from "@hugeicons/core-free-icons";
+import { EmptyState, ErrorState, Skeleton, buttonClass } from "@/src/components/ui";
+import { KB_RENAMED_EVENT, kbRequest, type KbRenamedDetail } from "@/src/lib/kb-client";
 
 interface KbPage {
   id: string;
@@ -22,101 +25,90 @@ interface KbPage {
   parentId: string | null;
   markdownTheme?: string | null;
   updatedAt: string;
-  ancestors: Array<{ id: string; title: string; emoji: string | null; iconColor?: string | null; iconBg?: string | null }>;
-  relations: Array<{
-    id: string;
-    entityType: string;
-    entityId: string;
-    entityLabel: string;
-    createdAt: string;
-  }>;
-  children?: Array<{
-    id: string;
-    title: string;
-    emoji: string | null;
-    iconColor: string | null;
-    iconBg: string | null;
-    isFolder: boolean;
-    isPublished: boolean;
-    updatedAt: string;
-    _count?: { children: number };
-  }>;
+  ancestors: Array<{ id: string; title: string; emoji: string | null }>;
+  relations: KbRelation[];
+  children?: KbChildRow[];
   folderStats?: KbFolderStats | null;
   tree?: KbTreeNodeDto[] | null;
+  isShared: boolean;
+  sharesChildren: boolean;
+  sharedBy: { id: string; title: string } | null;
+  pendingCount: number;
 }
+
+type Loaded = { id: string; page: KbPage | null; problem: "missing" | "failed" | null };
 
 export default function KbPageEditor() {
   const params = useParams();
-  const router = useRouter();
-  const { resetState } = useHeader();
+  const { setConfig, resetState } = useHeader();
+  const kb = useOptionalKbContext();
   const id = params?.id as string;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const startEditing = useSearchParams().get("editar") === "1";
 
-  const [page, setPage] = useState<KbPage | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
-
+  const load = useCallback(async () => {
+    const result = await kbRequest<KbPage>(`/api/kb/${id}`, "No se pudo abrir");
+    setLoaded((prev) => {
+      if (result.ok) return { id, page: result.data, problem: null };
+      if (result.status === 404) return { id, page: null, problem: "missing" };
+      // Un fallo al refrescar no quita de la pantalla lo que ya se estaba leyendo o escribiendo.
+      return prev?.id === id && prev.page ? prev : { id, page: null, problem: "failed" };
+    });
+  }, [id]);
+  const revision = kb?.revision;
+  // También al mover, crear o borrar algo: cambian la ruta de carpetas y el contenido de una carpeta.
   useEffect(() => {
-    resetState();
-    return () => resetState();
-  }, [id, resetState]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carga de datos: el estado cambia al llegar la respuesta.
+    void load();
+  }, [load, revision]);
 
-  const loadPage = useCallback(
-    () =>
-      fetch(`/api/kb/${id}`).then(async (res) => {
-        if (res.status === 404) { setNotFound(true); setLoading(false); return; }
-        if (res.ok) setPage(await res.json());
-        setLoading(false);
-      }),
-    [id],
-  );
+  // Lo que llegó de otra página no se enseña mientras carga esta.
+  const current = loaded?.id === id ? loaded : null;
+  const page = current?.page ?? null;
+  const [liveTitle, setLiveTitle] = useState<KbRenamedDetail | null>(null);
+  useEffect(() => {
+    const onRenamed = (event: Event) => setLiveTitle((event as CustomEvent<KbRenamedDetail>).detail);
+    window.addEventListener(KB_RENAMED_EVENT, onRenamed);
+    return () => window.removeEventListener(KB_RENAMED_EVENT, onRenamed);
+  }, []);
+  const title = page ? (liveTitle?.id === page.id ? liveTitle.title : page.title) || "Sin título" : null;
 
-  const fetchPage = useCallback(() => {
-    setLoading(true);
-    return loadPage();
-  }, [loadPage]);
-
-  // Al cambiar de id se vuelve a marcar la carga durante el render (no en el efecto).
-  const [loadedId, setLoadedId] = useState(id);
-  if (loadedId !== id) {
-    setLoadedId(id);
-    setLoading(true);
-  }
-
-  useEffect(() => { void loadPage(); }, [loadPage]);
+  // El título llega al encabezado común: de ahí lo toma «Recientes» en la barra lateral.
+  useEffect(() => {
+    if (title) setConfig({ title, pageHeader: true });
+    return () => {
+      setConfig({});
+      resetState();
+    };
+  }, [id, title, setConfig, resetState]);
 
   const { setPageContext } = useAi();
+  const pageId = page?.id;
+  const isFolder = page?.isFolder;
+  const isPublished = page?.isPublished;
   useEffect(() => {
-    if (!page) return;
-    setPageContext({ page: "kb", id: page.id, label: page.title, data: { isFolder: page.isFolder, isPublished: page.isPublished } });
+    if (!pageId || !title) return;
+    setPageContext({ page: "kb", id: pageId, label: title, data: { isFolder, isPublished } });
     return () => setPageContext(null);
-  }, [page?.id, page?.title, page?.isFolder, page?.isPublished, setPageContext]);
+  }, [pageId, title, isFolder, isPublished, setPageContext]);
 
-  if (loading) {
+  if (!current) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-surface-elevated">
-        <div className="flex flex-col items-center gap-3 text-text-secondary">
-          <div className="w-10 h-10 border-2 border-line border-t-text-primary rounded-full animate-spin" />
-          <p className="text-sm">Cargando página...</p>
-        </div>
+      <div className="min-h-0 flex-1 bg-surface-elevated px-4 py-16 sm:px-10">
+        <div className="mx-auto max-w-[640px]"><Skeleton shape="rows" count={6} label="Cargando la página" /></div>
       </div>
     );
   }
 
-  if (notFound || !page) {
+  if (!page) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-surface-elevated">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="w-16 h-16 rounded-lg bg-surface-sidebar flex items-center justify-center">
-            <HugeiconsIcon icon={File01Icon} size={28} className="text-text-secondary" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-text-primary mb-1">Página no encontrada</p>
-            <p className="text-xs text-text-secondary mb-4">Esta página no existe o fue eliminada</p>
-            <button onClick={() => router.push("/kb")} className="text-sm text-text-primary font-medium underline">
-              ← Volver al Knowledge Base
-            </button>
-          </div>
-        </div>
+      <div data-kb className="flex min-h-0 flex-1 flex-col items-center justify-center bg-surface-elevated">
+        <h1 className="sr-only">{current.problem === "missing" ? "Esta página ya no existe" : "No se pudo abrir la página"}</h1>
+        {current.problem === "missing" ? (
+          <EmptyState title="Esta página ya no existe" body="Se eliminó, o el enlace está incompleto." action={<Link href="/kb" className={buttonClass({ variant: "secondary" })}>Ir a Docs</Link>} />
+        ) : (
+          <ErrorState title="No se pudo abrir la página" onRetry={() => { setLoaded(null); void load(); }} />
+        )}
       </div>
     );
   }
@@ -126,21 +118,26 @@ export default function KbPageEditor() {
       <KbEditor
         key={page.id}
         pageId={page.id}
+        parentId={page.parentId}
         initialTitle={page.title}
         initialEmoji={page.emoji}
         initialIconColor={page.iconColor}
         initialIconBg={page.iconBg}
         initialContent={page.content || ""}
         initialPublished={page.isPublished}
-        initialMarkdownTheme={page.markdownTheme ?? "minimal"}
+        initialMarkdownTheme={page.markdownTheme}
         initialRelations={page.relations}
         initialUpdatedAt={page.updatedAt}
+        initialPendingSuggestions={page.pendingCount}
+        startEditing={startEditing}
+        onTitleSaved={(saved) => setLiveTitle({ id: page.id, title: saved })}
+        share={{ isShared: page.isShared, sharedBy: page.sharedBy }}
+        onShareChange={(shared) => setLoaded((prev) => (prev?.page ? { ...prev, page: { ...prev.page, ...shared } } : prev))}
         isFolder={page.isFolder}
-        ancestors={page.ancestors ?? []}
-        folderStats={page.folderStats ?? null}
-        folderChildren={page.children ?? []}
-        folderTree={page.tree ?? []}
-        onFolderRefresh={fetchPage}
+        ancestors={page.ancestors}
+        folderStats={page.folderStats}
+        folderChildren={page.children}
+        folderTree={page.tree ?? undefined}
       />
     </div>
   );

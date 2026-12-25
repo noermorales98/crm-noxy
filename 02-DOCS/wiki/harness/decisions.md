@@ -34,3 +34,11 @@
 - La barra lateral y los controles compactos cambian los dos en 1024 px.
 - Conversación calculada por asunto y persona al abrir (opciones: calcular / guardar hilos en la base), para no migrar datos.
 - Tras archivar o borrar se abre el siguiente correo en escritorio (opciones: siguiente / volver a la lista). En móvil, a la lista.
+
+## 2026-12-25 — Docs
+
+- «Lista» es una marca interna y «Compartida» dice si hay enlace (opciones: dos señales / una sola palabra «Publicada»).
+- Guardar compara una huella del texto, no la fecha (la fecha también cambia al ordenar o enviar a Notion). Sin migrar la base.
+- Borrar espera 7 segundos con «Deshacer» (opciones: esperar / papelera en la base).
+- Lo de dentro de una carpeta borrada pasa al inicio de Docs; nunca se borra con ella.
+- Vista dividida en escritorio en vez de un editor visual nuevo (opciones: dividida / editor visual).

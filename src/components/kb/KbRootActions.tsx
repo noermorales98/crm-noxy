@@ -1,31 +1,13 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { FileAddIcon, FolderAddIcon } from "@hugeicons/core-free-icons";
-import { useKbContext } from "@/src/context/KbContext";
+import { Add01Icon, FileAddIcon, FolderAddIcon } from "@hugeicons/core-free-icons";
+import { useKbActions } from "@/src/hooks/useKbActions";
 
 /** Botones «Nueva página» y «Nueva carpeta»: van en la misma línea que el elemento Docs del sidebar. */
 export function KbRootActions({ onNavigate }: { onNavigate?: () => void }) {
-  const router = useRouter();
-  const kb = useKbContext();
-  const create = async (isFolder: boolean) => {
-    const res = await fetch("/api/kb", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: isFolder ? "Nueva carpeta" : "Sin título", isFolder }),
-    });
-    if (res.ok) {
-      const page = await res.json();
-      await kb.syncTree({ type: "create", parentId: null });
-      if (!isFolder) {
-        onNavigate?.();
-        router.push(`/kb/${page.id}`);
-      }
-    }
-  };
+  const { create } = useKbActions({ onNavigate });
   // Un solo «+»: aparece al pasar el cursor sobre «Docs» (siempre en táctil) y abre «Nueva página» / «Nueva carpeta».
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -64,7 +46,7 @@ export function KbRootActions({ onNavigate }: { onNavigate?: () => void }) {
         title="Crear en Docs"
         className={`flex size-11 items-center justify-center rounded-[8px] text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-surface-elevated hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-7 lg:!min-h-7 lg:!min-w-7 ${open ? "bg-surface-elevated text-text-primary" : ""}`}
       >
-        <Plus size={15} strokeWidth={2} />
+        <HugeiconsIcon icon={Add01Icon} size={15} aria-hidden="true" />
       </button>
       {open && (
         <div role="menu" aria-label="Crear en Docs" className="crm-floating-menu crm-menu-enter absolute right-0 top-full z-[80] mt-1 w-48 rounded-surface border border-line bg-surface-elevated p-1">
