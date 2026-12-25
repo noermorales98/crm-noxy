@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: kb-graves
-status: in-review
+status: done
 merged: 2026-12-25
 merged_by: Noeli
 ---
@@ -41,4 +41,4 @@ La segunda crítica de `/kb` dejó 47 avisos, siete de ellos graves (P1). La due
 - El número de sugerencias de una carpeta no suma las de sus páginas.
 
 ## Siguiente paso
-Comprobar en pantalla. Después, que una persona revise `app/api/public/kb/**` y desplegar cuando se pida. Quedan los otros 40 avisos de la segunda crítica.
+Fusionado en main el 2026-12-25 (1ab40d4).
