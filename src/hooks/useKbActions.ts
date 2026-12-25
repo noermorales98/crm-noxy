@@ -55,8 +55,10 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
       }
       await kb.syncTree({ type: "create", parentId });
       if (parentId) await kb.ensureExpanded([parentId]);
-      const sharedBy = parentId ? kbSharedThrough((await readPages()) ?? new Map<string, KbListRow>(), parentId).at(-1) : undefined;
-      if (sharedBy) addToast(`Quien tenga el enlace de «${sharedBy.title || "Sin título"}» podrá abrirla`, "info");
+      const pages = parentId ? await readPages() : null;
+      const sharedBy = pages && kbSharedThrough(pages, parentId).at(-1);
+      if (parentId && !pages) addToast("Creada. No se pudo comprobar si esa carpeta está compartida", "info");
+      else if (sharedBy) addToast(`Quien tenga el enlace de «${sharedBy.title || "Sin título"}» podrá abrirla`, "info");
       else if (isFolder) addToast("Carpeta creada", "success");
       return true;
     },

@@ -7,8 +7,8 @@ import { unified } from "unified";
  * escriben distinto. Así una selección se encuentra aunque cruce negritas, enlaces, puntos de una lista o párrafos.
  */
 type Span = { start: number; end: number; from: number; to: number };
-type InlineSpan = Span & { open: string; close: string };
-type BlockSpan = Span & { kind: "table" | "cell" | "code" };
+type InlineSpan = Span & { open: string; close: string; code: boolean };
+type BlockSpan = Span & { kind: "table" | "cell" | "code" | "heading" | "item" | "paragraph" };
 
 export type MarkdownIndex = {
   /** Letras visibles, en orden y sin espacios. */
@@ -28,14 +28,20 @@ type MdNode = {
 };
 
 const INLINE = new Set(["strong", "emphasis", "delete", "link", "linkReference"]);
-const BLOCK: Record<string, BlockSpan["kind"]> = { table: "table", tableCell: "cell", code: "code" };
+const BLOCK: Record<string, BlockSpan["kind"]> = { table: "table", tableCell: "cell", code: "code", heading: "heading", listItem: "item", paragraph: "paragraph" };
 const ENTITY = /^&(?:#\d{1,7}|#[xX][\da-fA-F]{1,6}|[A-Za-z][A-Za-z\d]{1,31});/;
 
 export const compactText = (text: string) => text.replace(/\s+/g, "");
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
-export function buildMarkdownIndex(content: string): MarkdownIndex {
+/** Leer Markdown con miles de marcas sin cerrar tarda segundos, y a esto se llega desde un enlace público. */
+const MAX_LENGTH = 400_000;
+const MAX_MARKS = 6_000;
+
+/** `null` si la página es demasiado larga o enrevesada para situar una selección. */
+export function buildMarkdownIndex(content: string): MarkdownIndex | null {
+  if (content.length > MAX_LENGTH || (content.match(/[*_~`[\]<&]/g)?.length ?? 0) > MAX_MARKS) return null;
   const index: MarkdownIndex = { chars: "", start: [], end: [], inline: [], blocks: [] };
   const chars: string[] = [];
   const push = (char: string, start: number, end: number) => {
@@ -96,7 +102,7 @@ export function buildMarkdownIndex(content: string): MarkdownIndex {
       if (/^icon:[A-Za-z0-9]+$/.test(node.value ?? "")) return;
       const ticks = /^`+/.exec(content.slice(start, end))?.[0].length ?? 0;
       pushValue(node.value ?? "", start + ticks, end - ticks, true);
-      if (chars.length > from) index.inline.push({ start, end, from, to: chars.length, open: content.slice(start, start + ticks), close: content.slice(end - ticks, end) });
+      if (chars.length > from) index.inline.push({ start, end, from, to: chars.length, open: content.slice(start, start + ticks), close: content.slice(end - ticks, end), code: true });
       return;
     }
     if (node.type === "code") {
@@ -110,7 +116,7 @@ export function buildMarkdownIndex(content: string): MarkdownIndex {
     if (INLINE.has(node.type) && node.children?.length) {
       const inside = node.children[0].position?.start.offset ?? start;
       const after = node.children[node.children.length - 1].position?.end.offset ?? end;
-      index.inline.push({ start, end, from, to: chars.length, open: content.slice(start, inside), close: content.slice(after, end) });
+      index.inline.push({ start, end, from, to: chars.length, open: content.slice(start, inside), close: content.slice(after, end), code: false });
     }
     const kind = BLOCK[node.type];
     if (kind) index.blocks.push({ kind, start, end, from, to: chars.length });
@@ -153,6 +159,9 @@ function wordEdge(index: MarkdownIndex, at: number): boolean {
 
 export type Located = { ok: true; from: number; to: number } | { ok: false; reason: "missing" | "ambiguous" };
 
+/** `startOffset` de una sugerencia cuyo texto cambió después: no se vuelve a buscar, caería en otra frase igual. */
+export const LOST_ANCHOR = -1;
+
 /**
  * Encuentra el texto elegido. Si sigue donde estaba, es ese. Si se movió, solo vale cuando es el único igual:
  * con varios no se adivina, porque el cambio caería en otra frase.
@@ -160,7 +169,7 @@ export type Located = { ok: true; from: number; to: number } | { ok: false; reas
 export function locateText(index: MarkdownIndex, text: string, startOffset?: number | null): Located {
   const needle = compactText(text);
   const all = findAll(index.chars, needle);
-  if (all.length === 0) return { ok: false, reason: "missing" };
+  if (all.length === 0 || startOffset === LOST_ANCHOR) return { ok: false, reason: "missing" };
   if (startOffset != null) {
     const exact = indexAtOffset(index, startOffset);
     if (all.includes(exact)) return { ok: true, from: exact, to: exact + needle.length };
@@ -171,56 +180,3 @@ export function locateText(index: MarkdownIndex, text: string, startOffset?: num
   return { ok: true, from: whole[0], to: whole[0] + needle.length };
 }
 
-export type MarkdownEdit = { content: string; start: number; end: number; delta: number };
-
-/**
- * Cambia un trozo visible sin romper el formato: las marcas que quedan enteras dentro se quitan con él y las que
- * solo se tocan en parte se cierran o se vuelven a abrir. Devuelve `null` si partiría una tabla o un bloque de código.
- */
-export function replaceVisible(content: string, index: MarkdownIndex, from: number, to: number, replacement: string): MarkdownEdit | null {
-  if (to <= from) return null;
-  let start = index.start[from];
-  let end = index.end[to - 1];
-  let text = replacement;
-
-  const holds = (span: Span) => span.from <= from && span.to >= to;
-  const cell = index.blocks.find((block) => block.kind === "cell" && holds(block));
-  for (const block of index.blocks) {
-    if (block.kind === "cell" || block.to <= from || block.from >= to) continue;
-    if (block.kind === "table" ? cell : holds(block)) continue;
-    if (block.from < from || block.to > to) return null;
-    start = Math.min(start, block.start);
-    end = Math.max(end, block.end);
-  }
-  if (cell) text = text.replace(/\s*\n\s*/g, " ").replace(/\\?\|/g, "\\|");
-
-  // De fuera adentro: el orden en que se abren las marcas.
-  const spans = [...index.inline].sort((a, b) => a.start - b.start || b.end - a.end);
-  let reopen = "";
-  let close = "";
-  for (const span of spans) {
-    if (span.from >= from && span.to <= to) {
-      start = Math.min(start, span.start);
-      end = Math.max(end, span.end);
-    } else if (span.from > from && span.from < to) reopen += span.open;
-    else if (span.to > from && span.to < to) close = span.close + close;
-  }
-
-  let before = content.slice(0, start);
-  let after = content.slice(end);
-  if (close) {
-    // Una marca no puede cerrarse tras un espacio: dejaría asteriscos a la vista.
-    const kept = before.trimEnd();
-    before = kept + close + before.slice(kept.length);
-  }
-  if (reopen) {
-    const kept = after.trimStart();
-    after = after.slice(0, after.length - kept.length) + reopen + kept;
-  }
-  if (!text && after.startsWith(" ") && (!before || /\s$/.test(before))) {
-    after = after.slice(1);
-    end += 1;
-  }
-  const next = before + text + after;
-  return { content: next, start, end, delta: next.length - content.length };
-}

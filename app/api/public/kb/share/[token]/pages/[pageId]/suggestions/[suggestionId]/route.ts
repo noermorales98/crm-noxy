@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { KbSuggestionType } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { ShareAccessError, assertSharePageAccess } from "@/src/lib/kb-share-access";
-import { anchorSuggestion } from "@/src/lib/kb-suggestions";
+import { anchorSuggestion, isTooLong } from "@/src/lib/kb-suggestions";
 
 type Params = { params: Promise<{ token: string; pageId: string; suggestionId: string }> };
 
@@ -80,7 +80,7 @@ export async function PATCH(req: Request, { params }: Params) {
   try {
     const { token, pageId, suggestionId } = await params;
     const body = await req.json().catch(() => ({}));
-    const authorName = typeof body.authorName === "string" ? body.authorName.trim() : "";
+    const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : "";
     if (!authorName) {
       return publicJson({ error: "El nombre es obligatorio" }, { status: 400 });
     }
@@ -110,6 +110,9 @@ export async function PATCH(req: Request, { params }: Params) {
       return publicJson({ error: fieldError }, { status: 400 });
     }
 
+    if (isTooLong(suggestedText) || isTooLong(comment)) {
+      return publicJson({ error: "El texto es demasiado largo" }, { status: 400 });
+    }
     // Una nota puede pasar a ser un cambio: solo si ese cambio se podrá aplicar.
     if (type !== "COMMENT") {
       const anchor = anchorSuggestion(content, { type, selectedText: existing.selectedText, suggestedText, startOffset: existing.startOffset });
@@ -144,7 +147,7 @@ export async function DELETE(req: Request, { params }: Params) {
   try {
     const { token, pageId, suggestionId } = await params;
     const body = await req.json().catch(() => ({}));
-    const authorName = typeof body.authorName === "string" ? body.authorName.trim() : "";
+    const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : "";
     if (!authorName) {
       return publicJson({ error: "El nombre es obligatorio" }, { status: 400 });
     }

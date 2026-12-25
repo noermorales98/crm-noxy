@@ -1,8 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMarkdownIndex, compactText } from "./kb-markdown-index.ts";
-import { anchorSuggestion, applySuggestionToContent, suggestionChangeProblem } from "./kb-suggestions.ts";
+import { buildMarkdownIndex as readIndex, compactText } from "./kb-markdown-index.ts";
+import { anchorSuggestion, applySuggestionToContent, rebaseAnchors, shiftAnchor } from "./kb-suggestions.ts";
 import { kbNewExposure, type KbListRow } from "./kb-list.ts";
+
+const buildMarkdownIndex = (content: string) => {
+  const index = readIndex(content);
+  assert.ok(index);
+  return index;
+};
+const suggestionChangeProblem = (content: string, selectedText: string, startOffset: number) => {
+  const result = applySuggestionToContent(content, { type: "DELETE", selectedText, startOffset, suggestedText: null });
+  return result.ok ? null : result.reason;
+};
 
 type Type = "REPLACE" | "DELETE" | "COMMENT";
 /** Elige la aparición número `nth` de un texto visible y propone un cambio, como hace la vista del cliente. */
@@ -57,7 +67,7 @@ test("quitar texto no deja dos espacios ni rompe la lista", () => {
 test("dentro de una celda se puede; entre celdas o a medio bloque de código, no", () => {
   const md = "| a | b |\n|---|---|\n| uno | dos |\n\nfin";
   assert.equal(apply(md, "uno", "x|y\nz"), "| a | b |\n|---|---|\n| x\\|y z | dos |\n\nfin");
-  assert.match(suggestionChangeProblem(md, "uno dos", propose(md, "uno dos", null).startOffset) ?? "", /una sola celda/);
+  assert.match(suggestionChangeProblem(md, "uno dos", propose(md, "uno dos", null).startOffset) ?? "", /rompería el formato/);
   const code = "antes\n\n```\nuno\ndos\n```";
   assert.equal(apply(code, "uno", "tres"), "antes\n\n```\ntres\ndos\n```");
   assert.notEqual(suggestionChangeProblem(code, "antes uno", propose(code, "antes uno", null).startOffset), null);
@@ -81,13 +91,12 @@ test("una tanda de sugerencias se aplica en cualquier orden", () => {
     let content = md;
     for (const i of order) {
       const result = applySuggestionToContent(content, pending[i]);
-      assert.ok(result.ok && result.edit, `orden ${order}, paso ${i}`);
+      assert.ok(result.ok, `orden ${order}, paso ${i}`);
       content = result.content;
-      const { end, delta } = result.edit;
       // Lo mismo que hace la ruta al aplicar.
-      pending.forEach((item, j) => { if (j !== i && item.startOffset >= end) item.startOffset += delta; });
+      pending.forEach((item, j) => { if (j !== i) item.startOffset = shiftAnchor({ startOffset: item.startOffset, endOffset: item.startOffset + "mensual".length }, result.edits).startOffset ?? 0; });
     }
-    assert.equal(content, "Pago trimestral y plazo anual, con revisión .");
+    assert.equal(content, "Pago trimestral y plazo anual, con revisión.");
   }
 });
 
@@ -106,4 +115,55 @@ test("mover avisa solo si alguien nuevo podrá abrir la página", () => {
   assert.equal(kbNewExposure(rows, "p", "sola"), null);
   assert.equal(kbNewExposure(rows, "q", "publica"), null);
   assert.equal(kbNewExposure(rows, "q", null), null);
+});
+
+test("dos sugerencias sobre la misma palabra: la segunda no salta a otra frase", () => {
+  const md = "Pago mensual.\n\nRevisión mensual.";
+  const first = propose(md, "mensual", "anual");
+  const done = applySuggestionToContent(md, first);
+  assert.ok(done.ok);
+  const second = { ...propose(md, "mensual", "trimestral"), ...shiftAnchor({ startOffset: first.startOffset, endOffset: first.startOffset + 7 }, done.edits) };
+  assert.equal(applySuggestionToContent(done.content, second as typeof first).ok, false);
+});
+
+test("si el equipo edita a mano, la sugerencia sigue a su frase", () => {
+  const table = (rows: string[]) => `| a | b |\n|---|---|\n${rows.map((r) => `| ${r} | Sí |`).join("\n")}`;
+  const before = table(["A1", "A2", "A3"]);
+  const at = before.indexOf("Sí", before.indexOf("A2"));
+  const [moved] = rebaseAnchors(before, table(["A2", "A3"]), [{ startOffset: at, endOffset: at + 2 }]);
+  const result = applySuggestionToContent(table(["A2", "A3"]), { type: "REPLACE", selectedText: "Sí", suggestedText: "No", startOffset: moved.startOffset });
+  assert.ok(result.ok && /A2 \| No/.test(result.content));
+  // Poner en negrita no cambia lo que se lee; cambiar la palabra, sí.
+  const [bold] = rebaseAnchors("un plazo corto", "un **plazo** corto", [{ startOffset: 3, endOffset: 8 }]);
+  assert.deepEqual(bold, { startOffset: 5, endOffset: 10 });
+  assert.equal(rebaseAnchors("un plazo corto", "un pago corto", [{ startOffset: 3, endOffset: 8 }])[0].startOffset, -1);
+});
+
+test("quitar la primera o la última palabra de una negrita no deja asteriscos", () => {
+  assert.equal(apply("**Entrega final:** lunes", "final:", null), "**Entrega** lunes");
+  assert.equal(apply("Ver **plazo de entrega** hoy", "plazo", null), "Ver **de entrega** hoy");
+  assert.equal(apply("*muy importante*.", "importante", null), "*muy*.");
+  assert.equal(apply("[**a b**](u)", "b", null), "[**a**](u)");
+});
+
+test("varios cambios en una selección respetan la lista y el formato de en medio", () => {
+  assert.equal(apply("- uno\n- dos\n- tres", "uno\ndos\ntres", "UNO\ndos\nTRES"), "- UNO\n- dos\n- TRES");
+  assert.equal(apply("ver la [guía](https://a.b) hoy", "ver la guía hoy", "ver la guía nueva hoy"), "ver la [guía](https://a.b) nueva hoy");
+  assert.equal(apply("**uno** dos", "uno dos", "uno nuevo dos"), "**uno** nuevo dos");
+  assert.equal(apply("- uno\n- dos", "uno\ndos", "uno\nnuevo\ndos"), "- uno\n- nuevo\n- dos");
+  assert.equal(apply("- uno\n- dos\n- tres", "dos", null), "- uno\n- tres");
+  assert.equal(apply("- [ ] tarea\n- [ ] otra", "tarea", null), "- [ ] otra");
+});
+
+test("lo que escribe el cliente se ve tal cual, no se interpreta", () => {
+  assert.equal(apply("el total es", "total", "5*3*2 m"), "el 5\\*3\\*2 m es");
+  assert.equal(apply("Fecha", "Fecha", "1. Fecha"), "1\\. Fecha");
+  assert.equal(apply("Cuesta", "Cuesta", "- Cuesta"), "\\- Cuesta");
+  assert.equal(apply("nombre x", "x", "snake_case"), "nombre snake_case");
+  assert.equal(apply("> uno dos", "dos", "dos\n\ntres"), "> uno dos\n>\n> tres");
+});
+
+test("una página pensada para bloquear el servidor no se analiza", () => {
+  assert.equal(readIndex("*a_ ".repeat(20_000)), null);
+  assert.equal(anchorSuggestion("*a_ ".repeat(20_000), { type: "COMMENT", selectedText: "a", suggestedText: null, startOffset: 1 }).ok, true);
 });

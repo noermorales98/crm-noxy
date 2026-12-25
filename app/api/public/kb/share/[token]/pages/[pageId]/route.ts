@@ -5,6 +5,7 @@ import {
   toPublicPagePayload,
 } from "@/src/lib/kb-share-access";
 import { prisma } from "@/src/lib/db";
+import { saveKbPage } from "@/src/lib/kb-content-save";
 import { createKbPageRevisionIfChanged } from "@/src/lib/kb-revisions";
 import { kbTextVersion } from "@/src/lib/kb-version";
 
@@ -72,16 +73,13 @@ export async function PATCH(req: Request, { params }: Params) {
     await createKbPageRevisionIfChanged(pageId, share.organizationId, undefined, page, 10 * 60 * 1000).catch((err) => console.error("[public kb page PATCH] revision failed:", err));
 
     const guarded = typeof body.baseVersion === "string";
-    const written = await prisma.kbPage.updateMany({
-      where: { id: pageId, organizationId: share.organizationId, ...(guarded && { title: page.title, content: page.content }) },
-      data,
-    });
+    const written = await saveKbPage({ id: pageId, organizationId: share.organizationId, ...(guarded && { title: page.title, content: page.content }) }, data);
 
     const updated = await prisma.kbPage.findFirst({
       where: { id: pageId, organizationId: share.organizationId },
     });
     if (!updated) return publicJson({ error: "Not found" }, { status: 404 });
-    if (written.count === 0) {
+    if (written === 0) {
       return publicJson({ error: "La página cambió desde que la abriste", current: { title: updated.title, content: updated.content ?? "" } }, { status: 409 });
     }
 

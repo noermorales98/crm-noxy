@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import type { KbSuggestionType } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { ShareAccessError, assertSharePageAccess } from "@/src/lib/kb-share-access";
-import { anchorSuggestion } from "@/src/lib/kb-suggestions";
+import { anchorSuggestion, isTooLong } from "@/src/lib/kb-suggestions";
+import { kbTextVersion } from "@/src/lib/kb-version";
 import { notifyKbSuggestion } from "@/src/lib/notifications";
 
 type Params = { params: Promise<{ token: string; pageId: string }> };
@@ -68,7 +69,7 @@ export async function POST(req: Request, { params }: Params) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const authorName = typeof body.authorName === "string" ? body.authorName.trim() : "";
+    const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : "";
     if (!authorName) {
       return publicJson({ error: "El nombre es obligatorio" }, { status: 400 });
     }
@@ -84,9 +85,14 @@ export async function POST(req: Request, { params }: Params) {
     if (type === "COMMENT" && !comment) {
       return publicJson({ error: "La nota está vacía" }, { status: 400 });
     }
+    if ([selectedText, comment, body.suggestedText].some(isTooLong)) {
+      return publicJson({ error: "El texto es demasiado largo. Elige un trozo más corto" }, { status: 400 });
+    }
     // La posición la propone el navegador, pero manda el texto que hay ahora en el servidor.
     const suggestedText = typeof body.suggestedText === "string" ? body.suggestedText : null;
-    const startOffset = Number.isInteger(body.startOffset) ? (body.startOffset as number) : null;
+    // Una posición sobre un texto que ya cambió señalaría otra frase: sin ella, solo vale si no hay dudas.
+    const sameText = body.baseVersion === kbTextVersion({ title: "", content: page.content });
+    const startOffset = sameText && Number.isInteger(body.startOffset) ? (body.startOffset as number) : null;
     const anchor = anchorSuggestion(page.content ?? "", { type, selectedText, suggestedText, startOffset });
     if (!anchor.ok) {
       return publicJson({ error: anchor.reason }, { status: 400 });
@@ -97,7 +103,7 @@ export async function POST(req: Request, { params }: Params) {
         organizationId: share.organizationId,
         pageId,
         authorName,
-        authorEmail: typeof body.authorEmail === "string" ? body.authorEmail.trim() || null : null,
+        authorEmail: typeof body.authorEmail === "string" ? body.authorEmail.trim().slice(0, 190) || null : null,
         type,
         startOffset: anchor.startOffset,
         endOffset: anchor.endOffset,

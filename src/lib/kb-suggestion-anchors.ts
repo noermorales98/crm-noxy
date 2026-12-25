@@ -1,4 +1,4 @@
-import { buildMarkdownIndex, compactText, findAll, indexAtOffset, nearest, type MarkdownIndex } from "./kb-markdown-index.ts";
+import { LOST_ANCHOR, buildMarkdownIndex, compactText, findAll, indexAtOffset, nearest, type MarkdownIndex } from "./kb-markdown-index.ts";
 
 export type AnchorSuggestion = {
   id: string;
@@ -48,7 +48,7 @@ function findTextRangeInProse(proseEl: HTMLElement, selectedText: string, hint: 
 export type ProseSelection = { text: string; startOffset: number | null };
 
 /** Lo que la persona tiene seleccionado dentro del documento, con su sitio exacto en el Markdown. */
-export function readProseSelection(proseEl: HTMLElement, selection: Selection | null, index: MarkdownIndex): (ProseSelection & { range: Range }) | null {
+export function readProseSelection(proseEl: HTMLElement, selection: Selection | null, index: MarkdownIndex | null): (ProseSelection & { range: Range }) | null {
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
   const original = selection.getRangeAt(0);
   if (!original.intersectsNode(proseEl)) return null;
@@ -63,11 +63,11 @@ export function readProseSelection(proseEl: HTMLElement, selection: Selection | 
   lead.setStart(proseEl, 0);
   lead.setEnd(range.startContainer, range.startOffset);
   const position = compactText(lead.toString()).length;
-  const found = findAll(index.chars, needle);
+  const found = index ? findAll(index.chars, needle) : [];
   const shown = selection.toString().trim();
   return {
     text: compactText(shown) === needle ? shown : range.toString().trim(),
-    startOffset: found.length > 0 ? index.start[nearest(found, position)] : null,
+    startOffset: index && found.length > 0 ? index.start[nearest(found, position)] : null,
     range,
   };
 }
@@ -204,7 +204,8 @@ export function applySuggestionHighlights(
   const sorted = [...withText].sort((a, b) => (b.startOffset ?? 0) - (a.startOffset ?? 0));
 
   for (const suggestion of sorted) {
-    const range = findTextRangeInProse(proseEl, suggestion.selectedText!, index && suggestion.startOffset != null ? indexAtOffset(index, suggestion.startOffset) : 0);
+    // Su texto cambió: marcar otro igual señalaría la frase equivocada.
+    const range = suggestion.startOffset === LOST_ANCHOR ? null : findTextRangeInProse(proseEl, suggestion.selectedText!, index && suggestion.startOffset != null ? indexAtOffset(index, suggestion.startOffset) : 0);
     if (!range) {
       missingIds.add(suggestion.id);
       continue;
