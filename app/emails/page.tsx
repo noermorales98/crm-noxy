@@ -19,7 +19,7 @@ import {
   ViewOffIcon,
   Clock01Icon,
   SparklesIcon,
-  Megaphone01Icon,
+  MailsIcon,
   SpamIcon,
   FileAttachmentIcon,
   Search01Icon,
@@ -501,7 +501,7 @@ function EmailsPageInner() {
           ],
         },
         { key: "sync", icon: Refresh01Icon, label: "Actualizar correos", disabled: isSyncing, spinning: isSyncing, onClick: () => void handleSync() },
-        { key: "campaigns", icon: Megaphone01Icon, label: "Campañas de correo", href: "/campaigns", compactOnly: true },
+        { key: "campaigns", icon: MailsIcon, label: "Campañas de correo", href: "/campaigns", compactOnly: true },
       ],
     });
     return () => setConfig({});

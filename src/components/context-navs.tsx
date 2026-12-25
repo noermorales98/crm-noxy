@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Building04Icon, InboxIcon, Add01Icon, Archive01Icon, SentIcon, SpamIcon, PencilEdit01Icon, Settings01Icon, Delete01Icon, Mail01Icon, PinIcon, PinOffIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Building04Icon, InboxIcon, Add01Icon, Archive01Icon, SentIcon, SpamIcon, PencilEdit01Icon, Settings01Icon, Delete01Icon, File02Icon, AtIcon, MailsIcon, PinIcon, PinOffIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useOptionalEmailContext } from "@/src/context/EmailContext";
 import { useAssistantConversations } from "@/src/components/useAssistantConversations";
 import { Blobatar } from "@blobatar/react";
@@ -25,7 +25,7 @@ type EmailCompany = { id: string; name: string; smtpHost: string | null; imapHos
 const EMAIL_FOLDERS = [
   { key: "inbox" as const, label: "Entrada", icon: InboxIcon },
   { key: "sent" as const, label: "Enviados", icon: SentIcon },
-  { key: "drafts" as const, label: "Borradores", icon: PencilEdit01Icon },
+  { key: "drafts" as const, label: "Borradores", icon: File02Icon },
   { key: "archived" as const, label: "Archivados", icon: Archive01Icon },
   { key: "spam" as const, label: "Spam", icon: SpamIcon },
 ];
@@ -113,7 +113,7 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
         <NavLeaf
           href="/campaigns"
           label="Campañas"
-          icon={Mail01Icon}
+          icon={MailsIcon}
           isActive={pathname === "/campaigns" || pathname.startsWith("/campaigns/")}
           onChoose={onNavigate}
         />
@@ -161,7 +161,7 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
               const inner = (
                 <>
                   <HugeiconsIcon
-                    icon={company.imapHost ? InboxIcon : SentIcon}
+                    icon={AtIcon}
                     size={ICON_SIZE}
                     aria-hidden="true"
                     className={ICON_IDLE}
