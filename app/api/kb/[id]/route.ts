@@ -2,6 +2,7 @@ import { NextResponse, after } from "next/server";
 import { autoSync } from "@/src/lib/notion-sync";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { saveKbPage } from "@/src/lib/kb-content-save";
 import { getFolderStatsAndTree } from "@/src/lib/kb-folder-stats";
 import { DEFAULT_MARKDOWN_THEME, isValidMarkdownTheme } from "@/src/lib/kb-markdown-themes";
 import { createKbPageRevisionIfChanged } from "@/src/lib/kb-revisions";
@@ -20,7 +21,7 @@ const childSelect = {
   isFolder: true,
   isPublished: true,
   share: { select: { isEnabled: true } },
-  _count: { select: { children: true } },
+  _count: { select: { children: true, suggestions: { where: { status: "PENDING" } } } },
 } as const;
 
 export async function GET(_req: Request, { params }: Params) {
@@ -146,9 +147,9 @@ export async function PATCH(req: Request, { params }: Params) {
 
     // La condición sobre el texto cierra el hueco entre comprobar y escribir: si alguien guardó en medio, no coincide nada.
     const guarded = typeof baseVersion === "string";
-    const page = await prisma.kbPage.updateMany({
-      where: { id, organizationId: orgId, ...(guarded && { title: existing.title, content: existing.content }) },
-      data: {
+    const written = await saveKbPage(
+      { id, organizationId: orgId, ...(guarded && { title: existing.title, content: existing.content }) },
+      {
         ...(title !== undefined && { title }),
         ...(emoji !== undefined && { emoji }),
         ...(iconColor !== undefined && { iconColor }),
@@ -159,9 +160,9 @@ export async function PATCH(req: Request, { params }: Params) {
         ...(sortOrder !== undefined && { sortOrder }),
         ...(themeValue !== undefined && { markdownTheme: themeValue }),
       },
-    });
+    );
 
-    if (page.count === 0 && guarded) {
+    if (written === 0 && guarded) {
       const now = await prisma.kbPage.findFirst({ where: { id, organizationId: orgId }, select: { title: true, content: true } });
       if (now) {
         return NextResponse.json(
@@ -170,7 +171,7 @@ export async function PATCH(req: Request, { params }: Params) {
         );
       }
     }
-    if (page.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (written === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const updated = await prisma.kbPage.findFirst({
       where: { id, organizationId: orgId },

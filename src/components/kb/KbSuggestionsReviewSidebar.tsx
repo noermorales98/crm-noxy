@@ -118,7 +118,7 @@ export default function KbSuggestionsReviewSidebar({ pageId, onClose, accentColo
                       <span className="font-medium">{item.authorName}</span>
                       <span className="text-xs text-text-secondary-strong">{TYPE_LABELS[item.type]} · {kbTimeAgo(item.createdAt)}</span>
                     </span>
-                    {item.selectedText && <span className="mt-1.5 line-clamp-3 block text-text-secondary-strong">«{item.selectedText}»</span>}
+                    <span className="mt-1.5 line-clamp-3 block text-text-secondary-strong">{item.selectedText ? `«${item.selectedText}»` : "Sobre toda la página"}</span>
                     {item.suggestedText && item.type !== "COMMENT" && <span className="mt-1 block font-medium text-success">{item.suggestedText}</span>}
                     {item.comment && <span className="mt-1.5 block">{item.comment}</span>}
                     {missingIds.has(item.id) && item.selectedText && <span className="mt-1.5 block text-xs font-medium text-warning">Ese texto ya no está en la página.</span>}

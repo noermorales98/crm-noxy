@@ -16,6 +16,8 @@ export type KbRowData = {
   parentId: string | null;
   updatedAt: string;
   childCount: number;
+  /** Sugerencias de clientes por revisar. */
+  pendingCount?: number;
 };
 
 /** Fila de una página o carpeta: igual en el inicio, en los resultados y dentro de una carpeta. */
@@ -31,6 +33,7 @@ export function KbRow({ page, location, shared, snippet }: { page: KbRowData; lo
             {location && <span className="max-w-full truncate" title={location}>{location}</span>}
             <span>{kbTimeAgo(page.updatedAt)}</span>
             {page.childCount > 0 && <span>{page.childCount} dentro</span>}
+            {Boolean(page.pendingCount) && <span className="font-medium text-warning">{page.pendingCount} {page.pendingCount === 1 ? "sugerencia" : "sugerencias"} por revisar</span>}
             {shared && <span className="font-medium text-success">Compartida</span>}
             {!page.isFolder && page.isPublished && <span className="font-medium text-text-secondary-strong">Lista</span>}
           </span>

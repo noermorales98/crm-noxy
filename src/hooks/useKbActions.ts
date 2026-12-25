@@ -5,9 +5,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { useKbContext } from "@/src/context/KbContext";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
-import { KB_RENAMED_EVENT, createKbPage, moveKbPage, renameKbPage, type KbRenamedDetail } from "@/src/lib/kb-client";
+import { KB_RENAMED_EVENT, createKbPage, moveKbPage, kbRequest, renameKbPage, type KbRenamedDetail } from "@/src/lib/kb-client";
+import { kbNewExposure, kbSharedThrough, type KbListRow } from "@/src/lib/kb-list";
 
 export type KbTarget = { id: string; title: string; parentId: string | null; isFolder: boolean; childCount?: number };
+
+/** Todas las páginas tal como están ahora: decidir si algo queda a la vista de un cliente no se hace con datos viejos. */
+async function readPages(): Promise<Map<string, KbListRow> | null> {
+  const result = await kbRequest<KbListRow[]>("/api/kb?all=true", "No se pudo comprobar quién la verá");
+  return result.ok ? new Map(result.data.map((page) => [page.id, page])) : null;
+}
 
 /** Qué pasa al borrar, con las mismas palabras en todos los sitios. */
 export function deleteWarning({ isFolder, childCount }: Pick<KbTarget, "isFolder" | "childCount">): string {
@@ -48,14 +55,44 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
       }
       await kb.syncTree({ type: "create", parentId });
       if (parentId) await kb.ensureExpanded([parentId]);
-      if (isFolder) addToast("Carpeta creada", "success");
+      const pages = parentId ? await readPages() : null;
+      const sharedBy = pages && kbSharedThrough(pages, parentId).at(-1);
+      if (parentId && !pages) addToast("Creada. No se pudo comprobar si esa carpeta está compartida", "info");
+      else if (sharedBy) addToast(`Quien tenga el enlace de «${sharedBy.title || "Sin título"}» podrá abrirla`, "info");
+      else if (isFolder) addToast("Carpeta creada", "success");
       return true;
     },
     [addToast, kb, onNavigate, router],
   );
 
+  /**
+   * Antes de mover a un sitio que se abre con un enlace, lo dice y pregunta. «no» es que la persona lo dejó;
+   * «failed», que no se pudo comprobar y por eso no se mueve.
+   */
+  const allowExposure = useCallback(
+    async (id: string, destinationId: string | null): Promise<"yes" | "no" | "failed"> => {
+      if (!destinationId) return "yes";
+      const pages = await readPages();
+      if (!pages) return "failed";
+      const sharedBy = kbNewExposure(pages, id, destinationId);
+      if (!sharedBy) return "yes";
+      const page = pages.get(id);
+      const ok = await confirm({
+        title: `«${page?.title || "Sin título"}» quedará a la vista`,
+        description: `Quien tenga el enlace de «${sharedBy.title || "Sin título"}» podrá abrirla${page?.isFolder ? ", con todo lo que contiene" : ""}.`,
+        confirmText: "Mover y compartir",
+        variant: "warning",
+      });
+      return ok ? "yes" : "no";
+    },
+    [confirm],
+  );
+
   const move = useCallback(
     async (page: KbTarget, destinationId: string | null): Promise<boolean> => {
+      const allowed = await allowExposure(page.id, destinationId);
+      if (allowed === "failed") addToast("No se movió: no se pudo comprobar quién la verá", "error");
+      if (allowed !== "yes") return false;
       const result = await moveKbPage(page.id, destinationId, 0);
       if (!result.ok) {
         const detail = (result.body as { error?: string } | undefined)?.error;
@@ -67,7 +104,7 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
       addToast("Movido", "success");
       return true;
     },
-    [addToast, kb],
+    [addToast, allowExposure, kb],
   );
 
   const rename = useCallback(
@@ -114,5 +151,5 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
     [addToast, confirm, dismissToast, kb, onNavigate, pathname, router],
   );
 
-  return { create, creating, move, rename, remove };
+  return { create, creating, allowExposure, move, rename, remove };
 }

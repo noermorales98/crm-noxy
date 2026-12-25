@@ -6,7 +6,7 @@ import { Folder01Icon, Home01Icon } from "@hugeicons/core-free-icons";
 import { ErrorState, Skeleton } from "@/src/components/ui";
 import { KbDialog } from "@/src/components/kb/KbDialog";
 import { kbRequest } from "@/src/lib/kb-client";
-import { kbMoveTargets, type KbListRow } from "@/src/lib/kb-list";
+import { kbMoveTargets, kbSharedThrough, type KbListRow } from "@/src/lib/kb-list";
 import type { KbTarget } from "@/src/hooks/useKbActions";
 
 const ROW =
@@ -35,6 +35,8 @@ export function KbMoveDialog({ page, onMove, onClose }: { page: KbTarget; onMove
     if (ok) onClose();
   };
 
+  const byId = new Map((pages ?? []).map((item) => [item.id, item]));
+
   return (
     <KbDialog open onClose={onClose} title={`Mover «${page.title || "Sin título"}»`} description="Elige la carpeta de destino.">
       {failed ? (
@@ -61,6 +63,7 @@ export function KbMoveDialog({ page, onMove, onClose }: { page: KbTarget; onMove
               >
                 <HugeiconsIcon icon={Folder01Icon} size={16} aria-hidden="true" className="shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{folder.title || "Sin título"}</span>
+                {kbSharedThrough(byId, folder.id).length > 0 && <span className="shrink-0 text-xs font-medium text-success">Compartida</span>}
                 {page.parentId === folder.id && <span className="text-xs">Está aquí</span>}
               </button>
             </li>

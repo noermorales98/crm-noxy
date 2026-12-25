@@ -2,6 +2,7 @@
 // Herramientas que completan el CRUD (crear, ver, editar, borrar) de cada entidad del CRM para el MCP.
 // Todo va acotado a `organizationId`. Los borrados son destructivos: exigen `approvalToken` de la página de confirmación humana
 // (igual que `delete_content_item`) y se niegan si dejarían datos huérfanos importantes.
+import { saveKbPage } from "@/src/lib/kb-content-save";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
@@ -587,7 +588,8 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
         }
       }
       if (!Object.keys(data).length) return err("No hay nada que cambiar");
-      const page = await prisma.kbPage.update({ where: { id }, data, select: { id: true, title: true, isFolder: true, parentId: true, isPublished: true } });
+      if ((await saveKbPage({ id, organizationId: org }, data)) === 0) return err("Página no encontrada");
+      const page = await prisma.kbPage.findUniqueOrThrow({ where: { id }, select: { id: true, title: true, isFolder: true, parentId: true, isPublished: true } });
       return json({ ...page, crmUrl: urls()?.kbPageCrm(page.id) ?? null });
     },
   );

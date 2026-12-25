@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { KbSuggestionType } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { ShareAccessError, assertSharePageAccess } from "@/src/lib/kb-share-access";
+import { anchorSuggestion, isTooLong } from "@/src/lib/kb-suggestions";
 
 type Params = { params: Promise<{ token: string; pageId: string; suggestionId: string }> };
 
@@ -43,7 +44,7 @@ async function loadOwnedPendingSuggestion(
   suggestionId: string,
   authorName: string
 ) {
-  await assertSharePageAccess(token, pageId, "COMMENTATOR");
+  const { page } = await assertSharePageAccess(token, pageId, "COMMENTATOR");
 
   const suggestion = await prisma.kbSuggestion.findFirst({
     where: { id: suggestionId, pageId },
@@ -59,7 +60,7 @@ async function loadOwnedPendingSuggestion(
     throw new ShareAccessError("Solo puedes modificar tus propios comentarios", 403);
   }
 
-  return suggestion;
+  return { suggestion, content: page.content ?? "" };
 }
 
 function validateSuggestionFields(type: KbSuggestionType, suggestedText?: unknown, comment?: unknown) {
@@ -79,12 +80,12 @@ export async function PATCH(req: Request, { params }: Params) {
   try {
     const { token, pageId, suggestionId } = await params;
     const body = await req.json().catch(() => ({}));
-    const authorName = typeof body.authorName === "string" ? body.authorName.trim() : "";
+    const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : "";
     if (!authorName) {
       return publicJson({ error: "El nombre es obligatorio" }, { status: 400 });
     }
 
-    const existing = await loadOwnedPendingSuggestion(token, pageId, suggestionId, authorName);
+    const { suggestion: existing, content } = await loadOwnedPendingSuggestion(token, pageId, suggestionId, authorName);
 
     const type = (body.type as KbSuggestionType) ?? existing.type;
     if (!VALID_TYPES.includes(type)) {
@@ -107,6 +108,19 @@ export async function PATCH(req: Request, { params }: Params) {
     const fieldError = validateSuggestionFields(type, suggestedText, comment);
     if (fieldError) {
       return publicJson({ error: fieldError }, { status: 400 });
+    }
+
+    if (isTooLong(suggestedText) || isTooLong(comment)) {
+      return publicJson({ error: "El texto es demasiado largo" }, { status: 400 });
+    }
+    // Una nota puede pasar a ser un cambio: solo si ese cambio se podrá aplicar.
+    if (type !== "COMMENT") {
+      const anchor = anchorSuggestion(content, { type, selectedText: existing.selectedText, suggestedText, startOffset: existing.startOffset });
+      if (!anchor.ok) {
+        return publicJson({ error: anchor.reason }, { status: 400 });
+      }
+    } else if (!comment) {
+      return publicJson({ error: "La nota está vacía" }, { status: 400 });
     }
 
     const updated = await prisma.kbSuggestion.update({
@@ -133,7 +147,7 @@ export async function DELETE(req: Request, { params }: Params) {
   try {
     const { token, pageId, suggestionId } = await params;
     const body = await req.json().catch(() => ({}));
-    const authorName = typeof body.authorName === "string" ? body.authorName.trim() : "";
+    const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : "";
     if (!authorName) {
       return publicJson({ error: "El nombre es obligatorio" }, { status: 400 });
     }

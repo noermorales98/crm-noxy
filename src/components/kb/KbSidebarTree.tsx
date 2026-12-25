@@ -230,7 +230,7 @@ function KbDroppableList({
 
 export default function KbSidebarTree({ onNavigate }: { onNavigate?: () => void }) {
   const kb = useKbContext();
-  const { create } = useKbActions({ onNavigate });
+  const { create, allowExposure } = useKbActions({ onNavigate });
   const { addToast } = useToast();
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
@@ -261,13 +261,18 @@ export default function KbSidebarTree({ onNavigate }: { onNavigate?: () => void 
             toIndex: destination.index,
           };
           const attempt = async () => {
+            if (params.fromParentId !== params.toParentId) {
+              const allowed = await allowExposure(params.id, params.toParentId);
+              if (allowed === "failed") addToast("No se movió: no se pudo comprobar quién la verá", "error", { label: "Reintentar", onClick: () => void attempt() });
+              if (allowed !== "yes") return;
+            }
             if (!(await kb.movePage(params))) addToast("No se movió. Todo sigue donde estaba", "error", { label: "Reintentar", onClick: () => void attempt() });
           };
           void attempt();
         });
       });
     },
-    [kb, addToast]
+    [kb, addToast, allowExposure]
   );
 
   return (

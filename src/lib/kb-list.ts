@@ -36,6 +36,19 @@ export function kbIsShared<T extends KbListRow>(byId: ReadonlyMap<string, T>, id
   return kbAncestors(byId, id).some((page) => page.isShared && page.sharesChildren);
 }
 
+/** Página o carpeta cuyo enlace público alcanza también a lo que se ponga dentro de `id`. */
+export function kbSharedThrough<T extends KbListRow>(byId: ReadonlyMap<string, T>, id: string | null): T[] {
+  if (!id) return [];
+  const own = byId.get(id);
+  return [...kbAncestors(byId, id), ...(own ? [own] : [])].filter((page) => page.isShared && page.sharesChildren);
+}
+
+/** Qué enlace empezaría a enseñar la página si se mueve ahí; `null` si nadie nuevo podría abrirla. */
+export function kbNewExposure<T extends KbListRow>(byId: ReadonlyMap<string, T>, id: string, destinationId: string | null): T | null {
+  const already = new Set(kbSharedThrough(byId, id).map((page) => page.id));
+  return kbSharedThrough(byId, destinationId).reverse().find((page) => !already.has(page.id)) ?? null;
+}
+
 /** Carpetas a las que se puede mover: nunca a sí misma ni a algo que está dentro de ella. */
 export function kbMoveTargets<T extends KbListRow>(pages: readonly T[], id: string): Array<{ page: T; depth: number }> {
   const byId = new Map(pages.map((page) => [page.id, page]));

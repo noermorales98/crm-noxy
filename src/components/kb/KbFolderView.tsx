@@ -36,7 +36,7 @@ export interface KbChildRow {
   isPublished: boolean;
   updatedAt: string;
   isShared?: boolean;
-  _count?: { children: number };
+  _count?: { children: number; suggestions?: number };
 }
 
 interface Props {
@@ -152,7 +152,7 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
           label="En esta carpeta"
           rows={rows}
           getKey={(row) => row.id}
-          renderRow={(row) => <KbRow page={{ ...row, parentId: folderId, childCount: row._count?.children ?? 0 }} shared={isShared || Boolean(row.isShared)} />}
+          renderRow={(row) => <KbRow page={{ ...row, parentId: folderId, childCount: row._count?.children ?? 0, pendingCount: row._count?.suggestions }} shared={isShared || Boolean(row.isShared)} />}
           empty={<EmptyState title="Esta carpeta está vacía" body="Crea aquí la primera página, o una carpeta para agrupar varias." action={<div className="flex flex-wrap justify-center gap-2">{createButtons}</div>} />}
         />
       </section>

@@ -9,8 +9,8 @@ import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import KbPublicPageNav from "@/src/components/kb/KbPublicPageNav";
 import KbSuggestionAnchors from "@/src/components/kb/KbSuggestionAnchors";
 import {
+  anchorSuggestion,
   COMMENTATOR_ONBOARDING_KEY,
-  findSelectionInMarkdown,
   getStoredGuestIdentity,
   setStoredGuestIdentity,
 } from "@/src/lib/kb-suggestions";
@@ -27,6 +27,8 @@ import { KbTitleField } from "@/src/components/kb/KbTitleField";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
 import { kbRequest } from "@/src/lib/kb-client";
+import { buildMarkdownIndex } from "@/src/lib/kb-markdown-index";
+import { readProseSelection, type ProseSelection } from "@/src/lib/kb-suggestion-anchors";
 import { kbTimeAgo } from "@/src/lib/kb-time";
 import { kbTextVersion } from "@/src/lib/kb-version";
 
@@ -116,26 +118,38 @@ function CommentatorOnboardingModal({ onClose }: { onClose: () => void }) {
   return (
     <KbDialog open onClose={onClose} title="Cómo dejar notas" className="sm:max-w-md" footer={<Button onClick={onClose}>Empezar</Button>}>
       <ol className="list-decimal space-y-3 pl-5 text-sm">
-        <li>Selecciona un trozo del documento.</li>
+        <li>Selecciona un trozo del documento y pulsa «Dejar nota».</li>
         <li>Escribe una nota, propón otro texto o pide quitarlo.</li>
         <li>El documento no cambia: el equipo revisa cada propuesta.</li>
       </ol>
-      <p className="mt-4 text-sm text-text-secondary">Es más cómodo en una computadora.</p>
+      <p className="mt-4 text-sm text-text-secondary">Para algo general, usa «Nota sobre todo el documento» en la lista de notas.</p>
     </KbDialog>
   );
+}
+
+/** El motivo que da el servidor, si lo hay: «no se envió» a secas invita a repetir lo mismo. */
+function sendProblem(result: { status: number; error: string; body?: unknown }): string {
+  const reason = result.status === 400 || result.status === 403 ? (result.body as { error?: string } | null | undefined)?.error : undefined;
+  return `${reason ?? result.error}. Lo que escribiste sigue aquí`;
 }
 
 type SuggestionData = { type: KbSuggestionType; suggestedText?: string; comment?: string };
 
 function SuggestionModal({
   selectedText,
+  startOffset,
+  content,
   title = "Nueva nota",
   submitLabel = "Enviar",
   initial,
   onClose,
   onSubmit,
 }: {
+  /** Vacío: la nota es sobre todo el documento. */
   selectedText: string;
+  startOffset: number | null;
+  /** Texto del documento: antes de enviar se comprueba que el cambio se podrá aplicar. */
+  content: string;
   title?: string;
   submitLabel?: string;
   initial?: { type: KbSuggestionType; suggestedText?: string | null; comment?: string | null };
@@ -148,14 +162,15 @@ function SuggestionModal({
   const [submitting, setSubmitting] = useState(false);
   // Una nota sin texto, o un cambio igual al original, no dice nada.
   const empty = mode === "comment" ? !comment.trim() : mode === "replace" ? suggestedText === selectedText && !comment.trim() : false;
+  const [problem, setProblem] = useState<string | null>(null);
 
   const submit = async () => {
+    const type = mode === "comment" ? "COMMENT" : mode === "replace" ? "REPLACE" : "DELETE";
+    const proposed = mode === "replace" ? suggestedText : mode === "delete" ? "" : undefined;
+    const check = anchorSuggestion(content, { type, selectedText, suggestedText: proposed ?? null, startOffset });
+    if (!check.ok) return setProblem(check.reason);
     setSubmitting(true);
-    await onSubmit({
-      type: mode === "comment" ? "COMMENT" : mode === "replace" ? "REPLACE" : "DELETE",
-      suggestedText: mode === "replace" ? suggestedText : mode === "delete" ? "" : undefined,
-      comment: comment || undefined,
-    });
+    await onSubmit({ type, suggestedText: proposed, comment: comment || undefined });
     setSubmitting(false);
   };
 
@@ -171,14 +186,19 @@ function SuggestionModal({
         </>
       }
     >
-      <p className="mb-4 line-clamp-5 rounded-control bg-surface-sidebar p-3 text-sm leading-relaxed text-text-secondary-strong">«{selectedText}»</p>
-      <div className="mb-4">
-        <Segmented label="Qué propones" value={mode} onChange={(value) => setMode(value as typeof mode)} options={[{ value: "comment", label: "Nota" }, { value: "replace", label: "Cambiar" }, { value: "delete", label: "Quitar" }]} />
-      </div>
+      {selectedText && (
+        <>
+          <p className="mb-4 line-clamp-5 whitespace-pre-line rounded-control bg-surface-sidebar p-3 text-sm leading-relaxed text-text-secondary-strong">«{selectedText}»</p>
+          <div className="mb-4">
+            <Segmented label="Qué propones" value={mode} onChange={(value) => { setMode(value as typeof mode); setProblem(null); }} options={[{ value: "comment", label: "Nota" }, { value: "replace", label: "Cambiar" }, { value: "delete", label: "Quitar" }]} />
+          </div>
+        </>
+      )}
+      {problem && <p role="alert" className="mb-4 rounded-control bg-warning-soft p-3 text-sm text-text-primary">{problem}.</p>}
       {mode === "replace" && (
         <>
           <label htmlFor="suggestion-text" className="mb-1 block text-sm font-medium">Texto propuesto</label>
-          <textarea id="suggestion-text" value={suggestedText} onChange={(event) => setSuggestedText(event.target.value)} className="crm-input mb-4 min-h-28 w-full leading-relaxed" />
+          <textarea id="suggestion-text" value={suggestedText} onChange={(event) => { setSuggestedText(event.target.value); setProblem(null); }} className="crm-input mb-4 min-h-28 w-full leading-relaxed" />
         </>
       )}
       <label htmlFor="suggestion-comment" className="mb-1 block text-sm font-medium">{mode === "comment" ? "Nota" : "Comentario (opcional)"}</label>
@@ -216,13 +236,17 @@ type CommentsProps = {
   onSelect: (id: string) => void;
   onEdit: (suggestion: Suggestion) => void;
   onDelete: (suggestion: Suggestion) => void;
+  onGeneralNote: () => void;
 };
 
 const NOTE_ACTION = "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus";
 
-function CommentsList({ suggestions, guestName, accentColor, activeSuggestionId, missingAnchorIds, onSelect, onEdit, onDelete }: CommentsProps) {
-  if (suggestions.length === 0) return <EmptyState title="Aún no hay notas" body="Selecciona un trozo del documento para dejar la primera." />;
+function CommentsList({ suggestions, guestName, accentColor, activeSuggestionId, missingAnchorIds, onSelect, onEdit, onDelete, onGeneralNote }: CommentsProps) {
+  const general = <Button variant="secondary" size="sm" className="w-full" onClick={onGeneralNote}>Nota sobre todo el documento</Button>;
+  if (suggestions.length === 0) return <EmptyState title="Aún no hay notas" body="Selecciona un trozo del documento para dejar la primera." action={general} />;
   return (
+    <>
+    <div className="mb-3">{general}</div>
     <ul className="flex flex-col gap-3" style={{ ["--comment-accent" as string]: accentColor }}>
       {suggestions.map((item) => {
         const isMine = item.authorName === guestName;
@@ -233,7 +257,7 @@ function CommentsList({ suggestions, guestName, accentColor, activeSuggestionId,
                 <span className="font-medium">{item.authorName}{isMine && " (tú)"}</span>
                 <span className="text-xs text-text-secondary-strong">{TYPE_LABELS[item.type]} · {kbTimeAgo(item.createdAt)}</span>
               </span>
-              {item.selectedText && <span className="mt-1.5 line-clamp-3 block text-text-secondary-strong">«{item.selectedText}»</span>}
+              <span className="mt-1.5 line-clamp-3 block text-text-secondary-strong">{item.selectedText ? `«${item.selectedText}»` : "Sobre todo el documento"}</span>
               {item.suggestedText && item.type === "REPLACE" && <span className="mt-1 block font-medium text-success">{item.suggestedText}</span>}
               {item.comment && <span className="mt-1.5 block">{item.comment}</span>}
               {missingAnchorIds.has(item.id) && item.selectedText && <span className="mt-1.5 block text-xs font-medium text-warning">Ese texto ya no está en el documento.</span>}
@@ -248,6 +272,7 @@ function CommentsList({ suggestions, guestName, accentColor, activeSuggestionId,
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -282,7 +307,9 @@ export default function KbPublicViewer({
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
   const [missingAnchorIds, setMissingAnchorIds] = useState<Set<string>>(new Set());
-  const [selectionModal, setSelectionModal] = useState<{ text: string; hintOffset?: number } | null>(null);
+  const [selectionModal, setSelectionModal] = useState<ProseSelection | null>(null);
+  /** Trozo seleccionado ahora mismo y dónde poner el botón «Dejar nota». */
+  const [picked, setPicked] = useState<(ProseSelection & { x: number; y: number }) | null>(null);
   const [editModal, setEditModal] = useState<Suggestion | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Suggestion | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -442,6 +469,8 @@ export default function KbPublicViewer({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (selectionModal || editModal || deleteConfirm || showOnboarding || commentsOpen) return;
       const target = e.target as HTMLElement;
+      // Con una tecla más, la flecha es para seleccionar texto o para el navegador.
+      if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) return;
 
       if (e.key === "ArrowLeft" && pageNav.prev) {
@@ -463,34 +492,60 @@ export default function KbPublicViewer({
     setGuestEmail(email);
   };
 
-  const handlePreviewMouseUp = () => {
-    if (!isCommentator || !guestName) return;
-    const sel = window.getSelection();
-    const text = sel?.toString().trim();
-    if (!text) return;
-    const anchor = findSelectionInMarkdown(content, text);
-    setSelectionModal({ text, hintOffset: anchor?.startOffset });
+  // Vale cualquier forma de seleccionar: ratón, dedo o teclado. Seleccionar solo ofrece el botón; no abre nada.
+  const markdownIndex = useMemo(() => (isCommentator ? buildMarkdownIndex(content) : null), [isCommentator, content]);
+  const canPick = Boolean(isCommentator && guestName) && !selectionModal && !editModal && !deleteConfirm && !commentsOpen;
+  useEffect(() => {
+    if (!canPick) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      const prose = proseContainerRef.current?.querySelector<HTMLElement>(".kb-prose");
+      const found = prose ? readProseSelection(prose, window.getSelection(), markdownIndex) : null;
+      if (!found) return setPicked(null);
+      const box = found.range.getBoundingClientRect();
+      const x = Math.min(Math.max(box.left + box.width / 2, 90), window.innerWidth - 90);
+      const y = Math.min(Math.max(box.bottom + 8, 8), window.innerHeight - 60);
+      setPicked({ text: found.text, startOffset: found.startOffset, x, y });
+    };
+    // Tocar el botón en el teléfono quita la selección antes del toque: se espera un poco antes de esconderlo.
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(read, 250);
+    };
+    document.addEventListener("selectionchange", later);
+    window.addEventListener("scroll", later, { passive: true });
+    window.addEventListener("resize", later);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("selectionchange", later);
+      window.removeEventListener("scroll", later);
+      window.removeEventListener("resize", later);
+    };
+  }, [canPick, markdownIndex]);
+
+  const openNote = ({ text, startOffset }: ProseSelection) => {
+    setPicked(null);
+    setCommentsOpen(false);
+    setSelectionModal({ text, startOffset });
   };
 
   const submitSuggestion = async (data: SuggestionData) => {
     if (!selectionModal || !guestName) return;
-    const anchor = findSelectionInMarkdown(content, selectionModal.text, selectionModal.hintOffset);
     const result = await kbRequest<Suggestion>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, "No se envió", {
       method: "POST",
       body: {
         authorName: guestName,
         authorEmail: guestEmail || undefined,
         type: data.type,
-        selectedText: selectionModal.text,
+        selectedText: selectionModal.text || undefined,
         suggestedText: data.suggestedText,
         comment: data.comment,
-        startOffset: anchor?.startOffset,
-        endOffset: anchor?.endOffset,
-        hintOffset: selectionModal.hintOffset,
+        startOffset: selectionModal.startOffset,
+        baseVersion: kbTextVersion({ title: "", content }),
       },
     });
     // La ventana sigue abierta con lo escrito: se puede volver a enviar.
-    if (!result.ok) return addToast(`${result.error}. Lo que escribiste sigue aquí`, "error");
+    if (!result.ok) return addToast(sendProblem(result), "error");
     setSelectionModal(null);
     window.getSelection()?.removeAllRanges();
     setSuggestions((prev) => [...prev, result.data]);
@@ -504,7 +559,7 @@ export default function KbPublicViewer({
       method: "PATCH",
       body: { authorName: guestName, type: data.type, suggestedText: data.suggestedText, comment: data.comment },
     });
-    if (!result.ok) return addToast(`${result.error}. Lo que escribiste sigue aquí`, "error");
+    if (!result.ok) return addToast(sendProblem(result), "error");
     setSuggestions((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
     setEditModal(null);
     setActiveSuggestionId(result.data.id);
@@ -599,11 +654,21 @@ export default function KbPublicViewer({
           <h1 className="mb-8 text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">{title || "Sin título"}</h1>
           <div
             ref={proseContainerRef}
-            onMouseUp={handlePreviewMouseUp}
             className={isCommentator ? "kb-commentator-doc select-text" : ""}
           >
             <KbMarkdown content={content} theme={themeId} />
           </div>
+          {canPick && picked && (
+            <Button
+              className="fixed z-40 select-none shadow-overlay max-md:bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-md:left-4 md:left-(--pick-x) md:top-(--pick-y) md:-translate-x-1/2"
+              style={{ ["--pick-x" as string]: `${picked.x}px`, ["--pick-y" as string]: `${picked.y}px` }}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openNote(picked)}
+            >
+              <HugeiconsIcon icon={Message01Icon} size={16} aria-hidden="true" />
+              Dejar nota
+            </Button>
+          )}
         </>
       )}
     </>
@@ -623,7 +688,7 @@ export default function KbPublicViewer({
           <aside aria-label="Notas" className="hidden shrink-0 flex-col border-r border-line bg-surface-elevated text-text-primary md:sticky md:top-0 md:flex md:h-screen md:w-72 lg:w-80">
             <h2 className="shrink-0 border-b border-line px-4 py-4 text-base font-semibold">Notas {suggestions.length > 0 && <span className="font-normal tabular-nums text-text-secondary">{suggestions.length}</span>}</h2>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
-              <CommentsList {...comments} onSelect={handleSelectSuggestion} onEdit={setEditModal} onDelete={setDeleteConfirm} />
+              <CommentsList {...comments} onSelect={handleSelectSuggestion} onEdit={setEditModal} onDelete={setDeleteConfirm} onGeneralNote={() => openNote({ text: "", startOffset: null })} />
             </div>
           </aside>
         )}
@@ -666,12 +731,13 @@ export default function KbPublicViewer({
               </span>
             )}
           </button>
-          <KbDialog open={commentsOpen} onClose={() => setCommentsOpen(false)} title="Notas" description="Selecciona un trozo del documento para dejar otra.">
+          <KbDialog open={commentsOpen} onClose={() => setCommentsOpen(false)} title="Notas" description="Selecciona un trozo del documento y pulsa «Dejar nota».">
             <CommentsList
               {...comments}
               onSelect={(id) => { handleSelectSuggestion(id); setCommentsOpen(false); }}
               onEdit={(suggestion) => { setCommentsOpen(false); setEditModal(suggestion); }}
               onDelete={(suggestion) => { setCommentsOpen(false); setDeleteConfirm(suggestion); }}
+              onGeneralNote={() => openNote({ text: "", startOffset: null })}
             />
           </KbDialog>
         </>
@@ -691,6 +757,8 @@ export default function KbPublicViewer({
       {selectionModal && (
         <SuggestionModal
           selectedText={selectionModal.text}
+          startOffset={selectionModal.startOffset}
+          content={content}
           onClose={() => setSelectionModal(null)}
           onSubmit={submitSuggestion}
         />
@@ -699,6 +767,8 @@ export default function KbPublicViewer({
       {editModal && (
         <SuggestionModal
           selectedText={editModal.selectedText ?? ""}
+          startOffset={editModal.startOffset}
+          content={content}
           title="Editar la nota"
           submitLabel="Guardar"
           initial={{

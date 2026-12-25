@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { kbRequest } from "@/src/lib/kb-client";
 import PageIcon from "@/src/components/kb/PageIcon";
 import { PublicLoadingShell, PublicProblem, type PublicTreeNode } from "@/src/components/kb/KbPublicViewer";
@@ -17,6 +17,43 @@ type ShareMeta = {
   tree: PublicTreeNode[];
 };
 
+/** Los documentos se abren; las subcarpetas enseñan debajo lo que tienen dentro, a cualquier nivel. */
+function TreeList({ token, nodes }: { token: string; nodes: PublicTreeNode[] }) {
+  return (
+    <ul className="space-y-1">
+      {nodes.map((node) => {
+        const title = node.title || "Sin título";
+        const icon = <PageIcon emoji={node.emoji} iconColor={node.iconColor} iconBg={node.iconBg} isFolder={node.isFolder} size={18} block />;
+        if (!node.isFolder) {
+          return (
+            <li key={node.id}>
+              <Link href={`/docs/s/${token}/${node.id}`} className="flex min-h-12 items-center gap-3 rounded-control px-3 py-2 outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus">
+                {icon}
+                <span className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{title}</span>
+                <HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary" />
+              </Link>
+            </li>
+          );
+        }
+        return (
+          <li key={node.id}>
+            <details open className="group/folder">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-control px-3 py-2 outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-details-marker]:hidden">
+                {icon}
+                <span className="min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]">{title}</span>
+                <HugeiconsIcon icon={ArrowDown01Icon} size={16} aria-hidden="true" className="shrink-0 -rotate-90 text-text-secondary group-open/folder:rotate-0" />
+              </summary>
+              <div className="ml-5 border-l border-line pl-2">
+                {node.children.length > 0 ? <TreeList token={token} nodes={node.children} /> : <p className="px-3 py-3 text-sm text-text-secondary">Esta carpeta está vacía.</p>}
+              </div>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function FolderLanding({ token, meta }: { token: string; meta: ShareMeta }) {
   const firstPage = findFirstPage(meta.tree);
 
@@ -28,26 +65,7 @@ function FolderLanding({ token, meta }: { token: string; meta: ShareMeta }) {
         {meta.tree.length === 0 ? (
           <p className="text-sm text-text-secondary">Aún no hay documentos aquí.</p>
         ) : (
-          <div className="space-y-1">
-            {meta.tree.map((node) => (
-              <Link
-                key={node.id}
-                href={`/docs/s/${token}/${node.id}`}
-                className="flex items-center min-h-12 gap-3 px-3 py-2 rounded-control hover:bg-nav-hover transition-colors"
-              >
-                <PageIcon
-                  emoji={node.emoji}
-                  iconColor={node.iconColor}
-                  iconBg={node.iconBg}
-                  isFolder={node.isFolder}
-                  size={18}
-                  block
-                />
-                <span className="flex-1 text-sm font-medium">{node.title || "Sin título"}</span>
-                <HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary" />
-              </Link>
-            ))}
-          </div>
+          <TreeList token={token} nodes={meta.tree} />
         )}
         {firstPage && (
           <Link

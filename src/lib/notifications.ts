@@ -51,3 +51,30 @@ export async function markEmailNotificationsSeen(organizationId: string, email: 
     return [];
   }
 }
+
+/**
+ * Avisa de que alguien dejó una sugerencia desde un enlace compartido de Docs. Un solo aviso por página mientras
+ * nadie lo lea: diez notas seguidas no son diez avisos. Nunca lanza.
+ *
+ * Usa el tipo de lo que llega por una página pública (`NEW_FORM_LEAD`): uno propio exigiría cambiar la base de
+ * datos. La campana lo distingue por su enlace a Docs.
+ */
+export async function notifyKbSuggestion({ organizationId, pageId, pageTitle, authorName }: { organizationId: string; pageId: string; pageTitle: string; authorName: string }): Promise<void> {
+  try {
+    const link = `/kb/${pageId}`;
+    const waiting = await prisma.notification.findFirst({ where: { organizationId, entityId: pageId, link, isRead: false }, select: { id: true } });
+    if (waiting) return;
+    await prisma.notification.create({
+      data: {
+        organizationId,
+        type: "NEW_FORM_LEAD",
+        title: `Sugerencia nueva en «${pageTitle || "Sin título"}»`.slice(0, 190),
+        body: `De ${authorName}`.slice(0, 500),
+        link,
+        entityId: pageId,
+      },
+    });
+  } catch (err) {
+    console.error("notifyKbSuggestion error:", err);
+  }
+}
