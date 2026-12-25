@@ -1,4 +1,4 @@
-import { LOST_ANCHOR, buildMarkdownIndex, compactText, findAll, indexAtOffset, nearest, type MarkdownIndex } from "./kb-markdown-index.ts";
+import { buildMarkdownIndex, compactText, findAll, indexAtOffset, isLostAnchor, nearest, type MarkdownIndex } from "./kb-markdown-index.ts";
 
 export type AnchorSuggestion = {
   id: string;
@@ -205,7 +205,7 @@ export function applySuggestionHighlights(
 
   for (const suggestion of sorted) {
     // Su texto cambió: marcar otro igual señalaría la frase equivocada.
-    const range = suggestion.startOffset === LOST_ANCHOR ? null : findTextRangeInProse(proseEl, suggestion.selectedText!, index && suggestion.startOffset != null ? indexAtOffset(index, suggestion.startOffset) : 0);
+    const range = isLostAnchor(suggestion.startOffset) ? null : findTextRangeInProse(proseEl, suggestion.selectedText!, index && suggestion.startOffset != null ? indexAtOffset(index, suggestion.startOffset) : 0);
     if (!range) {
       missingIds.add(suggestion.id);
       continue;

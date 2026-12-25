@@ -129,7 +129,7 @@ function CommentatorOnboardingModal({ onClose }: { onClose: () => void }) {
 
 /** El motivo que da el servidor, si lo hay: «no se envió» a secas invita a repetir lo mismo. */
 function sendProblem(result: { status: number; error: string; body?: unknown }): string {
-  const reason = result.status === 400 || result.status === 403 ? (result.body as { error?: string } | null | undefined)?.error : undefined;
+  const reason = [400, 403, 409].includes(result.status) ? (result.body as { error?: string } | null | undefined)?.error : undefined;
   return `${reason ?? result.error}. Lo que escribiste sigue aquí`;
 }
 
@@ -310,6 +310,8 @@ export default function KbPublicViewer({
   const [selectionModal, setSelectionModal] = useState<ProseSelection | null>(null);
   /** Trozo seleccionado ahora mismo y dónde poner el botón «Dejar nota». */
   const [picked, setPicked] = useState<(ProseSelection & { x: number; y: number }) | null>(null);
+  /** Con el dedo aún sobre «Dejar nota», el botón no se esconde aunque la selección ya se haya quitado. */
+  const pressingNote = useRef(false);
   const [editModal, setEditModal] = useState<Suggestion | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<Suggestion | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -499,6 +501,7 @@ export default function KbPublicViewer({
     if (!canPick) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
+      if (pressingNote.current) return;
       const prose = proseContainerRef.current?.querySelector<HTMLElement>(".kb-prose");
       const found = prose ? readProseSelection(prose, window.getSelection(), markdownIndex) : null;
       if (!found) return setPicked(null);
@@ -663,6 +666,10 @@ export default function KbPublicViewer({
               className="fixed z-40 select-none shadow-overlay max-md:bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] max-md:left-4 md:left-(--pick-x) md:top-(--pick-y) md:-translate-x-1/2"
               style={{ ["--pick-x" as string]: `${picked.x}px`, ["--pick-y" as string]: `${picked.y}px` }}
               onMouseDown={(event) => event.preventDefault()}
+              onPointerDown={() => { pressingNote.current = true; }}
+              onPointerUp={() => { pressingNote.current = false; }}
+              onPointerCancel={() => { pressingNote.current = false; }}
+              onPointerLeave={() => { pressingNote.current = false; }}
               onClick={() => openNote(picked)}
             >
               <HugeiconsIcon icon={Message01Icon} size={16} aria-hidden="true" />

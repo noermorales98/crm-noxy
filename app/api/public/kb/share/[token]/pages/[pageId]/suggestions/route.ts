@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { KbSuggestionType } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { ShareAccessError, assertSharePageAccess } from "@/src/lib/kb-share-access";
+import { lockKbPageContent } from "@/src/lib/kb-content-save";
+import { LOST_ANCHOR } from "@/src/lib/kb-markdown-index";
 import { anchorSuggestion, isTooLong } from "@/src/lib/kb-suggestions";
 import { kbTextVersion } from "@/src/lib/kb-version";
 import { notifyKbSuggestion } from "@/src/lib/notifications";
@@ -90,28 +92,38 @@ export async function POST(req: Request, { params }: Params) {
     }
     // La posición la propone el navegador, pero manda el texto que hay ahora en el servidor.
     const suggestedText = typeof body.suggestedText === "string" ? body.suggestedText : null;
-    // Una posición sobre un texto que ya cambió señalaría otra frase: sin ella, solo vale si no hay dudas.
-    const sameText = body.baseVersion === kbTextVersion({ title: "", content: page.content });
-    const startOffset = sameText && Number.isInteger(body.startOffset) ? (body.startOffset as number) : null;
-    const anchor = anchorSuggestion(page.content ?? "", { type, selectedText, suggestedText, startOffset });
+    const content = page.content ?? "";
+    const outdated = () => publicJson({ error: "El documento cambió mientras escribías. Copia tu propuesta y recarga la página" }, { status: 409 });
+    // Una posición sobre un texto que ya cambió señalaría otra frase. Un cambio se rechaza; una nota se guarda sin sitio.
+    const sameText = body.baseVersion === kbTextVersion({ title: "", content });
+    if (!sameText && type !== "COMMENT") return outdated();
+    const startOffset = !sameText ? LOST_ANCHOR : Number.isInteger(body.startOffset) ? (body.startOffset as number) : null;
+    const anchor = anchorSuggestion(content, { type, selectedText, suggestedText, startOffset });
     if (!anchor.ok) {
       return publicJson({ error: anchor.reason }, { status: 400 });
     }
+    const lost = { startOffset: LOST_ANCHOR, endOffset: LOST_ANCHOR };
 
-    const suggestion = await prisma.kbSuggestion.create({
-      data: {
-        organizationId: share.organizationId,
-        pageId,
-        authorName,
-        authorEmail: typeof body.authorEmail === "string" ? body.authorEmail.trim().slice(0, 190) || null : null,
-        type,
-        startOffset: anchor.startOffset,
-        endOffset: anchor.endOffset,
-        selectedText,
-        suggestedText,
-        comment,
-      },
+    const suggestion = await prisma.$transaction(async (tx) => {
+      // Si el equipo guarda justo ahora, la posición calculada arriba ya no vale.
+      const current = await lockKbPageContent(tx, pageId);
+      const moved = current?.content !== content;
+      if (!current || (moved && type !== "COMMENT")) return null;
+      return tx.kbSuggestion.create({
+        data: {
+          organizationId: share.organizationId,
+          pageId,
+          authorName,
+          authorEmail: typeof body.authorEmail === "string" ? body.authorEmail.trim().slice(0, 190) || null : null,
+          type,
+          ...(selectedText && (moved || !sameText) ? lost : { startOffset: anchor.startOffset, endOffset: anchor.endOffset }),
+          selectedText,
+          suggestedText,
+          comment,
+        },
+      });
     });
+    if (!suggestion) return outdated();
 
     // La sugerencia ya está guardada: si falla el aviso, no se pierde.
     await notifyKbSuggestion({ organizationId: share.organizationId, pageId, pageTitle: page.title, authorName });

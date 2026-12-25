@@ -4,6 +4,8 @@ import { buildMarkdownIndex, compactText, type MarkdownIndex } from "./kb-markdo
 export type TextEdit = { start: number; end: number; delta: number };
 type Edited = { content: string; index: MarkdownIndex; edit: TextEdit };
 
+type InlineSpans = MarkdownIndex["inline"];
+
 const LINE_PREFIX = /^((?:[ \t]*>[ \t]?)*)([ \t]*)(?:([-*+]|\d{1,9}[.)])([ \t]+)(\[[ xX]\][ \t]+)?)?/;
 const lineStartOf = (content: string, at: number) => content.lastIndexOf("\n", at - 1) + 1;
 
@@ -21,7 +23,7 @@ function escapeLineStart(line: string): string {
 }
 
 /** Adapta el texto al sitio donde va: celda, título, lista, cita, código o párrafo. */
-function fitText(content: string, index: MarkdownIndex, at: number, letter: number, text: string): string {
+function fitText(content: string, index: MarkdownIndex, at: number, letter: number, text: string, around: InlineSpans): string {
   const inside = (span: { from: number; to: number }) => span.from <= letter && span.to > letter;
   if (index.blocks.some((block) => block.kind === "code" && inside(block))) return text;
   const oneLine = text.replace(/\s*\n\s*/g, " ");
@@ -37,13 +39,16 @@ function fitText(content: string, index: MarkdownIndex, at: number, letter: numb
   if (index.blocks.some((block) => block.kind === "heading" && inside(block))) return escapeInline(oneLine);
 
   const lead = quote + indent;
+  // Una negrita no puede seguir en otro punto o párrafo: se cierra y se vuelve a abrir.
+  const open = around.map((span) => span.open).join("");
+  const close = around.map((span) => span.close).reverse().join("");
   return text
     .split(/([ \t]*\n\s*)/)
     .map((part, i) => {
       if (i % 2 === 0) return i > 0 || starts ? escapeLineStart(escapeInline(part)) : escapeInline(part);
       // En una lista, cada línea nueva es otro punto.
-      if (marker) return `\n${lead}${marker}${gap}${task ? "[ ] " : ""}`;
-      return (part.match(/\n/g)?.length ?? 0) > 1 ? `\n${quote.trimEnd()}\n${lead}` : `  \n${lead}`;
+      if (marker) return `${close}\n${lead}${marker}${gap}${task ? "[ ] " : ""}${open}`;
+      return (part.match(/\n/g)?.length ?? 0) > 1 ? `${close}\n${quote.trimEnd()}\n${lead}${open}` : `  \n${lead}`;
     })
     .join("");
 }
@@ -63,7 +68,8 @@ export function insertVisible(content: string, index: MarkdownIndex, at: number,
     if (ahead && span.from === at) position = Math.min(position, span.start);
     if (!ahead && span.to === at) position = Math.max(position, span.end);
   }
-  const fitted = fitText(content, index, position, ahead ? at : at - 1, text);
+  const around = index.inline.filter((span) => span.from < at && span.to > at).sort((a, b) => a.start - b.start || b.end - a.end);
+  const fitted = fitText(content, index, position, ahead ? at : at - 1, text, around);
   const expected = index.chars.slice(0, at) + compactText(text) + index.chars.slice(at);
   return finish(content.slice(0, position), fitted, content.slice(position), expected, { start: position, end: position }, content.length);
 }
@@ -114,7 +120,7 @@ export function replaceVisible(content: string, index: MarkdownIndex, from: numb
     }
   }
 
-  const fitted = text && fitText(content, index, start, from, text);
+  const fitted = text && fitText(content, index, start, from, text, spans.filter((span) => span.from <= from && span.to >= to && span.to - span.from > to - from));
   let before = content.slice(0, start);
   let after = content.slice(end);
   if (close) {

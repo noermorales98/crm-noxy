@@ -1,5 +1,6 @@
 import type { KbSuggestion, KbSuggestionType } from "@prisma/client";
-import { LOST_ANCHOR, buildMarkdownIndex, indexAtOffset, locateText } from "./kb-markdown-index.ts";
+import type { Anchor } from "./kb-anchor-rebase.ts";
+import { LOST_ANCHOR, buildMarkdownIndex, locateText } from "./kb-markdown-index.ts";
 import { insertVisible, replaceVisible, type TextEdit } from "./kb-markdown-edit.ts";
 
 const REASONS = {
@@ -24,6 +25,7 @@ function words(text: string): Word[] {
 
 type Hunk = { a: number; aEnd: number; b: number; bEnd: number };
 const MAX_HUNKS = 12;
+const MAX_READ_MS = 2_000;
 
 /** Grupos de palabras que cambian. Lo demás no se toca: conserva su negrita, sus enlaces y sus puntos de lista. */
 function changedWords(before: Word[], after: Word[]): Hunk[] {
@@ -76,7 +78,9 @@ export function applySuggestionToContent(content: string, suggestion: EditFields
 
   const selected = suggestion.selectedText?.trim() ?? "";
   if (!selected) return { ok: false, reason: REASONS.missing };
+  const started = performance.now();
   let index = buildMarkdownIndex(content);
+  const readTime = performance.now() - started;
   if (!index) return { ok: false, reason: REASONS.heavy };
   const found = locateText(index, selected, suggestion.startOffset);
   if (!found.ok) return { ok: false, reason: REASONS[found.reason] };
@@ -88,10 +92,13 @@ export function applySuggestionToContent(content: string, suggestion: EditFields
   const letters = [found.from];
   for (const word of before) letters.push(letters[letters.length - 1] + word.text.length);
 
+  const hunks = changedWords(before, after);
+  // Cada grupo vuelve a leer la página para comprobar que quedó bien.
+  if (hunks.length > 1 && readTime * hunks.length > MAX_READ_MS) return { ok: false, reason: REASONS.heavy };
   const edits: TextEdit[] = [];
   let next = content;
   // De atrás adelante: lo que falta por cambiar sigue en su sitio.
-  for (const hunk of changedWords(before, after).reverse()) {
+  for (const hunk of hunks.reverse()) {
     let { a, b } = hunk;
     const { aEnd, bEnd } = hunk;
     // Unir dos líneas afecta también a la palabra de antes.
@@ -115,8 +122,6 @@ export function applySuggestionToContent(content: string, suggestion: EditFields
   return { ok: true, content: next, edits };
 }
 
-export type Anchor = { startOffset: number | null; endOffset: number | null };
-
 /** Mueve la posición de una sugerencia pendiente tras un cambio en el texto; si el cambio la toca, la da por perdida. */
 export function shiftAnchor(anchor: Anchor, edits: readonly TextEdit[]): Anchor {
   let { startOffset: start, endOffset: end } = anchor;
@@ -129,37 +134,6 @@ export function shiftAnchor(anchor: Anchor, edits: readonly TextEdit[]): Anchor 
     } else if (end > edit.start) return { startOffset: LOST_ANCHOR, endOffset: LOST_ANCHOR };
   }
   return { startOffset: start, endOffset: end };
-}
-
-/** Parte distinta entre dos textos: lo que comparten al principio y al final no cuenta. */
-function changedSpan(before: string, after: string): TextEdit {
-  const shortest = Math.min(before.length, after.length);
-  let start = 0;
-  while (start < shortest && before[start] === after[start]) start++;
-  let tail = 0;
-  while (tail < shortest - start && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-  return { start, end: before.length - tail, delta: after.length - before.length };
-}
-
-/**
- * Posiciones de las sugerencias pendientes cuando alguien guarda otro texto. Si lo cambiado las toca, se compara lo
- * que se lee: poner en negrita la frase, por ejemplo, no la cambia.
- */
-export function rebaseAnchors<T extends Anchor>(before: string, after: string, anchors: readonly T[]): Array<T & Anchor> {
-  if (before === after) return [...anchors];
-  const span = changedSpan(before, after);
-  let views: { old: ReturnType<typeof buildMarkdownIndex>; now: ReturnType<typeof buildMarkdownIndex> } | null = null;
-  return anchors.map((anchor) => {
-    const moved = shiftAnchor(anchor, [span]);
-    if (moved.startOffset !== LOST_ANCHOR || anchor.startOffset === LOST_ANCHOR || anchor.startOffset === null) return { ...anchor, ...moved };
-    views ??= { old: buildMarkdownIndex(before), now: buildMarkdownIndex(after) };
-    const { old, now } = views;
-    if (!old || !now) return { ...anchor, ...moved };
-    const seen = { startOffset: indexAtOffset(old, anchor.startOffset), endOffset: indexAtOffset(old, anchor.endOffset ?? anchor.startOffset) };
-    const kept = shiftAnchor(seen, [changedSpan(old.chars, now.chars)]);
-    if (kept.startOffset === null || kept.endOffset === null || kept.startOffset < 0 || kept.endOffset <= kept.startOffset) return { ...anchor, ...moved };
-    return { ...anchor, startOffset: now.start[kept.startOffset], endOffset: now.end[kept.endOffset - 1] };
-  });
 }
 
 export type CreateSuggestionInput = { type: KbSuggestionType; selectedText: string | null; suggestedText: string | null; startOffset: number | null };
