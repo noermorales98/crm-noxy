@@ -17,7 +17,7 @@ const kbPageSelect = {
   isPublished: true,
   updatedAt: true,
   share: { select: { isEnabled: true, includeChildren: true } },
-  _count: { select: { children: true, relations: true } },
+  _count: { select: { children: true, relations: true, suggestions: { where: { status: "PENDING" } } } },
 } as const;
 
 type WithShare = { share: { isEnabled: boolean; includeChildren: boolean } | null };

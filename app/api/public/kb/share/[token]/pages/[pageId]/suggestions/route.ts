@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import type { KbSuggestionType } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { ShareAccessError, assertSharePageAccess } from "@/src/lib/kb-share-access";
-import { resolveSuggestionOffsets } from "@/src/lib/kb-suggestions";
+import { anchorSuggestion } from "@/src/lib/kb-suggestions";
+import { notifyKbSuggestion } from "@/src/lib/notifications";
 
 type Params = { params: Promise<{ token: string; pageId: string }> };
 
@@ -77,21 +78,18 @@ export async function POST(req: Request, { params }: Params) {
       return publicJson({ error: "Tipo inválido" }, { status: 400 });
     }
 
-    const content = page.content ?? "";
-    const offsets = resolveSuggestionOffsets(content, {
-      type,
-      authorName,
-      authorEmail: body.authorEmail,
-      selectedText: body.selectedText,
-      suggestedText: body.suggestedText,
-      comment: body.comment,
-      startOffset: body.startOffset,
-      endOffset: body.endOffset,
-      hintOffset: body.hintOffset,
-    });
-
-    if (type !== "COMMENT" && offsets.startOffset === null) {
-      return publicJson({ error: "No se pudo anclar la selección en el documento" }, { status: 400 });
+    const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
+    const selectedText = text(body.selectedText);
+    const comment = text(body.comment);
+    if (type === "COMMENT" && !comment) {
+      return publicJson({ error: "La nota está vacía" }, { status: 400 });
+    }
+    // La posición la propone el navegador, pero manda el texto que hay ahora en el servidor.
+    const suggestedText = typeof body.suggestedText === "string" ? body.suggestedText : null;
+    const startOffset = Number.isInteger(body.startOffset) ? (body.startOffset as number) : null;
+    const anchor = anchorSuggestion(page.content ?? "", { type, selectedText, suggestedText, startOffset });
+    if (!anchor.ok) {
+      return publicJson({ error: anchor.reason }, { status: 400 });
     }
 
     const suggestion = await prisma.kbSuggestion.create({
@@ -101,13 +99,16 @@ export async function POST(req: Request, { params }: Params) {
         authorName,
         authorEmail: typeof body.authorEmail === "string" ? body.authorEmail.trim() || null : null,
         type,
-        startOffset: offsets.startOffset,
-        endOffset: offsets.endOffset,
-        selectedText: body.selectedText ?? null,
-        suggestedText: body.suggestedText ?? null,
-        comment: body.comment ?? null,
+        startOffset: anchor.startOffset,
+        endOffset: anchor.endOffset,
+        selectedText,
+        suggestedText,
+        comment,
       },
     });
+
+    // La sugerencia ya está guardada: si falla el aviso, no se pierde.
+    await notifyKbSuggestion({ organizationId: share.organizationId, pageId, pageTitle: page.title, authorName });
 
     return publicJson(suggestion, { status: 201 });
   } catch (err) {

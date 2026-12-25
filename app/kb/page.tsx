@@ -13,7 +13,7 @@ import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { kbRequest } from "@/src/lib/kb-client";
 import { kbIsShared, kbLocation, sortKbRows, type KbListRow, type KbSort } from "@/src/lib/kb-list";
 
-type KbPage = KbListRow & Omit<KbRowData, "childCount"> & { _count: { children: number; relations: number }; snippet?: string };
+type KbPage = KbListRow & Omit<KbRowData, "childCount"> & { _count: { children: number; relations: number; suggestions?: number }; snippet?: string };
 type View = "folders" | "all";
 
 export default function KbHomePage() {
@@ -104,7 +104,7 @@ function KbHome() {
 
   const renderRow = (page: KbPage, withLocation: boolean) => (
     <KbRow
-      page={{ ...page, childCount: page._count.children }}
+      page={{ ...page, childCount: page._count.children, pendingCount: page._count.suggestions }}
       location={withLocation ? kbLocation(byId, page.id) || "Inicio de Docs" : undefined}
       shared={kbIsShared(byId, page.id)}
       snippet={page.snippet}

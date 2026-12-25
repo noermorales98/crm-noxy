@@ -20,7 +20,7 @@ const childSelect = {
   isFolder: true,
   isPublished: true,
   share: { select: { isEnabled: true } },
-  _count: { select: { children: true } },
+  _count: { select: { children: true, suggestions: { where: { status: "PENDING" } } } },
 } as const;
 
 export async function GET(_req: Request, { params }: Params) {

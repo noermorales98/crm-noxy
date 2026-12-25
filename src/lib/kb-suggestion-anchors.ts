@@ -1,13 +1,9 @@
+import { buildMarkdownIndex, compactText, findAll, indexAtOffset, nearest, type MarkdownIndex } from "./kb-markdown-index.ts";
+
 export type AnchorSuggestion = {
   id: string;
   selectedText: string | null;
   startOffset: number | null;
-};
-
-type TextSegment = {
-  node: Text;
-  start: number;
-  end: number;
 };
 
 type TextSlice = {
@@ -16,229 +12,64 @@ type TextSlice = {
   end: number;
 };
 
-type NormalizedIndex = {
-  normalized: string;
-  /** Maps normalized index -> original fullText index */
-  map: number[];
-};
-
-function normalizeTextForMatch(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/\u00a0/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Strip common inline markdown markers from a selection string */
-function stripInlineMarkdown(text: string): string {
-  return text
-    .replace(/^[*_`~]+/, "")
-    .replace(/[*_`~]+$/, "")
-    .replace(/^\*\*([\s\S]+)\*\*$/, "$1")
-    .replace(/^__([\s\S]+)__$/, "$1")
-    .replace(/^\*([\s\S]+)\*$/, "$1")
-    .replace(/^_([\s\S]+)_$/, "$1")
-    .trim();
-}
-
-function removeInlineMarkdownFromLine(line: string): string {
-  let s = line;
-  s = s.replace(/`([^`]+)`/g, "$1");
-  s = s.replace(/\*\*([^*]+)\*\*/g, "$1");
-  s = s.replace(/__([^_]+)__/g, "$1");
-  s = s.replace(/(?<![*_])\*([^*]+)\*(?![*_])/g, "$1");
-  s = s.replace(/(?<![*_])_([^_]+)_(?![*_])/g, "$1");
-  return s;
-}
-
-/** Approximate plain-text character index from a markdown source offset */
-export function markdownToPlainTextHint(content: string, mdOffset: number): number {
-  if (mdOffset <= 0) return 0;
-
-  const prefix = content.slice(0, mdOffset);
-  const lines = prefix.split("\n");
-  const plainLines: string[] = [];
-
-  for (const rawLine of lines) {
-    let line = rawLine;
-    line = line.replace(/^>\s?/, "");
-    line = line.replace(/^#{1,6}\s+/, "");
-    line = line.replace(/^[-*+]\s+/, "");
-    line = line.replace(/^\d+\.\s+/, "");
-    line = removeInlineMarkdownFromLine(line);
-    plainLines.push(line);
-  }
-
-  return normalizeTextForMatch(plainLines.join("\n")).length;
-}
-
-function buildNormalizedIndex(fullText: string): NormalizedIndex {
-  const map: number[] = [];
-  let normalized = "";
-  let lastWasSpace = false;
-
-  for (let i = 0; i < fullText.length; i++) {
-    const ch = fullText[i];
-    if (/\s/.test(ch)) {
-      if (!lastWasSpace && normalized.length > 0) {
-        normalized += " ";
-        map.push(i);
-        lastWasSpace = true;
-      }
-    } else {
-      normalized += ch;
-      map.push(i);
-      lastWasSpace = false;
-    }
-  }
-
-  while (normalized.startsWith(" ")) {
-    normalized = normalized.slice(1);
-    map.shift();
-  }
-  while (normalized.endsWith(" ")) {
-    normalized = normalized.slice(0, -1);
-    map.pop();
-  }
-
-  return { normalized, map };
-}
-
-function collectTextSegments(root: HTMLElement): { segments: TextSegment[]; fullText: string } {
+/** Letras de la pantalla, sin espacios, con el nodo donde está cada una. */
+function collectChars(root: HTMLElement): { chars: string; nodes: Text[]; offsets: number[] } {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const segments: TextSegment[] = [];
-  let pos = 0;
-  let node = walker.nextNode() as Text | null;
-
-  while (node) {
-    const len = node.textContent?.length ?? 0;
-    segments.push({ node, start: pos, end: pos + len });
-    pos += len;
-    node = walker.nextNode() as Text | null;
-  }
-
-  return { segments, fullText: root.textContent ?? "" };
-}
-
-function rangeFromPlainOffsets(
-  segments: TextSegment[],
-  matchStart: number,
-  matchLength: number
-): Range | null {
-  const matchEnd = matchStart + matchLength;
-  let startNode: Text | null = null;
-  let startOffsetInNode = 0;
-  let endNode: Text | null = null;
-  let endOffsetInNode = 0;
-
-  for (const { node, start, end } of segments) {
-    if (!startNode && matchStart >= start && matchStart < end) {
-      startNode = node;
-      startOffsetInNode = matchStart - start;
-    }
-    if (matchEnd > start && matchEnd <= end) {
-      endNode = node;
-      endOffsetInNode = matchEnd - start;
-      break;
+  const chars: string[] = [];
+  const nodes: Text[] = [];
+  const offsets: number[] = [];
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    for (let i = 0; i < node.data.length; i++) {
+      if (/\s/.test(node.data[i])) continue;
+      chars.push(node.data[i]);
+      nodes.push(node);
+      offsets.push(i);
     }
   }
-
-  if (!startNode || !endNode) return null;
-
-  const range = document.createRange();
-  range.setStart(startNode, startOffsetInNode);
-  range.setEnd(endNode, endOffsetInNode);
-  return range;
+  return { chars: chars.join(""), nodes, offsets };
 }
 
-function findOccurrences(haystack: string, needle: string): number[] {
-  const occurrences: number[] = [];
-  if (!needle) return occurrences;
-
-  let idx = 0;
-  while (idx <= haystack.length) {
-    const found = haystack.indexOf(needle, idx);
-    if (found === -1) break;
-    occurrences.push(found);
-    idx = found + 1;
+function findTextRangeInProse(proseEl: HTMLElement, selectedText: string, hint: number): Range | null {
+  const { chars, nodes, offsets } = collectChars(proseEl);
+  // Las sugerencias antiguas podían guardar también las marcas de formato.
+  for (const needle of [compactText(selectedText), compactText(selectedText).replace(/[*_`~]/g, "")]) {
+    const found = findAll(chars, needle);
+    if (found.length === 0) continue;
+    const from = nearest(found, hint);
+    const last = from + needle.length - 1;
+    const range = document.createRange();
+    range.setStart(nodes[from], offsets[from]);
+    range.setEnd(nodes[last], offsets[last] + 1);
+    return range;
   }
-  return occurrences;
-}
-
-function pickClosestOccurrence(occurrences: number[], hint: number): number {
-  return occurrences.reduce((best, occ) =>
-    Math.abs(occ - hint) < Math.abs(best - hint) ? occ : best
-  );
-}
-
-function findMatchInFullText(
-  fullText: string,
-  selectedText: string,
-  hint?: number | null
-): { start: number; length: number } | null {
-  const candidates = [
-    selectedText,
-    normalizeTextForMatch(selectedText),
-    stripInlineMarkdown(selectedText),
-    normalizeTextForMatch(stripInlineMarkdown(selectedText)),
-  ].filter((c, i, arr) => c && arr.indexOf(c) === i);
-
-  for (const candidate of candidates) {
-    const occurrences = findOccurrences(fullText, candidate);
-    if (occurrences.length === 0) continue;
-
-    const start =
-      hint != null && hint >= 0
-        ? pickClosestOccurrence(occurrences, hint)
-        : occurrences[0];
-    return { start, length: candidate.length };
-  }
-
-  const { normalized, map } = buildNormalizedIndex(fullText);
-  for (const candidate of candidates) {
-    const normCandidate = normalizeTextForMatch(candidate);
-    const normOccurrences = findOccurrences(normalized, normCandidate);
-    if (normOccurrences.length === 0) continue;
-
-    const normStart =
-      hint != null && hint >= 0
-        ? pickClosestOccurrence(normOccurrences, hint)
-        : normOccurrences[0];
-    const origStart = map[normStart];
-    const origEnd = map[normStart + normCandidate.length - 1];
-    if (origStart == null || origEnd == null) continue;
-
-    return { start: origStart, length: origEnd - origStart + 1 };
-  }
-
   return null;
 }
 
-export function findTextRangeInProse(
-  proseEl: HTMLElement,
-  selectedText: string,
-  startOffset?: number | null,
-  markdownContent?: string
-): Range | null {
-  const text = selectedText.trim();
-  if (!text) return null;
+export type ProseSelection = { text: string; startOffset: number | null };
 
-  const { segments, fullText } = collectTextSegments(proseEl);
-  if (!fullText) return null;
+/** Lo que la persona tiene seleccionado dentro del documento, con su sitio exacto en el Markdown. */
+export function readProseSelection(proseEl: HTMLElement, selection: Selection | null, index: MarkdownIndex): (ProseSelection & { range: Range }) | null {
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  const original = selection.getRangeAt(0);
+  if (!original.intersectsNode(proseEl)) return null;
+  // Tres clics llegan hasta el bloque siguiente: se recorta a lo que está dentro del documento.
+  const range = original.cloneRange();
+  if (!proseEl.contains(range.startContainer)) range.setStart(proseEl, 0);
+  if (!proseEl.contains(range.endContainer)) range.setEnd(proseEl, proseEl.childNodes.length);
+  const needle = compactText(range.toString());
+  if (!needle) return null;
 
-  let hint: number | null = null;
-  if (startOffset != null && startOffset >= 0) {
-    hint =
-      markdownContent != null
-        ? markdownToPlainTextHint(markdownContent, startOffset)
-        : startOffset;
-  }
-
-  const match = findMatchInFullText(fullText, text, hint);
-  if (!match) return null;
-
-  return rangeFromPlainOffsets(segments, match.start, match.length);
+  const lead = document.createRange();
+  lead.setStart(proseEl, 0);
+  lead.setEnd(range.startContainer, range.startOffset);
+  const position = compactText(lead.toString()).length;
+  const found = findAll(index.chars, needle);
+  const shown = selection.toString().trim();
+  return {
+    text: compactText(shown) === needle ? shown : range.toString().trim(),
+    startOffset: found.length > 0 ? index.start[nearest(found, position)] : null,
+    range,
+  };
 }
 
 function getWalkerRoot(range: Range): Node {
@@ -262,7 +93,8 @@ function getTextSlicesInRange(range: Range): TextSlice[] {
     let end = textNode.length;
     if (range.startContainer === textNode) start = range.startOffset;
     if (range.endContainer === textNode) end = range.endOffset;
-    if (start < end) slices.push({ node: textNode, start, end });
+    // Los saltos entre bloques no se marcan: un <mark> suelto dentro de una lista o una tabla la rompe.
+    if (textNode.data.slice(start, end).trim()) slices.push({ node: textNode, start, end });
     textNode = walker.nextNode() as Text | null;
   }
 
@@ -367,16 +199,12 @@ export function applySuggestionHighlights(
   const anchoredIds = new Set<string>();
   const missingIds = new Set<string>();
 
+  const index = markdownContent != null ? buildMarkdownIndex(markdownContent) : null;
   const withText = suggestions.filter((s) => s.selectedText?.trim());
   const sorted = [...withText].sort((a, b) => (b.startOffset ?? 0) - (a.startOffset ?? 0));
 
   for (const suggestion of sorted) {
-    const range = findTextRangeInProse(
-      proseEl,
-      suggestion.selectedText!,
-      suggestion.startOffset,
-      markdownContent
-    );
+    const range = findTextRangeInProse(proseEl, suggestion.selectedText!, index && suggestion.startOffset != null ? indexAtOffset(index, suggestion.startOffset) : 0);
     if (!range) {
       missingIds.add(suggestion.id);
       continue;

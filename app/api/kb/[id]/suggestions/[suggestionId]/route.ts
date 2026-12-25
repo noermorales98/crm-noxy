@@ -5,6 +5,9 @@ import { applySuggestionToContent } from "@/src/lib/kb-suggestions";
 
 type Params = { params: Promise<{ id: string; suggestionId: string }> };
 
+/** Otra persona guardó la página o resolvió la sugerencia entre la lectura y la escritura. */
+class ChangedMeanwhile extends Error {}
+
 export async function PATCH(req: Request, { params }: Params) {
   const session = await auth();
   const orgId = (session as { currentOrganizationId?: string })?.currentOrganizationId;
@@ -37,31 +40,49 @@ export async function PATCH(req: Request, { params }: Params) {
     return NextResponse.json(updated);
   }
 
+  const resolved = { status: "ACCEPTED" as const, resolvedBy: userId, resolvedAt: new Date() };
+
+  // Una nota no toca el texto: solo se da por resuelta.
+  if (suggestion.type === "COMMENT") {
+    const updated = await prisma.kbSuggestion.update({ where: { id: suggestionId }, data: resolved });
+    return NextResponse.json({ suggestion: updated });
+  }
+
   const page = await prisma.kbPage.findFirst({
     where: { id, organizationId: orgId },
-    select: { content: true },
+    select: { content: true, updatedAt: true },
   });
   if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const content = page.content ?? "";
-  const result = applySuggestionToContent(content, suggestion);
+  const result = applySuggestionToContent(page.content ?? "", suggestion);
   if (!result.ok) {
     return NextResponse.json({ error: result.reason }, { status: 409 });
   }
 
-  const [updatedPage] = await prisma.$transaction([
-    prisma.kbPage.updateMany({
-      where: { id, organizationId: orgId },
+  const applied = await prisma.$transaction(async (tx) => {
+    // Primero la sugerencia: dos personas a la vez no la aplican dos veces.
+    const taken = await tx.kbSuggestion.updateMany({ where: { id: suggestionId, status: "PENDING" }, data: resolved });
+    if (taken.count === 0) throw new ChangedMeanwhile();
+    if (!result.edit) return;
+    const saved = await tx.kbPage.updateMany({
+      where: { id, organizationId: orgId, updatedAt: page.updatedAt },
       data: { content: result.content },
-    }),
-    prisma.kbSuggestion.update({
-      where: { id: suggestionId },
-      data: { status: "ACCEPTED", resolvedBy: userId, resolvedAt: new Date() },
-    }),
-  ]);
-
-  if (updatedPage.count === 0) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    });
+    if (saved.count === 0) throw new ChangedMeanwhile();
+    // El texto que va detrás se ha movido: las sugerencias que siguen pendientes se mueven con él.
+    const { end, delta } = result.edit;
+    if (delta !== 0) {
+      await tx.kbSuggestion.updateMany({
+        where: { pageId: id, status: "PENDING", startOffset: { gte: end } },
+        data: { startOffset: { increment: delta }, endOffset: { increment: delta } },
+      });
+    }
+  }).then(() => true, (err: unknown) => {
+    if (err instanceof ChangedMeanwhile) return false;
+    throw err;
+  });
+  if (!applied) {
+    return NextResponse.json({ error: "La página cambió mientras tanto. Vuelve a intentarlo" }, { status: 409 });
   }
 
   const updated = await prisma.kbSuggestion.findUnique({ where: { id: suggestionId } });

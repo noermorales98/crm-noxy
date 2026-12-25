@@ -8,6 +8,7 @@ import {
   CheckmarkCircle01Icon,
   Delete01Icon,
   InboxIcon,
+  Message01Icon,
   Notification01Icon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
@@ -122,7 +123,7 @@ export default function NotificationsMenu({ open, onOpenChange, placement = "bel
               <p className="px-4 py-6 text-center text-xs text-text-secondary">Sin notificaciones</p>
             ) : (
               notifications.map((n: AppNotification) => {
-                const Icon = NOTIF_ICONS[n.type] ?? Notification01Icon;
+                const Icon = n.link?.startsWith("/kb/") ? Message01Icon : NOTIF_ICONS[n.type] ?? Notification01Icon;
                 return (
                   <div key={n.id} className={`flex items-start transition-colors hover:bg-nav-hover ${!n.isRead ? "bg-nav-hover" : ""}`}>
                     <button
