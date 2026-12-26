@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
 import { useDialog } from "@/src/components/ui";
@@ -49,20 +48,6 @@ export default function ChatSettings() {
   };
   useDialog(panelRef, open, close);
 
-  // «Configurar» en el menú del sidebar lleva a ?ajustes=1 (también estando ya en ese chat): se abre el panel y se limpia la dirección.
-  const wantsSettings = useSearchParams().get("ajustes") === "1";
-  const [prevWantsSettings, setPrevWantsSettings] = useState(false);
-  if (wantsSettings !== prevWantsSettings) {
-    setPrevWantsSettings(wantsSettings);
-    if (wantsSettings) setOpen(true);
-  }
-  useEffect(() => {
-    if (!wantsSettings) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("ajustes");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-  }, [wantsSettings]);
-
   return (
     <>
       <button
@@ -71,7 +56,7 @@ export default function ChatSettings() {
         aria-label="Ajustes del asistente"
         aria-haspopup="dialog"
         title="Ajustes del asistente"
-        className="absolute right-3 top-3 z-20 flex size-11 lg:size-10 items-center justify-center rounded-full text-[#6E6E73] opacity-60 outline-none transition hover:bg-black/5 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#1D1D1F]/40"
+        className="absolute right-3 top-3 z-20 flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-10"
       >
         <HugeiconsIcon icon={Settings01Icon} size={18} aria-hidden="true" />
       </button>

@@ -4,14 +4,17 @@ import { buildModelChain, classifyStatus, shouldPromote } from "@/src/lib/ai-fai
 import { CHAT_ENDPOINTS, PROVIDER_LABEL, providerHeaders, providerModelName, providerOfModelId, type ChatProvider } from "@/src/lib/ai-provider";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
-import { buildCrmContext } from "@/src/lib/ai-context";
+import { buildAssistantContext } from "@/src/lib/assistant-context";
+import { figuresPrompt, DATASETS, type Viewer } from "@/src/lib/assistant-datasets";
+import { chatTitle } from "@/src/lib/chat-title";
+import { hasPermission } from "@/src/lib/permissions";
 import { listSkills } from "@/src/lib/ai-skills-store";
 import { expandSkill, matchSkill } from "@/src/lib/ai-skills";
-import { buildBrandContext, buildModulesContext, buildSalesDocsContext, buildPageRecordContext, buildRelevantContext } from "@/src/lib/ai-context-modules";
-import { persistBeforeClosingStream } from "@/src/lib/assistant-stream-lifecycle";
+import { buildBrandContext, buildPermittedRecordContext, buildRelevantContext } from "@/src/lib/ai-context-modules";
+import { answerToStore, persistBeforeClosingStream, retryTarget } from "@/src/lib/assistant-stream-lifecycle";
 import { normalizeModelId } from "@/src/lib/ai-models";
 import { assembleSystemPrompt } from "@/src/lib/ai-prompt";
-import { agentPromptSection, canStoreAgent, isAgentId, scopeCrmContext, storedAgentId } from "@/src/lib/ai-agents";
+import { agentById, agentPromptSection, canStoreAgent, isAgentId, scopeCrmContext, storedAgentId } from "@/src/lib/ai-agents";
 
 const ACTION_CARDS_PROMPT = `
 === ESTILO ===
@@ -129,25 +132,6 @@ function buildPageContextSection(pageContext: { page: string; id?: string; label
   return lines.join("\n");
 }
 
-const CONTEXT_TTL_MS = 60_000;
-const contextCache = new Map<string, { at: number; text: string }>();
-
-async function cachedCrmContext(userId: string, orgId: string): Promise<string> {
-  const key = `${userId}:${orgId}`;
-  const hit = contextCache.get(key);
-  if (hit && Date.now() - hit.at < CONTEXT_TTL_MS) return hit.text;
-  // Resumen del CRM clásico + módulos nuevos (clientes, contenido, videos, docs). Si los nuevos fallan, el clásico sigue.
-  const [base, modules, salesDocs] = await Promise.all([
-    buildCrmContext(userId, orgId),
-    buildModulesContext(orgId).catch((err) => { console.error("[assistant/chat] contexto de módulos:", err); return ""; }),
-    buildSalesDocsContext(orgId).catch((err) => { console.error("[assistant/chat] contexto de cotizaciones:", err); return ""; }),
-  ]);
-  const text = [base, modules, salesDocs].filter(Boolean).join("\n\n");
-  contextCache.set(key, { at: Date.now(), text });
-  if (contextCache.size > 200) contextCache.delete(contextCache.keys().next().value as string);
-  return text;
-}
-
 export async function POST(req: Request) {
   const session = await auth();
   if (!session?.user) {
@@ -158,9 +142,15 @@ export async function POST(req: Request) {
     return new Response(JSON.stringify({ error: "No organization context" }), { status: 400 });
   }
 
+  const viewer: Viewer = { role: session.role, permissions: session.permissions };
+  if (!hasPermission(viewer.role, viewer.permissions, "assistant")) {
+    return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
+  }
+
   let conversationId: string, content: string, model: string, preferKey: "1" | "2";
   let accountId: string | null = null;
   let customTitle = "";
+  let retry = false;
   let agentId: unknown = null;
   let pageContext: { page: string; id?: string; label?: string; data?: Record<string, unknown> } | null = null;
   try {
@@ -172,6 +162,7 @@ export async function POST(req: Request) {
       accountId?: string;
       agent?: string;
       title?: string;
+      retry?: boolean;
       pageContext?: { page: string; id?: string; label?: string; data?: Record<string, unknown> };
     };
     conversationId = body.conversationId;
@@ -182,6 +173,7 @@ export async function POST(req: Request) {
     accountId = typeof body.accountId === "string" && body.accountId ? body.accountId : null;
     pageContext = body.pageContext ?? null;
     agentId = body.agent;
+    retry = body.retry === true;
   } catch {
     return new Response(JSON.stringify({ error: "Invalid JSON" }), { status: 400 });
   }
@@ -206,13 +198,18 @@ export async function POST(req: Request) {
   const savedAgent = storedAgentId(conversation);
   if (!isAgentId(agentId) && savedAgent) agentId = savedAgent;
 
+  // Reintentar repite la última pregunta: se contesta sin la respuesta anterior a la vista, la pregunta no se guarda dos
+  // veces y la respuesta vieja solo se borra cuando la nueva ya está guardada.
+  const redo = retry ? retryTarget(conversation.messages, trimmed) : null;
+  if (redo) conversation.messages = conversation.messages.slice(0, redo.keep);
+
   // Guardar el mensaje y el título ya no se esperan: la respuesta no depende de ellos y la función sigue viva mientras dura el stream.
   const isFirstMessage = conversation.messages.length === 0;
   // Si la persona le puso nombre al chat antes de empezar, se respeta; si no, se toma del primer mensaje.
-  const title = customTitle || trimmed.slice(0, 60) + (trimmed.length > 60 ? "…" : "");
+  const title = customTitle || chatTitle(trimmed);
   void Promise.all([
-    prisma.aiMessage.create({ data: { conversationId, role: "user", content: trimmed } }),
-    isFirstMessage ? prisma.aiConversation.update({ where: { id: conversationId }, data: { title } }) : null,
+    redo ? null : prisma.aiMessage.create({ data: { conversationId, role: "user", content: trimmed } }),
+    isFirstMessage && !redo ? prisma.aiConversation.update({ where: { id: conversationId }, data: { title } }) : null,
     // El contexto adjunto se guarda una vez, para saber después de qué trataba el chat.
     !conversation.contextLabel && pageContext?.label
       ? prisma.aiConversation.update({ where: { id: conversationId }, data: { contextLabel: pageContext.label.slice(0, 200), contextPage: String(pageContext.page ?? "").slice(0, 40) || null } })
@@ -220,24 +217,26 @@ export async function POST(req: Request) {
     canStoreAgent(conversation) && !savedAgent && isAgentId(agentId) ? prisma.aiConversation.update({ where: { id: conversationId }, data: { agentId } as Record<string, string> }) : null,
   ]).catch((err) => console.error("[assistant/chat] no se pudo guardar el mensaje del usuario:", err));
 
-  // Contexto del CRM (12 consultas) y preferencias en paralelo; el contexto se reutiliza 60 s.
+  // Contexto del CRM, cifras y preferencias en paralelo; el contexto se reutiliza 60 s y nunca pasa de lo que la persona puede ver.
   // Además se buscan en docs, contenido y videos las palabras del mensaje, para que la IA vea justo lo que se menciona.
-  const [summary, prefs, skills, record, relevant] = await Promise.all([
-    cachedCrmContext(session.user.id!, orgId),
+  const [context, prefs, skills, record, relevant] = await Promise.all([
+    buildAssistantContext(session.user.id!, orgId, viewer),
     getAiPrefs(orgId),
     listSkills(orgId).catch(() => []),
-    buildPageRecordContext(orgId, pageContext).catch((err) => { console.error("[assistant/chat] contexto del registro abierto:", err); return ""; }),
-    Promise.all([buildBrandContext(orgId, trimmed).catch(() => ""), buildRelevantContext(orgId, trimmed).catch(() => "")]).then(([brand, found]) => brand + found),
+    buildPermittedRecordContext(orgId, pageContext, viewer).catch((err) => { console.error("[assistant/chat] contexto del registro abierto:", err); return ""; }),
+    Promise.all([hasPermission(viewer.role, viewer.permissions, "content") ? buildBrandContext(orgId, trimmed).catch(() => "") : "", buildRelevantContext(orgId, session.user.id!, trimmed, viewer).catch((err) => { console.error("[assistant/chat] búsqueda de registros:", err); return ""; })]).then(([brand, found]) => brand + found),
   ]);
   // El registro abierto va primero y no se recorta; el resumen general es lo que cede (ver ai-prompt.ts).
   // Con un agente, el resumen del CRM se recorta a las secciones de su área (ver scopeCrmContext).
-  const systemPrompt = assembleSystemPrompt({ summary: scopeCrmContext(summary, agentId), record, relevant, pageSection: buildPageContextSection(pageContext), actions: ACTION_CARDS_PROMPT + agentPromptSection(agentId) });
+  const agentSections = agentById(agentId)?.secciones;
+  const figures = figuresPrompt(context.figures.filter((f) => !agentSections || agentSections.includes(DATASETS[f.id].section)));
+  const systemPrompt = assembleSystemPrompt({ summary: scopeCrmContext(context.summary, agentId), figures, record, relevant, pageSection: buildPageContextSection(pageContext), actions: ACTION_CARDS_PROMPT + agentPromptSection(agentId) });
 
   // Si empieza con /comando de una habilidad activa, el modelo recibe sus instrucciones; en el historial queda lo que la persona escribió.
   const matched = matchSkill(trimmed, skills);
   const modelContent = matched ? expandSkill(matched.skill, matched.rest) : trimmed;
 
-  return streamOpenRouter(selectedModel, systemPrompt, conversation, modelContent, conversationId, preferKey, pageContext, orgId, prefs, accountId);
+  return streamOpenRouter(selectedModel, systemPrompt, conversation, modelContent, conversationId, preferKey, pageContext, orgId, prefs, accountId, redo?.replaceId ?? null);
 }
 
 // ── OpenRouter ───────────────────────────────────────────────────────────────
@@ -328,6 +327,7 @@ async function streamOpenRouter(
   orgId: string,
   prefs: Awaited<ReturnType<typeof getAiPrefs>>,
   accountId: string | null,
+  replaceId: string | null,
 ) {
   const messages = [
     { role: "system", content: systemPrompt },
@@ -373,7 +373,7 @@ async function streamOpenRouter(
         if (switched && shouldPromote(primaryStatuses, currentModel, modelId)) await promoteDefaultModel(orgId, modelId, currentModel);
         // Marcadores de cuenta de OpenRouter que lee el cliente: P/S = usó la 1.ª/2.ª directamente; F/G = cayó a otra cuenta.
         const marker = provider === "openrouter" ? (ei === 0 ? (preferKey === "2" ? "S" : "P") : preferKey === "2" ? "G" : "F") : undefined;
-        return buildStream(r.body, conversationId, "sse", marker, { "X-AI-Model-Used": encodeURIComponent(currentModel), "X-AI-Model-Requested": encodeURIComponent(modelId), "X-AI-Account-Used": encodeURIComponent(entries[ei].label), "X-AI-Account-Id": encodeURIComponent(entries[ei].id) });
+        return buildStream(r.body, conversationId, "sse", marker, { "X-AI-Model-Used": encodeURIComponent(currentModel), "X-AI-Model-Requested": encodeURIComponent(modelId), "X-AI-Account-Used": encodeURIComponent(entries[ei].label), "X-AI-Account-Id": encodeURIComponent(entries[ei].id) }, replaceId);
       }
       lastFailure = { r, provider };
       statuses.push(r.status);
@@ -409,9 +409,11 @@ function buildStream(
   format: "plain" | "sse",
   keyLabel?: string,
   extraHeaders?: Record<string, string>,
+  replaceId: string | null = null,
 ) {
   let fullResponse = "";
   let hasContent = false;
+  let failed = false;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
@@ -465,6 +467,7 @@ function buildStream(
               if (json.error) {
                 const errMsg: string = json.error?.message ?? "Error desconocido del modelo";
                 console.error("[openrouter] stream-level error:", json.error);
+                failed = true;
                 enqueue(`⚠️ Error: ${errMsg}. Prueba con otro modelo.`);
                 return; // stop reading; finally will close + save
               }
@@ -475,6 +478,7 @@ function buildStream(
           }
         }
       } catch (err) {
+        failed = true;
         console.error("[assistant/chat] stream read error:", err);
       } finally {
         // If the model produced nothing, show a helpful message instead of silence
@@ -483,15 +487,18 @@ function buildStream(
             "Este modelo no generó respuesta. Puede estar sobrecargado o temporalmente no disponible. Intenta de nuevo o selecciona otro modelo.";
           controller.enqueue(encoder.encode(fallback));
           fullResponse = fallback;
+          failed = true;
         }
 
         await persistBeforeClosingStream(
           async () => {
             try {
-              if (fullResponse.trim()) {
+              const stored = answerToStore(fullResponse, failed, replaceId);
+              if (stored) {
                 await prisma.aiMessage.create({
-                  data: { conversationId, role: "assistant", content: fullResponse.trim() },
+                  data: { conversationId, role: "assistant", content: stored.content },
                 });
+                if (stored.removeId) await prisma.aiMessage.deleteMany({ where: { id: stored.removeId, conversationId } });
                 await prisma.aiConversation.update({
                   where: { id: conversationId },
                   data: { updatedAt: new Date() },

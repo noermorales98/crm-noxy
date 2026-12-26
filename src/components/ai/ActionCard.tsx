@@ -1,5 +1,6 @@
 "use client";
 
+import { isNumericColumn } from "@/src/lib/assistant-chart-math";
 import { isAutoRunnable } from "@/src/lib/action-safety";
 import { draftReadyToSend, textToHtml } from "@/src/lib/email-drafts";
 import { useState, useEffect, useRef } from "react";
@@ -1405,8 +1406,8 @@ export function ActionCard({ action }: { action: ActionCardData }) {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border-subtle">
-                    {action.columns.map((col) => (
-                      <th key={col} className="text-left text-xs font-medium text-text-secondary py-1.5 pr-3">{col}</th>
+                    {action.columns.map((col, j) => (
+                      <th key={`${col}-${j}`} className={`text-xs font-medium text-text-secondary-strong py-1.5 pr-3 ${isNumericColumn(action.rows, j) ? "text-right" : "text-left"}`}>{col}</th>
                     ))}
                   </tr>
                 </thead>
@@ -1414,7 +1415,7 @@ export function ActionCard({ action }: { action: ActionCardData }) {
                   {action.rows.map((row, i) => (
                     <tr key={i} className="border-b border-border-subtle/50">
                       {row.map((cell, j) => (
-                        <td key={j} className="py-1.5 pr-3 text-text-primary">{cell}</td>
+                        <td key={j} className={`py-1.5 pr-3 text-text-primary ${isNumericColumn(action.rows, j) ? "whitespace-nowrap text-right tabular-nums" : ""}`}>{cell}</td>
                       ))}
                     </tr>
                   ))}

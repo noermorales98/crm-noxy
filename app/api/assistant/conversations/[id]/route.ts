@@ -48,7 +48,11 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
   const title = typeof body?.title === "string" ? body.title.trim().slice(0, 60) : "";
   if (!title) return NextResponse.json({ error: "El nombre no puede estar vacío." }, { status: 400 });
 
-  const result = await prisma.aiConversation.updateMany({ where: { id, userId: session.user.id!, organizationId: orgId }, data: { title } });
+  const where = { id, userId: session.user.id!, organizationId: orgId };
+  const current = await prisma.aiConversation.findFirst({ where, select: { updatedAt: true } });
+  if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // Renombrar no es usar el chat: conserva su fecha para que no salte arriba en el historial.
+  const result = await prisma.aiConversation.updateMany({ where, data: { title, updatedAt: current.updatedAt } });
   if (result.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ ok: true, title });
 }

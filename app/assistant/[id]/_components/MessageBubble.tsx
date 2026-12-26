@@ -1,11 +1,9 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { RotateCcw, Check, Copy, Maximize2, Minimize2, X } from "lucide-react";
-import { AI_MODELS, getModelGroups, type AiModel } from "@/src/lib/ai-models";
-import { ActionBlock } from "@/src/components/ai/ActionBlock";
+import { ChevronDown, RotateCcw, Check, Copy, Maximize2, Minimize2, X } from "lucide-react";
+import { getModelGroups, type AiModel } from "@/src/lib/ai-models";
+import { AssistantMarkdown } from "@/src/components/ai/AssistantMarkdown";
 import styles from "../assistant-chat.module.css";
 import ThinkingStatus from "./ThinkingStatus";
 import { stripEmojis } from "@/src/lib/strip-emoji";
@@ -16,18 +14,6 @@ import {
   resolveMessageBubblePresentation,
   type MessageBubblePresentation,
 } from "./message-bubble-behavior";
-
-function buildGroups(builtins: AiModel[], customs: AiModel[]): { group: string; models: AiModel[] }[] {
-  const all = [...builtins, ...customs];
-  const result: { group: string; models: AiModel[] }[] = [];
-  const idx = new Map<string, number>();
-  for (const m of all) {
-    const i = idx.get(m.group);
-    if (i !== undefined) { result[i].models.push(m); }
-    else { idx.set(m.group, result.length); result.push({ group: m.group, models: [m] }); }
-  }
-  return result;
-}
 
 interface Props {
   role: "user" | "assistant";
@@ -41,19 +27,6 @@ interface Props {
   onRetry?: (modelId: string, accountId?: string) => void;
   presentation?: MessageBubblePresentation;
 }
-
-interface CustomModelPayload {
-  enabled?: boolean;
-  modelId?: string;
-  name?: string;
-  group?: string;
-  description?: string;
-  tags?: string;
-}
-
-/* Shared prose classes for consistent markdown rendering */
-const PROSE =
-  "prose prose-sm max-w-none prose-p:my-1 prose-pre:bg-gray-100 prose-pre:text-gray-800 prose-code:text-action-ink prose-code:bg-surface-sidebar prose-code:px-1 prose-code:rounded prose-code:text-xs [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto [&_table]:max-w-full [&_img]:max-w-full";
 
 export default function MessageBubble({
   role,
@@ -71,6 +44,8 @@ export default function MessageBubble({
   // Las respuestas de la IA se muestran sin emojis (no se tocan los bloques de código ni lo que escribe la persona).
   const content = isUser ? rawContent : stripEmojis(rawContent);
   const usesSoftCards = resolveMessageBubblePresentation(presentation) === "soft-card";
+  // La primera cuenta falló y contestó la otra: se dice en palabras, no con el número de clave.
+  const switchedAccount = keyUsed === "fallback" || keyUsed === "rfallback";
   const [retryOpen, setRetryOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -95,8 +70,13 @@ export default function MessageBubble({
         setRetryOpen(false);
       }
     }
+    const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") setRetryOpen(false); };
     document.addEventListener("mousedown", onClickOutside);
-    return () => document.removeEventListener("mousedown", onClickOutside);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("mousedown", onClickOutside);
+      document.removeEventListener("keydown", onEscape);
+    };
   }, [retryOpen]);
 
   useEffect(() => {
@@ -274,21 +254,7 @@ export default function MessageBubble({
               style={{ wordBreak: "break-word", overflowWrap: "break-word" }}
             >
               {streaming && !content.trim() && <ThinkingStatus />}
-              <div className={usesSoftCards ? `${styles.prose} ${PROSE}` : PROSE}>
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{
-                    code({ className, children }) {
-                      const lang = /language-(\w+)/.exec(className ?? "")?.[1];
-                      const codeStr = String(children).replace(/\n$/, "");
-                      if (lang === "action") return <ActionBlock raw={codeStr} streaming={streaming} />;
-                      return <code className={className}>{children}</code>;
-                    },
-                  }}
-                >
-                  {content}
-                </ReactMarkdown>
-              </div>
+              <AssistantMarkdown content={content} streaming={streaming} />
               {streaming && content.trim() && (
                 <span
                   className={usesSoftCards
@@ -298,82 +264,48 @@ export default function MessageBubble({
                 />
               )}
             </div>
-
-            {/* Maximize button — below content, aligned right inside the bubble */}
-            {!streaming && (
-              <div className={usesSoftCards ? styles.cardActions : "flex justify-end px-2 pb-1.5"}>
-                <button
-                  ref={fullscreenTriggerRef}
-                  type="button"
-                  onClick={() => setFullscreen(true)}
-                  title="Ver en pantalla completa"
-                  aria-label="Ver respuesta en pantalla completa"
-                  className={usesSoftCards
-                    ? `${styles.iconButton} ${styles.metaButton}`
-                    : "p-1 rounded-md text-text-secondary/30 hover:text-text-secondary/70 transition-colors"}
-                >
-                  <Maximize2 size={11} aria-hidden="true" />
-                </button>
-              </div>
-            )}
           </div>
         )}
 
         {/* Meta row: model · reintentar · key · copiar */}
-        {!isUser && !streaming && (modelName || keyUsed || onRetry) && (
+        {!isUser && !streaming && content.trim() && (
           <div
             ref={containerRef}
             className={usesSoftCards
               ? styles.metaRow
               : "relative flex items-center gap-1.5 mt-1 ml-1 flex-wrap"}
           >
-            {modelName && (
-              <span className={usesSoftCards ? styles.metaLabel : "text-xs text-text-secondary/60 select-none"}>{modelName}</span>
-            )}
-            {onRetry && (
-              <button
-                type="button"
-                onClick={openRetry}
-                className={usesSoftCards
-                  ? styles.metaButton
-                  : "flex items-center gap-1 text-xs text-text-secondary/40 hover:text-text-secondary transition-colors"}
-                title="Reintentar con otro modelo"
-                aria-label="Reintentar con otro modelo"
-              >
-                <RotateCcw size={9} strokeWidth={2} aria-hidden="true" />
-                <span>Reintentar</span>
+            <button type="button" onClick={handleCopy} className={styles.metaButton}>
+              {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+              <span aria-live="polite">{copied ? "Copiado" : "Copiar"}</span>
+            </button>
+            {onRetry && currentModelId && (
+              <button type="button" onClick={() => onRetry(currentModelId)} className={styles.metaButton}>
+                <RotateCcw size={14} aria-hidden="true" />
+                Reintentar
               </button>
             )}
-            {accountLabel ? (
-              <span className={usesSoftCards ? styles.keyLabel : "text-xs text-text-secondary/50 select-none"}>· {accountLabel}</span>
-            ) : keyUsed && (
-              <span className={usesSoftCards ? styles.keyLabel : "text-xs text-text-secondary/50 select-none"}>
-                ·{" "}
-                {keyUsed === "fallback"
-                  ? "key 1 → key 2"
-                  : keyUsed === "rfallback"
-                  ? "key 2 → key 1"
-                  : keyUsed === "secundaria"
-                  ? "key 2"
-                  : "key 1"}
-              </span>
+            {onRetry && (
+              <button type="button" onClick={openRetry} aria-expanded={retryOpen} className={styles.metaButton}>
+                Otro modelo
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
             )}
             <button
+              ref={fullscreenTriggerRef}
               type="button"
-              onClick={handleCopy}
-              className={usesSoftCards
-                ? styles.metaButton
-                : "flex items-center gap-1 text-xs text-text-secondary/40 hover:text-text-secondary transition-colors"}
-              title="Copiar respuesta"
-              aria-label="Copiar respuesta"
+              onClick={() => setFullscreen(true)}
+              title="Ver en pantalla completa"
+              aria-label="Ver respuesta en pantalla completa"
+              className={`${styles.metaButton} ${styles.iconButton}`}
             >
-              {copied ? (
-                <Check size={9} strokeWidth={2.5} className="text-green-500" aria-hidden="true" />
-              ) : (
-                <Copy size={9} strokeWidth={2} aria-hidden="true" />
-              )}
-              <span>{copied ? "Copiado" : "Copiar"}</span>
+              <Maximize2 size={14} aria-hidden="true" />
             </button>
+            {(modelName || accountLabel || switchedAccount) && (
+              <span className={styles.metaLabel}>
+                {[modelName, accountLabel, switchedAccount && "cuenta de respaldo"].filter(Boolean).join(" · ")}
+              </span>
+            )}
 
             {retryOpen && (
               <div className={usesSoftCards
@@ -382,7 +314,7 @@ export default function MessageBubble({
               >
                 <div className="px-3 py-2 border-b border-border-subtle bg-surface-sidebar">
                   <p className="text-xs font-semibold text-text-secondary ">
-                    Reintentar con…
+                    Repetir la respuesta con
                   </p>
                 </div>
                 {accounts.length > 0 && (
@@ -392,7 +324,7 @@ export default function MessageBubble({
                       id="retry-account"
                       value={accountId}
                       onChange={(e) => setAccountId(e.target.value)}
-                      className="w-full rounded-md border border-border-subtle bg-white px-2 py-1 text-xs text-text-primary"
+                      className="w-full rounded-control border border-line bg-surface-elevated px-2 text-sm text-text-primary"
                     >
                       <option value="">Automática</option>
                       {accounts.map((a) => (
@@ -482,21 +414,7 @@ export default function MessageBubble({
                   className={usesSoftCards ? styles.fullscreenContent : "pr-8"}
                   style={{ wordBreak: "break-word", overflowWrap: "break-word" }}
                 >
-                  <div className={usesSoftCards ? `${styles.prose} ${PROSE}` : PROSE}>
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        code({ className, children }) {
-                          const lang = /language-(\w+)/.exec(className ?? "")?.[1];
-                          const codeStr = String(children).replace(/\n$/, "");
-                          if (lang === "action") return <ActionBlock raw={codeStr} streaming={streaming} />;
-                          return <code className={className}>{children}</code>;
-                        },
-                      }}
-                    >
-                      {content}
-                    </ReactMarkdown>
-                  </div>
+                  <AssistantMarkdown content={content} streaming={streaming} />
                 </div>
 
                 {/* Minimize footer button */}
