@@ -8,11 +8,13 @@ import {
   CheckmarkCircle01Icon,
   Delete01Icon,
   InboxIcon,
+  Megaphone01Icon,
   Message01Icon,
   Notification01Icon,
   UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
 import { useNotifications, type AppNotification, type NotificationType } from "@/src/context/NotificationContext";
+import { isTeamNotice } from "@/src/lib/team-notice";
 
 const NOTIF_ICONS: Record<NotificationType, typeof UserMultipleIcon> = {
   NEW_EMAIL: InboxIcon,
@@ -123,7 +125,7 @@ export default function NotificationsMenu({ open, onOpenChange, placement = "bel
               <p className="px-4 py-6 text-center text-xs text-text-secondary">Sin notificaciones</p>
             ) : (
               notifications.map((n: AppNotification) => {
-                const Icon = n.link?.startsWith("/kb/") ? Message01Icon : NOTIF_ICONS[n.type] ?? Notification01Icon;
+                const Icon = isTeamNotice(n) ? Megaphone01Icon : n.link?.startsWith("/kb/") ? Message01Icon : NOTIF_ICONS[n.type] ?? Notification01Icon;
                 return (
                   <div key={n.id} className={`flex items-start transition-colors hover:bg-nav-hover ${!n.isRead ? "bg-nav-hover" : ""}`}>
                     <button
@@ -141,7 +143,7 @@ export default function NotificationsMenu({ open, onOpenChange, placement = "bel
                       <HugeiconsIcon icon={Icon} size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-text-secondary" />
                       <span className="min-w-0 flex-1">
                         <span className={`block text-xs leading-tight text-text-primary ${!n.isRead ? "font-semibold" : ""}`}>{n.title}</span>
-                        {n.body && <span className="mt-0.5 line-clamp-2 block text-xs text-text-secondary">{n.body}</span>}
+                        {n.body && <span className={`mt-0.5 text-xs text-text-secondary ${isTeamNotice(n) ? "block whitespace-pre-wrap break-words" : "line-clamp-2"}`}>{n.body}</span>}
                         <span className="mt-1 block text-xs text-text-secondary">{timeAgo(n.createdAt)}</span>
                       </span>
                       {!n.isRead && <span aria-label="Sin leer" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-action-primary" />}

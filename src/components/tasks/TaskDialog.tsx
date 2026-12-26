@@ -7,6 +7,7 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { dueDay, dueForDay, todayKey, tomorrowOf } from "@/src/lib/task-list";
 import { changedFields, vaultRequest } from "@/src/lib/vault-ui";
+import type { CreatePrefill } from "@/src/hooks/useCreateIntent";
 import type { TaskRow } from "./task-row";
 
 type Option = { id: string; label: string };
@@ -29,15 +30,16 @@ async function list<T>(url: string): Promise<T[] | null> {
 const withCurrent = (options: Option[], current: Option | null) => (current && !options.some((option) => option.id === current.id) ? [current, ...options] : options);
 
 /** Crear una tarea o, con `task`, editarla. `onSaved` recibe la tarea tal como quedó guardada. */
-export default function TaskDialog({ task = null, projectId = null, onClose, onSaved }: { task?: TaskRow | null; projectId?: string | null; onClose: () => void; onSaved: (task: TaskRow) => void }) {
+export default function TaskDialog({ task = null, projectId = null, prefill, onClose, onSaved }: { task?: TaskRow | null; projectId?: string | null; /** Con qué nace la tarea nueva: su título y a qué queda vinculada. */ prefill?: CreatePrefill; onClose: () => void; onSaved: (task: TaskRow) => void }) {
   const id = useId();
   const { confirm } = useConfirm();
+  const link = task ? undefined : prefill?.link;
   const [initial] = useState(() => ({
-    title: task?.title ?? "",
+    title: task?.title ?? prefill?.title ?? "",
     description: task?.description ?? "",
     day: dueDay(task?.dueDate, zone()),
-    projectId: task ? (task.project?.id ?? "") : (projectId ?? ""),
-    companyId: task?.company?.id ?? "",
+    projectId: task ? (task.project?.id ?? "") : (link?.type === "project" ? link.id : (projectId ?? "")),
+    companyId: task?.company?.id ?? (link?.type === "company" ? link.id : ""),
     formId: task?.form?.id ?? "",
     appointmentId: task?.appointment?.id ?? "",
   }));
@@ -94,7 +96,7 @@ export default function TaskDialog({ task = null, projectId = null, onClose, onS
     // Solo viaja lo que cambió: así editar el título no toca la hora ni los vínculos.
     const body = task
       ? { id: task.id, ...rest, ...(day === undefined ? {} : { dueDate: dueForDay(task.dueDate, day) }) }
-      : { title: form.title, description: form.description, dueDate: form.day || null, projectId: form.projectId || null, companyId: form.companyId || null, formId: form.formId || null, appointmentId: form.appointmentId || null };
+      : { title: form.title, description: form.description, dueDate: form.day || null, projectId: form.projectId || null, companyId: form.companyId || null, formId: form.formId || null, appointmentId: form.appointmentId || null, contactId: link?.type === "contact" ? link.id : null, dealId: link?.type === "deal" ? link.id : null };
     if (task && Object.keys(body).length === 1) return onClose();
     setSaving(true);
     const result = await vaultRequest<TaskRow>(task ? "guardar la tarea" : "crear la tarea", "/api/tasks", task ? "PATCH" : "POST", body);
@@ -153,6 +155,9 @@ export default function TaskDialog({ task = null, projectId = null, onClose, onS
             aria-describedby={titleError ? `${id}-title-error` : undefined}
             className={inputCls}
           />
+          {link && (link.type === "contact" || link.type === "deal") && (
+            <p className="text-sm text-text-secondary">Quedará vinculada {link.type === "contact" ? "al contacto" : "al deal"} «{link.label}».</p>
+          )}
           {titleError && <p id={`${id}-title-error`} role="alert" className="text-sm text-danger">{titleError}</p>}
         </div>
 
@@ -171,12 +176,12 @@ export default function TaskDialog({ task = null, projectId = null, onClose, onS
           <textarea id={`${id}-notes`} rows={3} value={form.description} onChange={(event) => set("description", event.target.value)} className={inputCls} />
         </div>
 
-        {select("projectId", "Proyecto (opcional)", "Sin proyecto", task?.project ? { id: task.project.id, label: task.project.name } : null)}
+        {select("projectId", "Proyecto (opcional)", "Sin proyecto", task?.project ? { id: task.project.id, label: task.project.name } : link?.type === "project" ? link : null)}
 
         <details open={Boolean(initial.companyId || initial.formId || initial.appointmentId)}>
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-action-ink">Vincular con una empresa, formulario o cita</summary>
           <div className="mt-2 flex flex-col gap-4">
-            {select("companyId", "Empresa", "Ninguna", task?.company ? { id: task.company.id, label: task.company.name } : null)}
+            {select("companyId", "Empresa", "Ninguna", task?.company ? { id: task.company.id, label: task.company.name } : link?.type === "company" ? link : null)}
             {select("formId", "Formulario", "Ninguno", task?.form ? { id: task.form.id, label: task.form.name } : null)}
             {select("appointmentId", "Cita", "Ninguna", task?.appointment ? { id: task.appointment.id, label: `${when(task.appointment.startTime)} · ${task.appointment.guestName}` } : null)}
           </div>

@@ -7,6 +7,7 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { contactCompany, matchCompany } from "@/src/lib/contact-company";
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { changedFields, foldText, vaultRequest } from "@/src/lib/vault-ui";
+import type { CreatePrefill } from "@/src/hooks/useCreateIntent";
 import CompanyField, { type CompanyOption } from "./CompanyField";
 
 export type ContactRow = {
@@ -29,6 +30,8 @@ const EMAIL = /^\S+@\S+\.\S+$/;
 type ContactDialogProps = {
   /** Sin él, la ventana crea un contacto. */
   contact?: ContactRow | null;
+  /** Nombre o correo ya escritos en el buscador. */
+  prefill?: CreatePrefill;
   /** Para avisar de un correo repetido. */
   others?: ContactRow[];
   onClose: () => void;
@@ -36,13 +39,13 @@ type ContactDialogProps = {
   onSaved: (contact: ContactRow, hidden: boolean) => void;
 };
 
-export default function ContactDialog({ contact = null, others = [], onClose, onSaved }: ContactDialogProps) {
+export default function ContactDialog({ contact = null, prefill, others = [], onClose, onSaved }: ContactDialogProps) {
   const id = useId();
   const { confirm } = useConfirm();
   const [initial] = useState(() => ({
-    firstName: contact?.firstName ?? "",
+    firstName: contact?.firstName ?? prefill?.name ?? "",
     lastName: contact?.lastName ?? "",
-    email: contact?.email ?? "",
+    email: contact?.email ?? prefill?.to ?? "",
     phone: contact?.phone ?? "",
     companyId: contact?.company?.id ?? "",
     company: (contact && contactCompany(contact)) ?? "",

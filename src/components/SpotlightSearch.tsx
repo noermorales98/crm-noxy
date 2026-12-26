@@ -1,385 +1,558 @@
 "use client";
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
+
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  Search01Icon,
-  Cancel01Icon,
-  UserMultipleIcon,
-  Building04Icon,
+  AiMagicIcon,
+  AlertCircleIcon,
+  ArrowLeft01Icon,
+  ArrowUpRight01Icon,
   BarChartIcon,
   Book01Icon,
-  Task01Icon,
   BrowserIcon,
+  Building04Icon,
+  Calendar03Icon,
+  CalendarAdd01Icon,
+  CalendarCheckIn01Icon,
+  Cancel01Icon,
+  Copy01Icon,
+  FolderKanbanIcon,
   Home01Icon,
-  LockPasswordIcon,
-  Folder01Icon,
-  AiMagicIcon,
-  ArrowUpRight01Icon,
-  File01Icon,
+  InboxIcon,
+  Invoice01Icon,
+  Mail01Icon,
+  Megaphone01Icon,
+  MoreHorizontalIcon,
+  RepeatIcon,
+  Search01Icon,
+  Task01Icon,
+  UserAdd01Icon,
+  UserMultipleIcon,
 } from "@hugeicons/core-free-icons";
-import Link from "next/link";
+import { NAV_ICONS } from "@/src/components/sidebar-parts";
+import AskAnswer, { useAsk } from "@/src/components/spotlight/AskAnswer";
+import type { CreateRequest } from "@/src/components/spotlight/CreateHost";
+import NoticeForm, { type NoticeState } from "@/src/components/spotlight/NoticeForm";
+import { useSpotlightSearch } from "@/src/components/spotlight/useSpotlightSearch";
+import { Button, useDialog } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { useToast } from "@/src/context/ToastContext";
+import { requestCreate } from "@/src/hooks/useCreateIntent";
+import { useKeyboardBox } from "@/src/hooks/useKeyboardBox";
+import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
+import { hasPermission } from "@/src/lib/permissions";
+import { RECENT_VISITS_KEY, parseRecents, recentsOfOrg } from "@/src/lib/recent-visits";
+import { SEARCH_MAX, type HitType, type SearchHit } from "@/src/lib/search-types";
+import {
+  TILE_COLUMNS,
+  actionsFor,
+  canOpen,
+  commandById,
+  createFromText,
+  groupHits,
+  highlight,
+  matchCommands,
+  matchPages,
+  matchScore,
+  nextIndex,
+  parseOrder,
+  todayItems,
+  visibleCommands,
+  type Access,
+  type CommandId,
+  type NavKey,
+  type Prefill,
+  type TodayItem,
+} from "@/src/lib/spotlight";
 
-type ResultType =
-  | "page"
-  | "contact"
-  | "company"
-  | "deal"
-  | "kb"
-  | "client"
-  | "task"
-  | "form"
-  | "project"
-  | "quote";
+type Icon = typeof Home01Icon;
 
-type SearchResult = {
-  id: string;
-  type: ResultType;
-  title: string;
-  subtitle?: string;
-  href: string;
-};
-
-const RESULT_ICONS: Record<ResultType, typeof UserMultipleIcon> = {
-  page: Home01Icon,
+const HIT_ICON: Record<HitType, Icon> = {
   contact: UserMultipleIcon,
   company: Building04Icon,
   deal: BarChartIcon,
-  kb: Book01Icon,
-  client: LockPasswordIcon,
+  project: FolderKanbanIcon,
   task: Task01Icon,
+  appointment: CalendarCheckIn01Icon,
+  quote: Invoice01Icon,
   form: BrowserIcon,
-  project: Folder01Icon,
-  quote: File01Icon,
+  email: InboxIcon,
+  kb: Book01Icon,
+  contentClient: Calendar03Icon,
+  subscription: RepeatIcon,
 };
-
-const RESULT_LABELS: Record<ResultType, string> = {
-  page: "Sección",
-  contact: "Contacto",
-  company: "Empresa",
-  deal: "Deal",
-  kb: "Doc",
-  client: "Cliente",
-  task: "Tarea",
-  form: "Formulario",
-  project: "Proyecto",
-  quote: "Cotización",
+const HIT_GROUP: Record<HitType, string> = {
+  contact: "Contactos",
+  company: "Empresas",
+  deal: "Deals",
+  project: "Entregas",
+  task: "Tareas",
+  appointment: "Citas",
+  quote: "Cotizaciones",
+  form: "Formularios",
+  email: "Correos",
+  kb: "Docs",
+  contentClient: "Contenido",
+  subscription: "Suscripciones",
 };
+const COMMAND_ICON: Record<CommandId, Icon> = {
+  correo: Mail01Icon,
+  aviso: Megaphone01Icon,
+  tarea: Task01Icon,
+  cita: CalendarAdd01Icon,
+  contacto: UserAdd01Icon,
+  empresa: Building04Icon,
+  deal: BarChartIcon,
+  cotizacion: Invoice01Icon,
+  proyecto: FolderKanbanIcon,
+  pieza: Calendar03Icon,
+};
+const TONE: Record<TodayItem["tone"], string> = { danger: "text-danger", warning: "text-warning", info: "text-text-secondary-strong" };
 
-export default function SpotlightSearch({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+type Row = {
+  key: string;
+  title: string;
+  /** Lo escrito por la persona, en negrita detrás del título. */
+  typed?: string;
+  subtitle?: string;
+  icon: Icon;
+  iconClass?: string;
+  /** Pantalla a la que lleva: también se puede abrir en otra pestaña con ⌘ Intro. */
+  href?: string;
+  /** Resultado con acciones propias («⋯» o flecha derecha). */
+  hit?: SearchHit;
+  run: () => void;
+};
+type Group = { key: string; label: string; rows: Row[]; tiles?: boolean };
+type View = { name: "search" } | { name: "actions"; hit: SearchHit } | { name: "notice"; prefill: Prefill } | { name: "ask" };
+
+/** Con Intro mantenido, las repeticiones caerían en la ventana que se abre y la guardarían: se ignoran hasta soltar la tecla. */
+function swallowHeldEnter() {
+  const block = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const release = () => {
+    document.removeEventListener("keydown", block, true);
+    window.removeEventListener("keyup", release, true);
+    window.removeEventListener("blur", release);
+  };
+  document.addEventListener("keydown", block, true);
+  window.addEventListener("keyup", release, true);
+  window.addEventListener("blur", release);
+}
+
+function readRecents(org: string | null | undefined) {
+  try {
+    return recentsOfOrg(parseRecents(window.localStorage.getItem(RECENT_VISITS_KEY)), org);
+  } catch {
+    return [];
+  }
+}
+
+/** Buscador del CRM (⌘K): encuentra, abre, crea y avisa. Tarjeta centrada en escritorio; pantalla completa con el campo abajo en el teléfono. */
+export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => void; onCreate: (request: CreateRequest) => void }) {
+  const id = useId();
   const router = useRouter();
+  const pathname = usePathname() ?? "/";
+  const { data: session } = useSession();
+  const { addToast } = useToast();
+  const { confirm } = useConfirm();
+  const access = useMemo<Access>(() => ({ role: session?.role, permissions: session?.permissions }), [session?.role, session?.permissions]);
+  const canAsk = hasPermission(access.role, access.permissions, "assistant");
+
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [searchFailed, setSearchFailed] = useState(false);
-  const searchRun = useRef(0);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  // Modo «Preguntar»: consulta a la IA sin salir del buscador (misma conversación hasta cerrar).
-  const [mode, setMode] = useState<"search" | "ask">("search");
-  const [thread, setThread] = useState<Array<{ role: "user" | "assistant"; text: string }>>([]);
-  const [asking, setAsking] = useState(false);
-  const conversationRef = useRef<string | null>(null);
-  const [conversationId, setConversationId] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => {
-    if (open) {
-      setQuery("");
-      setResults([]);
-      setSelectedIndex(0);
-      setMode("search");
-      setThread([]);
-      setAsking(false);
-      conversationRef.current = null;
-      setConversationId(null);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [open]);
-
-  const search = useCallback(async (q: string) => {
-    const run = ++searchRun.current;
-    setSearchFailed(false);
-    if (!q.trim()) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-      if (!res.ok) throw new Error(`search ${res.status}`);
-      const data = await res.json();
-      if (run !== searchRun.current) return;
-      setResults(data);
-      setSelectedIndex(0);
-    } catch {
-      if (run !== searchRun.current) return;
-      setResults([]);
-      setSearchFailed(true);
-    } finally {
-      if (run === searchRun.current) setLoading(false);
-    }
+  const [view, setView] = useState<View>({ name: "search" });
+  /** Lo buscado antes de entrar en las acciones de un resultado, para volver a ello. */
+  const [searched, setSearched] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
+  const [recents] = useState(() => readRecents(session?.currentOrganizationId));
+  const notice = useRef<NoticeState>("empty");
+  const onNoticeState = useCallback((state: NoticeState) => {
+    notice.current = state;
   }, []);
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const keyboard = useKeyboardBox(true);
+  const { summary } = useSidebarSummary(pathname);
+  const search = useSpotlightSearch(view.name === "search" ? query : "");
+  const { thread, asking, conversationId, ask } = useAsk();
+
+  const show = (next: View, text = "") => {
+    setView(next);
+    setQuery(text);
+    setPicked(null);
+  };
+  const leaveNotice = async () => {
+    if (notice.current === "sending") return false; // Ya va en camino: cerrar no lo pararía.
+    if (notice.current === "empty") return true;
+    return confirm({ title: "¿Descartar el aviso?", description: notice.current === "unsure" ? "El último intento falló y puede que sí se enviara. Míralo en la campana." : "Este texto no se ha enviado.", confirmText: "Descartar", cancelText: "Seguir escribiendo", variant: "warning" });
+  };
+  const back = async () => {
+    if (view.name === "notice" && !(await leaveNotice())) return;
+    notice.current = "empty";
+    show({ name: "search" }, searched);
+  };
+  const close = async () => {
+    if (view.name === "notice" && !(await leaveNotice())) return;
+    onClose();
+  };
+  // Escape deshace un paso: primero vuelve a la búsqueda y luego cierra.
+  useDialog(panelRef, true, () => void (view.name === "search" ? close() : back()));
+
+  const hasField = view.name !== "notice";
   useEffect(() => {
-    clearTimeout(debounceRef.current);
-    if (mode === "ask") return;
-    debounceRef.current = setTimeout(() => search(query), 280);
-    return () => clearTimeout(debounceRef.current);
-  }, [query, search, mode]);
+    if (hasField) inputRef.current?.focus();
+  }, [hasField, view.name]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  const ask = useCallback(async (question: string) => {
-    const text = question.trim();
-    if (!text || asking) return;
-    setMode("ask");
-    setQuery("");
-    setThread((prev) => [...prev, { role: "user", text }, { role: "assistant", text: "" }]);
-    setAsking(true);
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const fail = (message: string) =>
-      setThread((prev) => [...prev.slice(0, -1), { role: "assistant", text: message }]);
-    try {
-      if (!conversationRef.current) {
-        const created = await fetch("/api/assistant/conversations", { method: "POST", signal: controller.signal });
-        if (!created.ok) return fail("No se pudo iniciar la conversación.");
-        const conversation = (await created.json()) as { id: string };
-        conversationRef.current = conversation.id;
-        setConversationId(conversation.id);
-      }
-      const res = await fetch("/api/assistant/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId: conversationRef.current, content: text, preferKey: "1" }),
-        signal: controller.signal,
-      });
-      if (!res.ok || !res.body) return fail("No se pudo obtener respuesta. Inténtalo de nuevo.");
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let first = true;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        let chunk = decoder.decode(value, { stream: true });
-        // El primer fragmento puede ser solo la etiqueta de la clave usada (\x1b…): no es texto.
-        if (first) {
-          first = false;
-          if (chunk.startsWith("\x1b")) continue;
-        }
-        if (chunk.includes("\x1b")) chunk = chunk.replace(/\x1b[^\n]*/g, "");
-        setThread((prev) => [...prev.slice(0, -1), { role: "assistant", text: prev[prev.length - 1].text + chunk }]);
-      }
-    } catch (error) {
-      if ((error as Error).name !== "AbortError") fail("Se interrumpió la respuesta.");
-    } finally {
-      setAsking(false);
-    }
-  }, [asking]);
-
-  const navigate = (href: string) => {
+  const go = (href: string) => {
     router.push(href);
     onClose();
   };
-
-  // En modo búsqueda, la última fila siempre es «Preguntar a la IA».
-  const askIndex = results.length;
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") { onClose(); return; }
-    if (mode === "ask") {
-      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(query); }
-      return;
+  const runCommand = (command: CommandId, prefill?: Prefill) => {
+    const { page } = commandById(command);
+    if (command === "aviso") {
+      if (view.name === "search") setSearched(query);
+      return show({ name: "notice", prefill: prefill ?? {} });
     }
-    const lastIndex = query.trim() ? askIndex : results.length - 1;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      setSelectedIndex((i) => Math.min(i + 1, lastIndex));
-    }
-    if (e.key === "ArrowUp") {
-      e.preventDefault();
-      setSelectedIndex((i) => Math.max(i - 1, 0));
-    }
-    if (e.key === "Enter") {
-      if (selectedIndex === askIndex && query.trim()) void ask(query);
-      else if (results[selectedIndex]) navigate(results[selectedIndex].href);
+    if (command === "cotizacion" || command === "proyecto") return go(page);
+    if (command === "correo" || command === "deal" || command === "pieza" || pathname === page) requestCreate(command, page, router.push, prefill);
+    else onCreate({ kind: command, prefill });
+    onClose();
+  };
+  const openActions = (hit: SearchHit) => {
+    setSearched(query);
+    show({ name: "actions", hit });
+  };
+  const askAi = (question: string) => {
+    setSearched(query);
+    show({ name: "ask" });
+    void ask(question);
+  };
+  const copy = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      addToast(done, "success");
+      onClose();
+    } catch {
+      addToast("No se pudo copiar.", "error");
     }
   };
 
-  if (!open) return null;
+  const text = query.trim();
+  const groups: Group[] = [];
+  const add = (key: string, label: string, rows: Row[], tiles?: boolean) => {
+    if (rows.length > 0) groups.push({ key, label, rows, tiles });
+  };
+
+  if (view.name === "actions") {
+    const rows = actionsFor(view.hit, access)
+      .filter((action) => !text || matchScore(text, action.title) !== null)
+      .map((action): Row => {
+        const key = `${action.id}:${action.title}`;
+        if (action.id === "open") return { key, title: action.title, icon: ArrowUpRight01Icon, href: action.href, run: () => go(action.href) };
+        if (action.id === "copy") return { key, title: action.title, subtitle: action.text, icon: Copy01Icon, run: () => void copy(action.text, action.done) };
+        return { key, title: action.title, subtitle: action.command === "correo" ? action.prefill.to : undefined, icon: COMMAND_ICON[action.command], run: () => runCommand(action.command, action.prefill) };
+      });
+    add("actions", `Acciones de ${view.hit.title}`, rows);
+  } else if (view.name === "search" && !text) {
+    add(
+      "create",
+      "Crear y enviar",
+      visibleCommands(access)
+        .filter((command) => command.short)
+        .map((command) => ({ key: `command:${command.id}`, title: command.short!, icon: COMMAND_ICON[command.id], run: () => runCommand(command.id) })),
+      true,
+    );
+    add("today", "Para hoy", todayItems(summary, access).map((item) => ({ key: `today:${item.key}`, title: item.title, subtitle: item.subtitle, icon: item.key === "cita" ? CalendarCheckIn01Icon : AlertCircleIcon, iconClass: TONE[item.tone], href: item.href, run: () => go(item.href) })));
+    add(
+      "recent",
+      "Recientes",
+      recents
+        .filter((visit) => visit.href !== pathname && canOpen(visit.href, access))
+        .slice(0, 5)
+        .map((visit) => ({ key: `recent:${visit.href}`, title: visit.label, icon: NAV_ICONS[visit.root] ?? Home01Icon, href: visit.href, run: () => go(visit.href) })),
+    );
+  } else if (view.name === "search") {
+    const order = parseOrder(text, access);
+    const commands = matchCommands(text, access);
+    const pages = matchPages(text, access);
+    const commandRow = ({ item }: (typeof commands)[number]): Row => ({ key: `command:${item.id}`, title: item.title, icon: COMMAND_ICON[item.id], run: () => runCommand(item.id) });
+    const pageRow = ({ item }: (typeof pages)[number]): Row => ({ key: `page:${item.href}`, title: item.title, subtitle: item.subtitle, icon: NAV_ICONS[item.href] ?? NAV_ICONS[`/${item.href.split("/")[1]}`] ?? Home01Icon, href: item.href, run: () => go(item.href) });
+    const orderRows = order ? [{ key: `order:${order.command.id}`, title: `${order.command.title}: `, typed: order.text, subtitle: "Abre la ventana ya rellena", icon: COMMAND_ICON[order.command.id], run: () => runCommand(order.command.id, order.prefill) }] : [];
+
+    // Lo que se llama como lo escrito va arriba; lo que solo coincide por palabras relacionadas, debajo de los resultados.
+    add("order", "Acción", orderRows);
+    add("pages", "Ir a", pages.filter((page) => page.score < 3).slice(0, 4).map(pageRow));
+    add("commands", "Acciones", commands.filter((command) => command.score < 3).slice(0, 4).map(commandRow));
+    for (const group of groupHits(search.hits, text))
+      add(group.type, HIT_GROUP[group.type], group.hits.map((hit) => ({ key: `${hit.type}:${hit.id}`, title: hit.title, subtitle: hit.subtitle, icon: HIT_ICON[hit.type], href: hit.href, hit: hit.id === "kb-all" ? undefined : hit, run: () => go(hit.href) })));
+    add("related", "Relacionado", [...commands.filter((command) => command.score === 3).slice(0, 3).map(commandRow), ...pages.filter((page) => page.score === 3).slice(0, 3).map(pageRow)]);
+    if (groups.length === 0 && !search.loading)
+      add("create-text", "Crear con ese texto", createFromText(text, access).map((item) => ({ key: `create:${item.command.id}`, title: `${item.command.title}: `, typed: item.text, icon: COMMAND_ICON[item.command.id], run: () => runCommand(item.command.id, item.prefill) })));
+    if (canAsk) add("ask", "Asistente", [{ key: "ask", title: "Preguntar a la IA: ", typed: text, icon: AiMagicIcon, run: () => askAi(text) }]);
+  }
+
+  const rows = groups.flatMap((group) => group.rows);
+  const tiles = groups[0]?.tiles ? groups[0].rows.length : 0;
+  const found = search.hits.length;
+  // Mientras se busca no se elige sola la fila de la IA: un Intro rápido no debe gastar una pregunta sin querer.
+  const automatic = rows[0]?.key === "ask" ? undefined : rows[0];
+  const active = rows.find((row) => row.key === picked) ?? automatic;
+  const activeIndex = active ? rows.indexOf(active) : -1;
+  const rowId = (row: Row) => `${id}-row-${rows.indexOf(row)}`;
+
+  useEffect(() => {
+    if (!picked) {
+      listRef.current?.scrollTo({ top: 0 });
+      return;
+    }
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [picked, activeIndex]);
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (view.name === "ask") {
+        if (!text || asking) return;
+        void ask(text);
+        setQuery("");
+        return;
+      }
+      if (!active) return;
+      if ((event.metaKey || event.ctrlKey) && active.href) {
+        window.open(active.href, "_blank", "noopener");
+        return;
+      }
+      swallowHeldEnter();
+      active.run();
+      return;
+    }
+    if (event.key === "Backspace" && !query && (view.name === "actions" || view.name === "ask")) {
+      event.preventDefault();
+      void back();
+      return;
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || view.name === "ask") return;
+    const atEnd = event.currentTarget.selectionStart === query.length && event.currentTarget.selectionEnd === query.length;
+    if (event.key === "ArrowRight" && view.name === "search" && active?.hit && atEnd) {
+      event.preventDefault();
+      openActions(active.hit);
+      return;
+    }
+    if (event.key === "ArrowLeft" && view.name === "actions" && !query) {
+      event.preventDefault();
+      void back();
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    const next = nextIndex(event.key as NavKey, activeIndex, rows.length, tiles);
+    if (next === null) return;
+    event.preventDefault();
+    setPicked(rows[next].key);
+  };
+
+  const marked = (value: string): ReactNode =>
+    text && view.name === "search"
+      ? highlight(value, text).map((part, index) => (part.hit ? <mark key={index} className="bg-transparent font-semibold text-text-primary">{part.text}</mark> : part.text))
+      : value;
+
+  const renderTile = (row: Row) => (
+    <div key={row.key} id={rowId(row)} role="row" aria-selected={row === active} onMouseMove={() => row !== active && setPicked(row.key)} onClick={row.run} className={`flex cursor-pointer rounded-control border border-line text-text-primary transition-colors duration-150 motion-reduce:transition-none ${row === active ? "bg-nav-active" : "active:bg-nav-hover"}`}>
+      <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-2 px-3 text-sm font-medium max-lg:min-h-16 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:px-1 lg:min-h-10">
+        <HugeiconsIcon icon={row.icon} size={18} aria-hidden="true" className="shrink-0 text-action-ink" />
+        <span className="max-w-full truncate">{row.title}</span>
+      </div>
+    </div>
+  );
+
+  const renderRow = (row: Row) => {
+    const selected = row === active;
+    return (
+      <div key={row.key} id={rowId(row)} role="row" aria-selected={selected} onMouseMove={() => row !== active && setPicked(row.key)} className={`flex items-center rounded-control ${selected ? "bg-nav-active" : ""}`}>
+        <div
+          role="gridcell"
+          onClick={(event) => {
+            if ((event.metaKey || event.ctrlKey) && row.href) window.open(row.href, "_blank", "noopener");
+            else row.run();
+          }}
+          className="flex min-h-13 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-1.5 lg:min-h-11"
+        >
+          <HugeiconsIcon icon={row.icon} size={18} aria-hidden="true" className={`shrink-0 ${row.iconClass ?? "text-text-secondary-strong"}`} />
+          <span className="min-w-0 flex-1 lg:flex lg:items-baseline lg:gap-2">
+            <span className="block truncate text-sm text-text-primary lg:max-w-[70%] lg:shrink-0">{row.typed ? <>{row.title}<span className="font-semibold">{row.typed}</span></> : marked(row.title)}</span>
+            {row.subtitle && <span className="block min-w-0 truncate text-xs text-text-secondary-strong">{marked(row.subtitle)}</span>}
+          </span>
+        </div>
+        {row.hit && (
+          <div role="gridcell" className="shrink-0">
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={() => openActions(row.hit!)}
+              aria-label={`Acciones de ${row.title}`}
+              title="Acciones"
+              className={`flex size-11 items-center justify-center rounded-control text-text-secondary-strong hover:text-text-primary lg:size-10 ${selected ? "" : "lg:invisible"}`}
+            >
+              <HugeiconsIcon icon={MoreHorizontalIcon} size={18} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const noResults = view.name === "search" && Boolean(text) && !search.loading && !search.error && !groups.some((group) => !["create-text", "ask"].includes(group.key));
+  const status =
+    view.name === "search" && text && !search.loading && !search.error ? (noResults ? "Sin resultados" : `${rows.length} opciones, ${found} ${found === 1 ? "resultado" : "resultados"}`) : "";
+  const placeholder = view.name === "ask" ? "Sigue preguntando…" : view.name === "actions" ? "Elige una acción" : "Busca o escribe qué hacer";
+  const deep = view.name === "actions" || view.name === "ask";
 
   return (
     <div
-      className="fixed inset-0 z-[9999] flex items-start justify-center max-lg:bg-surface-elevated lg:pt-[18vh]"
-      onClick={onClose}
+      style={keyboard ? { top: keyboard.top, height: keyboard.height, bottom: "auto" } : undefined}
+      className="fixed inset-0 z-[95] flex justify-center max-lg:bg-surface-elevated lg:items-start lg:px-4 lg:pt-[12vh]"
     >
-      <div className="absolute inset-0 bg-brand-obsidian/35 max-lg:hidden" />
-
-      {/* En móvil ocupa toda la pantalla (cubre también la barra inferior); en escritorio es una tarjeta centrada. */}
+      <div aria-hidden="true" onClick={() => void close()} className="absolute inset-0 bg-brand-obsidian/35 max-lg:hidden" />
       <div
-        className="relative flex w-full max-lg:h-dvh max-lg:flex-col max-lg:rounded-none max-lg:border-0 max-lg:pt-[env(safe-area-inset-top)] max-lg:pb-[env(safe-area-inset-bottom)] lg:mx-4 lg:max-w-[560px] bg-surface-elevated rounded-surface shadow-md overflow-hidden border border-line lg:block"
-        onClick={(e) => e.stopPropagation()}
+        ref={panelRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Buscar y hacer"
+        className={`relative flex w-full min-h-0 flex-col overflow-hidden bg-surface-elevated text-text-primary outline-none! max-lg:h-full max-lg:pt-[env(safe-area-inset-top)] ${keyboard ? "" : "max-lg:pb-[env(safe-area-inset-bottom)]"} crm-menu-enter lg:max-h-[min(34rem,76vh)] lg:max-w-2xl lg:rounded-surface lg:border lg:border-line lg:shadow-overlay`}
       >
-        <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 lg:px-5 lg:py-3.5">
-          <HugeiconsIcon icon={mode === "ask" ? AiMagicIcon : Search01Icon} size={18} aria-hidden="true" className="shrink-0 text-text-secondary-strong" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={mode === "ask" ? "Pregunta algo sobre tu CRM…" : "Buscar contactos, empresas, docs…"}
-            aria-label={mode === "ask" ? "Preguntar a la IA" : "Buscar"}
-            className="min-w-0 flex-1 border-none bg-transparent text-base text-text-primary outline-none! placeholder:text-text-secondary focus:outline-none! focus-visible:outline-none! focus-visible:ring-0"
-          />
-          {query && (
-            <button
-              onClick={() => setQuery("")}
-              aria-label="Borrar búsqueda"
-              className="flex size-8 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
-            >
-              <HugeiconsIcon icon={Cancel01Icon} size={14} />
+        {hasField && (
+          // El campo va primero para el teclado y el lector de pantalla; en el teléfono se pinta abajo, junto al pulgar.
+          <div className="flex shrink-0 items-center gap-1 border-line px-2 max-lg:order-last max-lg:border-t max-lg:py-2 lg:h-14 lg:border-b">
+            {deep ? (
+              <button type="button" onClick={() => void back()} aria-label="Volver a buscar" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:size-10">
+                <HugeiconsIcon icon={ArrowLeft01Icon} size={18} aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="flex size-11 shrink-0 items-center justify-center lg:size-10">
+                <HugeiconsIcon icon={Search01Icon} size={18} aria-hidden="true" className="text-text-secondary-strong" />
+              </span>
+            )}
+            <input
+              ref={inputRef}
+              value={query}
+              maxLength={view.name === "ask" ? 2000 : SEARCH_MAX}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPicked(null);
+              }}
+              onKeyDown={onKeyDown}
+              placeholder={placeholder}
+              aria-label={view.name === "ask" ? "Pregunta para la IA" : view.name === "actions" ? `Acciones de ${view.hit.title}` : "Buscar o hacer algo en el CRM"}
+              {...(view.name === "ask" ? {} : { role: "combobox", "aria-expanded": rows.length > 0, "aria-haspopup": "grid" as const, "aria-controls": `${id}-list`, "aria-autocomplete": "list" as const, "aria-activedescendant": active ? rowId(active) : undefined })}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint={view.name === "ask" ? "send" : "go"}
+              className="min-h-11 min-w-0 flex-1 border-none bg-transparent text-base text-text-primary outline-none placeholder:text-text-secondary-strong"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setPicked(null);
+                  inputRef.current?.focus();
+                }}
+                className="min-h-11 shrink-0 rounded-control px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-10"
+              >
+                Borrar
+              </button>
+            )}
+            <button type="button" onClick={() => void close()} aria-label="Cerrar" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:size-10">
+              <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
             </button>
-          )}
-          <kbd className="hidden shrink-0 rounded-control border border-line px-1.5 py-0.5 font-mono text-xs text-text-secondary lg:inline">
-            ESC
-          </kbd>
-          <button type="button" onClick={onClose} className="min-h-11 shrink-0 rounded-control px-2 text-sm font-semibold text-action-ink outline-none focus-visible:ring-2 focus-visible:ring-focus lg:hidden">
-            Cancelar
-          </button>
-        </div>
-
-        <div role="tablist" aria-label="Modo" className="flex shrink-0 items-center gap-1 border-b border-line px-4 py-2">
-          {([
-            ["search", "Buscar"],
-            ["ask", "Preguntar a la IA"],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={mode === key}
-              onClick={() => { setMode(key); inputRef.current?.focus(); }}
-              className={`min-h-11 rounded-full border px-3.5 text-sm outline-none lg:min-h-9 lg:px-3 lg:text-xs focus-visible:ring-2 focus-visible:ring-focus ${
-                mode === key ? "border-line bg-nav-active font-semibold text-[var(--nav-active-ink)]" : "border-transparent font-medium text-text-secondary-strong hover:bg-nav-hover"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {mode === "search" && results.length > 0 && (
-          <div className="overflow-y-auto py-1.5 max-lg:min-h-0 max-lg:flex-1 lg:max-h-80">
-            {results.map((r, i) => {
-              const Icon = RESULT_ICONS[r.type];
-              const isSelected = i === selectedIndex;
-              return (
-                <button
-                  key={`${r.type}-${r.id}`}
-                  onClick={() => navigate(r.href)}
-                  onMouseEnter={() => setSelectedIndex(i)}
-                  className={`w-full flex min-h-14 items-center gap-3 px-4 py-2.5 text-left transition-colors ${
-                    isSelected ? "bg-nav-hover" : "hover:bg-nav-hover"
-                  }`}
-                >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-nav-active text-[var(--nav-active-ink)]">
-                    <HugeiconsIcon icon={Icon} size={15} aria-hidden="true" />
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-text-primary truncate">{r.title}</p>
-                    {r.subtitle && (
-                      <p className="text-xs text-text-secondary truncate">{r.subtitle}</p>
-                    )}
-                  </div>
-                  <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-xs text-text-secondary">
-                    {RESULT_LABELS[r.type]}
-                  </span>
-                </button>
-              );
-            })}
           </div>
         )}
 
-        {mode === "search" && query.trim() && (
-          <button
-            type="button"
-            onClick={() => void ask(query)}
-            onMouseEnter={() => setSelectedIndex(askIndex)}
-            className={`flex min-h-14 w-full shrink-0 items-center gap-3 border-t border-line px-4 py-2.5 text-left ${selectedIndex === askIndex ? "bg-nav-hover" : "hover:bg-nav-hover"}`}
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-obsidian text-white">
-              <HugeiconsIcon icon={AiMagicIcon} size={15} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">Preguntar a la IA: &ldquo;{query}&rdquo;</span>
-          </button>
-        )}
-
-        {mode === "ask" && (
-          <div className="min-h-32 overflow-y-auto px-4 py-4 max-lg:min-h-0 max-lg:flex-1 lg:max-h-96 lg:px-5" aria-live="polite">
-            {thread.length === 0 ? (
-              <p className="text-sm text-text-secondary">Haz una consulta sobre tus contactos, deals, tareas o citas. Escribe y pulsa Enter.</p>
+        {view.name === "notice" ? (
+          <NoticeForm prefill={view.prefill} onBack={() => void back()} onSent={onClose} onState={onNoticeState} />
+        ) : (
+          <div ref={listRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scroll-py-2">
+            {view.name === "ask" ? (
+              <AskAnswer thread={thread} asking={asking} conversationId={conversationId} onClose={onClose} />
             ) : (
-              <div className="flex flex-col gap-3">
-                {thread.map((message, index) => (
-                  <div key={index} className={message.role === "user" ? "flex justify-end" : "flex"}>
-                    <p
-                      className={`max-w-[90%] whitespace-pre-wrap rounded-surface px-3.5 py-2 text-sm ${
-                        message.role === "user" ? "border border-line bg-nav-active text-text-primary" : "text-text-primary"
-                      }`}
-                    >
-                      {message.text || (asking && index === thread.length - 1 ? "Pensando…" : "")}
-                    </p>
+              // `mt-auto`: con poco contenido, en el teléfono queda pegado al campo y no arriba del todo.
+              <div className="p-2 max-lg:mt-auto">
+                {search.error && (
+                  <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm text-text-primary">
+                    <span className="min-w-0 flex-1">{search.error} Las acciones siguen disponibles.</span>
+                    <Button variant="outline" size="sm" onClick={search.retry}>Reintentar</Button>
                   </div>
-                ))}
+                )}
+                {noResults && <p className="px-3 pb-1 pt-3 text-sm text-text-primary">Sin resultados para «{text}».</p>}
+                <div id={`${id}-list`} role="grid" aria-label={view.name === "actions" ? `Acciones de ${view.hit.title}` : "Resultados y acciones"} aria-busy={search.loading}>
+                  {groups.map((group) => (
+                    <div key={group.key} role="rowgroup" aria-label={group.label} className="pb-1">
+                      <div aria-hidden="true" className="truncate px-3 pb-1 pt-2 text-xs font-medium text-text-secondary-strong">{group.label}</div>
+                      {group.tiles ? <div role="presentation" className="grid gap-2 px-1 pb-1" style={{ gridTemplateColumns: `repeat(${TILE_COLUMNS}, minmax(0, 1fr))` }}>{group.rows.map(renderTile)}</div> : group.rows.map(renderRow)}
+                    </div>
+                  ))}
+                </div>
+                {search.loading && found === 0 && (
+                  <div aria-hidden="true" className="px-3 py-2">
+                    {[56, 40, 48].map((width) => (
+                      <div key={width} className="flex h-11 items-center gap-3">
+                        <span className="size-5 rounded-control bg-surface-sidebar motion-safe:animate-pulse" />
+                        <span className="h-3 rounded-control bg-surface-sidebar motion-safe:animate-pulse" style={{ width: `${width}%` }} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {search.failed.length > 0 && (
+                  <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm text-text-secondary-strong">
+                    <span className="min-w-0 flex-1">No se pudo buscar en {search.failed.map((type) => HIT_GROUP[type]).join(", ")}.</span>
+                    <Button variant="outline" size="sm" onClick={search.retry}>Reintentar</Button>
+                  </div>
+                )}
+                {view.name === "actions" && rows.length === 0 && <p className="px-3 py-4 text-sm text-text-secondary-strong">Ninguna acción se llama así.</p>}
               </div>
             )}
-            {conversationId && (
-              <Link href={`/assistant/${conversationId}`} onClick={onClose} className="mt-4 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-action-ink hover:underline">
-                Abrir en el chat <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} aria-hidden="true" />
-              </Link>
+          </div>
+        )}
+
+        <p role="status" className="sr-only">{status}</p>
+        {hasField && (
+          <div aria-hidden="true" className="hidden shrink-0 items-center gap-4 border-t border-line px-4 py-2 text-xs text-text-secondary-strong lg:flex">
+            {view.name === "ask" ? (
+              <Hint keys="↵">enviar</Hint>
+            ) : (
+              <>
+                <Hint keys="↑ ↓">moverse</Hint>
+                <Hint keys="↵">{active?.href ? "abrir" : "elegir"}</Hint>
+                {active?.hit && view.name === "search" && <Hint keys="→">acciones</Hint>}
+                {active?.href && <Hint keys="⌘ ↵">otra pestaña</Hint>}
+              </>
             )}
+            <span className="flex-1" />
+            <Hint keys="esc">{deep ? "volver" : "cerrar"}</Hint>
           </div>
         )}
-
-        {mode === "search" && query && !loading && searchFailed && (
-          <div role="alert" className="px-5 py-8 text-center text-sm text-text-secondary">
-            <p>No se pudo buscar.</p>
-            <button type="button" onClick={() => void search(query)} className="mt-1 min-h-11 px-2 font-semibold text-text-primary underline underline-offset-2">Reintentar</button>
-          </div>
-        )}
-
-        {mode === "search" && query && !loading && !searchFailed && results.length === 0 && (
-          <div className="px-5 py-10 text-center text-sm text-text-secondary">
-            Sin resultados para &ldquo;{query}&rdquo;
-          </div>
-        )}
-
-        {mode === "search" && !query && (
-          <div className="px-5 py-5 text-xs text-text-secondary leading-relaxed">
-            Busca secciones, contactos, empresas, deals, Docs (título y texto), clientes, tareas y más.
-          </div>
-        )}
-
-        <div className="hidden items-center gap-4 border-t border-line px-5 py-2.5 lg:flex">
-          <span className="text-xs text-text-secondary">
-            <kbd className="font-mono rounded-control border border-line px-1">↑↓</kbd> navegar
-          </span>
-          <span className="text-xs text-text-secondary">
-            <kbd className="font-mono rounded-control border border-line px-1">↵</kbd> {mode === "ask" ? "enviar" : "abrir"}
-          </span>
-          <span className="text-xs text-text-secondary">
-            <kbd className="font-mono rounded-control border border-line px-1">esc</kbd> cerrar
-          </span>
-        </div>
       </div>
     </div>
+  );
+}
+
+function Hint({ keys, children }: { keys: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <kbd className="rounded border border-line px-1.5 font-sans text-xs">{keys}</kbd>
+      {children}
+    </span>
   );
 }

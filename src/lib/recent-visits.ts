@@ -1,7 +1,8 @@
 // «Recientes» de la sidebar: las fichas que abriste hace poco (un deal, un contacto, un formulario…) y las pantallas
 // del menú (Pipeline, Contactos, Asistente…). Así lo de otro modo queda a un clic sin cambiar de modo.
 
-export type RecentVisit = { href: string; label: string; root: string };
+/** `org`: cuenta en la que se abrió. Las fichas de otra cuenta no se enseñan: darían error y mezclarían clientes. */
+export type RecentVisit = { href: string; label: string; root: string; org?: string };
 
 export const RECENT_VISITS_KEY = "noxy.recent-visits";
 export const RECENT_VISITS_MAX = 8;
@@ -17,6 +18,19 @@ export function recentRootFor(pathname: string): string | null {
   const rest = pathname.slice(root.length + 1);
   if (!rest || rest.includes("/") || NOT_DETAIL.has(rest)) return null;
   return root;
+}
+
+/**
+ * Cuenta con la que se entró en la ruta. Al cambiar de cuenta la sesión cambia un momento antes de recargar: esa ficha
+ * sigue siendo de la cuenta anterior. `null` en `org` es que la sesión aún no ha cargado.
+ */
+export function visitOwner(previous: { pathname: string; org: string | null } | null, pathname: string, org: string | null): { pathname: string; org: string | null } {
+  return previous && previous.pathname === pathname && previous.org ? previous : { pathname, org };
+}
+
+/** Las visitas de la cuenta abierta, más las pantallas del menú, que son las mismas en todas. */
+export function recentsOfOrg(list: readonly RecentVisit[], org: string | null | undefined): RecentVisit[] {
+  return list.filter((visit) => visit.href === visit.root || (Boolean(org) && visit.org === org));
 }
 
 /** Pone la visita al principio, sin repetir la ruta, con un tope. */

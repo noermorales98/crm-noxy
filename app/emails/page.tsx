@@ -676,11 +676,11 @@ function EmailsPageInner() {
       });
   };
 
-  const openNewComposeRef = useRef<() => void>(() => {});
+  const openNewComposeRef = useRef<(to?: string) => void>(() => {});
   useEffect(() => {
-    openNewComposeRef.current = () => void startCompose("new", {});
+    openNewComposeRef.current = (to) => void startCompose("new", to ? { to } : {});
   });
-  useCreateIntent("correo", () => openNewComposeRef.current(), companiesReady);
+  useCreateIntent("correo", (prefill) => openNewComposeRef.current(prefill?.to), companiesReady);
 
   // /emails?compose=true&to=…&subject=…&body=… (lo usa el asistente). Espera a las cuentas para elegir la de envío.
   const composeLinkDone = useRef(false);
@@ -1093,7 +1093,15 @@ function EmailsPageInner() {
               </div>
             </div>
 
-            <form onSubmit={handleSend} noValidate className="flex-1 overflow-y-auto flex flex-col">
+            <form
+              onSubmit={handleSend}
+              // Intro en «Para» o «Asunto» no envía: un correo solo sale con el botón.
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault();
+              }}
+              noValidate
+              className="flex-1 overflow-y-auto flex flex-col"
+            >
               {/* AI Draft Panel */}
               {showAiDraft && (
                 <div className="px-5 py-4 border-b border-line bg-surface-sidebar">

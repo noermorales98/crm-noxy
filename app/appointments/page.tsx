@@ -18,13 +18,13 @@ import {
 } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { useHeader } from "@/src/context/HeaderContext";
-import { ManualAppointmentDialog, type EditableAppointment } from "@/src/components/ManualAppointmentDialog";
+import { ManualAppointmentDialog, appointmentPrefill, type EditableAppointment } from "@/src/components/ManualAppointmentDialog";
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
 import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, statusActionsFor, todaySummary, type AppointmentTab, type StatusAction } from "@/src/lib/appointment-groups";
 import { useAppointmentStatus } from "@/src/components/appointments/useAppointmentStatus";
 import SearchField from "@/src/components/vault/SearchField";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
-import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { useCreateIntent, type CreatePrefill } from "@/src/hooks/useCreateIntent";
 import { useNow, useRefreshOnReturn } from "@/src/hooks/useNow";
 import { plural } from "@/src/lib/vault-ui";
 
@@ -68,7 +68,11 @@ export default function AppointmentsPage() {
   const [search, setSearch] = useState("");
   const [fullHistory, setFullHistory] = useState(false);
   const [showNew, setShowNew] = useState(false);
-  useCreateIntent("cita", () => setShowNew(true));
+  const [prefill, setPrefill] = useState<CreatePrefill>();
+  useCreateIntent("cita", (data) => {
+    setPrefill(data);
+    setShowNew(true);
+  });
   const [editing, setEditing] = useState<AppointmentRow | null>(null);
   // Solo la primera carga (sin datos todavía) muestra el esqueleto; una recarga no hace parpadear la cabecera.
   const firstLoad = isLoading && appointments.length === 0 && !loadError;
@@ -301,7 +305,7 @@ export default function AppointmentsPage() {
         </Enter>
       </div>
 
-      <ManualAppointmentDialog open={showNew} onClose={() => setShowNew(false)} onCreated={() => void fetchAppointments({ refresh: true })} />
+      <ManualAppointmentDialog open={showNew} prefill={appointmentPrefill(prefill)} onClose={() => { setShowNew(false); setPrefill(undefined); }} onCreated={() => void fetchAppointments({ refresh: true })} />
       <ManualAppointmentDialog
         open={editing !== null}
         appointment={editing}

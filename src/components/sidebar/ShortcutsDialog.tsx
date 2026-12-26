@@ -12,7 +12,9 @@ import { useDialog } from "@/src/components/ui";
 export const OPEN_SHORTCUTS_EVENT = "noxy:open-shortcuts";
 
 export const SIDEBAR_SHORTCUTS: ReadonlyArray<{ keys: string[]; label: string }> = [
-  { keys: ["⌘", "K"], label: "Buscar en todo el CRM" },
+  { keys: ["⌘", "K"], label: "Buscar, crear o avisar desde cualquier pantalla" },
+  { keys: ["→"], label: "En el buscador, ver qué se puede hacer con un resultado" },
+  { keys: ["⌘", "↵"], label: "En el buscador, abrir en otra pestaña" },
   { keys: ["⌘", "B"], label: "Contraer o expandir la barra lateral" },
   { keys: ["⌘", "J"], label: "Abrir el Asistente" },
   { keys: ["⌥", "1…5"], label: "Abrir cada modo en su primera pantalla (Trabajo, Ventas, Correo, Biblioteca, Contenido)" },
