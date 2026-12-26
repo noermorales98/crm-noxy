@@ -31,4 +31,4 @@ Vale para todos, también para el dueño: así un cambio de rol o un camino nuev
 Volver atrás: `git revert`; no hay migraciones.
 
 ## Next
-Que Noeli decida cuándo se confirma y se sube.
+Guardado en un commit local. Que Noeli decida cuándo se sube.
