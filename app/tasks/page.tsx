@@ -15,7 +15,7 @@ import { Button, buttonClass, DataList, EmptyState, Enter, ErrorState, FilterBar
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useToast } from "@/src/context/ToastContext";
-import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { useCreateIntent, type CreatePrefill } from "@/src/hooks/useCreateIntent";
 import { useNow } from "@/src/hooks/useNow";
 import { resolveTaskFocus } from "@/src/lib/task-focus";
 import { groupTasksByDue, searchTasks, sortCompleted } from "@/src/lib/task-list";
@@ -34,14 +34,15 @@ function TasksContent() {
   const filterProjectId = searchParams.get("projectId");
   const focusTaskParam = searchParams.get("task");
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
-  const focusHandled = useRef(false);
+  /** Última tarea atendida: buscar otra desde esta misma pantalla también la enfoca. */
+  const focusHandled = useRef<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<"pending" | "completed">("pending");
   const [search, setSearch] = useState("");
   const [completedShown, setCompletedShown] = useState(COMPLETED_PAGE);
   /** `null`: cerrado. `{}`: tarea nueva. Con `task`: editar esa. */
-  const [dialog, setDialog] = useState<{ task?: TaskRow } | null>(null);
-  useCreateIntent("tarea", () => setDialog({}));
+  const [dialog, setDialog] = useState<{ task?: TaskRow; prefill?: CreatePrefill } | null>(null);
+  useCreateIntent("tarea", (prefill) => setDialog({ prefill }));
 
   const now = useNow();
   const { addToast } = useToast();
@@ -53,13 +54,14 @@ function TasksContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // `/tasks?task=<id>`: al cargar, abre la pestaña de esa tarea (una sola vez); id desconocido o fuera del filtro de proyecto se ignora.
+  // `/tasks?task=<id>`: al cargar, abre la pestaña de esa tarea (una vez por id); id desconocido o fuera del filtro de proyecto se ignora.
   useEffect(() => {
-    if (loading || loadError || focusHandled.current || !focusTaskParam) return;
-    focusHandled.current = true;
+    if (loading || loadError || !focusTaskParam || focusHandled.current === focusTaskParam) return;
+    focusHandled.current = focusTaskParam;
     const tab = resolveTaskFocus(tasks, focusTaskParam, filterProjectId);
     if (!tab) return;
     setActiveTab(tab);
+    setSearch(""); // Un filtro escrito aquí podría esconder justo esa tarea.
     if (tab === "completed") setCompletedShown(tasks.length);
     setFocusTaskId(focusTaskParam);
   }, [loading, loadError, tasks, focusTaskParam, filterProjectId]);
@@ -252,7 +254,7 @@ function TasksContent() {
         </Enter>
       </main>
 
-      {dialog && <TaskDialog task={dialog.task ?? null} projectId={filterProjectId} onClose={() => setDialog(null)} onSaved={onSaved} />}
+      {dialog && <TaskDialog key={dialog.task?.id ?? "new"} task={dialog.task ?? null} prefill={dialog.prefill} projectId={filterProjectId} onClose={() => setDialog(null)} onSaved={onSaved} />}
     </>
   );
 }

@@ -43,7 +43,7 @@ import ShortcutsDialog from "@/src/components/sidebar/ShortcutsDialog";
 import { useSidebarMotion } from "@/src/components/sidebar/useSidebarMotion";
 import SidebarSwitchNotice from "@/src/components/sidebar/SidebarSwitchNotice";
 import { useHeader } from "@/src/context/HeaderContext";
-import { RECENT_VISITS_KEY, parseRecents, pushRecent, recentRootFor, visibleRecents, type RecentVisit } from "@/src/lib/recent-visits";
+import { RECENT_VISITS_KEY, parseRecents, pushRecent, recentRootFor, recentsOfOrg, visitOwner, visibleRecents, type RecentVisit } from "@/src/lib/recent-visits";
 import { useThemeBoot } from "@/src/context/CrmThemeContext";
 import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
 import { listHints, modeAlert, type Tone } from "@/src/lib/sidebar-insights";
@@ -159,16 +159,19 @@ function pageHeading(): string {
  * Guarda la ficha o la pantalla del menú abierta y devuelve las últimas visitas (Recientes).
  * `screenLabel`: nombre en el menú de la pantalla abierta, si la ruta es justo un destino (Pipeline, Contactos…).
  */
-function useRecentVisits(pathname: string, screenLabel: string | null): RecentVisit[] {
+function useRecentVisits(pathname: string, screenLabel: string | null, org: string | null): RecentVisit[] {
   const { config } = useHeader();
   const raw = useStoredValue(RECENT_VISITS_KEY);
-  const recents = useMemo(() => parseRecents(raw), [raw]);
+  const recents = useMemo(() => recentsOfOrg(parseRecents(raw), org), [raw, org]);
+  const owner = useRef<{ pathname: string; org: string | null } | null>(null);
   const headerTitle = typeof config.title === "string" ? config.title.trim() : "";
   useEffect(() => {
+    owner.current = visitOwner(owner.current, pathname, org);
+    if (owner.current.org !== org) return;
     const save = (label: string, root: string) => {
       const list = parseRecents(readStorage(RECENT_VISITS_KEY) ?? memoryStorage.get(RECENT_VISITS_KEY) ?? null);
-      if (list[0]?.href === pathname && list[0]?.label === label) return;
-      writeStorage(RECENT_VISITS_KEY, JSON.stringify(pushRecent(list, { href: pathname, label, root })));
+      if (list[0]?.href === pathname && list[0]?.label === label && list[0]?.org === (org ?? undefined)) return;
+      writeStorage(RECENT_VISITS_KEY, JSON.stringify(pushRecent(list, { href: pathname, label, root, ...(org ? { org } : {}) })));
     };
     if (screenLabel) {
       save(screenLabel, pathname);
@@ -190,7 +193,7 @@ function useRecentVisits(pathname: string, screenLabel: string | null): RecentVi
       }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [pathname, headerTitle, screenLabel]);
+  }, [pathname, headerTitle, screenLabel, org]);
   return recents;
 }
 
@@ -221,7 +224,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   const modes = visibleModes(role, permissions);
   // Si la ruta es justo un destino del menú, «Recientes» la guarda con su nombre del menú.
   const screenLabel = modes.flatMap((mode) => mode.groups.flatMap((group) => group.items)).find((item) => item.href === pathname)?.label ?? null;
-  const recents = useRecentVisits(pathname, screenLabel);
+  const recents = useRecentVisits(pathname, screenLabel, session?.currentOrganizationId ?? null);
 
   // ── Modo: lo manda la ruta; en rutas sin modo (Ajustes, Perfil), el último elegido ──
   // Lo guardado es el modo de la última pantalla con modo (o el último elegido): en rutas sin modo se queda ese.

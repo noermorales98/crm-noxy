@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRecents, pushRecent, recentRootFor, visibleRecents } from "./recent-visits.ts";
+import { parseRecents, pushRecent, recentRootFor, visibleRecents, visitOwner } from "./recent-visits.ts";
 
 test("solo las rutas de detalle cuentan como recientes", () => {
   assert.equal(recentRootFor("/pipeline/abc123"), "/pipeline");
@@ -38,4 +38,12 @@ test("Recientes enseña lo de otros modos: sin la pantalla abierta ni filas que 
   const shown = visibleRecents(list, "/pipeline/abc", ["/pipeline", "/forms"]);
   assert.deepEqual(shown.map((v) => v.href), ["/contacts", "/assistant", "/tasks", "/kb"]);
   assert.equal(visibleRecents(list, "/", [], 2).length, 2);
+});
+
+test("al cambiar de cuenta, la ficha abierta sigue siendo de la cuenta anterior", () => {
+  const loading = visitOwner(null, "/contacts/1", null);
+  const a = visitOwner(loading, "/contacts/1", "orgA");
+  assert.equal(a.org, "orgA", "la sesión termina de cargar");
+  assert.equal(visitOwner(a, "/contacts/1", "orgB").org, "orgA");
+  assert.equal(visitOwner(a, "/contacts/2", "orgB").org, "orgB");
 });

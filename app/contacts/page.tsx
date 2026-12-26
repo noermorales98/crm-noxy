@@ -1,7 +1,7 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { Suspense, useState, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
@@ -15,7 +15,7 @@ import { plural, vaultRequest } from "@/src/lib/vault-ui";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
 import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
-import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { useCreateIntent, type CreatePrefill } from "@/src/hooks/useCreateIntent";
 
 const PAGE = 100;
 
@@ -33,7 +33,7 @@ function ContactsContent() {
   // Ventana abierta: `null` cerrada, `"new"` alta, o el contacto que se edita.
   const [dialog, setDialog] = useState<ContactRow | "new" | null>(null);
   /** Viene de Empresas con `?empresa=`: solo los contactos de esa ficha. */
-  const [companyFilter, setCompanyFilter] = useState("");
+  const companyFilter = useSearchParams().get("empresa") ?? "";
 
   useEffect(() => {
     resetState();
@@ -67,11 +67,15 @@ function ContactsContent() {
   }
 
   useEffect(() => {
-    queueMicrotask(() => setCompanyFilter(new URLSearchParams(window.location.search).get("empresa") ?? ""));
     queueMicrotask(() => void fetchContacts());
   }, []);
 
-  useCreateIntent("contacto", () => setDialog("new"));
+  // Solo vale para la ventana que abre el buscador; al cerrarla se olvida.
+  const [prefill, setPrefill] = useState<CreatePrefill>();
+  useCreateIntent("contacto", (data) => {
+    setPrefill(data);
+    setDialog("new");
+  });
 
   const [search, setSearch] = useState("");
   const displayed = useMemo(() => {
@@ -106,8 +110,8 @@ function ContactsContent() {
 
   const clearFilters = () => {
     setSearch("");
-    setCompanyFilter("");
-    window.history.replaceState(window.history.state, "", window.location.pathname);
+    // Con `null` Next se entera del cambio; con su propio estado lo daría por hecho y el filtro seguiría puesto.
+    window.history.replaceState(null, "", window.location.pathname);
   };
 
   const handleSaved = (saved: ContactRow, hidden: boolean) => {
@@ -293,11 +297,15 @@ function ContactsContent() {
         )}
       </Enter>
 
-      {dialog && <ContactDialog contact={dialog === "new" ? null : dialog} others={contacts} onClose={() => setDialog(null)} onSaved={handleSaved} />}
+      {dialog && <ContactDialog key={dialog === "new" ? "new" : dialog.id} contact={dialog === "new" ? null : dialog} prefill={prefill} others={contacts} onClose={() => { setDialog(null); setPrefill(undefined); }} onSaved={(saved, hidden) => { setPrefill(undefined); handleSaved(saved, hidden); }} />}
     </main>
   );
 }
 
 export default function ContactsPage() {
-  return <ContactsContent />;
+  return (
+    <Suspense fallback={<div className="px-4 py-5 sm:px-6 sm:py-6"><Skeleton shape="rows" count={6} label="Cargando contactos" /></div>}>
+      <ContactsContent />
+    </Suspense>
+  );
 }

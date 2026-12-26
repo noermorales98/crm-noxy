@@ -47,3 +47,11 @@
 - Lo que escribe el cliente es texto normal: un asterisco se ve, no pone cursiva.
 - Mover algo a una carpeta compartida pregunta antes; si no se puede comprobar, no se mueve.
 - El aviso de nota nueva reutiliza el tipo `NEW_FORM_LEAD` (opciones: reutilizar / tipo nuevo con migración).
+
+## 2026-12-25 — Buscador
+
+- Una sola caja para buscar, abrir, crear y preguntar (opciones: una caja / pestañas «Buscar» y «Hacer»).
+- El aviso llega a todo el equipo, porque la campana es compartida (opciones: todo el equipo / por persona, con cambio en la base).
+- Ningún envío sale con un Intro: el correo se abre en su redactor y el aviso se revisa antes.
+- La Bóveda no se busca: solo se puede ir a su pantalla.
+- En el teléfono el campo de búsqueda va abajo (opciones: abajo / arriba).

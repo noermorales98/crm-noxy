@@ -66,6 +66,7 @@
 | FTD — Docs: crítica con Impeccable (18/40) y sus 54 mejoras | `02-DOCS/wiki/ftd/kb-critica-y-mejoras.md` |
 | FTD — Bóveda: los 55 avisos de la crítica (15/40) | `02-DOCS/wiki/ftd/boveda-critica.md` |
 | FTD — Marcas, Tareas y Citas: revisión y mejora | `02-DOCS/wiki/ftd/clientes-tareas-citas.md` |
+| FTD — Buscador (⌘K): buscar, crear y avisar al equipo | `02-DOCS/wiki/ftd/buscador-centro-de-mando.md` |
 | FTD — Contactos y Empresas: empresa libre y arreglos | `02-DOCS/wiki/ftd/contactos-empresas.md` |
 | Spec — Empresa libre en un contacto | `02-DOCS/wiki/sdd/specs/contactos-empresa-libre.md` |
 | FTD — Tipos de cita y Disponibilidad: rediseño con menos scroll | `02-DOCS/wiki/ftd/citas-horarios-rediseno.md` |

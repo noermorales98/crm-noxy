@@ -6,6 +6,7 @@ import FormError from "@/src/components/vault/FormError";
 import { Button, DateField, Dialog, TimeField } from "@/src/components/ui";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
+import type { CreatePrefill } from "@/src/hooks/useCreateIntent";
 import { useNow } from "@/src/hooks/useNow";
 import { appointmentErrors, findClashes, formRange, nextSlot, type AppointmentField, type AppointmentForm } from "@/src/lib/appointment-form";
 import { input as inputCls } from "@/src/lib/crm-ui";
@@ -20,6 +21,17 @@ export type AppointmentPrefill = {
   guestEmail?: string;
   guestPhone?: string;
 };
+
+/** Del buscador a la ventana de cita: quién es y a qué contacto o deal queda ligada. */
+export function appointmentPrefill(data?: CreatePrefill): AppointmentPrefill {
+  return {
+    guestName: data?.name,
+    guestEmail: data?.to,
+    guestPhone: data?.phone,
+    contactId: data?.link?.type === "contact" ? data.link.id : undefined,
+    dealId: data?.link?.type === "deal" ? data.link.id : undefined,
+  };
+}
 
 export type CreatedAppointment = {
   id: string;

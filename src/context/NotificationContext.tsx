@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { sileo } from "sileo";
 import { notificationIdsSeenAt } from "@/src/lib/notification-seen";
+import { teamNoticeEntity } from "@/src/lib/team-notice";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -183,7 +184,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
             });
 
             if (typeof document !== "undefined" && document.visibilityState === "visible") {
-              showToasts(incoming);
+              // El aviso que mandas tú no te salta a ti: ya viste la confirmación.
+              const own = teamNoticeEntity(session.user.id ?? "");
+              showToasts(incoming.filter((n) => n.entityId !== own));
             } else {
               hiddenQueueRef.current = [
                 ...hiddenQueueRef.current,
