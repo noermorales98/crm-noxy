@@ -1,3 +1,11 @@
+---
+author: Noeli
+branch: claude/intelligent-chebyshev-0617a3
+status: done
+merged: 2026-12-26
+merged_by: Noeli
+---
+
 # Asistente: respuestas con datos, gráficos, plantillas e historial
 
 **Carril:** FTD · **Rama:** `claude/asistente-mejora-1fa8ac` · **Fecha:** 2026-12-25
@@ -110,3 +118,6 @@ Que Noeli lo mire y decida si se junta con `main`. Aparte:
 - Las imágenes remotas en las respuestas se cargan sin preguntar (ya pasaba antes).
 
 Relacionado: [[botones-mismo-alto]]
+
+## Next
+Fusionado en main el 2026-12-26 (dd066eae).
