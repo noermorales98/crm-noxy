@@ -45,7 +45,9 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 - [x] En el menú, la fila «Asistente» dice «Ver chats ›»; el foco del teclado acompaña en los dos sentidos
 - [x] Un título ocupa el sitio del botón en el menú, para que un doble clic no saque del asistente
 
-Pendiente de decidir: un acceso fijo a «Asistente» desde todas las secciones; «Nuevo chat» en el riel contraído; un solo buscador; nombres de chat más distintos; un solo indicador de foco.
+- [x] Acceso fijo «Asistente» junto a «Buscar», en todas las secciones y también en el riel (elegido por Noeli)
+
+Pendiente de decidir: «Nuevo chat» en el riel contraído; un solo buscador; nombres de chat más distintos; un solo indicador de foco.
 
 ## Pruebas
 
@@ -61,6 +63,8 @@ No ejecutado: `next build`, una respuesta de un modelo real, una cuenta con un s
 
 Volver atrás: `git revert` del commit. No hay migraciones.
 
+Acceso fijo: probado a 1280 px en las cinco secciones (Trabajo, Ventas, Correo, Biblioteca, Contenido), con los dos nombres enteros; desde Ventas abre los chats con un clic y, dentro del asistente, vuelve al mismo chat. También sale en el riel. «⌘K» pasa al aviso del buscador porque no cabía. Sin probar: cuentas sin permiso de asistente o con una sola sección, y modo oscuro.
+
 ## Siguiente
 
-Decidir si «Asistente» tiene un acceso fijo en todas las secciones.
+Decidir si el riel contraído lleva «Nuevo chat».
