@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: inicio-nitido
-status: in-progress
+status: done
+merged: 2026-12-26
+merged_by: Noeli
 ---
 # Inicio: tema Nítido, widgets en columnas, iconos y gráficos
 
@@ -25,4 +27,4 @@ Fuera: tendencias, consultas nuevas, cambios de base de datos, filtrar «Hoy» p
 Base: 2453 pruebas pasan, 0 fallan, 23 omitidas.
 
 ## Next
-Implementar la lista.
+Fusionado en main el 2026-12-26 (0885be64).
