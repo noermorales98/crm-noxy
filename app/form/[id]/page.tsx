@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle01Icon, ArrowLeft01Icon, ArrowRight01Icon, Clock01Icon, Calendar01Icon, GlobeIcon, ArrowDown01Icon, Search01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { isDayOpen } from "@/src/lib/booking-hours";
 import { useToast } from "@/src/context/ToastContext";
 import { getContrastText } from "@/src/lib/color-utils";
 import { DEFAULT_DIAL_CODE } from "@/src/lib/country-dial-codes";
@@ -182,14 +183,7 @@ export default function PublicFormPage() {
     if (formConfig?.appointmentType) fetchSlots(date, formConfig.appointmentType);
   };
 
-  const isDateAvailable = (date: Date) => {
-    const apptType = formConfig?.appointmentType;
-    if (!apptType?.schedule?.slots) return false;
-    const dayOfWeek = date.getDay();
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const maxDate = new Date(); maxDate.setDate(maxDate.getDate() + (apptType.maxAdvanceDays || 30));
-    return date >= today && date <= maxDate && apptType.schedule.slots.some((s: any) => s.dayOfWeek === dayOfWeek && s.isAvailable);
-  };
+  const isDateAvailable = (date: Date) => isDayOpen(formConfig?.appointmentType, date);
 
   const getDaysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
   const getFirstDayOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
@@ -256,6 +250,8 @@ export default function PublicFormPage() {
       } else {
         const data = await res.json().catch(() => ({ error: `Error ${res.status}` }));
         setErrorMsg(data.error || "No se pudo enviar el formulario. Intenta de nuevo.");
+        // El horario se ocupó mientras llenaba el formulario: se piden los que quedan y conserva lo escrito.
+        if (data.code === "SLOT_TAKEN" && selectedDate && formConfig?.appointmentType) void fetchSlots(selectedDate, formConfig.appointmentType);
         console.error("Form submit failed:", { status: res.status, error: data });
       }
     } catch (error: any) {

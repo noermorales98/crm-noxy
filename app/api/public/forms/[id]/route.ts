@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
+import { publicSchedule, upcomingExtraDates } from "@/src/lib/booking-slots";
 
 // Allow CORS for cross-origin fetches if needed
 function corsResponse(body: any, init: ResponseInit = {}) {
@@ -46,6 +47,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
             location: true,
             maxAdvanceDays: true,
             bufferAfter: true,
+            isActive: true,
             schedule: { include: { slots: true } }
           }
         }
@@ -80,7 +82,10 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
             isRequired: f.isRequired,
             options: f.options ? f.options.split(",").map(o => o.trim()) : null
         })),
-        appointmentType: form.appointmentType ? form.appointmentType : null
+        // En pausa no se ofrece: el formulario sigue recibiendo datos, sin cita.
+        appointmentType: form.appointmentType?.isActive
+          ? { ...form.appointmentType, schedule: publicSchedule(form.appointmentType.schedule), extraDates: await upcomingExtraDates(form.organizationId) }
+          : null
     };
 
     return corsResponse(safeForm);

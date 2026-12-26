@@ -1,35 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useHeader } from "@/src/context/HeaderContext";
-import { PencilEdit01Icon } from "@hugeicons/core-free-icons";
-import ProjectAssociationsEditor from "@/src/components/ProjectAssociationsEditor";
 
-const SECTION_LABELS: { match: (path: string) => boolean; label: string }[] = [
-  { match: (p) => p.endsWith("/tareas"), label: "Tareas" },
-  { match: (p) => p.endsWith("/docs"), label: "Docs" },
-  { match: (p) => p.includes("/registros"), label: "Registrados" },
-  { match: (p) => p.endsWith("/correo"), label: "Correo" },
-  { match: (p) => p.endsWith("/info"), label: "Info" },
-  { match: (p) => p.endsWith("/actividad"), label: "Actividad" },
-];
+const SECTION_LABELS: Record<string, string> = { tareas: "Tareas", docs: "Docs", registros: "Registrados", correo: "Correo", actividad: "Historial" };
 
-interface ProjectHeaderSetterProps {
-  projectId: string;
-  projectName: string;
-  initial: {
-    companyId: string | null;
-    contactId: string | null;
-    clientId: string | null;
-    emailAccountCompanyId: string | null;
-  };
-}
-
-export function ProjectHeaderSetter({ projectId, projectName, initial }: ProjectHeaderSetterProps) {
+/** Título de la pestaña y botón de volver de la ficha de proyecto. */
+export function ProjectHeaderSetter({ projectName }: { projectName: string }) {
   const { setConfig, resetState } = useHeader();
   const pathname = usePathname();
-  const [editorOpen, setEditorOpen] = useState(false);
 
   useEffect(() => {
     resetState();
@@ -37,24 +17,10 @@ export function ProjectHeaderSetter({ projectId, projectName, initial }: Project
   }, []);
 
   useEffect(() => {
-    const section = SECTION_LABELS.find((s) => s.match(pathname ?? ""));
-    setConfig({
-      title: section ? `${projectName} · ${section.label}` : projectName,
-      backHref: "/projects",
-      pageHeader: true,
-      actions: [
-        {
-          key: "edit-associations",
-          icon: PencilEdit01Icon,
-          label: "Editar asociaciones",
-          onClick: () => setEditorOpen(true),
-        },
-      ],
-    });
+    const section = SECTION_LABELS[pathname?.split("/")[3] ?? ""];
+    setConfig({ title: section ? `${projectName} · ${section}` : projectName, backHref: "/projects", pageHeader: true });
     return () => setConfig({});
   }, [projectName, pathname, setConfig]);
 
-  return (
-    <ProjectAssociationsEditor projectId={projectId} initial={initial} open={editorOpen} onOpenChange={setEditorOpen} />
-  );
+  return null;
 }

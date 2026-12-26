@@ -1,130 +1,134 @@
 "use client";
 
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { hasPermission } from "@/src/lib/permissions";
+import { usePathname, useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Building04Icon,
-  Money02Icon,
-  UserMultipleIcon,
-  Mail01Icon,
-  LockPasswordIcon,
-} from "@hugeicons/core-free-icons";
+import { Delete01Icon, PencilEdit01Icon, Share08Icon } from "@hugeicons/core-free-icons";
+import { useDeleteProject } from "@/src/components/DeleteProjectButton";
+import ProjectDialog from "@/src/components/ProjectDialog";
+import ProjectIcon from "@/src/components/ProjectIcon";
 import ProjectSharePanel from "@/src/components/ProjectSharePanel";
-import { PageHeader } from "@/src/components/ui";
-interface ProjectWorkspaceHeaderProps {
-  project: {
-    id: string;
-    name: string;
-    icon: string | null;
-    companyId: string | null;
-    contactId: string | null;
-    clientId: string | null;
-    emailAccountCompanyId: string | null;
-    clientCompany: { id: string; name: string } | null;
-    contact: { id: string; firstName: string; lastName: string | null } | null;
-    client: { id: string; name: string } | null;
-    emailAccountCompany: { id: string; name: string } | null;
-  };
-  tasksCount: number;
-  docsCount: number;
-  submissionsCount: number;
-}
+import { ActionMenu, Button, PageHeader } from "@/src/components/ui";
+import type { ProjectAccess, ProjectInfo } from "@/src/lib/project-ui";
 
-export default function ProjectWorkspaceHeader({ project, tasksCount, docsCount, submissionsCount }: ProjectWorkspaceHeaderProps) {
+type ProjectWorkspaceHeaderProps = {
+  project: ProjectInfo;
+  counts: { tasks: number; docs: number; submissions: number };
+  can: ProjectAccess;
+};
+
+// 44 px para el dedo sin separar la línea de contexto del título.
+const CONTEXT_LINK = "-my-3 inline-flex min-h-11 items-center font-medium text-text-secondary-strong hover:text-text-primary hover:underline sm:my-0 sm:min-h-0";
+
+export default function ProjectWorkspaceHeader({ project, counts, can }: ProjectWorkspaceHeaderProps) {
   const pathname = usePathname();
-  const { data: session } = useSession();
-  const canSeeVault = Boolean(session?.user) && hasPermission(session?.role, session?.permissions, "vault");
+  const router = useRouter();
+  const deleteProject = useDeleteProject();
+  const [open, setOpen] = useState<"edit" | "share" | null>(null);
+  const tabsRef = useRef<HTMLElement>(null);
   const base = `/projects/${project.id}`;
 
   const tabs = [
-    { href: base, label: "Resumen", exact: true },
-    { href: `${base}/tareas`, label: "Tareas", count: tasksCount },
-    { href: `${base}/docs`, label: "Docs", count: docsCount },
-    { href: `${base}/registros`, label: "Registrados", count: submissionsCount },
-    ...(project.emailAccountCompanyId ? [{ href: `${base}/correo`, label: "Correo" }] : []),
-    { href: `${base}/info`, label: "Info" },
-    { href: `${base}/actividad`, label: "Actividad" },
+    { href: base, label: "Resumen", count: 0 },
+    { href: `${base}/tareas`, label: "Tareas", count: counts.tasks },
+    ...(can.kb ? [{ href: `${base}/docs`, label: "Docs", count: counts.docs }] : []),
+    { href: `${base}/registros`, label: "Registrados", count: counts.submissions },
+    ...(can.mail && project.mailAccount ? [{ href: `${base}/correo`, label: "Correo", count: 0 }] : []),
+    { href: `${base}/actividad`, label: "Historial", count: 0 },
   ];
 
-  const chip = "inline-flex min-h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-xs font-medium text-text-secondary-strong";
-  const hasAssociations = project.clientCompany || project.client || project.contact || project.emailAccountCompany || project.clientId;
+  // En el teléfono la fila se desliza: la pestaña abierta se acerca al centro.
+  useEffect(() => {
+    const row = tabsRef.current;
+    const selected = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row || !selected || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = selected.offsetLeft - row.offsetLeft - (row.clientWidth - selected.offsetWidth) / 2;
+  }, [pathname]);
+
+  const { client, company, contact } = project;
+  const forWhom = [
+    client && { key: "client", name: client.name, href: `/pipeline/clientes/${client.id}` },
+    // Un cliente suele llamarse como su empresa: no se repite.
+    company && company.name !== client?.name && { key: "company", name: company.name, href: null },
+    contact && { key: "contact", name: contact.name, href: `/contacts/${contact.id}` },
+  ].filter((item) => !!item);
+
+  async function remove() {
+    if (await deleteProject(project.id, project.name)) router.push("/projects");
+  }
 
   return (
-    <div className="shrink-0 border-b border-line px-4 pt-5 sm:px-6 sm:pt-6">
-      <div className="mx-auto w-full max-w-5xl">
-        <PageHeader subtitleOnMobile
+    <div className="shrink-0 border-b border-line pt-4 sm:pt-5">
+      {/* Mismo ancho y margen que `projectSection`: la cabecera y el contenido empiezan en la misma línea. */}
+      <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
+        <PageHeader
+          fullSubtitleOnMobile
           title={project.name}
+          leading={
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-nav-active text-[var(--nav-active-ink)] max-sm:hidden">
+              <ProjectIcon icon={project.icon} />
+            </span>
+          }
           subtitle={
-            hasAssociations ? (
-              // Asociaciones del proyecto: chips de un solo tono, con su icono.
-              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {project.clientCompany && (
-                  <span className={`${chip}`}>
-                    <HugeiconsIcon icon={Building04Icon} size={12} />
-                    {project.clientCompany.name}
-                  </span>
-                )}
-                {project.client && (
-                  <span className={`${chip}`}>
-                    <HugeiconsIcon icon={Money02Icon} size={12} />
-                    {project.client.name}
-                  </span>
-                )}
-                {project.contact && (
-                  <span className={`${chip}`}>
-                    <HugeiconsIcon icon={UserMultipleIcon} size={12} />
-                    {project.contact.firstName} {project.contact.lastName || ""}
-                  </span>
-                )}
-                {project.emailAccountCompany && (
-                  <span className={`${chip}`}>
-                    <HugeiconsIcon icon={Mail01Icon} size={12} />
-                    {project.emailAccountCompany.name}
-                  </span>
-                )}
-                {project.clientId && canSeeVault && (
-                  <Link
-                    href={`/boveda/${project.clientId}`}
-                    className={`${chip} min-h-11 border border-line text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:min-h-7`}
-                  >
-                    <HugeiconsIcon icon={LockPasswordIcon} size={12} />
-                    Ver bóveda
-                  </Link>
-                )}
+            forWhom.length > 0 ? (
+              <span className="flex flex-wrap items-center gap-x-1.5">
+                <span>Para</span>
+                {forWhom.map((item, index) => (
+                  <Fragment key={item.key}>
+                    {index > 0 && <span aria-hidden="true">·</span>}
+                    {item.href ? <Link href={item.href} className={CONTEXT_LINK}>{item.name}</Link> : <span>{item.name}</span>}
+                  </Fragment>
+                ))}
               </span>
             ) : undefined
           }
-          actions={<ProjectSharePanel projectId={project.id} />}
+          actions={
+            <>
+              <Button variant="outline" onClick={() => setOpen("share")}>
+                <HugeiconsIcon icon={Share08Icon} size={16} aria-hidden="true" />
+                <span className="max-sm:sr-only">{project.isPublic ? "Compartido" : "Compartir"}</span>
+              </Button>
+              <ActionMenu
+                portal
+                label="Más acciones del proyecto"
+                items={[
+                  { key: "edit", label: "Editar proyecto", icon: PencilEdit01Icon, onSelect: () => setOpen("edit") },
+                  { key: "delete", label: "Eliminar proyecto", icon: Delete01Icon, tone: "danger", onSelect: () => void remove() },
+                ]}
+              />
+            </>
+          }
         />
 
-        <nav aria-label="Secciones del proyecto" className="flex flex-wrap items-center gap-1 pb-4">
+        <nav
+          ref={tabsRef}
+          aria-label="Secciones del proyecto"
+          className="flex items-center gap-1 overflow-x-auto pb-3 [-ms-overflow-style:none] [scrollbar-width:none] max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] [&::-webkit-scrollbar]:hidden"
+        >
           {tabs.map((tab) => {
-            const isActive = tab.exact ? pathname === tab.href : pathname === tab.href || pathname?.startsWith(tab.href + "/");
+            const isActive = pathname === tab.href;
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9 ${
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus lg:min-h-9 ${
                   isActive
                     ? "border-line bg-nav-active font-semibold text-[var(--nav-active-ink)]"
                     : "border-transparent font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
                 }`}
               >
                 {tab.label}
-                {"count" in tab && tab.count! > 0 && (
-                  <span className={`rounded-full px-1.5 py-0.5 text-xs font-semibold tabular-nums ${isActive ? "bg-surface-elevated text-[var(--nav-active-ink)]" : "border border-line text-text-secondary"}`}>
-                    {tab.count! > 99 ? "99+" : tab.count}
-                  </span>
-                )}
+                {tab.count > 0 && <span className="text-xs font-semibold tabular-nums">{tab.count > 99 ? "99+" : tab.count}</span>}
               </Link>
             );
           })}
         </nav>
       </div>
+
+      {open === "edit" && <ProjectDialog project={project} onClose={() => setOpen(null)} />}
+      {open === "share" && <ProjectSharePanel projectId={project.id} onClose={() => setOpen(null)} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { openMailSecret } from "@/src/lib/mail-secret";
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
-import { busyAppointmentsWhere } from "@/src/lib/appointment-busy";
+import { isStartOpen } from "@/src/lib/booking-slots";
 import { randomUUID } from "crypto";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import { syncAppointmentToCalendar } from "@/src/lib/google-calendar";
@@ -87,17 +87,8 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   const start = new Date(startTime);
   const end = new Date(start.getTime() + appointmentType.duration * 60000);
 
-  // Check conflicts across all appointment types sharing the same schedule
-  const conflict = await prisma.appointment.findFirst({
-    where: {
-      ...busyAppointmentsWhere({ organizationId: appointmentType.organizationId, scheduleId: appointmentType.scheduleId }),
-      status: { not: "CANCELLED" },
-      startTime: { lt: end },
-      endTime: { gt: start },
-    },
-  });
-
-  if (conflict) {
+  // La misma cuenta que enseñó los huecos: cita encima, bloqueo, horario, descanso, pasado y máximo de días.
+  if (!(await isStartOpen(appointmentType, start))) {
     return NextResponse.json(
       { error: "Este horario ya no está disponible." },
       { status: 409, headers: corsHeaders() }

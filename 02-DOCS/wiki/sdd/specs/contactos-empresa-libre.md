@@ -2,7 +2,7 @@
 type: spec
 title: Empresa libre en un contacto
 slug: contactos-empresa-libre
-status: draft — pendiente de la aprobación de Noeli
+status: approved
 branch: contactos-empresas
 timestamp: 2026-12-25T00:00:00Z
 topic: sdd

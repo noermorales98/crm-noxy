@@ -1,194 +1,118 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Button } from "@/src/components/ui";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Tick01Icon, Clock01Icon, Delete01Icon, Add01Icon, Cancel01Icon, Task01Icon } from "@hugeicons/core-free-icons";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import TaskDialog from "@/src/components/tasks/TaskDialog";
+import TaskItem from "@/src/components/tasks/TaskItem";
+import type { TaskRow } from "@/src/components/tasks/task-row";
+import { useTaskList } from "@/src/components/tasks/useTaskList";
+import { Button, DataList, EmptyState, ErrorState, Segmented, Skeleton } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
-import { useConfirm } from "@/src/context/ConfirmContext";
-import { input as inputCls } from "@/src/lib/crm-ui";
-import DatePicker from "@/src/components/DatePicker";
-import { taskDueChip } from "@/src/lib/task-due";
+import { useNow } from "@/src/hooks/useNow";
+import { projectSection } from "@/src/lib/project-ui";
+import { groupTasksByDue, sortCompleted } from "@/src/lib/task-list";
 
-interface ProjectTask {
-  id: string;
-  title: string;
-  description: string | null;
-  isCompleted: boolean;
-  createdAt: string;
-  dueDate: string | null;
-}
+/** Completadas que se pintan de una vez. */
+const COMPLETED_PAGE = 50;
+const PANEL = "overflow-hidden rounded-surface border border-line bg-surface-elevated";
 
 export default function ProjectTasksView({ projectId }: { projectId: string }) {
+  const router = useRouter();
+  const now = useNow();
   const { addToast } = useToast();
-  const { confirm } = useConfirm();
-  const [tasks, setTasks] = useState<ProjectTask[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"pending" | "completed">("pending");
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { tasks, loading, loadError, fetchTasks, retry, toggle, postpone, remove, upsert } = useTaskList({ projectId, onChange: () => router.refresh() });
+  const [tab, setTab] = useState<"pending" | "completed">("pending");
+  const [shown, setShown] = useState(COMPLETED_PAGE);
+  const [dialog, setDialog] = useState<{ task?: TaskRow } | null>(null);
 
-  const fetchTasks = async () => {
-    try {
-      const res = await fetch(`/api/tasks?projectId=${projectId}`);
-      if (res.ok) setTasks(await res.json());
-    } catch { console.error("Error cargando tareas"); }
-    finally { setLoading(false); }
-  };
+  const pending = useMemo(() => tasks.filter((task) => !task.isCompleted), [tasks]);
+  const completed = useMemo(() => sortCompleted(tasks.filter((task) => task.isCompleted)), [tasks]);
+  const severalPeople = useMemo(() => new Set(tasks.map((task) => task.assignedTo?.email).filter(Boolean)).size > 1, [tasks]);
+  const groups = useMemo(
+    () =>
+      tab === "completed"
+        ? [{ key: "completed", label: "", items: completed.slice(0, shown) }]
+        : groupTasksByDue(pending, now, Intl.DateTimeFormat().resolvedOptions().timeZone).filter((group) => group.items.length > 0),
+    [tab, completed, shown, pending, now],
+  );
+  const isEmpty = tab === "pending" ? pending.length === 0 : completed.length === 0;
+  const hidden = tab === "completed" ? Math.max(0, completed.length - shown) : 0;
 
-  useEffect(() => { fetchTasks(); }, [projectId]);
+  function onSaved(saved: TaskRow) {
+    const isNew = !dialog?.task;
+    const done = isNew ? "Tarea creada." : "Cambios guardados.";
+    upsert(saved);
+    setDialog(null);
+    if (isNew) setTab("pending");
+    addToast(saved.project?.id === projectId ? done : `${done} No es de este proyecto.`, "success");
+  }
 
-  const pendingTasks = tasks.filter((t) => !t.isCompleted);
-  const completedTasks = tasks.filter((t) => t.isCompleted);
-  const displayed = activeTab === "completed" ? completedTasks : pendingTasks;
-
-  const toggleTask = async (id: string, currentStatus: boolean) => {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, isCompleted: !currentStatus } : t)));
-    try {
-      await fetch("/api/tasks", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, isCompleted: !currentStatus }) });
-    } catch { fetchTasks(); }
-  };
-
-  const handleDelete = async (task: ProjectTask) => {
-    const isConfirmed = await confirm({ title: "Eliminar tarea", description: `¿Eliminar la tarea '${task.title}'?`, confirmText: "Eliminar", cancelText: "Cancelar", variant: "danger" });
-    if (!isConfirmed) return;
-    try {
-      const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
-      if (res.ok) { setTasks((prev) => prev.filter((t) => t.id !== task.id)); addToast("Tarea eliminada.", "success"); }
-      else { addToast("Error al eliminar.", "error"); }
-    } catch { addToast("Error de conexión.", "error"); }
-  };
-
-  const handleCreateTask = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const res = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, dueDate: dueDate || null, projectId }),
-      });
-      if (res.ok) {
-        setIsModalOpen(false);
-        setTitle(""); setDescription(""); setDueDate("");
-        fetchTasks();
-        addToast("Tarea creada.", "success");
-      }
-    } catch { console.error("Error creando tarea"); }
-    finally { setSaving(false); }
-  };
+  const empty =
+    tab === "pending" ? (
+      <EmptyState title="Sin tareas pendientes" body="Apunta aquí lo siguiente que haya que hacer." action={<Button onClick={() => setDialog({})}>Crear tarea</Button>} />
+    ) : (
+      <EmptyState title="Sin tareas completadas" body="Las que completes quedan aquí, por si quieres recuperarlas." />
+    );
 
   return (
-    <div className="max-w-5xl mx-auto w-full px-6 py-6">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center border-b border-border-subtle gap-1 -mb-px">
-          {[
-            { key: "pending" as const, label: "Pendientes", count: pendingTasks.length },
-            { key: "completed" as const, label: "Completadas", count: completedTasks.length },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold border-b-2 transition-colors ${activeTab === tab.key ? "border-action-ink text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary"}`}
-            >
-              {tab.label}
-              <span className={`px-1.5 py-0.5 rounded-full text-xs font-bold ${activeTab === tab.key ? "bg-action-primary text-action-primary-foreground" : "bg-gray-100 text-text-secondary"}`}>{tab.count}</span>
-            </button>
-          ))}
-        </div>
-        <Button onClick={() => setIsModalOpen(true)}>
-          <HugeiconsIcon icon={Add01Icon} size={14} />
-          Nueva tarea
-        </Button>
+    <div className={projectSection}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmented
+          label="Estado de las tareas"
+          value={tab}
+          onChange={(value) => setTab(value as "pending" | "completed")}
+          options={[
+            { value: "pending", label: loading ? "Pendientes" : `Pendientes · ${pending.length}` },
+            { value: "completed", label: loading ? "Completadas" : `Completadas · ${completed.length}` },
+          ]}
+        />
+        <Button onClick={() => setDialog({})}>Nueva tarea</Button>
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="w-8 h-8 border-4 border-border-subtle border-t-gray-900 rounded-full animate-spin" />
-        </div>
-      ) : displayed.length === 0 ? (
-        <div className="text-center py-20 bg-white rounded-lg border border-border-subtle">
-          <div className="w-16 h-16 bg-surface-sidebar rounded-lg flex items-center justify-center mx-auto mb-4">
-            <HugeiconsIcon icon={activeTab === "pending" ? Clock01Icon : Tick01Icon} size={28} color="#9ca3af" />
-          </div>
-          <h3 className="text-base font-semibold text-text-primary mb-1">
-            {activeTab === "pending" ? "Sin tareas pendientes" : "Sin tareas completadas"}
-          </h3>
-          <p className="text-sm text-text-secondary">
-            {activeTab === "pending" ? "Crea una tarea para este proyecto." : "Completa algunas tareas para verlas aquí."}
-          </p>
-        </div>
+        <div className={PANEL}><Skeleton shape="rows" count={5} label="Cargando tareas" /></div>
+      ) : loadError && tasks.length === 0 ? (
+        <div className={PANEL}><ErrorState title={loadError} onRetry={retry} /></div>
       ) : (
-        <div className="bg-white rounded-lg border border-border-subtle overflow-hidden">
-          <ul className="divide-y divide-gray-50">
-            {displayed.map((task) => (
-              <li key={task.id} className="px-5 py-4 flex items-start gap-4 hover:bg-surface-sidebar/50 transition-colors group">
-                <button
-                  onClick={() => toggleTask(task.id, task.isCompleted)}
-                  className={`mt-0.5 shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${task.isCompleted ? "bg-green-500 border-green-500 text-white" : "border-border-subtle bg-white hover:bg-nav-hover"}`}
-                >
-                  {task.isCompleted && <HugeiconsIcon icon={Tick01Icon} size={12} />}
-                </button>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-sm font-semibold ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}>{task.title}</span>
-                    {task.dueDate && !task.isCompleted && (
-                      <span className={`text-xs font-bold  py-0.5 px-2 rounded-full ${taskDueChip(new Date(task.dueDate), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).overdue ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"}`}>
-                        📅 {taskDueChip(new Date(task.dueDate), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).label}
-                      </span>
+        <>
+          {loadError && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">
+              <span>Esta lista puede no estar al día. {loadError}</span>
+              <Button size="sm" variant="outline" onClick={() => void fetchTasks()}>Reintentar</Button>
+            </div>
+          )}
+          {isEmpty ? (
+            <section className={PANEL}>{empty}</section>
+          ) : (
+            groups.map((group) => (
+              <section key={group.key} aria-label={group.label || "Tareas completadas"}>
+                {group.label && (
+                  <h2 className="mb-1.5 flex items-baseline gap-2 px-1 text-sm font-semibold text-text-primary">
+                    {group.label}
+                    <span className="text-xs font-normal tabular-nums text-text-secondary">{group.items.length}</span>
+                  </h2>
+                )}
+                <div className={PANEL}>
+                  <DataList
+                    label={group.label || "Tareas completadas"}
+                    rows={group.items}
+                    getKey={(task) => task.id}
+                    empty={empty}
+                    renderRow={(task) => (
+                      <TaskItem hideProject task={task} now={now} showAssignee={severalPeople} onToggle={toggle} onEdit={(row) => setDialog({ task: row })} onPostpone={postpone} onRemove={remove} />
                     )}
-                  </div>
-                  {task.description && (
-                    <p className={`text-xs leading-relaxed mt-1 ${task.isCompleted ? "text-gray-300 line-through" : "text-text-secondary"}`}>{task.description}</p>
-                  )}
+                  />
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-medium text-text-secondary hidden group-hover:block">{new Date(task.createdAt).toLocaleDateString()}</span>
-                  <button onClick={() => handleDelete(task)} className="p-1.5 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100">
-                    <HugeiconsIcon icon={Delete01Icon} size={15} />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+              </section>
+            ))
+          )}
+          {hidden > 0 && (
+            <Button variant="secondary" className="self-center" onClick={() => setShown((count) => count + COMPLETED_PAGE)}>Ver más ({hidden})</Button>
+          )}
+        </>
       )}
 
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div className="bg-white rounded-lg w-full max-w-md overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-border-subtle">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 bg-amber-50 rounded-lg flex items-center justify-center">
-                  <HugeiconsIcon icon={Task01Icon} size={16} color="#d97706" />
-                </div>
-                <h3 className="text-base font-bold text-text-primary">Nueva tarea</h3>
-              </div>
-              <button onClick={() => setIsModalOpen(false)} className="p-1 text-text-secondary hover:text-text-secondary rounded-lg transition-colors">
-                <HugeiconsIcon icon={Cancel01Icon} size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleCreateTask} className="p-6 flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-semibold text-text-primary">¿Qué necesita hacerse?</label>
-                <input type="text" value={title} onChange={e => setTitle(e.target.value)} className={inputCls} placeholder="Ej. Revisar entregable" required autoFocus />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-semibold text-text-primary">Notas adicionales</label>
-                <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} className={inputCls + " resize-none"} placeholder="Detalles opcionales..." />
-              </div>
-              <DatePicker label="Fecha de vencimiento" value={dueDate} onChange={setDueDate} placeholder="Sin fecha" />
-              <div className="flex gap-3 pt-2 border-t border-border-subtle mt-2">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2.5 font-semibold text-text-secondary bg-gray-100 hover:bg-nav-active rounded-lg text-sm transition-colors">Cancelar</button>
-                <Button type="submit" disabled={saving} className="flex-1">{saving ? "Guardando..." : "Crear tarea"}</Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {dialog && <TaskDialog task={dialog.task ?? null} projectId={projectId} onClose={() => setDialog(null)} onSaved={onSaved} />}
     </div>
   );
 }

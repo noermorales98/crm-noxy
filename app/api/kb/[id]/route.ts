@@ -44,7 +44,7 @@ export async function GET(_req: Request, { params }: Params) {
     },
   });
 
-  if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!page) return NextResponse.json({ error: "Este documento ya no existe." }, { status: 404 });
 
   const ancestorIds: string[] = [];
   let currentParentId = page.parentId;
@@ -129,7 +129,7 @@ export async function PATCH(req: Request, { params }: Params) {
       where: { id, organizationId: orgId },
       select: { id: true, isFolder: true, title: true, emoji: true, iconColor: true, iconBg: true, content: true, markdownTheme: true, isPublished: true },
     });
-    if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "Este documento ya no existe." }, { status: 404 });
 
     // El editor manda la huella del texto que tenía delante: si ya no es la misma, no se pisa el cambio de otra persona.
     const currentVersion = kbTextVersion(existing);
@@ -171,7 +171,7 @@ export async function PATCH(req: Request, { params }: Params) {
         );
       }
     }
-    if (written === 0) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (written === 0) return NextResponse.json({ error: "Este documento ya no existe." }, { status: 404 });
 
     const updated = await prisma.kbPage.findFirst({
       where: { id, organizationId: orgId },

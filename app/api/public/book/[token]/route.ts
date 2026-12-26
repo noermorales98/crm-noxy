@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
+import { publicSchedule, upcomingExtraDates } from "@/src/lib/booking-slots";
 
 function corsHeaders() {
   return {
@@ -50,6 +51,7 @@ export async function GET(
       orderBy: { createdAt: "asc" },
     });
 
+    const extraDates = await upcomingExtraDates(deal.organizationId);
     return NextResponse.json({
       deal: {
         id: deal.id,
@@ -64,7 +66,8 @@ export async function GET(
         color: t.color,
         location: t.location,
         maxAdvanceDays: t.maxAdvanceDays,
-        schedule: t.schedule,
+        schedule: publicSchedule(t.schedule),
+        extraDates,
       })),
     }, { headers: corsHeaders() });
   } catch (error) {

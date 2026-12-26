@@ -1174,13 +1174,13 @@ export function ActionCard({ action }: { action: ActionCardData }) {
         }
         case "edit_availability": {
           const res = await fetch(`/api/availability/${action.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: formData.name, timezone: formData.timezone }) });
-          if (!res.ok) throw new Error("Error al actualizar disponibilidad");
+          if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Error al actualizar disponibilidad");
           markDone(getSuccessMessage(action.type));
           break;
         }
         case "delete_availability": {
           const res = await fetch(`/api/availability/${action.id}`, { method: "DELETE" });
-          if (!res.ok) throw new Error("Error al eliminar disponibilidad");
+          if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Error al eliminar disponibilidad");
           markDone(getSuccessMessage(action.type));
           break;
         }
@@ -1201,13 +1201,13 @@ export function ActionCard({ action }: { action: ActionCardData }) {
           if (formData.color) body.color = formData.color;
           if (formData.isActive !== undefined) body.isActive = formData.isActive === "true";
           const res = await fetch(`/api/appointment-types/${action.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-          if (!res.ok) throw new Error("Error al actualizar tipo de cita");
+          if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Error al actualizar tipo de cita");
           markDone(getSuccessMessage(action.type));
           break;
         }
         case "delete_appointment_type": {
           const res = await fetch(`/api/appointment-types/${action.id}`, { method: "DELETE" });
-          if (!res.ok) throw new Error("Error al eliminar tipo de cita");
+          if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Error al eliminar tipo de cita");
           markDone(getSuccessMessage(action.type));
           break;
         }

@@ -1,5 +1,6 @@
 "use client";
 
+import { isDayOpen } from "@/src/lib/booking-hours";
 import { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -186,13 +187,7 @@ export default function BookPage() {
   const getDaysInMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   const getFirstDayOfMonth = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1).getDay();
 
-  const isDateAvailable = (date: Date) => {
-    if (!selectedType?.schedule?.slots) return false;
-    const dayOfWeek = date.getDay();
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const maxDate = new Date(); maxDate.setDate(maxDate.getDate() + (selectedType.maxAdvanceDays || 30));
-    return date >= today && date <= maxDate && selectedType.schedule.slots.some((s: any) => s.dayOfWeek === dayOfWeek && s.isAvailable);
-  };
+  const isDateAvailable = (date: Date) => isDayOpen(selectedType, date);
 
   const prevMonth = () => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
   const nextMonth = () => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));

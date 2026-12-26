@@ -30,7 +30,7 @@ function toRow<T extends WithShare>({ share, ...page }: T) {
 export async function GET(req: Request) {
   const session = await auth();
   const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
   const parentId = searchParams.get("parentId");
@@ -63,7 +63,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const session = await auth();
   const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { title, emoji, iconColor, iconBg, parentId, content, isFolder } = await req.json();
 

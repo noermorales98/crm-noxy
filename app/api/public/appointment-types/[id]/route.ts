@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
+import { publicSchedule, upcomingExtraDates } from "@/src/lib/booking-slots";
 
 function corsHeaders() {
   return {
@@ -7,7 +8,7 @@ function corsHeaders() {
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Accept, Accept-Language",
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600",
+    "Cache-Control": "no-store",
     "Vary": "Accept-Encoding",
   };
 }
@@ -42,7 +43,10 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     return NextResponse.json({ error: "Not found" }, { status: 404, headers: corsHeaders() });
   }
 
-  // Return without sensitive org data
-  const { organizationId, ...safe } = appointmentType as any;
-  return NextResponse.json(safe, { headers: corsHeaders() });
+  // Sin ids de la marca, del horario ni de la empresa.
+  const { id: typeId, name, description, duration, color, location, slug, maxAdvanceDays, schedule } = appointmentType;
+  return NextResponse.json(
+    { id: typeId, name, description, duration, color, location, slug, maxAdvanceDays, schedule: publicSchedule(schedule), extraDates: await upcomingExtraDates(appointmentType.organizationId) },
+    { headers: corsHeaders() },
+  );
 }

@@ -98,8 +98,8 @@ test("favicon and metadata use the supplied cache-busted brand asset", () => {
 });
 
 test("new appointment types default to Confianza Índigo without migrating saved colors", () => {
-  assert.doesNotMatch(read("app/appointment-types/page.tsx"), /#3B82F6/i);
-  assert.match(read("app/appointment-types/page.tsx"), /#3545D6/i);
+  assert.doesNotMatch(read("src/components/scheduling/AppointmentTypeDialog.tsx"), /#3B82F6/i);
+  assert.match(read("src/components/scheduling/AppointmentTypeDialog.tsx"), /#3545D6/i);
   assert.doesNotMatch(read("app/api/appointment-types/route.ts"), /#3B82F6/i);
   assert.match(read("app/api/appointment-types/route.ts"), /#3545D6/i);
 });

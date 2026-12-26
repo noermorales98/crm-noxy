@@ -8,7 +8,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
     const session = await auth();
     const currentOrganizationId = (session as any)?.currentOrganizationId as string | undefined;
     if (!session?.user || !currentOrganizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const { id } = await context.params;
@@ -17,7 +17,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       select: { id: true },
     });
     if (!project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+      return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
     }
 
     const formId = new URL(req.url).searchParams.get("formId");
@@ -25,11 +25,12 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
       projectId: id,
       organizationId: currentOrganizationId,
       formId,
+      includeLeads: true,
     });
 
     return NextResponse.json(data);
   } catch (error) {
     console.error("GET /api/projects/[id]/submissions error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

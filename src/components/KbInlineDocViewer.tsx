@@ -1,154 +1,96 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, LinkSquare01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import PageIcon from "@/src/components/kb/PageIcon";
+import { DataList, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
+import { useLoad } from "@/src/hooks/useLoad";
 import type { KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
 
-interface KbChild {
-  id: string;
-  title: string;
-  emoji: string | null;
-  iconColor: string | null;
-  iconBg: string | null;
-  isFolder: boolean;
-  _count: { children: number };
-}
+type Child = { id: string; title: string; emoji: string | null; iconColor: string | null; iconBg: string | null; isFolder: boolean; _count: { children: number } };
+type Page = Omit<Child, "_count"> & { content: string | null; markdownTheme: string | null; children: Child[] };
+type Crumb = { id: string; title: string };
 
-interface KbPageDetail {
-  id: string;
-  title: string;
-  emoji: string | null;
-  iconColor: string | null;
-  iconBg: string | null;
-  isFolder: boolean;
-  content: string | null;
-  markdownTheme: string | null;
-  children: KbChild[];
-}
+const STEP = "inline-flex min-h-11 min-w-0 max-w-40 items-center rounded-control px-1.5 font-medium text-text-secondary-strong hover:text-text-primary hover:underline lg:min-h-8";
 
-interface Crumb {
-  id: string;
-  title: string;
-}
-
+/** Lee un doc o recorre una carpeta sin salir del proyecto. Para editar se va a Docs. */
 export default function KbInlineDocViewer({ initialPageId, onClose }: { initialPageId: string; onClose: () => void }) {
   const [crumbs, setCrumbs] = useState<Crumb[]>([]);
   const [currentId, setCurrentId] = useState(initialPageId);
-  const [page, setPage] = useState<KbPageDetail | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: page, error, loading, retry } = useLoad<Page>("abrir este documento", `/api/kb/${currentId}`);
 
-  const fetchPage = async (id: string) => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/kb/${id}`);
-      const data = await res.json();
-      setPage(data.error ? null : data);
-    } catch {
-      setPage(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { fetchPage(currentId); }, [currentId]);
-
-  const openChild = (child: KbChild) => {
+  const openChild = (child: Child) => {
     if (!page) return;
-    setCrumbs((prev) => [...prev, { id: page.id, title: page.title }]);
+    setCrumbs((previous) => [...previous, { id: page.id, title: page.title }]);
     setCurrentId(child.id);
   };
-
-  const jumpToCrumb = (index: number) => {
-    const target = crumbs[index];
-    setCrumbs((prev) => prev.slice(0, index));
-    setCurrentId(target.id);
+  const jumpTo = (index: number) => {
+    setCurrentId(crumbs[index].id);
+    setCrumbs((previous) => previous.slice(0, index));
   };
 
   return (
-    <div className="bg-white border border-border-subtle rounded-lg overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border-subtle">
-        <div className="flex items-center gap-1.5 min-w-0 text-xs text-text-secondary flex-wrap">
-          <button onClick={onClose} className="flex items-center gap-1 font-semibold text-text-secondary hover:text-text-primary transition-colors shrink-0">
-            <HugeiconsIcon icon={ArrowLeft01Icon} size={12} />
-            Docs
+    <section aria-label={page?.title ?? "Documento"} className="rounded-surface border border-line bg-surface-elevated">
+      <div className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-2 sm:px-3.5">
+        <nav aria-label="Dónde estás en Docs" className="flex min-w-0 flex-wrap items-center text-sm">
+          <button type="button" autoFocus onClick={onClose} className={`${STEP} gap-1`}>
+            <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
+            Docs del proyecto
           </button>
-          {crumbs.map((c, i) => (
-            <span key={c.id} className="flex items-center gap-1.5 min-w-0">
-              <span>/</span>
-              <button onClick={() => jumpToCrumb(i)} className="hover:text-text-primary truncate max-w-[140px]">{c.title}</button>
+          {crumbs.map((crumb, index) => (
+            <span key={crumb.id} className="flex min-w-0 items-center text-text-secondary">
+              <span aria-hidden="true">/</span>
+              <button type="button" onClick={() => jumpTo(index)} className={STEP}><span className="truncate">{crumb.title}</span></button>
             </span>
           ))}
-          {page && (
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span>/</span>
-              <span className="text-text-primary font-semibold truncate max-w-[180px]">{page.title}</span>
-            </span>
-          )}
-        </div>
+        </nav>
         {page && (
-          <Link
-            href={`/kb/${page.id}`}
-            target="_blank"
-            className="flex items-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary shrink-0"
-            title="Abrir y editar en Docs"
-          >
-            <HugeiconsIcon icon={LinkSquare01Icon} size={13} />
-            Editar en Docs
+          <Link href={`/kb/${page.id}`} className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-action-ink hover:underline">
+            Abrir en Docs
           </Link>
         )}
       </div>
 
-      <div className="p-6">
-        {loading ? (
-          <div className="flex items-center justify-center py-16">
-            <div className="w-6 h-6 border-4 border-border-subtle border-t-gray-900 rounded-full animate-spin" />
-          </div>
-        ) : !page ? (
-          <p className="text-sm text-text-secondary text-center py-10">No se pudo cargar este documento.</p>
-        ) : page.isFolder ? (
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <PageIcon emoji={page.emoji} isFolder size={20} />
-              <h3 className="text-lg font-bold text-text-primary">{page.title}</h3>
+      {loading ? (
+        <Skeleton shape="rows" count={4} label="Abriendo documento" />
+      ) : !page ? (
+        <ErrorState title={error} onRetry={retry} />
+      ) : (
+        <>
+          <h2 className="flex min-w-0 items-center gap-2 px-3.5 pt-4 text-lg font-semibold text-text-primary sm:px-5">
+            <PageIcon emoji={page.emoji} iconColor={page.iconColor} iconBg={page.iconBg} isFolder={page.isFolder} size={20} />
+            <span className="min-w-0 break-words">{page.title}</span>
+          </h2>
+          {page.isFolder ? (
+            <DataList
+              label={`Contenido de ${page.title}`}
+              rows={page.children}
+              getKey={(child) => child.id}
+              empty={<EmptyState title="Esta carpeta está vacía" body="Ábrela en Docs para crear páginas dentro." />}
+              renderRow={(child) => (
+                <button type="button" onClick={() => openChild(child)} className="flex min-h-11 w-full min-w-0 items-center gap-2 text-left text-sm font-medium text-text-primary hover:underline">
+                  <PageIcon emoji={child.emoji} iconColor={child.iconColor} iconBg={child.iconBg} isFolder={child.isFolder} size={16} />
+                  <span className="min-w-0 flex-1 truncate">{child.title}</span>
+                  {child.isFolder && child._count.children > 0 && (
+                    <span className="shrink-0 text-xs font-normal tabular-nums text-text-secondary">
+                      {child._count.children} <span className="sr-only">dentro</span>
+                    </span>
+                  )}
+                </button>
+              )}
+            />
+          ) : page.content?.trim() ? (
+            <div className="px-3.5 py-4 sm:px-5">
+              <KbMarkdown content={page.content} theme={(page.markdownTheme as KbMarkdownThemeId) ?? "minimal"} />
             </div>
-            {page.children.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-text-secondary gap-2">
-                <HugeiconsIcon icon={Folder01Icon} size={24} className="opacity-30" />
-                <p className="text-sm">Esta carpeta está vacía</p>
-              </div>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {page.children.map((child) => (
-                  <li key={child.id}>
-                    <button
-                      onClick={() => openChild(child)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg hover:bg-surface-sidebar text-left transition-colors"
-                    >
-                      <PageIcon emoji={child.emoji} iconColor={child.iconColor} iconBg={child.iconBg} isFolder={child.isFolder} size={16} />
-                      <span className="text-sm text-text-primary truncate flex-1">{child.title}</span>
-                      {child.isFolder && child._count.children > 0 && (
-                        <span className="text-xs font-bold text-text-secondary bg-gray-100 px-1.5 py-0.5 rounded-full shrink-0">{child._count.children}</span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : (
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <PageIcon emoji={page.emoji} iconColor={page.iconColor} iconBg={page.iconBg} size={20} />
-              <h3 className="text-lg font-bold text-text-primary">{page.title}</h3>
-            </div>
-            <KbMarkdown content={page.content ?? ""} theme={(page.markdownTheme as KbMarkdownThemeId) ?? "minimal"} />
-          </div>
-        )}
-      </div>
-    </div>
+          ) : (
+            <EmptyState title="Este documento está en blanco" body="Ábrelo en Docs para escribir." />
+          )}
+        </>
+      )}
+    </section>
   );
 }

@@ -1,10 +1,8 @@
-import { Suspense } from "react";
-import ProjectRegistrosPage from "./ProjectRegistrosClient";
+import ProjectSubmissionsView from "@/src/components/ProjectSubmissionsView";
+import { requireProject } from "@/src/lib/project-info";
 
-export default function ProjectRegistrosRoute() {
-  return (
-    <Suspense fallback={<div className="flex items-center justify-center py-20"><div className="w-8 h-8 border-4 border-border-subtle border-t-gray-900 rounded-full animate-spin" /></div>}>
-      <ProjectRegistrosPage />
-    </Suspense>
-  );
+export default async function ProjectRegistrosPage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ formId?: string | string[] }> }) {
+  const { project } = await requireProject((await props.params).id);
+  const { formId } = await props.searchParams;
+  return <ProjectSubmissionsView fetchUrl={`/api/projects/${project.id}/submissions`} initialFormId={typeof formId === "string" ? formId : undefined} />;
 }

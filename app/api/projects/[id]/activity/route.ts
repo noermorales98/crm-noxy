@@ -7,12 +7,12 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_req: Request, { params }: Params) {
   const session = await auth();
   const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { id } = await params;
 
   const project = await prisma.project.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
-  if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!project) return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
 
   const activity = await prisma.projectActivity.findMany({
     where: { projectId: id },
@@ -26,17 +26,19 @@ export async function GET(_req: Request, { params }: Params) {
 export async function POST(req: Request, { params }: Params) {
   const session = await auth();
   const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { id } = await params;
   const { content, tags, icon, eventDate } = await req.json();
 
-  if (!content || !content.trim()) {
-    return NextResponse.json({ error: "El contenido de la nota es requerido" }, { status: 400 });
+  if (typeof content !== "string" || !content.trim()) {
+    return NextResponse.json({ error: "Escribe la nota." }, { status: 400 });
   }
 
+  if (eventDate && Number.isNaN(new Date(eventDate).getTime())) return NextResponse.json({ error: "La fecha no es válida." }, { status: 400 });
+
   const project = await prisma.project.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
-  if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!project) return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
 
   const activity = await prisma.projectActivity.create({
     data: {
