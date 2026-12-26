@@ -201,3 +201,13 @@ export function retryTarget(
   if (messages[at]?.role !== "user" || messages[at].content.trim() !== question.trim()) return null;
   return { keep: at, replaceId: answer?.id ?? null };
 }
+
+/**
+ * Qué se guarda al terminar una respuesta. Un reintento que falla no borra la respuesta que ya había: se avisa en
+ * pantalla, pero en el historial sigue la buena.
+ */
+export function answerToStore(text: string, failed: boolean, replaceId: string | null): { content: string; removeId: string | null } | null {
+  const content = text.trim();
+  if (!content || (failed && replaceId)) return null;
+  return { content, removeId: replaceId };
+}

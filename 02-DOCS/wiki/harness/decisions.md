@@ -47,3 +47,12 @@
 - Lo que escribe el cliente es texto normal: un asterisco se ve, no pone cursiva.
 - Mover algo a una carpeta compartida pregunta antes; si no se puede comprobar, no se mueve.
 - El aviso de nota nueva reutiliza el tipo `NEW_FORM_LEAD` (opciones: reutilizar / tipo nuevo con migración).
+
+## 2026-12-25 — Asistente
+
+- El modelo solo nombra la serie de un gráfico; los números los calcula el servidor (opciones: así / que el modelo escriba los números).
+- El asistente responde con los permisos de hoy de cada persona, también en las programaciones. Sin permiso «Asistente», no se ejecutan.
+- La entrada empieza por la caja de texto y cuatro peticiones; el equipo queda debajo (opciones: caja primero / elegir agente primero).
+- En el chat de un agente solo salen sus plantillas, porque los demás datos no los ve.
+- Fijar chats sigue guardado en el navegador (opciones: navegador / base), para no migrar datos.
+- Un reintento que falla no borra la respuesta anterior.

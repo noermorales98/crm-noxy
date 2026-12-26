@@ -34,7 +34,12 @@ test("valores y series vacías se dicen con claridad", () => {
   assert.equal(formatValue(null, "dinero", "MXN"), "Sin dato");
   assert.equal(formatValue(12000, "dinero", "MXN"), "$12,000 MXN");
   assert.equal(formatValue(66.6, "porcentaje"), "67 %");
-  assert.ok(isEmptyChart([{ label: "a", value: 0 }, { label: "b", value: null }]));
+  const zeros = [{ label: "a", value: 0, detail: "0 de 4" }, { label: "b", value: null }];
+  assert.ok(isEmptyChart({ unit: "cantidad", points: zeros }));
+  assert.ok(!isEmptyChart({ unit: "porcentaje", points: zeros }), "0 de 4 es un dato");
+  assert.ok(isEmptyChart({ unit: "porcentaje", points: [{ label: "b", value: null }] }));
+  assert.match(figureLine({ ...chart, form: "linea", unit: "porcentaje", points: zeros }), /a 0 % \[0 de 4\]/);
+  assert.match(figureLine({ ...chart, points: [{ label: "a", value: 0 }] }), /todo en cero/);
   assert.match(figureLine({ ...chart, points: [] }), /sin datos todavía/);
   assert.match(figureLine(chart), /Enviada 1 \(33 %\); Pagada 2 \(67 %\)/);
   assert.equal(figuresPrompt([]), "");

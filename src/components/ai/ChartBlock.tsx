@@ -94,7 +94,7 @@ function ChartCard({ dataset, form }: { dataset: DatasetId; form: ChartForm }) {
   }
 
   const { data } = loaded;
-  const empty = isEmptyChart(data.points);
+  const empty = isEmptyChart(data);
   return (
     <figure className={`${FRAME} pb-1.5!`} aria-labelledby={titleId}>
       <figcaption className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">

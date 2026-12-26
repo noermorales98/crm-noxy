@@ -3,6 +3,7 @@ import { completeWithAi } from "@/src/lib/ai-completion";
 import { getAiPrefs } from "@/src/lib/ai-keys";
 import { DEFAULT_MODEL_ID } from "@/src/lib/ai-models";
 import { buildAssistantContext, viewerOf } from "@/src/lib/assistant-context";
+import { hasPermission } from "@/src/lib/permissions";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import { alertMessage, isScheduleDue, lateContentLines, overduePaymentLines, staleDealLines, type AiSchedule } from "@/src/lib/ai-schedules";
 import { buildMonthlyReports } from "@/src/lib/client-report-service";
@@ -13,9 +14,14 @@ const SYSTEM = "Eres el asistente del CRM Noxy. Responde en español, directo y 
 
 /** Texto que produce una programación ahora; vacío si es una alerta sin novedades. */
 export async function produceScheduleText(s: AiSchedule, organizationId: string, now = new Date()): Promise<string> {
+  // Con los permisos de hoy, no los de cuando se creó: la programación sigue viva aunque la persona salga del equipo.
+  const viewer = await viewerOf(s.userId, organizationId);
+  if (!viewer) throw new Error("quien la creó ya no está en el equipo");
+  const needed = s.kind === "prompt" ? null : s.kind === "late_content" ? "content" : "crm";
+  if (!hasPermission(viewer.role, viewer.permissions, "assistant") || (needed && !hasPermission(viewer.role, viewer.permissions, needed))) {
+    throw new Error("quien la creó ya no tiene permiso para ver estos datos");
+  }
   if (s.kind === "prompt") {
-    const viewer = await viewerOf(s.userId, organizationId);
-    if (!viewer) throw new Error("quien la creó ya no está en el equipo");
     const [context, prefs] = await Promise.all([buildAssistantContext(s.userId, organizationId, viewer, now), getAiPrefs(organizationId)]);
     const figures = context.figures.length ? `\n\nCIFRAS EXACTAS (úsalas tal cual):\n${context.figures.map((f) => f.line).join("\n")}` : "";
     return completeWithAi({

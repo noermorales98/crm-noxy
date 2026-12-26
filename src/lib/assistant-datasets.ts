@@ -141,8 +141,8 @@ export function parseChartData(raw: unknown): ChartData | null {
   return { id: r.id, title: text(r.title) ?? def(r.id).title, scope: text(r.scope) ?? "", form, unit, currency: text(r.currency), points, headline, note: text(r.note), generatedAt: text(r.generatedAt) ?? "" };
 }
 
-/** Sin nada que dibujar: ni un dato, o todo en cero. */
-export const isEmptyChart = (points: readonly ChartPoint[]): boolean => points.every((p) => !p.value);
+/** Sin nada que dibujar: ni un dato, o cantidades todas en cero. Un 0 % sí es un dato: «0 de 4 ganados». */
+export const isEmptyChart = ({ points, unit }: Pick<ChartData, "points" | "unit">): boolean => points.every((p) => (unit === "porcentaje" ? p.value === null : !p.value));
 
 /** Porcentajes enteros que siempre suman 100 (resto mayor). Todo en cero → todo en cero. */
 export function sharesOf(points: readonly ChartPoint[]): number[] {
@@ -169,7 +169,7 @@ export function formatValue(value: number | null, unit: ChartUnit, currency?: st
 /** Una línea por serie, con sus números y porcentajes ya calculados, para que el modelo cite en vez de estimar. */
 export function figureLine(d: ChartData): string {
   const head = `- ${d.id} | ${d.title}${d.scope ? ` (${d.scope})` : ""}`;
-  if (isEmptyChart(d.points)) return `${head}: sin datos todavía`;
+  if (isEmptyChart(d)) return `${head}: ${d.points.some((p) => p.value === 0) ? "todo en cero" : "sin datos todavía"}`;
   const shares = d.form === "porcentaje" ? sharesOf(d.points) : null;
   const body = d.points.map((p, i) => `${p.label.replace(/\s+/g, " ").slice(0, 60)} ${formatValue(p.value, d.unit, d.currency)}${shares ? ` (${shares[i]} %)` : ""}${p.detail ? ` [${p.detail}]` : ""}`).join("; ");
   return `${head}: ${body}${d.headline ? `. ${d.headline.label}: ${d.headline.value}` : ""}${d.note ? `. ${d.note}` : ""}`;

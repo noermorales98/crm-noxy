@@ -214,18 +214,21 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     if (!scrollArea || !column || !hasMessages) return;
     const observer = new ResizeObserver(() => {
       if (followRef.current) scrollArea.scrollTop = scrollArea.scrollHeight;
+      else if (scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight >= 80) setAtBottom(false);
     });
     observer.observe(column);
+    observer.observe(scrollArea);
     return () => observer.disconnect();
   }, [hasMessages]);
   const onScroll = () => {
     const el = scrollAreaRef.current;
     if (!el) return;
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    // Solo subir a mano deja de seguir: que el chat cambie de alto (un gráfico que termina de cargar) no cuenta.
+    // Subir a mano, aunque sea poco, deja de seguir. Si el chat encoge, el navegador también sube, pero eso no cuenta.
     const last = lastScrollRef.current;
-    if (near) followRef.current = true;
-    else if (el.scrollTop < last.top && el.scrollHeight === last.height) followRef.current = false;
+    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
+    if (!atEnd && el.scrollTop < last.top && el.scrollHeight >= last.height) followRef.current = false;
+    else if (near) followRef.current = true;
     lastScrollRef.current = { top: el.scrollTop, height: el.scrollHeight };
     setAtBottom(near || followRef.current);
   };
@@ -463,7 +466,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
   return (
     <div className={styles.experience} style={chatVars}>
       <ChatSettings />
-      <div ref={scrollAreaRef} onScroll={onScroll} onWheel={(e) => { if (e.deltaY < 0) followRef.current = false; }} className={styles.scrollArea}>
+      <div ref={scrollAreaRef} onScroll={onScroll} className={styles.scrollArea}>
         <div className={styles.messageColumn}>
           {activeAgent && <AgentChatBar agent={activeAgent} canRestart={!isEmpty && !streaming} />}
           {isEmpty && activeAgent ? (

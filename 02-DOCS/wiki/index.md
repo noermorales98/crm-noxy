@@ -69,6 +69,7 @@
 | FTD — Contactos y Empresas: empresa libre y arreglos | `02-DOCS/wiki/ftd/contactos-empresas.md` |
 | Spec — Empresa libre en un contacto | `02-DOCS/wiki/sdd/specs/contactos-empresa-libre.md` |
 | FTD — Tipos de cita y Disponibilidad: rediseño con menos scroll | `02-DOCS/wiki/ftd/citas-horarios-rediseno.md` |
+| FTD — Asistente: respuestas con datos, gráficos, plantillas e historial | `02-DOCS/wiki/ftd/asistente-inteligente.md` |
 | FTD — Ficha de proyecto rediseñada | `02-DOCS/wiki/ftd/proyecto-ficha-rediseno.md` |
 | FTD — Botones y campos con el mismo alto | `02-DOCS/wiki/ftd/botones-mismo-alto.md` |
 | FTD — La contraseña de correo solo va a su servidor | `02-DOCS/wiki/ftd/proteger-contrasena-correo.md` |

@@ -11,7 +11,7 @@ import { hasPermission } from "@/src/lib/permissions";
 import { listSkills } from "@/src/lib/ai-skills-store";
 import { expandSkill, matchSkill } from "@/src/lib/ai-skills";
 import { buildBrandContext, buildPermittedRecordContext, buildRelevantContext } from "@/src/lib/ai-context-modules";
-import { persistBeforeClosingStream, retryTarget } from "@/src/lib/assistant-stream-lifecycle";
+import { answerToStore, persistBeforeClosingStream, retryTarget } from "@/src/lib/assistant-stream-lifecycle";
 import { normalizeModelId } from "@/src/lib/ai-models";
 import { assembleSystemPrompt } from "@/src/lib/ai-prompt";
 import { agentById, agentPromptSection, canStoreAgent, isAgentId, scopeCrmContext, storedAgentId } from "@/src/lib/ai-agents";
@@ -409,10 +409,11 @@ function buildStream(
   format: "plain" | "sse",
   keyLabel?: string,
   extraHeaders?: Record<string, string>,
-  replaceId?: string | null,
+  replaceId: string | null = null,
 ) {
   let fullResponse = "";
   let hasContent = false;
+  let failed = false;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
 
@@ -466,6 +467,7 @@ function buildStream(
               if (json.error) {
                 const errMsg: string = json.error?.message ?? "Error desconocido del modelo";
                 console.error("[openrouter] stream-level error:", json.error);
+                failed = true;
                 enqueue(`⚠️ Error: ${errMsg}. Prueba con otro modelo.`);
                 return; // stop reading; finally will close + save
               }
@@ -476,6 +478,7 @@ function buildStream(
           }
         }
       } catch (err) {
+        failed = true;
         console.error("[assistant/chat] stream read error:", err);
       } finally {
         // If the model produced nothing, show a helpful message instead of silence
@@ -484,16 +487,18 @@ function buildStream(
             "Este modelo no generó respuesta. Puede estar sobrecargado o temporalmente no disponible. Intenta de nuevo o selecciona otro modelo.";
           controller.enqueue(encoder.encode(fallback));
           fullResponse = fallback;
+          failed = true;
         }
 
         await persistBeforeClosingStream(
           async () => {
             try {
-              if (fullResponse.trim()) {
+              const stored = answerToStore(fullResponse, failed, replaceId);
+              if (stored) {
                 await prisma.aiMessage.create({
-                  data: { conversationId, role: "assistant", content: fullResponse.trim() },
+                  data: { conversationId, role: "assistant", content: stored.content },
                 });
-                if (replaceId) await prisma.aiMessage.deleteMany({ where: { id: replaceId, conversationId } });
+                if (stored.removeId) await prisma.aiMessage.deleteMany({ where: { id: stored.removeId, conversationId } });
                 await prisma.aiConversation.update({
                   where: { id: conversationId },
                   data: { updatedAt: new Date() },

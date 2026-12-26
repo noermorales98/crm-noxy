@@ -186,3 +186,11 @@ test("reintentar sustituye solo la última respuesta a la misma pregunta", async
   assert.equal(retryTarget(chat, "a"), null, "una pregunta anterior no borra nada");
   assert.equal(retryTarget([], "a"), null);
 });
+
+test("un reintento que falla conserva la respuesta anterior", async () => {
+  const { answerToStore } = await import("./assistant-stream-lifecycle.ts");
+  assert.equal(answerToStore("⚠️ Error", true, "4"), null);
+  assert.deepEqual(answerToStore(" nueva ", false, "4"), { content: "nueva", removeId: "4" });
+  assert.deepEqual(answerToStore("⚠️ Error", true, null), { content: "⚠️ Error", removeId: null }, "sin respuesta previa, el aviso queda en el chat");
+  assert.equal(answerToStore("  ", false, null), null);
+});

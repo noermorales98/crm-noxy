@@ -22,6 +22,7 @@ test("cada persona ve solo las plantillas de lo que puede abrir", () => {
   assert.equal(visibleTemplates(owner).length, TEMPLATES.length);
   assert.ok(visibleTemplates(contentOnly).every((t) => t.module === "content"));
   assert.ok(featuredTemplates(contentOnly).length > 0);
+  assert.ok(featuredTemplates(contentOnly).every((t) => !firstBlank(t.prompt)), "se envían al tocarlas: sin huecos");
   assert.equal(featuredTemplates(owner).length, 4);
 });
 

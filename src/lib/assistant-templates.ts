@@ -48,9 +48,9 @@ const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
 
 export const visibleTemplates = (viewer: Viewer): AssistantTemplate[] => TEMPLATES.filter((t) => hasPermission(viewer.role, viewer.permissions, t.module));
 
-/** Las destacadas que la persona puede usar; si le faltan permisos, se completa con otras suyas. */
+/** Las destacadas que la persona puede usar; si le faltan permisos, se completa con otras suyas. Se envían al tocarlas, así que ninguna tiene huecos. */
 export function featuredTemplates(viewer: Viewer, max = 4): AssistantTemplate[] {
-  const mine = visibleTemplates(viewer);
+  const mine = visibleTemplates(viewer).filter((t) => !firstBlank(t.prompt));
   const first = FEATURED.flatMap((id) => mine.filter((t) => t.id === id));
   return [...first, ...mine.filter((t) => !first.includes(t))].slice(0, max);
 }
