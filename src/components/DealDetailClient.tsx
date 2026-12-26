@@ -47,7 +47,7 @@ import { LostReasonDialog } from "@/src/components/pipeline/LostReasonDialog";
 
 // Acción rápida circular de la cabecera. El marco fuerza 44 px a todo botón: se anula con min-h-0!/min-w-0!.
 const QUICK_ACTION =
-  "inline-flex size-11 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full lg:size-9 border border-transparent text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
+  "inline-flex size-11 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full lg:size-10 border border-transparent text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50";
 const PROP_ROW = "flex min-h-11 items-center justify-between gap-3 px-4 py-1.5";
 const PROP_LABEL = "w-28 shrink-0 text-xs text-text-secondary";
 const PROP_VALUE = "flex min-w-0 flex-1 items-center justify-end";
@@ -719,7 +719,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
             type="button"
             onClick={() => router.push("/pipeline")}
             aria-label="Volver al pipeline"
-            className="flex size-11 min-h-0! min-w-0! lg:size-9 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
+            className="flex size-11 min-h-0! min-w-0! lg:size-10 shrink-0 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
           >
             <HugeiconsIcon icon={ArrowLeft01Icon} size={16} />
           </button>
@@ -779,7 +779,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
               type="button"
               onClick={toggleArchive}
               disabled={archiving}
-              className="inline-flex h-11 min-h-0! min-w-0! items-center rounded-control px-3 text-xs font-medium text-text-secondary lg:h-9 transition-colors hover:bg-nav-hover hover:text-text-primary disabled:opacity-50"
+              className="inline-flex h-11 min-h-0! min-w-0! items-center rounded-control px-3 text-xs font-medium text-text-secondary lg:h-10 transition-colors hover:bg-nav-hover hover:text-text-primary disabled:opacity-50"
               title={deal.isArchived ? "Desarchivar" : "Archivar"}
             >
               {deal.isArchived ? "Desarchivar" : "Archivar"}
@@ -885,7 +885,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                     disabled={savingStage}
                     aria-current={isCurrent ? "step" : undefined}
                     title={isCurrent ? `Etapa actual: ${stage.name}` : `Mover a ${stage.name}`}
-                    className={`flex h-11 min-h-0! w-full items-center justify-center truncate rounded-control px-3 lg:h-9 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 ${
+                    className={`flex h-11 min-h-0! w-full items-center justify-center truncate rounded-control px-3 lg:h-10 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 ${
                       isCurrent
                         ? stage.isLost
                           ? "bg-danger-soft text-danger"
@@ -914,7 +914,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
               role="tab"
               aria-selected={activeTab === tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`flex h-11 min-h-0! shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium transition-colors ${
+              className={`flex h-11 lg:h-10 min-h-0! shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-medium transition-colors ${
                 activeTab === tab.key ? "border-action-ink text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -1127,7 +1127,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                   <button
                     type="button"
                     onClick={() => setShowLinkAppointment(true)}
-                    className="min-h-11 lg:min-h-9 flex items-center gap-1 text-xs font-semibold text-text-secondary hover:text-text-primary px-2.5 py-1.5 bg-surface-sidebar hover:bg-nav-active rounded-control transition-colors"
+                    className="min-h-11 lg:min-h-10 flex items-center gap-1 text-xs font-semibold text-text-secondary hover:text-text-primary px-2.5 py-1.5 bg-surface-sidebar hover:bg-nav-active rounded-control transition-colors"
                     title="Vincular una cita que ya existe"
                   >
                     <HugeiconsIcon icon={Link01Icon} size={13} />
@@ -1135,7 +1135,7 @@ export default function DealDetailClient({ deal: initialDeal }: { deal: any }) {
                   </button>
                   <button
                     onClick={startBooking}
-                    className="min-h-11 lg:min-h-9 flex items-center gap-1 text-xs font-semibold text-text-secondary hover:text-text-primary px-2.5 py-1.5 bg-surface-sidebar hover:bg-nav-active rounded-control transition-colors"
+                    className="min-h-11 lg:min-h-10 flex items-center gap-1 text-xs font-semibold text-text-secondary hover:text-text-primary px-2.5 py-1.5 bg-surface-sidebar hover:bg-nav-active rounded-control transition-colors"
                     title="Elegir un horario libre según tu disponibilidad"
                   >
                     Agendar con disponibilidad

@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const buttonCls =
-  "crm-press inline-flex min-h-11 items-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-9";
+  "crm-press inline-flex min-h-11 items-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-10";
 
 /** Conexión de Granola: clave API o MCP (inicio de sesión en Granola). Las credenciales nunca vuelven al navegador. */
 export function GranolaSettings() {
@@ -119,7 +119,7 @@ export function GranolaSettings() {
               {view.status ? <Chip tone={connected ? "done" : "late"}>{STATUS_LABEL[view.status] ?? view.status}</Chip> : <Chip>Sin conectar</Chip>}
               {view.mode && <Chip>{view.mode === "MCP" ? "Por MCP" : "Clave API"}</Chip>}
               {view.status && (
-                <button type="button" onClick={disconnect} aria-label="Desconectar Granola" title="Desconectar" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9">
+                <button type="button" onClick={disconnect} aria-label="Desconectar Granola" title="Desconectar" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-10">
                   <HugeiconsIcon icon={Delete01Icon} size={16} />
                 </button>
               )}
@@ -146,7 +146,7 @@ export function GranolaSettings() {
           <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="granola-dialog-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-surface border border-line bg-surface-elevated shadow-md">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <h3 id="granola-dialog-title" className="text-base font-semibold text-text-primary">Clave API de Granola</h3>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover lg:size-9">
+              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover lg:size-10">
                 <HugeiconsIcon icon={Cancel01Icon} size={18} />
               </button>
             </div>

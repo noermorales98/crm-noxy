@@ -395,7 +395,7 @@ export default function VideosPage() {
     { id: "redes", label: "Redes conectadas", icon: Share08Icon },
   ] as const;
   const periodName = periodLabel(period, custom);
-  const dateCls = "h-9 rounded-control border border-line bg-surface-elevated px-2.5 text-sm tabular-nums text-text-primary outline-none focus:border-action-primary";
+  const dateCls = "h-11 lg:h-10 rounded-control border border-line bg-surface-elevated px-2.5 text-sm tabular-nums text-text-primary outline-none focus:border-action-primary";
 
   return <main className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
     <PageHeader title="Rendimiento" subtitle="Qué publicaciones funcionan (videos, fotos, carruseles, historias), dónde y por qué."
@@ -436,7 +436,7 @@ export default function VideosPage() {
       <label className="flex items-center gap-2 text-sm text-text-secondary">
         <span className="max-sm:sr-only">Cliente</span>
         <select value={tab === "redes" ? socialClientId : clientKey} onChange={e => chooseClient(e.target.value)} disabled={demo && tab !== "redes"}
-          className="h-9 max-w-56 rounded-control border border-line bg-surface-elevated px-2.5 text-sm font-medium text-text-primary outline-none focus:border-action-primary disabled:opacity-50">
+          className="h-11 lg:h-10 max-w-56 rounded-control border border-line bg-surface-elevated px-2.5 text-sm font-medium text-text-primary outline-none focus:border-action-primary disabled:opacity-50">
           {tab !== "redes" && <option value="all">Todos los clientes ({videos.length})</option>}
           {options.clients.map(c => <option key={c.id} value={c.id}>{c.name}{tab !== "redes" ? ` (${clientCounts.get(c.id) ?? 0})` : ""}</option>)}
           {tab !== "redes" && (clientCounts.get("none") ?? 0) > 0 && <option value="none">Sin cliente asignado ({clientCounts.get("none")})</option>}
@@ -445,7 +445,7 @@ export default function VideosPage() {
       <div className="ml-auto flex flex-wrap items-center gap-3">
         {socialClientId && <a href={reconnectHref("INSTAGRAM", socialClientId) ?? undefined}
           title={`Vuelve a autorizar Instagram y Facebook de ${options.clients.find(c => c.id === socialClientId)?.name ?? "la marca"} si el acceso venció o falta un permiso`}
-          className="crm-press inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">
+          className="crm-press inline-flex h-11 lg:h-10 items-center gap-1.5 rounded-control border border-line px-3 text-sm font-semibold text-text-primary hover:bg-surface-sidebar">
           <HugeiconsIcon icon={RefreshIcon} size={16} aria-hidden="true" />Reconectar redes
         </a>}
         {DEMO_ENABLED && tab !== "redes" && <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-text-secondary-strong">
@@ -486,7 +486,7 @@ export default function VideosPage() {
       ai={aiReport} aiBusy={ai.for === aiKey && ai.busy} aiError={ai.for === aiKey ? ai.error : null} onGenerateAi={() => void generateAi()} />}
 
     {showImport && <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4"><div ref={importRef} role="dialog" aria-modal="true" aria-labelledby="video-import-title" className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4"><div><h2 id="video-import-title" className="text-base font-semibold text-text-primary">Importar desde Metricool</h2><p className="mt-0.5 text-sm text-text-secondary">Acepta CSV o PDF; el PDF lo lee la IA del CRM.</p></div><button type="button" onClick={() => setShowImport(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar lg:size-9"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button></div>
+      <div className="flex items-center justify-between border-b border-line px-5 py-4"><div><h2 id="video-import-title" className="text-base font-semibold text-text-primary">Importar desde Metricool</h2><p className="mt-0.5 text-sm text-text-secondary">Acepta CSV o PDF; el PDF lo lee la IA del CRM.</p></div><button type="button" onClick={() => setShowImport(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar lg:size-10"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button></div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
         <label className="block text-sm font-semibold text-text-primary">Archivo CSV o PDF<input type="file" accept=".csv,.pdf,text/csv,application/pdf" className="mt-2 block w-full text-sm text-text-secondary file:mr-3 file:rounded-control file:border file:border-line file:bg-surface-elevated file:px-3 file:py-2 file:text-sm file:font-semibold file:text-text-primary" onChange={async event => {
           const file = event.target.files?.[0];
@@ -514,7 +514,7 @@ export default function VideosPage() {
     </div></div>}
 
     {showForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4"><div ref={formRef} role="dialog" aria-modal="true" aria-labelledby="video-form-title" className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4"><div><h2 id="video-form-title" className="text-base font-semibold text-text-primary">{editing ? "Editar video" : "Agregar video"}</h2><p className="mt-0.5 text-sm text-text-secondary">Los campos de métricas son opcionales; rellénalos cuando tengas los resultados.</p></div><button type="button" onClick={() => setShowForm(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar lg:size-9"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button></div>
+      <div className="flex items-center justify-between border-b border-line px-5 py-4"><div><h2 id="video-form-title" className="text-base font-semibold text-text-primary">{editing ? "Editar video" : "Agregar video"}</h2><p className="mt-0.5 text-sm text-text-secondary">Los campos de métricas son opcionales; rellénalos cuando tengas los resultados.</p></div><button type="button" onClick={() => setShowForm(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar lg:size-10"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button></div>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
         <section>
           <p className="mb-3 text-xs font-semibold text-text-secondary">Video</p>

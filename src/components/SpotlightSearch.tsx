@@ -267,7 +267,7 @@ export default function SpotlightSearch({
               role="tab"
               aria-selected={mode === key}
               onClick={() => { setMode(key); inputRef.current?.focus(); }}
-              className={`min-h-11 rounded-full border px-3.5 text-sm outline-none lg:min-h-9 lg:px-3 lg:text-xs focus-visible:ring-2 focus-visible:ring-focus ${
+              className={`min-h-11 rounded-full border px-3.5 text-sm outline-none lg:min-h-10 lg:px-3 lg:text-xs focus-visible:ring-2 focus-visible:ring-focus ${
                 mode === key ? "border-line bg-nav-active font-semibold text-[var(--nav-active-ink)]" : "border-transparent font-medium text-text-secondary-strong hover:bg-nav-hover"
               }`}
             >
@@ -342,7 +342,7 @@ export default function SpotlightSearch({
               </div>
             )}
             {conversationId && (
-              <Link href={`/assistant/${conversationId}`} onClick={onClose} className="mt-4 inline-flex min-h-9 items-center gap-1 text-xs font-semibold text-action-ink hover:underline">
+              <Link href={`/assistant/${conversationId}`} onClick={onClose} className="mt-4 inline-flex min-h-11 lg:min-h-10 items-center gap-1 text-xs font-semibold text-action-ink hover:underline">
                 Abrir en el chat <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} aria-hidden="true" />
               </Link>
             )}

@@ -87,7 +87,7 @@ function ChartCard({ dataset, form }: { dataset: DatasetId; form: ChartForm }) {
           {loaded.reason === "permiso" ? "No tienes permiso para ver estos datos." : "No se pudieron cargar los datos del gráfico."}
         </p>
         {loaded.reason === "fallo" && (
-          <Button variant="secondary" className="mt-3 lg:min-h-10!" onClick={() => setAttempt((n) => n + 1)}>Reintentar</Button>
+          <Button variant="secondary" className="mt-3" onClick={() => setAttempt((n) => n + 1)}>Reintentar</Button>
         )}
       </div>
     );
@@ -119,7 +119,7 @@ function ChartCard({ dataset, form }: { dataset: DatasetId; form: ChartForm }) {
           {data.note && <p className="mt-3 text-xs text-text-secondary-strong">{data.note}</p>}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-text-secondary-strong">{asOf(data.generatedAt)}</span>
-            <Button variant="ghost" size="sm" className="-mr-3 lg:min-h-10!" onClick={() => setAsTable((v) => !v)}>
+            <Button variant="ghost" size="sm" className="-mr-3" onClick={() => setAsTable((v) => !v)}>
               {asTable ? "Ver gráfico" : "Ver tabla"}
             </Button>
           </div>

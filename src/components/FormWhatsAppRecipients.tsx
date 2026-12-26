@@ -101,7 +101,7 @@ export default function FormWhatsAppRecipients({ formId, bare = false, onCount }
               <button
                 type="button"
                 onClick={() => handleDelete(r.id)}
-                className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9"
+                className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-10"
                 title="Quitar"
                 aria-label={`Quitar ${r.label || r.phone}`}
               >
@@ -133,7 +133,7 @@ export default function FormWhatsAppRecipients({ formId, bare = false, onCount }
           </div>
         </form>
       ) : (
-        <button type="button" onClick={() => setAdding(true)} className="-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-control px-2 text-sm font-semibold text-action-ink hover:bg-nav-hover lg:min-h-9">
+        <button type="button" onClick={() => setAdding(true)} className="-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-control px-2 text-sm font-semibold text-action-ink hover:bg-nav-hover lg:min-h-10">
           <HugeiconsIcon icon={Add01Icon} size={14} />
           Agregar número
         </button>

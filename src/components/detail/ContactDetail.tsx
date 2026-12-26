@@ -169,7 +169,7 @@ export default function ContactDetail({ contact, summary }: { contact: Contact; 
                     <span className="block text-xs text-text-secondary">{dayTime(appointment.startTime)}</span>
                   </span>
                   <Chip tone={appointment.status === "CANCELLED" ? "late" : appointment.status === "NO_SHOW" ? "warn" : "neutral"}>{appointment.status === "CANCELLED" ? "Cancelada" : appointment.status === "NO_SHOW" ? "No asistió" : "Confirmada"}</Chip>
-                  <button type="button" onClick={() => unlinkAppointment(appointment.id)} aria-label="Desvincular cita" title="Desvincular del contacto" className="flex size-9 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary">
+                  <button type="button" onClick={() => unlinkAppointment(appointment.id)} aria-label="Desvincular cita" title="Desvincular del contacto" className="flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary">
                     <HugeiconsIcon icon={Unlink01Icon} size={15} />
                   </button>
                 </>

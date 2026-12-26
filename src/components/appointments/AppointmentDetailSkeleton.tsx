@@ -29,8 +29,8 @@ export function AppointmentHeaderSkeleton({ container }: { container: string }) 
         <Bar className="size-9 rounded-full max-lg:hidden" />
         <Bar className="h-5 w-72 max-lg:hidden" />
         <div className="ml-auto flex items-center gap-2">
-          <Bar className="h-11 w-44 rounded-full lg:h-9" />
-          <Bar className="h-11 w-20 rounded-full lg:h-9" />
+          <Bar className="h-11 w-44 rounded-full lg:h-10" />
+          <Bar className="h-11 w-20 rounded-full lg:h-10" />
         </div>
       </div>
     </div>

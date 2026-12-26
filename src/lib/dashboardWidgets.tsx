@@ -727,7 +727,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
             const summary = summarizeClientWeek(client.items, d.weekContent?.today ?? "");
             const parts = weekSummaryParts(summary);
             return (
-              <Link href={`/contenido/${client.clientId}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
+              <Link href={`/contenido/${client.clientId}`} className="flex min-h-11 lg:min-h-10 min-w-0 flex-1 items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-text-primary truncate">{client.name}</p>
                   <p className="text-xs text-text-secondary truncate">{client.items.map((item) => item.title || "Sin título").join(" · ")}</p>

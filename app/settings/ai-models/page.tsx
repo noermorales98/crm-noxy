@@ -152,7 +152,7 @@ export default function AiModelsPage() {
         value={form[key]}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
         disabled={key === "modelId" && !!editId}
-        className="min-h-11 lg:min-h-10 w-full px-3.5 py-2.5 rounded-lg border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 text-sm disabled:opacity-50"
+        className="min-h-11 lg:min-h-10 w-full px-3.5 py-2 rounded-lg border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 text-sm disabled:opacity-50"
       />
       {opts?.hint && <p className="text-xs text-text-secondary">{opts.hint}</p>}
     </div>

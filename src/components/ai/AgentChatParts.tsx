@@ -14,7 +14,7 @@ export function AgentChatBar({ agent, canRestart }: { agent: Agent; canRestart: 
         <Link
           href="/assistant/new"
           aria-label="Volver a todo el equipo"
-          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
+          className="-ml-2 flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-full text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
         >
           <ArrowLeft size={18} aria-hidden />
         </Link>
@@ -32,7 +32,7 @@ export function AgentChatBar({ agent, canRestart }: { agent: Agent; canRestart: 
       {canRestart && (
         <Link
           href={`/assistant/new?agente=${agent.id}`}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-text-primary shadow-[inset_0_0_0_1px_rgb(11_11_24/0.1)] outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex min-h-11 lg:min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-text-primary shadow-[inset_0_0_0_1px_rgb(11_11_24/0.1)] outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus"
         >
           <RotateCcw size={15} aria-hidden />
           <span className="hidden sm:inline">Nueva conversación</span>

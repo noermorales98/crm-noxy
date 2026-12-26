@@ -8,9 +8,9 @@ import { input as inputCls } from "@/src/lib/crm-ui";
 import { slugCommand, MAX_INSTRUCTIONS, type AiSkill } from "@/src/lib/ai-skills";
 
 const btn =
-  "crm-press inline-flex min-h-11 items-center justify-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-9";
+  "crm-press inline-flex min-h-11 items-center justify-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-10";
 const iconBtn =
-  "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40 lg:size-9";
+  "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40 lg:size-10";
 
 const EMPTY = { command: "", name: "", description: "", instructions: "" };
 
@@ -129,7 +129,7 @@ export function AiSkillsEditor() {
           <input className={inputCls} placeholder="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Nombre" />
         </div>
         <input className={inputCls} placeholder="Descripción corta" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} aria-label="Descripción" />
-        <textarea className={`${inputCls} min-h-24`} placeholder="Instrucciones para la IA (qué debe hacer y cómo)" maxLength={MAX_INSTRUCTIONS} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} aria-label="Instrucciones" />
+        <textarea className={`${inputCls} min-h-24 lg:min-h-24`} placeholder="Instrucciones para la IA (qué debe hacer y cómo)" maxLength={MAX_INSTRUCTIONS} value={form.instructions} onChange={(e) => setForm({ ...form, instructions: e.target.value })} aria-label="Instrucciones" />
         <div className="flex items-center gap-3">
           <button type="button" className={btn} disabled={busy} onClick={() => void add()}>Agregar habilidad</button>
           {message && <p role="status" className={`text-xs ${message.type === "error" ? "text-danger" : "text-action-ink"}`}>{message.text}</p>}

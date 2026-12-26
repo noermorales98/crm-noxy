@@ -236,7 +236,7 @@ export default function ContentClientsView() {
     <span className="flex items-center justify-end gap-1">
       <Link
         href={`/contenido/${c.id}`}
-        className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-3 text-sm font-medium text-text-primary hover:bg-nav-hover lg:min-h-9"
+        className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-3 text-sm font-medium text-text-primary hover:bg-nav-hover lg:min-h-10"
       >
         <HugeiconsIcon icon={Calendar01Icon} size={14} aria-hidden="true" />
         Calendario
@@ -246,7 +246,7 @@ export default function ContentClientsView() {
         onClick={() => { setEditing(c); setModalOpen(true); }}
         aria-label={`Editar ${c.name}`}
         title="Editar"
-        className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9"
+        className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-10"
       >
         <HugeiconsIcon icon={PencilEdit01Icon} size={15} />
       </button>
@@ -255,7 +255,7 @@ export default function ContentClientsView() {
         onClick={() => setDeleting(c)}
         aria-label={`Eliminar ${c.name}`}
         title="Eliminar"
-        className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9"
+        className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-10"
       >
         <HugeiconsIcon icon={Delete01Icon} size={15} />
       </button>
@@ -339,7 +339,7 @@ export default function ContentClientsView() {
                   <span className="block truncate font-medium text-text-primary">{c.name}</span>
                   <span className="block truncate text-xs text-text-secondary">{kindLabel(c)} · {c._count?.items ?? 0} piezas</span>
                 </span>
-                <Link href={`/contenido/${c.id}`} aria-label={`Calendario de ${c.name}`} className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
+                <Link href={`/contenido/${c.id}`} aria-label={`Calendario de ${c.name}`} className="flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
                   <HugeiconsIcon icon={Calendar01Icon} size={16} />
                 </Link>
               </div>

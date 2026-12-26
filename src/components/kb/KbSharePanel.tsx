@@ -47,7 +47,7 @@ export default function KbSharePanel({ pageId, isFolder, summary, onChange }: Pr
         aria-expanded={open}
         aria-label={shared ? "Compartido con un enlace. Ver opciones" : "Compartir"}
         title={shared ? "Quien tenga el enlace puede abrirla" : "Compartir"}
-        className={`relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:h-9 ${
+        className={`relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:h-10 ${
           shared ? "text-success" : "text-text-secondary-strong hover:text-text-primary"
         }`}
       >
@@ -258,7 +258,7 @@ function ShareLook({ data, isFolder, busy, onSave }: { data: ShareResponse; isFo
               disabled={!icon}
               onChange={(event) => setColor(event.target.value)}
               onBlur={() => color !== saved.current.color && void saveIcon(icon, color)}
-              className="h-9 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-11 lg:h-10 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5 disabled:cursor-not-allowed disabled:opacity-40"
             />
           </label>
           {icon && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void saveIcon(null, DEFAULT_SHARE_ICON_BG)}>Usar el del CRM</Button>}
@@ -273,7 +273,7 @@ function ShareLook({ data, isFolder, busy, onSave }: { data: ShareResponse; isFo
               title={item.label}
               aria-pressed={icon === item.id}
               onClick={() => void saveIcon(item.id, color)}
-              className={`flex h-11 items-center justify-center rounded-control border outline-none focus-visible:ring-2 focus-visible:ring-focus ${icon === item.id ? "border-action-ink bg-nav-active" : "border-transparent hover:bg-nav-hover"}`}
+              className={`flex h-11 lg:h-10 items-center justify-center rounded-control border outline-none focus-visible:ring-2 focus-visible:ring-focus ${icon === item.id ? "border-action-ink bg-nav-active" : "border-transparent hover:bg-nav-hover"}`}
             >
               <HugeiconsIcon icon={item.icon} size={18} />
             </button>

@@ -118,7 +118,7 @@ export function StatChip({
       onClick={onRestore}
       title="Restaurar resumen"
       aria-label={`Restaurar ${label}`}
-      className="crm-press group flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-line bg-surface-elevated px-3 transition-colors hover:bg-surface-sidebar lg:min-h-9"
+      className="crm-press group flex min-h-11 shrink-0 items-center gap-2 rounded-control border border-line bg-surface-elevated px-3 transition-colors hover:bg-surface-sidebar lg:min-h-10"
     >
       <span className="text-xs font-semibold text-text-secondary">{label}</span>
       <span className="max-w-[140px] truncate text-xs font-semibold tabular-nums text-text-primary">{value}</span>

@@ -240,7 +240,7 @@ export default function DigestSettingsPage() {
                   {activating ? "Activando…" : "Activar mi resumen"}
                 </Button>
               ) : (
-                <Link href="/settings/notificaciones" className="inline-flex min-h-11 items-center rounded-control border border-line px-5 text-sm font-semibold text-text-primary hover:bg-nav-hover">
+                <Link href="/settings/notificaciones" className="inline-flex min-h-11 lg:min-h-10 items-center rounded-control border border-line px-5 text-sm font-semibold text-text-primary hover:bg-nav-hover">
                   Configurar WhatsApp
                 </Link>
               )}
@@ -262,7 +262,7 @@ export default function DigestSettingsPage() {
               <select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value)}
-                className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-surface-sidebar text-sm focus:outline-none focus:ring-1 focus:ring-focus/40"
               >
                 {FREQUENCIES.map((f) => (
                   <option key={f.value} value={f.value}>{f.label}</option>
@@ -276,7 +276,7 @@ export default function DigestSettingsPage() {
                 <select
                   value={weeklyDay}
                   onChange={(e) => setWeeklyDay(parseInt(e.target.value))}
-                  className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm"
+                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-surface-sidebar text-sm"
                 >
                   {WEEKDAYS.map((d) => (
                     <option key={d.value} value={d.value}>{d.label}</option>
@@ -291,7 +291,7 @@ export default function DigestSettingsPage() {
                 <select
                   value={monthlyDay}
                   onChange={(e) => setMonthlyDay(parseInt(e.target.value))}
-                  className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm"
+                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-surface-sidebar text-sm"
                 >
                   {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d}>Día {d}</option>
@@ -332,7 +332,7 @@ export default function DigestSettingsPage() {
                   setHour(h);
                   setMinute(m);
                 }}
-                className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm"
+                className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-surface-sidebar text-sm"
               />
               <p className="text-xs text-text-secondary">Usa la zona horaria de tu organización.</p>
             </div>
@@ -401,7 +401,7 @@ export default function DigestSettingsPage() {
                   value={calendarRemindMinutesBefore}
                   disabled={!googleCalendarConnected}
                   onChange={(e) => setCalendarRemindMinutesBefore(parseInt(e.target.value))}
-                  className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm disabled:opacity-40"
+                  className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-surface-sidebar text-sm disabled:opacity-40"
                 >
                   {REMINDER_MINUTES.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>

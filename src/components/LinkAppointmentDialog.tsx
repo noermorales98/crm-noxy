@@ -107,7 +107,7 @@ export function LinkAppointmentDialog({
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h3 id="link-appointment-title" className="text-base font-semibold text-text-primary">Vincular cita</h3>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-9 min-h-0! min-w-0! items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
             <HugeiconsIcon icon={Cancel01Icon} size={18} />
           </button>
         </div>

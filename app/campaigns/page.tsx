@@ -14,7 +14,7 @@ const primaryAction =
 const secondaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-10";
 const iconAction =
-  "crm-press flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:size-9";
+  "crm-press flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:size-10";
 const shortDateTime = (iso: string) => new Date(iso).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 type Campaign = {
@@ -435,7 +435,7 @@ export default function CampaignsPage() {
               <form id="createCampaignForm" onSubmit={handleCreateDraft} className="flex flex-col gap-5">
                 <div className="flex flex-col gap-2">
                   <label htmlFor="cmp-field-1" className="text-sm font-semibold text-text-primary">Empresa (Identidad del remitente)</label>
-                  <select id="cmp-field-1" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className="w-full min-h-11 px-4 py-2.5 rounded-control border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm">
+                  <select id="cmp-field-1" required value={companyId} onChange={(e) => setCompanyId(e.target.value)} className="w-full min-h-11 lg:min-h-10 px-4 py-2 rounded-control border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm">
                     <option value="" disabled>Seleccionar empresa</option>
                     {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
@@ -445,11 +445,11 @@ export default function CampaignsPage() {
                   <div className="flex flex-col gap-2 p-3 border border-line rounded-lg bg-surface-sidebar/50">
                     <label className="text-sm font-semibold text-text-primary">Destinatarios:</label>
                     <div className="flex flex-col gap-3">
-                      <label data-check-ignore-tap className="flex min-h-11 items-center gap-2 cursor-pointer lg:min-h-9">
+                      <label data-check-ignore-tap className="flex min-h-11 items-center gap-2 cursor-pointer lg:min-h-10">
                         <input type="radio" name="targetType" checked={targetType === "ALL"} onChange={() => setTargetType("ALL")} className="size-4 accent-action-ink border-line focus:ring-action-ink" />
                         <span className="text-sm font-medium text-text-primary">Toda la empresa</span>
                       </label>
-                      <label data-check-ignore-tap className="flex min-h-11 items-center gap-2 cursor-pointer lg:min-h-9">
+                      <label data-check-ignore-tap className="flex min-h-11 items-center gap-2 cursor-pointer lg:min-h-10">
                         <input type="radio" name="targetType" checked={targetType === "PROJECT"} onChange={() => setTargetType("PROJECT")} className="size-4 accent-action-ink border-line focus:ring-action-ink" />
                         <span className="text-sm font-medium text-text-primary">Un proyecto específico</span>
                       </label>
@@ -459,7 +459,7 @@ export default function CampaignsPage() {
                           {projects.filter(p => p.organizationId === companies.find((c: any) => c.id === companyId)?.organizationId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </select>
                       )}
-                      <label data-check-ignore-tap className="flex min-h-11 items-center gap-2 cursor-pointer lg:min-h-9">
+                      <label data-check-ignore-tap className="flex min-h-11 items-center gap-2 cursor-pointer lg:min-h-10">
                         <input type="radio" name="targetType" checked={targetType === "FORM"} onChange={() => setTargetType("FORM")} className="size-4 accent-action-ink border-line focus:ring-action-ink" />
                         <span className="text-sm font-medium text-text-primary">Un formulario específico</span>
                       </label>
@@ -474,7 +474,7 @@ export default function CampaignsPage() {
                 )}
                 <div className="flex flex-col gap-2">
                   <label htmlFor="cmp-field-2" className="text-sm font-semibold text-text-primary">Programar inicio (opcional)</label>
-                  <input id="cmp-field-2" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="w-full min-h-11 px-4 py-2.5 rounded-control border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm" />
+                  <input id="cmp-field-2" type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className="w-full min-h-11 lg:min-h-10 px-4 py-2 rounded-control border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm" />
                   <p className="text-xs text-text-secondary">Vacío = se envía al procesar la cola.</p>
                 </div>
                 <div className="flex flex-col gap-2">
@@ -482,7 +482,7 @@ export default function CampaignsPage() {
                     <label className="text-sm font-semibold text-text-primary">Asunto</label>
                     <span className="text-xs font-semibold text-text-secondary">Mensaje 1: al inicio</span>
                   </div>
-                  <input type="text" required placeholder="Ej. ¡Noticias de nuestro equipo!" value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full min-h-11 px-4 py-2.5 rounded-control border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm" />
+                  <input type="text" required placeholder="Ej. ¡Noticias de nuestro equipo!" value={subject} onChange={(e) => setSubject(e.target.value)} className="w-full min-h-11 lg:min-h-10 px-4 py-2 rounded-control border border-line bg-surface-sidebar focus:bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm" />
                 </div>
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
@@ -552,7 +552,7 @@ export default function CampaignsPage() {
                         placeholder="Asunto del seguimiento"
                         value={step.subject}
                         onChange={(e) => updateStep(i, { subject: e.target.value })}
-                        className="w-full min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm"
+                        className="w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-surface-elevated focus:outline-none focus:ring-1 focus:ring-focus/40 transition-all text-sm"
                       />
                       <textarea
                         placeholder="<p>Hola de nuevo…</p>"

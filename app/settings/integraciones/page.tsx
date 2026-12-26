@@ -112,7 +112,7 @@ export default function SettingsIntegrationsPage() {
                     type="button"
                     onClick={handleDisconnectGoogle}
                     disabled={googleLoading}
-                    className="min-h-11 lg:min-h-10 px-4 py-2.5 rounded-lg border border-line text-sm text-text-secondary hover:bg-surface-sidebar transition-colors disabled:opacity-50"
+                    className="min-h-11 lg:min-h-10 px-4 py-2 rounded-lg border border-line text-sm text-text-secondary hover:bg-surface-sidebar transition-colors disabled:opacity-50"
                   >
                     Desconectar
                   </button>
@@ -122,7 +122,7 @@ export default function SettingsIntegrationsPage() {
                   type="button"
                   onClick={handleConnectGoogle}
                   disabled={googleLoading}
-                  className="min-h-11 lg:min-h-10 flex items-center gap-2 px-5 py-2.5 bg-surface-elevated border border-line hover:bg-surface-sidebar text-text-primary text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+                  className="min-h-11 lg:min-h-10 flex items-center gap-2 px-5 py-2 bg-surface-elevated border border-line hover:bg-surface-sidebar text-text-primary text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
                 >
                   <svg width="18" height="18" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" fill="#FFC107"/>

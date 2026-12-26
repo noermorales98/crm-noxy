@@ -9,7 +9,7 @@ export const card = "bg-surface-elevated rounded-surface border border-border-su
 export const cardInteractive = "bg-surface-elevated rounded-surface border border-border-subtle p-5 transition-colors duration-200 hover:bg-nav-hover";
 
 export const input =
-  "w-full min-h-11 px-3 py-2.5 rounded-control border border-border-subtle bg-surface-elevated text-text-primary text-sm outline-none focus:border-focus focus:ring-2 focus:ring-focus/15 transition-colors duration-200";
+  "w-full min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-border-subtle bg-surface-elevated text-text-primary text-sm outline-none focus:border-focus focus:ring-2 focus:ring-focus/15 transition-colors duration-200";
 
 export const inputCompact =
   "w-full min-h-10 px-3 py-2 rounded-control border border-border-subtle bg-surface-elevated text-text-primary text-sm outline-none focus:border-focus focus:ring-2 focus:ring-focus/15 transition-colors duration-200";

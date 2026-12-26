@@ -51,7 +51,7 @@ type FormContact = {
 const primaryAction =
   "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-action-primary px-4 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:opacity-50 lg:min-h-10";
 const iconAction =
-  "crm-press flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:size-9";
+  "crm-press flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:size-10";
 const dialogShell = "w-full rounded-surface bg-surface-elevated shadow-overlay";
 
 export default function FormsPage() {
@@ -263,11 +263,11 @@ export default function FormsPage() {
           <span className="text-xs text-text-secondary">registrados</span>
         </button>
         <div role="group" aria-label={`Acciones de ${form.name}`} className="relative z-10 hidden shrink-0 items-stretch divide-x divide-line rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated ring-1 ring-line lg:flex [&>*:first-child]:rounded-l-[inherit] [&>*:last-child]:rounded-r-[inherit]">
-          <button type="button" onClick={() => copyToClipboard(formUrl, "Enlace público")} className="relative flex min-h-9 items-center justify-center gap-1.5 px-3 text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus" title="Copiar enlace público">
+          <button type="button" onClick={() => copyToClipboard(formUrl, "Enlace público")} className="relative flex min-h-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus" title="Copiar enlace público">
             <HugeiconsIcon icon={LinkSquare01Icon} size={16} aria-hidden="true" />
             Enlace<span className="sr-only"> público de {form.name}</span>
           </button>
-          <button type="button" onClick={() => copyToClipboard(iframeCode, "Código iframe")} className="relative flex min-h-9 items-center justify-center gap-1.5 px-3 text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus" title="Copiar código para insertar (iframe)">
+          <button type="button" onClick={() => copyToClipboard(iframeCode, "Código iframe")} className="relative flex min-h-11 lg:min-h-10 items-center justify-center gap-1.5 px-3 text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus" title="Copiar código para insertar (iframe)">
             <HugeiconsIcon icon={CodeIcon} size={16} aria-hidden="true" />
             Código<span className="sr-only"> iframe de {form.name}</span>
           </button>
@@ -355,7 +355,7 @@ export default function FormsPage() {
                 <h2 id="create-form-title" className="text-base font-semibold text-text-primary">Nuevo formulario</h2>
                 <p className="mt-1 text-sm text-text-secondary">Ponle nombre; los campos los eliges después en el constructor.</p>
               </div>
-              <button type="button" onClick={closeCreate} aria-label="Cerrar" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
+              <button type="button" onClick={closeCreate} aria-label="Cerrar" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-10">
                 <HugeiconsIcon icon={Cancel01Icon} size={16} aria-hidden="true" />
               </button>
             </div>
@@ -386,7 +386,7 @@ export default function FormsPage() {
                   </div>
                 </>
               ) : (
-                <button type="button" onClick={() => setShowMoreCreate(true)} className="-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-control px-2 text-sm font-semibold text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-9">
+                <button type="button" onClick={() => setShowMoreCreate(true)} className="-mx-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-control px-2 text-sm font-semibold text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-10">
                   <HugeiconsIcon icon={ArrowDown01Icon} size={14} aria-hidden="true" />
                   Proyecto y descripción
                 </button>

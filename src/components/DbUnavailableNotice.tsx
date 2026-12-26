@@ -36,14 +36,14 @@ export default function DbUnavailableNotice({
       <div className="mt-3 flex flex-wrap gap-2">
         <Link
           href="/"
-          className="inline-flex min-h-9 items-center rounded-control bg-amber-900 px-3 text-xs font-semibold text-white hover:bg-amber-800"
+          className="inline-flex min-h-11 lg:min-h-10 items-center rounded-control bg-amber-900 px-3 text-xs font-semibold text-white hover:bg-amber-800"
         >
           Ir al inicio
         </Link>
         <form action="">
           <button
             type="submit"
-            className="inline-flex min-h-9 items-center rounded-control border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+            className="inline-flex min-h-11 lg:min-h-10 items-center rounded-control border border-amber-300 bg-white px-3 text-xs font-semibold text-amber-950 hover:bg-amber-100"
           >
             Reintentar
           </button>

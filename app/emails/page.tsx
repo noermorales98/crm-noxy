@@ -1072,7 +1072,7 @@ function EmailsPageInner() {
                   type="button"
                   onClick={() => { setShowAiDraft((v) => !v); setAiResult(null); }}
                   aria-expanded={showAiDraft}
-                  className={`flex min-h-9 items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-control transition-colors ${
+                  className={`flex min-h-11 lg:min-h-10 items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-control transition-colors ${
                     showAiDraft
                       ? "bg-surface-sidebar text-action-ink font-medium"
                       : "bg-surface-sidebar text-text-secondary hover:bg-nav-hover hover:text-text-primary"
@@ -1086,7 +1086,7 @@ function EmailsPageInner() {
                   type="button"
                   aria-label="Guardar y cerrar"
                   title="Guardar y cerrar"
-                  className="inline-flex size-9 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
+                  className="inline-flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary"
                 >
                   <HugeiconsIcon icon={Cancel01Icon} size={16} />
                 </button>
@@ -1121,7 +1121,7 @@ function EmailsPageInner() {
                           type="button"
                           onClick={() => setAiTone(t)}
                           aria-pressed={aiTone === t}
-                          className={`text-xs px-2.5 py-1 rounded-control transition-colors capitalize ${
+                          className={`min-h-11 lg:min-h-10 text-xs px-2.5 py-1 rounded-control transition-colors capitalize ${
                             aiTone === t
                               ? "bg-action-primary text-action-primary-foreground"
                               : "bg-surface-elevated text-text-secondary hover:bg-nav-hover"
@@ -1163,7 +1163,7 @@ function EmailsPageInner() {
                           type="button"
                           onClick={handleAiDraft}
                           disabled={aiLoading}
-                          className="text-xs bg-surface-sidebar text-text-secondary hover:text-text-primary px-3 py-1.5 rounded-control hover:bg-nav-hover transition-colors"
+                          className="min-h-11 lg:min-h-10 text-xs bg-surface-sidebar text-text-secondary hover:text-text-primary px-3 py-1.5 rounded-control hover:bg-nav-hover transition-colors"
                         >
                           Regenerar
                         </button>
@@ -1275,7 +1275,7 @@ function EmailsPageInner() {
                     )}
                   </div>
                   {!showCc && (
-                    <button type="button" onClick={() => setShowCc(true)} className="shrink-0 rounded-control px-2 py-1 text-xs font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary">
+                    <button type="button" onClick={() => setShowCc(true)} className="min-h-11 lg:min-h-10 shrink-0 rounded-control px-2 py-1 text-xs font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary">
                       Añadir CC
                     </button>
                   )}
@@ -1318,7 +1318,7 @@ function EmailsPageInner() {
                       type="button"
                       onClick={() => setPreviewCompose(false)}
                       aria-pressed={!previewCompose}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-control text-xs font-medium transition-colors ${
+                      className={`flex min-h-11 lg:min-h-8 items-center gap-1.5 px-2.5 py-1 rounded-control text-xs font-medium transition-colors ${
                         !previewCompose ? "bg-surface-elevated text-text-primary" : "bg-nav-hover text-text-secondary hover:text-text-primary"
                       }`}
                     >
@@ -1329,7 +1329,7 @@ function EmailsPageInner() {
                       type="button"
                       onClick={() => setPreviewCompose(true)}
                       aria-pressed={previewCompose}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-control text-xs font-medium transition-colors ${
+                      className={`flex min-h-11 lg:min-h-8 items-center gap-1.5 px-2.5 py-1 rounded-control text-xs font-medium transition-colors ${
                         previewCompose ? "bg-surface-elevated text-text-primary" : "bg-nav-hover text-text-secondary hover:text-text-primary"
                       }`}
                     >
@@ -1435,10 +1435,10 @@ function EmailsPageInner() {
                       min={toLocalInput(new Date(Date.now() + 60_000))}
                       {...fieldError("compose-schedule")}
                       onChange={(e) => editField({ scheduledAt: e.target.value })}
-                      className="min-h-11 rounded-control border border-line bg-surface-elevated px-2 py-1.5 text-sm text-text-primary lg:min-h-9"
+                      className="min-h-11 rounded-control border border-line bg-surface-elevated px-2 py-1.5 text-sm text-text-primary lg:min-h-10"
                     />
                     {composeData.scheduledAt && <span>{formatWhen(composeData.scheduledAt)}, hora de este dispositivo</span>}
-                    <button type="button" onClick={clearSchedule} className="ml-auto min-h-11 rounded-control px-2 font-medium hover:bg-nav-hover hover:text-text-primary lg:min-h-9">
+                    <button type="button" onClick={clearSchedule} className="ml-auto min-h-11 rounded-control px-2 font-medium hover:bg-nav-hover hover:text-text-primary lg:min-h-10">
                       Quitar hora
                     </button>
                   </div>
@@ -1505,7 +1505,7 @@ function EmailsPageInner() {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder={`Buscar en ${FOLDER_LABEL[folder]}`}
-                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary lg:min-h-9"
+                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated pl-9 pr-3 text-sm text-text-primary placeholder:text-text-secondary lg:min-h-10"
               />
             </div>
             <div className="mt-2 flex min-h-4 flex-wrap items-center gap-x-1.5 text-xs text-text-secondary" aria-live="polite">

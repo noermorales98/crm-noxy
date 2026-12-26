@@ -100,7 +100,7 @@ export default function KbIconPicker({ currentEmoji, currentIconColor, currentIc
                 title={preset.label}
                 aria-pressed={selected}
                 onClick={() => { setColor(preset.iconColor); setBackground(preset.iconBg); }}
-                className={`flex size-11 items-center justify-center rounded-control border-2 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:size-9 ${selected ? "border-action-ink" : "border-transparent"}`}
+                className={`flex size-11 items-center justify-center rounded-control border-2 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:size-10 ${selected ? "border-action-ink" : "border-transparent"}`}
                 style={{ backgroundColor: preset.iconBg }}
               >
                 <span className="size-3 rounded-full" style={{ backgroundColor: preset.iconColor }} />
@@ -112,7 +112,7 @@ export default function KbIconPicker({ currentEmoji, currentIconColor, currentIc
           {([["Dibujo", color, setColor], ["Fondo", background, setBackground]] as const).map(([label, value, set]) => (
             <label key={label} className="flex min-h-11 items-center gap-2 text-sm">
               {label}
-              <input type="color" value={value} onChange={(event) => set(event.target.value)} className="h-9 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5" />
+              <input type="color" value={value} onChange={(event) => set(event.target.value)} className="h-11 lg:h-10 w-12 cursor-pointer rounded border border-line bg-transparent p-0.5" />
             </label>
           ))}
         </div>

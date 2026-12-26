@@ -129,7 +129,7 @@ export default function CompaniesPage() {
           onClick={() => setMailOf(c)}
           aria-label={`Correo de envío de ${c.name}: ${c.smtpHost ? "configurado" : "sin configurar"}`}
           title={c.smtpHost ? "Correo de envío configurado" : "Configurar correo de envío"}
-          className="crm-press relative flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-9"
+          className="crm-press relative flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-10"
         >
           <HugeiconsIcon icon={MailSetting01Icon} size={16} />
           {c.smtpHost && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-success" aria-hidden="true" />}
@@ -139,7 +139,7 @@ export default function CompaniesPage() {
         type="button"
         onClick={() => setDialog(c)}
         aria-label={`Editar ${c.name}`}
-        className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-9"
+        className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-10"
       >
         <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
       </button>

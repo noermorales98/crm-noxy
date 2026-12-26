@@ -101,7 +101,7 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
           onClick={() => setPickerOpen(true)}
           aria-label="Cambiar el icono de la carpeta"
           title="Cambiar el icono"
-          className="flex size-11 shrink-0 items-center justify-center rounded-control outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-focus"
         >
           <PageIcon emoji={emoji} iconColor={iconColor} iconBg={iconBg} isFolder size={28} block />
         </button>

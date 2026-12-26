@@ -133,7 +133,7 @@ export default function FormApiConfig({ formId }: FormApiConfigProps) {
     <button
       type="button"
       onClick={() => copyToClipboard(text, what)}
-      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-semibold lg:min-h-9 ${copied === what ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-primary hover:bg-surface-sidebar"}`}
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-semibold lg:min-h-10 ${copied === what ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-primary hover:bg-surface-sidebar"}`}
     >
       <HugeiconsIcon icon={copied === what ? CheckmarkCircle01Icon : Copy01Icon} size={14} aria-hidden="true" />
       {copied === what ? "¡Copiado!" : label}

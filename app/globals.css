@@ -381,15 +381,15 @@ body {
   }
 
   .crm-input {
-    @apply min-h-11 w-full rounded-control border border-border-subtle bg-surface-elevated px-3 py-2.5 text-sm text-text-primary outline-none transition-colors duration-200 focus:border-focus focus:ring-2 focus:ring-focus/15;
+    @apply min-h-11 w-full rounded-control border border-border-subtle bg-surface-elevated px-3 py-2 lg:min-h-10 text-sm text-text-primary outline-none transition-colors duration-200 focus:border-focus focus:ring-2 focus:ring-focus/15;
   }
 
   .crm-btn-primary {
-    @apply inline-flex min-h-10 items-center justify-center rounded-control bg-action-primary px-4 py-2 text-sm font-semibold text-action-primary-foreground transition-colors duration-200 hover:bg-action-secondary disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 lg:min-h-10 items-center justify-center rounded-control bg-action-primary px-4 py-2 text-sm font-semibold text-action-primary-foreground transition-colors duration-200 hover:bg-action-secondary disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .crm-btn-ghost {
-    @apply inline-flex min-h-10 items-center justify-center rounded-control bg-surface-sidebar px-3 py-2 text-sm font-medium text-text-primary transition-colors duration-200 hover:bg-nav-hover;
+    @apply inline-flex min-h-11 lg:min-h-10 items-center justify-center rounded-control bg-surface-sidebar px-3 py-2 text-sm font-medium text-text-primary transition-colors duration-200 hover:bg-nav-hover;
   }
 
   .crm-dropdown {
@@ -409,7 +409,7 @@ body {
   }
 
   .noxy-form-control {
-    @apply min-h-11 w-full rounded-control border border-border-subtle bg-surface-elevated px-3.5 py-3 text-sm text-text-primary outline-none;
+    @apply min-h-11 w-full rounded-control border border-border-subtle bg-surface-elevated px-3.5 py-2 text-sm text-text-primary outline-none lg:min-h-10;
   }
 
   .noxy-form-control:focus-visible {
@@ -422,7 +422,7 @@ body {
   }
 
   .noxy-form-button {
-    @apply inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-5 py-2.5 text-sm font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center rounded-control bg-action-primary px-5 py-2 text-sm lg:min-h-10 font-semibold text-action-primary-foreground hover:bg-action-secondary disabled:cursor-not-allowed disabled:opacity-50;
   }
 }
 

@@ -57,14 +57,14 @@ function ColorSetting({
           type="color"
           value={pickerValue}
           onChange={e => onChange(e.target.value)}
-          className="size-11 shrink-0 rounded-control border border-line bg-surface-sidebar cursor-pointer p-1"
+          className="size-11 lg:size-10 shrink-0 rounded-control border border-line bg-surface-sidebar cursor-pointer p-1"
         />
         <input
           type="text"
           value={value}
           onChange={e => onChange(e.target.value.trim())}
           placeholder={fallback}
-          className={`w-28 min-h-11 px-3 py-2.5 rounded-control border border-line bg-surface-sidebar text-sm font-mono focus:outline-none focus:ring-1 focus:ring-focus/40 ${value && !hexRe.test(value) ? "border-red-300 text-red-600" : ""}`}
+          className={`w-28 min-h-11 lg:min-h-10 px-3 py-2 rounded-control border border-line bg-surface-sidebar text-sm font-mono focus:outline-none focus:ring-1 focus:ring-focus/40 ${value && !hexRe.test(value) ? "border-red-300 text-red-600" : ""}`}
         />
         {value && (
           <button
@@ -435,7 +435,7 @@ export default function FormBuilderPage() {
                 onClick={() => setActiveTab("BUILDER")}
                 role="tab"
                 aria-selected={activeTab === "BUILDER"}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "BUILDER" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-10 ${activeTab === "BUILDER" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
                 <HugeiconsIcon icon={Layout01Icon} size={14} className="max-2xl:hidden" />
                 <span className="sm:hidden">Campos</span><span className="max-sm:hidden">Constructor</span>
@@ -444,7 +444,7 @@ export default function FormBuilderPage() {
                 onClick={() => setActiveTab("SETTINGS")}
                 role="tab"
                 aria-selected={activeTab === "SETTINGS"}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "SETTINGS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-10 ${activeTab === "SETTINGS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
                 <HugeiconsIcon icon={Settings02Icon} size={14} className="max-2xl:hidden" />
                 <span className="sm:hidden">Ajustes</span><span className="max-sm:hidden">Configuración</span>
@@ -453,7 +453,7 @@ export default function FormBuilderPage() {
                 onClick={() => setActiveTab("VARIANTS")}
                 role="tab"
                 aria-selected={activeTab === "VARIANTS"}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "VARIANTS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-10 ${activeTab === "VARIANTS" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
                 <HugeiconsIcon icon={GitBranchIcon} size={14} className="max-2xl:hidden" />
                 Variantes
@@ -465,7 +465,7 @@ export default function FormBuilderPage() {
                 onClick={() => setActiveTab("API")}
                 role="tab"
                 aria-selected={activeTab === "API"}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-9 ${activeTab === "API" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-control text-sm font-semibold max-sm:flex-1 max-sm:justify-center max-sm:px-2 lg:min-h-10 ${activeTab === "API" ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
               >
                 <HugeiconsIcon icon={LinkSquare02Icon} size={14} className="max-2xl:hidden" />
                 API
@@ -535,7 +535,7 @@ export default function FormBuilderPage() {
                                   >
                                     {/* Cabecera: una línea con la pregunta y el tipo; al tocarla se abre o se cierra el campo. */}
                                     <div className={`flex items-center gap-1 py-1 pl-1 pr-1 ${openFieldId === field.id ? "border-b border-line bg-surface-sidebar" : ""}`}>
-                                      <div {...provided.dragHandleProps} aria-label={`Reordenar campo ${index + 1}`} title={`Reordenar campo ${index + 1}`} className="flex size-11 shrink-0 cursor-grab items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
+                                      <div {...provided.dragHandleProps} aria-label={`Reordenar campo ${index + 1}`} title={`Reordenar campo ${index + 1}`} className="flex size-11 shrink-0 cursor-grab items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-10">
                                         <HugeiconsIcon icon={HandGripIcon} size={16} />
                                       </div>
                                       <button
@@ -543,7 +543,7 @@ export default function FormBuilderPage() {
                                         onClick={() => setOpenFieldId(openFieldId === field.id ? null : field.id)}
                                         aria-expanded={openFieldId === field.id}
                                         aria-controls={`field-${field.id}-body`}
-                                        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control px-1 text-left lg:min-h-9"
+                                        className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control px-1 text-left lg:min-h-10"
                                       >
                                         <span className="min-w-0 flex-1">
                                           <span className="block truncate text-sm font-semibold text-text-primary">
@@ -553,7 +553,7 @@ export default function FormBuilderPage() {
                                         </span>
                                         <HugeiconsIcon icon={openFieldId === field.id ? ArrowUp01Icon : ArrowDown01Icon} size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
                                       </button>
-                                      <button type="button" onClick={() => removeField(index)} aria-label={`Eliminar campo ${field.label || index + 1}`} title="Eliminar campo" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9">
+                                      <button type="button" onClick={() => removeField(index)} aria-label={`Eliminar campo ${field.label || index + 1}`} title="Eliminar campo" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-10">
                                         <HugeiconsIcon icon={Delete01Icon} size={14} />
                                       </button>
                                     </div>
@@ -746,7 +746,7 @@ export default function FormBuilderPage() {
                               <button
                                 type="button"
                                 onClick={() => copyVariantLink(variant.id)}
-                                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-control border px-3 text-sm font-semibold max-sm:flex-1 lg:min-h-9 ${isCopied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-primary hover:bg-surface-sidebar"}`}
+                                className={`flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-control border px-3 text-sm font-semibold max-sm:flex-1 lg:min-h-10 ${isCopied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-primary hover:bg-surface-sidebar"}`}
                               >
                                 <HugeiconsIcon icon={isCopied ? CheckmarkCircle01Icon : Copy01Icon} size={14} />
                                 {isCopied ? "¡Copiado!" : "Copiar enlace"}
@@ -757,7 +757,7 @@ export default function FormBuilderPage() {
                                 rel="noopener noreferrer"
                                 aria-label={`Ver ${variant.name}`}
                                 title="Ver"
-                                className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9"
+                                className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-10"
                               >
                                 <HugeiconsIcon icon={LinkSquare02Icon} size={14} />
                               </a>
@@ -811,7 +811,7 @@ export default function FormBuilderPage() {
                           type="button"
                           aria-pressed={successAction === opt.value}
                           onClick={() => setSuccessAction(opt.value)}
-                          className={`min-h-11 rounded-control text-sm font-semibold lg:min-h-9 ${successAction === opt.value ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
+                          className={`min-h-11 rounded-control text-sm font-semibold lg:min-h-10 ${successAction === opt.value ? "bg-surface-elevated text-text-primary" : "text-text-secondary-strong hover:text-text-primary"}`}
                         >
                           {opt.label}
                         </button>
@@ -886,7 +886,7 @@ export default function FormBuilderPage() {
                       <Switch checked={showNoxyBrand} onChange={setShowNoxyBrand} label="Leyenda Desarrollado por Noxy" />
                     </div>
                     {(accentColor || backgroundColor) && (
-                      <button type="button" onClick={() => { setAccentColor(""); setBackgroundColor(""); }} className="-mx-2 min-h-11 self-start rounded-control px-2 text-sm font-semibold text-text-secondary-strong hover:bg-nav-hover lg:min-h-9">
+                      <button type="button" onClick={() => { setAccentColor(""); setBackgroundColor(""); }} className="-mx-2 min-h-11 self-start rounded-control px-2 text-sm font-semibold text-text-secondary-strong hover:bg-nav-hover lg:min-h-10">
                         Volver a los colores por defecto
                       </button>
                     )}
@@ -926,7 +926,7 @@ export default function FormBuilderPage() {
           {/* Variantes y API se guardan al momento: ahí el pie no lleva «Guardar». */}
           {(activeTab === "BUILDER" || activeTab === "SETTINGS") && (
           <div className="flex shrink-0 items-center gap-2 border-t border-line bg-surface-elevated px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 lg:hidden">
-            <button type="button" onClick={handleCopyLink} aria-label="Copiar enlace público" title="Copiar enlace público" className={`flex size-11 shrink-0 items-center justify-center rounded-control border ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-secondary"}`}>
+            <button type="button" onClick={handleCopyLink} aria-label="Copiar enlace público" title="Copiar enlace público" className={`flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control border ${copied ? "border-green-200 bg-green-50 text-green-700" : "border-line text-text-secondary"}`}>
               <HugeiconsIcon icon={copied ? CheckmarkCircle01Icon : Copy01Icon} size={16} />
             </button>
             <Link href={`/form/${id}`} target="_blank" aria-label="Ver formulario público" title="Ver formulario público" className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary">
@@ -950,7 +950,7 @@ export default function FormBuilderPage() {
                   <h2 id="variant-modal-title" className="text-base font-semibold text-text-primary">{editingVariant ? "Editar variante" : "Nueva variante"}</h2>
                   <p className="mt-1 text-sm text-text-secondary">Tendrá su propio enlace para saber de dónde llega cada lead.</p>
                 </div>
-                <button type="button" onClick={() => setIsVariantModalOpen(false)} aria-label="Cerrar" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
+                <button type="button" onClick={() => setIsVariantModalOpen(false)} aria-label="Cerrar" className="-mr-2 -mt-2 flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-10">
                   <HugeiconsIcon icon={Cancel01Icon} size={16} />
                 </button>
               </div>

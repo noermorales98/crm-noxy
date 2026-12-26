@@ -66,7 +66,7 @@ export function PostPreview({ post, averagePct, onClose, onEdit }: { post: Previ
             {post.mediaType && <span>· {mediaTypeLabel(post.mediaType)}</span>}
             <span className="truncate">· {longDate(post.publishedAt)}</span>
           </p>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-9 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button>
         </div>
         <div className="grid min-h-0 flex-1 overflow-y-auto sm:grid-cols-[minmax(0,17rem)_1fr]">
           <div className="bg-surface-app p-4 sm:p-5">

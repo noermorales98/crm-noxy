@@ -50,7 +50,7 @@ interface Props {
   notionLoading: boolean;
 }
 
-const CRUMB = "inline-flex h-8 min-w-0 items-center rounded-control px-1.5 outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus";
+const CRUMB = "inline-flex h-10 min-w-0 items-center rounded-control px-1.5 outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus";
 
 /** Estado del guardado. Un fallo se dice siempre, también en el teléfono, y con su salida al lado. */
 function SaveStatus({ state, draftKept, onRetry }: { state: KbSaveState; draftKept: boolean; onRetry: () => void }) {
@@ -141,7 +141,7 @@ export default function KbEditorNavbar({
             type="button"
             onClick={onOpenSuggestions}
             aria-label={`Ver sugerencias pendientes: ${pendingSuggestions}`}
-            className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium text-text-primary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:h-9"
+            className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium text-text-primary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:h-10"
           >
             <HugeiconsIcon icon={Message01Icon} size={17} aria-hidden="true" />
             <span className="max-xl:hidden">Sugerencias</span>
@@ -166,7 +166,7 @@ export default function KbEditorNavbar({
                   aria-pressed={active}
                   onClick={select}
                   title={label === "Dividida" ? "Escribir a la izquierda y ver el resultado a la derecha" : undefined}
-                  className={`h-8 rounded-[8px] px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${
+                  className={`h-9 rounded-[8px] px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${
                     active ? "bg-surface-elevated font-semibold text-text-primary ring-1 ring-line" : "font-medium text-text-secondary-strong hover:text-text-primary"
                   }`}
                 >

@@ -105,7 +105,7 @@ export function DateField({ value, onChange, label, placeholder = "Elegir fecha"
         aria-expanded={open}
         aria-label={selected ? `${label}: ${formatDateLabel(selected)}` : label}
         className={cn(
-          "flex h-11 min-h-0! w-full items-center justify-between gap-2 rounded-control border bg-surface-elevated px-3 text-left text-sm font-normal outline-none transition-colors",
+          "flex h-11 lg:h-10 min-h-0! w-full items-center justify-between gap-2 rounded-control border bg-surface-elevated px-3 text-left text-sm font-normal outline-none transition-colors",
           "focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50",
           open ? "border-focus" : "border-border-subtle hover:border-text-secondary/40",
         )}

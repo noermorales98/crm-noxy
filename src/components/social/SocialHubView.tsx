@@ -129,7 +129,7 @@ export default function SocialHubView({ role, clients }: Props) {
           <span className="min-w-0 flex-1">
             {reconnectNeeded(accounts).length === 1 ? `La cuenta ${reconnectNeeded(accounts)[0].name} perdió el acceso.` : `${reconnectNeeded(accounts).length} cuentas perdieron el acceso.`} Mientras tanto no se puede publicar en {reconnectNeeded(accounts).length === 1 ? "ella" : "ellas"}.
           </span>
-          <a href={`/api/social/connect/meta?clientId=${encodeURIComponent(clientId)}`} className="crm-btn-ghost min-h-9! px-3!">Reconectar</a>
+          <a href={`/api/social/connect/meta?clientId=${encodeURIComponent(clientId)}`} className="crm-btn-ghost min-h-11! lg:min-h-10! px-3!">Reconectar</a>
         </div>
       )}
 

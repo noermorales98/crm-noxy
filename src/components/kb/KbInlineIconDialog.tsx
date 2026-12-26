@@ -30,7 +30,7 @@ export function KbInlineIconDialog({ onInsert, onClose }: { onInsert: (name: str
                   onClose();
                   onInsert(name);
                 }}
-                className="flex h-11 items-center justify-center rounded-control text-text-primary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus"
+                className="flex h-11 lg:h-10 items-center justify-center rounded-control text-text-primary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <HugeiconsIcon icon={icon as never} size={19} />
               </button>

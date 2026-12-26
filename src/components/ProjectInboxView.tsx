@@ -56,12 +56,12 @@ function EmailReading({ id, folder, onClose, onRead }: { id: string; folder: str
   return (
     <section aria-label={email?.subject || "Correo"} className={PANEL}>
       <div className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-2 sm:px-3.5">
-        <button type="button" autoFocus onClick={onClose} className="inline-flex min-h-11 items-center gap-1 rounded-control px-1.5 text-sm font-medium text-text-secondary-strong hover:text-text-primary hover:underline">
+        <button type="button" autoFocus onClick={onClose} className="inline-flex min-h-11 lg:min-h-10 items-center gap-1 rounded-control px-1.5 text-sm font-medium text-text-secondary-strong hover:text-text-primary hover:underline">
           <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
           Volver a la lista
         </button>
         {/* Responder, reenviar y archivar viven en Correo. */}
-        <Link href={`/emails?box=${folder}&correo=${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-action-ink hover:underline">
+        <Link href={`/emails?box=${folder}&correo=${encodeURIComponent(id)}`} className="inline-flex min-h-11 lg:min-h-10 items-center px-2 text-sm font-semibold text-action-ink hover:underline">
           Abrir en Correo
         </Link>
       </div>
@@ -82,7 +82,7 @@ function EmailReading({ id, folder, onClose, onRead }: { id: string; folder: str
             <ul aria-label="Adjuntos" className="flex flex-wrap gap-2">
               {email.attachments.map((file) => (
                 <li key={file.id} className="min-w-0 max-w-full">
-                  <a href={`/api/emails/${email.id}/attachments/${file.id}`} className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-control border border-line px-3 text-sm font-medium text-text-primary hover:bg-nav-hover lg:min-h-9">
+                  <a href={`/api/emails/${email.id}/attachments/${file.id}`} className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-control border border-line px-3 text-sm font-medium text-text-primary hover:bg-nav-hover lg:min-h-10">
                     <HugeiconsIcon icon={Attachment01Icon} size={16} className="shrink-0" aria-hidden="true" />
                     <span className="truncate">{file.filename}</span>
                   </a>

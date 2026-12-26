@@ -64,7 +64,7 @@ export function DashboardViewSwitcher({ views, activeId, onSelect }: DashboardVi
                 aria-pressed={selected}
                 onClick={() => onSelect(view.id)}
                 className={cn(
-                  "crm-press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9",
+                  "crm-press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-10",
                   selected
                     ? "border-transparent bg-nav-active font-semibold text-[var(--nav-active-ink)]"
                     : "border-line bg-surface-elevated font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary",

@@ -69,7 +69,7 @@ export default function VaultNav({ onNavigate }: { onNavigate?: () => void }) {
                   aria-current={active ? "page" : undefined}
                   title={client.name}
                   className={cn(
-                    "flex min-h-11 w-full items-center gap-2.5 rounded-control py-2 pl-3 text-sm text-text-primary transition-colors lg:min-h-9",
+                    "flex min-h-11 w-full items-center gap-2.5 rounded-control py-2 pl-3 text-sm text-text-primary transition-colors lg:min-h-10",
                     canManage ? "pr-11" : "pr-3",
                     active ? "bg-nav-active font-medium" : "hover:bg-nav-hover",
                   )}

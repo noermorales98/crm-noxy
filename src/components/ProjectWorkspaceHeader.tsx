@@ -113,7 +113,7 @@ export default function ProjectWorkspaceHeader({ project, counts, can }: Project
                 key={tab.href}
                 href={tab.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus lg:min-h-9 ${
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus lg:min-h-10 ${
                   isActive
                     ? "border-line bg-nav-active font-semibold text-[var(--nav-active-ink)]"
                     : "border-transparent font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary"
