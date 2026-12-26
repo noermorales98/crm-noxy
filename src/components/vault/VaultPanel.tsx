@@ -77,7 +77,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
     void (async () => { await load(); })();
   }, [load]);
 
-  const focusAdd = (kind: Kind) => requestAnimationFrame(() => (kind === "social" ? addSocialRef : addCredentialRef).current?.focus());
+  const focusAdd = (kind: Kind) => setTimeout(() => (kind === "social" ? addSocialRef : addCredentialRef).current?.focus(), 0);
 
   function closeAdd(kind: Kind) {
     setAdding(null);

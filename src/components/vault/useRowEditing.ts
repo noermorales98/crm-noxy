@@ -12,7 +12,7 @@ export function useRowEditing(onEditing?: (editing: boolean) => void) {
   }
   function stopEditing() {
     change(false);
-    requestAnimationFrame(() => editButton.current?.focus());
+    setTimeout(() => editButton.current?.focus(), 0);
   }
   return { editing, editButton, startEditing: () => change(true), stopEditing };
 }

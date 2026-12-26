@@ -32,7 +32,7 @@ export default function VaultHome({ clients, canManage }: { clients: Row[]; canM
       key: "name",
       header: "Cliente",
       render: (row: Row) => (
-        <Link href={`/boveda/${row.id}`} className="flex min-w-0 items-center gap-3 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-focus">
+        <Link href={`/boveda/${row.id}`} title={row.name} className="flex min-w-0 max-w-80 items-center gap-3 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-focus">
           <ContactAvatar />
           <span className="truncate font-medium text-text-primary">{row.name}</span>
         </Link>
