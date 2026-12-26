@@ -60,4 +60,4 @@ Fuera: `/pipeline/clientes` (Suscripciones), el detalle de la cita, acciones en 
 - Citas que ya perdieron su tipo por R1: no se han buscado ni reparado.
 
 ## Next
-Ver las tres pantallas a 1280 y 390 px y marcar el resto de casillas.
+Fusionado en main el 2026-12-25 (2f289075). Falta ver las tres pantallas a 1280 y 390 px y marcar el resto de casillas.
