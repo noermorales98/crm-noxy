@@ -54,6 +54,7 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 - [x] Calendario de contenido en oscuro dentro del CRM; el público no cambia (elegido por Noeli)
 - [x] «Buscar» y «Asistente» unidos en «Buscar o preguntar»; sustituye al acceso fijo de antes (elegido por Noeli tras la crítica)
 - [x] Icono de «Asistente»: la carita, como la que flota (pedido por Noeli)
+- [x] «‹ Menú» pasa a fila discreta «‹ Menú de Contenido», sin recuadro ni título visible (elegido por Noeli tras la crítica)
 
 Pendiente de decidir: un solo indicador de foco.
 
@@ -91,6 +92,10 @@ Encontrado y no tocado: en Perfil, la etiqueta sobre la foto sale en blanco en o
 
 Buscar o preguntar: `npm test` 2379 en verde, tipos limpios. Visto en claro: barra abierta y estrecha, ventana al abrirse, vista de preguntar sin enviar nada, una pregunta escrita que sube al primer puesto, etiqueta de la carita y teléfono a 375 px. No se ha enviado ninguna pregunta real en la prueba. Una revisión independiente encontró cuatro fallos, corregidos y con test o prueba en pantalla: una orden con «?» se enviaba al asistente, volver atrás repetía la pregunta, «Ver tus chats» no enseñaba chats en el teléfono (ahora «Abrir el asistente») y «Qué Rico» contaba como pregunta. Esas correcciones no tienen segunda revisión. Crítica en `.impeccable/critique/2026-12-26T07-02-44Z__src-components-sidebar-tsx.md`.
 
+Fila «‹ Menú de Contenido»: visto en claro y oscuro a 1280 px; texto alineado a 50 px, «Nuevo chat» no se mueve, y la ida al menú y la vuelta a los chats funcionan con el foco en su sitio. `npm test` 2379 en verde. Sin revisión independiente.
+
+Antes de subir (2026-12-26): `npm test` 2379 y `app/**/*.test.ts` 20 en verde, `tsc` limpio, `npm run build` correcto. `npm audit --omit=dev`: 33 avisos en dependencias, sin tratar aquí. Para volver atrás: `git revert` del commit; este cambio no toca la base de datos.
+
 ## Siguiente
 
-Decidir cómo bajar el peso del botón «Menú» sobre los chats (crítica de impeccable pedida por Noeli).
+Noeli aprobó subirlo a `main` el 2026-12-26. `prisma/sql/contact-company-name.up.sql` aplicada en producción el mismo día, con su visto bueno: columna creada, 221 contactos antes y después.
