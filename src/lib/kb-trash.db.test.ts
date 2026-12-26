@@ -6,7 +6,8 @@ import { kbExposureReader, trashExposure } from "./kb-exposure.ts";
 import { MEETINGS_KEY, previewNoteDoc, saveNoteDoc, withoutImages } from "./kb-meetings.ts";
 import { publicProjectPages } from "./kb-public-projects.ts";
 import { loadSuggestLibrary } from "./kb-suggest-library.ts";
-import { isInside, listKbTrash, purgeExpiredKbPages, purgeKbPage, restoreKbPage, trashKbPage } from "./kb-trash.ts";
+import { relationTarget } from "./kb-relation-target.ts";
+import { KbParentError, claimKbParent, isInside, listKbTrash, purgeExpiredKbPages, purgeKbPage, restoreKbPage, trashKbPage } from "./kb-trash.ts";
 
 // Contra una base MySQL de usar y tirar: KB_TEST_DATABASE_URL="mysql://root@127.0.0.1:PUERTO/kbtest" npm test
 // Sin esa variable no se ejecuta. Solo acepta esta máquina y una base llamada kbtest: borra lo que encuentra.
@@ -164,6 +165,41 @@ test("una carpeta no cabe dentro de sí misma, ni con un ciclo previo", { skip }
   assert.equal(await isInside(db, A, "F", "S"), false);
   await db.kbPage.update({ where: { id: "F" }, data: { parentId: "S" } });
   assert.equal(await isInside(db, A, "x", "F"), false);
+});
+
+test("cambiar de carpeta a la vez no deja un ciclo ni cuelga algo de lo borrado", { skip }, async () => {
+  const put = (id: string, parentId: string) => db.$transaction(async (tx) => {
+    await claimKbParent(tx, A, parentId, id);
+    await tx.kbPage.update({ where: { id }, data: { parentId } });
+  }, { timeout: 15_000, maxWait: 10_000 });
+  for (let round = 0; round < 5; round++) {
+    await db.kbPage.deleteMany({});
+    await folder("P");
+    await folder("Q");
+    const both = await Promise.allSettled([put("P", "Q"), put("Q", "P")]);
+    assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
+    assert.ok(both.some((r) => r.status === "rejected" && r.reason instanceof KbParentError && r.reason.status === 400));
+  }
+  await add("suelta");
+  await folder("ida", null, { deletedAt: new Date(), trashRootId: "ida" });
+  await db.kbPage.create({ data: { id: "ajena", organizationId: B, title: "ajena", isFolder: true } });
+  for (const target of ["ida", "ajena"]) await assert.rejects(put("suelta", target), (e) => e instanceof KbParentError && e.status === 404);
+});
+
+test("relacionar: solo con fichas propias, y avisa si el proyecto es público", { skip }, async () => {
+  await add("doc");
+  await db.project.create({ data: { id: "pub", organizationId: A, name: "Web", isPublic: true, publicToken: "t1" } });
+  await db.project.create({ data: { id: "priv", organizationId: A, name: "Interno" } });
+  await db.project.create({ data: { id: "otro", organizationId: B, name: "Ajeno", isPublic: true, publicToken: "t2" } });
+  const at = (type: string, id: string) => relationTarget(db, A, "doc", type, id);
+  assert.match((await at("PROJECT", "pub"))!.audience!, /proyecto público «Web»/);
+  assert.deepEqual(await at("PROJECT", "priv"), { audience: null });
+  assert.equal(await at("PROJECT", "otro"), null);
+  assert.equal(await at("INVENTADO", "pub"), null);
+  await db.client.create({ data: { id: "cl", organizationId: B, name: "Ajeno", monthlyFee: 0, startDate: new Date() } });
+  assert.equal(await at("CLIENT", "cl"), null);
+  await db.kbPageRelation.create({ data: { pageId: "doc", entityType: "PROJECT", entityId: "pub", entityLabel: "Web" } });
+  assert.deepEqual(await at("PROJECT", "pub"), { audience: null });
 });
 
 test("las imágenes de una nota quedan como enlaces", () => {

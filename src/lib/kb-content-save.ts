@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { rebaseAnchors, type Anchor } from "@/src/lib/kb-anchor-rebase";
 import { KB_LIVE } from "@/src/lib/kb-live";
+import { claimKbParent } from "@/src/lib/kb-trash";
 
 type Tx = Prisma.TransactionClient;
 type PlacedAnchor = Anchor & { id: string };
@@ -31,15 +32,20 @@ export async function moveKbAnchors(tx: Tx, before: readonly PlacedAnchor[], aft
 /**
  * Guarda una página de Docs. Si cambia el texto, en la misma operación recoloca las sugerencias pendientes: así cada
  * una sigue señalando su frase y no otra igual. Todo lo que escriba `content` debe pasar por aquí.
+ * Si cambia de carpeta, el destino se comprueba en la misma operación (`KbParentError` si no vale).
  * Devuelve cuántas páginas se escribieron: 0 si `where` ya no coincide o está en la papelera.
  */
-export async function saveKbPage(where: Prisma.KbPageWhereInput & { id: string }, data: Prisma.KbPageUncheckedUpdateManyInput): Promise<number> {
+export async function saveKbPage(where: Prisma.KbPageWhereInput & { id: string; organizationId: string }, data: Prisma.KbPageUncheckedUpdateManyInput): Promise<number> {
   const liveWhere = { ...where, ...KB_LIVE };
   const content = data.content;
-  if (content === undefined || (typeof content === "object" && content !== null)) return (await prisma.kbPage.updateMany({ where: liveWhere, data })).count;
+  const parentId = typeof data.parentId === "string" ? data.parentId : null;
+  const keepsText = content === undefined || (typeof content === "object" && content !== null);
+  if (keepsText && !parentId) return (await prisma.kbPage.updateMany({ where: liveWhere, data })).count;
 
   return prisma.$transaction(
     async (tx) => {
+      if (parentId) await claimKbParent(tx, where.organizationId, parentId, where.id);
+      if (keepsText) return (await tx.kbPage.updateMany({ where: liveWhere, data })).count;
       const old = await lockKbPageContent(tx, where.id);
       if (!old) return 0;
       const saved = await tx.kbPage.updateMany({ where: liveWhere, data });
@@ -51,6 +57,6 @@ export async function saveKbPage(where: Prisma.KbPageWhereInput & { id: string }
       await moveKbAnchors(tx, pending, rebaseAnchors(old.content, content ?? "", pending));
       return saved.count;
     },
-    { timeout: 15_000 },
+    { timeout: 15_000, maxWait: 10_000 },
   );
 }

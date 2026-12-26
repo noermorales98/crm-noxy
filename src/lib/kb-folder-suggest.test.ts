@@ -86,6 +86,13 @@ test("si el título nombra la carpeta, basta: aunque esté vacía", () => {
   // La más concreta gana a la general; dos distintas a la vez, ninguna.
   assert.equal(at("Campaña en redes de enero")?.folderId, "campred");
   assert.equal(at("Factura de la campaña"), null);
+  assert.equal(at("Factura de campaña en redes"), null);
+  // Una parte del nombre no es el nombre: cuentan también las palabras cortas y los números.
+  for (const [folder, title] of [["Casa Sol", "Cómo pintar la casa"], ["Plan 2026", "Plan de comidas 2025"], ["Video IA", "Video de la boda"], ["Equipo A", "Equipo de sonido"]]) {
+    const one = { ...library, folders: [{ id: "x", title: folder }] };
+    assert.equal(suggestFolder({ title, content: "" }, one), null, `${title} → ${folder}`);
+    assert.equal(suggestFolder({ title: `Resumen ${folder}`, content: "" }, one)?.folderId, "x");
+  }
   // «Notas» no dice de qué trata, y nombrarla solo en el texto no cuenta.
   assert.equal(at("Notas del lunes"), null);
   assert.equal(suggestFolder({ title: "Lunes", content: "Hay una factura" }, library), null);

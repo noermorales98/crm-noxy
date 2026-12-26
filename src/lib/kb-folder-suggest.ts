@@ -30,6 +30,15 @@ const words = (text: string): string[] =>
     .map((word) => (word.length > 4 && word.endsWith("s") ? word.slice(0, -1) : word))
     .filter((word) => word.length > 3 && !STOP.has(word) && !/^\d+$/.test(word));
 
+/** Enlaces entre palabras: «Campañas de redes» y «Campaña en redes» nombran lo mismo. */
+const JOINERS = new Set("de del la las el los y e en para por con".split(" "));
+/** El nombre completo de algo: también lo corto y los números, que distinguen «Plan 2026» de «Plan 2025». */
+const nameWords = (text: string): string[] =>
+  foldText(text)
+    .split(/[^a-z0-9ñ]+/)
+    .filter((word) => word && !JOINERS.has(word))
+    .map((word) => (word.length > 4 && word.endsWith("s") ? word.slice(0, -1) : word));
+
 const plain = (text: string) => ` ${foldText(text).replace(/[^a-z0-9ñ]+/g, " ").trim()} `;
 const times = (haystack: string, needle: string) => haystack.split(needle).length - 1;
 
@@ -79,10 +88,12 @@ function clientFolder(client: SuggestClient, { folders, docs, links }: SuggestLi
 
 /** La carpeta cuyo nombre entero está en el título del documento: «Factura de la luz» va a «Facturas». */
 function titledFolder(input: SuggestInput, folders: readonly SuggestFolder[]): FolderSuggestion | null {
-  const mine = new Set(words(input.title));
+  const mine = new Set(nameWords(input.title));
   const named = folders
-    .map((folder) => ({ folder, name: new Set(words(folder.title)) }))
-    .filter(({ name }) => name.size > 0 && [...name].every((word) => mine.has(word)));
+    // Un nombre sin ninguna palabra con tema («Notas», «2026») no dice de qué trata.
+    .filter((folder) => words(folder.title).length > 0)
+    .map((folder) => ({ folder, name: new Set(nameWords(folder.title)) }))
+    .filter(({ name }) => [...name].every((word) => mine.has(word)));
   // Gana la más concreta; si ninguna contiene a las demás, no está claro.
   const best = named.filter((a) => named.every((b) => a === b || (a.name.size > b.name.size && [...b.name].every((word) => a.name.has(word)))));
   return best.length === 1 ? { folderId: best[0].folder.id, reason: `El título nombra la carpeta «${best[0].folder.title}».` } : null;

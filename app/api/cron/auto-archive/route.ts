@@ -13,6 +13,12 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    // Papelera de Docs: lo que lleva más de 30 días se elimina del todo. Va antes y aparte: si algo falla aquí o en el archivado, lo otro se hace igual.
+    const docsPurged = await purgeExpiredKbPages(prisma).catch((error) => {
+      console.error("GET /api/cron/auto-archive papelera de Docs:", error);
+      return null;
+    });
+
     const organizations = await prisma.organization.findMany({
       where: { autoArchiveDays: { gt: 0 } },
       select: { id: true, autoArchiveDays: true },
@@ -22,12 +28,6 @@ export async function GET(req: Request) {
     for (const org of organizations) {
       totalArchived += await archiveStaleWonDeals(org.id, org.autoArchiveDays);
     }
-
-    // Papelera de Docs: lo que lleva más de 30 días se elimina del todo. Si falla, se reintenta mañana.
-    const docsPurged = await purgeExpiredKbPages(prisma).catch((error) => {
-      console.error("GET /api/cron/auto-archive papelera de Docs:", error);
-      return null;
-    });
 
     return NextResponse.json({
       success: true,

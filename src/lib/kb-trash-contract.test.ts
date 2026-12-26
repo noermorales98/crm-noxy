@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { hasPermission, resolveRouteAccess } from "./permissions.ts";
 
 // Lo que está en la papelera no se lee, no se edita y no se envía. Esta prueba recorre el código: cada consulta de
 // páginas (o de relaciones con páginas) tiene que decir qué hace con lo borrado.
@@ -93,8 +94,35 @@ const WIRING: Array<[string, string, RegExp]> = [
   ["el permiso de Docs se comprueba", "src/lib/kb-session.ts", /if \(!hasPermission\(session\.role, session\.permissions, "kb"\)\) return/],
   ["mover no mete una carpeta en sí misma", "app/api/kb/move/route.ts", /if \(await isInside\(tx, orgId, parentId, id\)\) return/],
   ["editar tampoco", "app/api/kb/[id]/route.ts", /await isInside\(prisma, orgId, String\(parentId\), id\)/],
+  ["ni entre comprobar y escribir", "src/lib/kb-content-save.ts", /if \(parentId\) await claimKbParent\(tx, where\.organizationId, parentId, where\.id\);/],
+  ["enlazar a algo público pide un sí", "app/api/kb/[id]/relations/route.ts", /if \(target\.audience && acceptPublic !== true\) \{\s*return [^;]*409/],
+  ["solo se relaciona con fichas propias", "app/api/kb/[id]/relations/route.ts", /if \(!target\) return [^;]*404/],
+  ["recuperar relee quién lo verá", "app/kb/papelera/page.tsx", /const rows = await load\(\);[^]*?const row = rows\.find[^]*?if \(row\.exposure\)/],
+  ["mover pregunta antes de enseñarlo fuera", "src/hooks/useKbActions.ts", /if \(!sharedBy\) return "yes";[^]*?await confirm\([^]*?return ok \? "yes" : "no";[^]*?if \(allowed !== "yes"\) return false;\s*const result = await moveKbPage\(/],
+  ["subir dice quién lo verá", "src/components/kb/KbUploadDialog.tsx", /const through = kbSharedThrough\(byId, row\.folderId\)\.at\(-1\);[^]*?\{through && <p[^>]*>\{kbAudience\(through\)\}/],
+  ["guardar una cita dice quién la verá", "src/components/appointments/SaveNoteToDocs.tsx", /\{preview\.exposure && <p[^>]*>\{preview\.exposure\} podrá abrirlo/],
+  ["y mira la carpeta Reuniones", "app/api/granola/notes/[id]/document/route.ts", /exposureOf\(folder\?\.id \?\? null\)/],
+  ["las listas saben qué está en un proyecto público", "app/api/kb/route.ts", /publicProject: inProjects\.get\(page\.id\) \?\? null/],
+  ["se borra lo de dentro solo si se eligió en la ventana", "src/components/kb/KbRemoveDialog.tsx", /onRemove\(total > 0 && withContents, inside\.ids\);/],
+  ["«Deshacer» para el borrado", "src/context/KbContext.tsx", /const undoRemove = [^]*?clearTimeout\(pending\.timer\);\s*pendingRemovals\.current\.delete\(id\);\s*void bringBack\(pending\);/],
+  ["crear desde un cliente lo envía", "src/lib/kb-client.ts", /input\.clientId \? \{ clientId: input\.clientId \} : \{\}/],
   ["el cliente es de la misma organización", "app/api/kb/route.ts", /prisma\.client\.findFirst\(\{ where: \{ id: clientId, organizationId: orgId \}/],
   ["el documento queda relacionado con el cliente", "app/api/kb/route.ts", /relations: client \? \[\{ entityType: "CLIENT", entityId: client\.id/],
   ["eliminar para siempre pide confirmación", "app/kb/papelera/page.tsx", /const purge = async[^]*?await confirm\([^]*?if \(!ok\) return;[^]*?method: "DELETE"/],
 ];
 for (const [name, file, rule] of WIRING) test(`Docs: ${name}`, () => assert.match(readFileSync(join(ROOT, file), "utf8"), rule));
+
+test("guardar una cita en Docs exige Citas y Docs", () => {
+  // Citas lo pide el guardián por la dirección; Docs, la propia ruta (`kbScope`, comprobado arriba).
+  assert.deepEqual(resolveRouteAccess("/api/granola/notes/n1/document"), { kind: "module", module: "crm" });
+  assert.deepEqual(resolveRouteAccess("/api/kb/trash"), { kind: "module", module: "kb" });
+  assert.equal(hasPermission("MEMBER", { crm: false, kb: true }, "crm"), false);
+  assert.equal(hasPermission("MEMBER", { crm: true, kb: false }, "kb"), false);
+});
+
+test("leer y guardar una cita en Docs pasan las dos por los dos permisos", () => {
+  const code = readFileSync(join(ROOT, "app/api/granola/notes/[id]/document/route.ts"), "utf8");
+  const handlers = code.split(/export async function /).slice(1);
+  assert.equal(handlers.length, 2);
+  for (const handler of handlers) assert.match(handler, /^(GET|POST)\([^]*?\{\s*const scope = await scopeOf\(\);\s*if \("error" in scope\) return scope\.error;/);
+});

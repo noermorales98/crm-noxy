@@ -46,6 +46,7 @@ export default function KbTrashPage() {
     const result = await kbRequest<Omit<Trash, "readAt">>("/api/kb/trash", "No se pudo leer la papelera");
     if (result.ok) setTrash({ ...result.data, readAt: new Date() });
     setFailed(!result.ok);
+    return result.ok ? result.data.rows : null;
   }, []);
   // Se relee cuando un borrado que esperaba «Deshacer» se hace efectivo.
   useEffect(() => {
@@ -55,7 +56,14 @@ export default function KbTrashPage() {
 
   const nameOf = (row: Row) => row.title || "Sin título";
 
-  const restore = async (row: Row) => {
+  const restore = async (shown: Row) => {
+    // Se relee: otra persona pudo compartir la carpeta de destino con esta lista ya abierta.
+    setBusy(shown.id);
+    const rows = await load();
+    setBusy(null);
+    if (!rows) return addToast("No se recuperó. No se pudo comprobar quién lo vería.", "error");
+    const row = rows.find((item) => item.id === shown.id);
+    if (!row) return addToast("Ya no está en la papelera", "error");
     if (row.exposure) {
       const ok = await confirm({
         title: `«${nameOf(row)}» quedará a la vista`,

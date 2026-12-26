@@ -9,10 +9,11 @@ import {
 } from "@hugeicons/core-free-icons";
 import { KbDialog } from "@/src/components/kb/KbDialog";
 import { ErrorState, Skeleton } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
 import { hasPermission } from "@/src/lib/permissions";
 import { kbRequest } from "@/src/lib/kb-client";
-import { displayRelationLabel } from "@/src/lib/kb-relations";
+import { displayRelationLabel, publicLinkQuestion, relationAudience } from "@/src/lib/kb-relations";
 import { getMarkdownTheme, themeCssVars, type KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
 
 type KbRelationType = "PROJECT" | "FORM" | "CLIENT" | "COMPANY" | "APPOINTMENT_TYPE" | "CONTACT" | "DEAL";
@@ -42,6 +43,7 @@ const TYPES = Object.keys(ENTITY) as KbRelationType[];
 function AddRelationDialog({ pageId, onAdded, onClose }: { pageId: string; onAdded: (relation: KbRelation) => void; onClose: () => void }) {
   const id = useId();
   const { addToast } = useToast();
+  const { confirm } = useConfirm();
   const [query, setQuery] = useState("");
   const [type, setType] = useState<KbRelationType | "">("");
   const [results, setResults] = useState<SearchResult[] | null>(null);
@@ -66,10 +68,17 @@ function AddRelationDialog({ pageId, onAdded, onClose }: { pageId: string; onAdd
 
   const add = async (item: SearchResult) => {
     setAdding(item.id);
-    const result = await kbRequest<KbRelation>(`/api/kb/${pageId}/relations`, "No se agregó la relación", {
-      method: "POST",
-      body: { entityType: item.type, entityId: item.id, entityLabel: item.label },
-    });
+    const send = (acceptPublic: boolean) =>
+      kbRequest<KbRelation>(`/api/kb/${pageId}/relations`, "No se agregó la relación", {
+        method: "POST",
+        body: { entityType: item.type, entityId: item.id, entityLabel: item.label, acceptPublic },
+      });
+    let result = await send(false);
+    const audience = result.ok ? null : relationAudience(result.status, result.body);
+    if (audience) {
+      if (!(await confirm(publicLinkQuestion(audience)))) return setAdding(null);
+      result = await send(true);
+    }
     setAdding(null);
     if (!result.ok) return addToast(result.error, "error");
     onAdded(result.data);
@@ -130,7 +139,8 @@ export default function KbRelationsInline({ pageId, initialRelations, appointmen
   const restore = async (relation: KbRelation) => {
     const result = await kbRequest<KbRelation>(`/api/kb/${pageId}/relations`, "No se recuperó la relación", {
       method: "POST",
-      body: { entityType: relation.entityType, entityId: relation.entityId, entityLabel: relation.entityLabel },
+      // Deshacer vuelve a como estaba: ya se veía desde fuera.
+      body: { entityType: relation.entityType, entityId: relation.entityId, entityLabel: relation.entityLabel, acceptPublic: true },
     });
     if (result.ok) add(result.data);
     else addToast(result.error, "error");

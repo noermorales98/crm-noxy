@@ -7,7 +7,7 @@ import { getFolderStatsAndTree } from "@/src/lib/kb-folder-stats";
 import { DEFAULT_MARKDOWN_THEME, isValidMarkdownTheme } from "@/src/lib/kb-markdown-themes";
 import { createKbPageRevisionIfChanged } from "@/src/lib/kb-revisions";
 import { publicProjectPages } from "@/src/lib/kb-public-projects";
-import { isInside, trashKbPage } from "@/src/lib/kb-trash";
+import { KbParentError, isInside, trashKbPage } from "@/src/lib/kb-trash";
 import { jsonFromUnknownError } from "@/src/lib/api-db";
 import { kbTextVersion } from "@/src/lib/kb-version";
 import { KB_LIVE } from "@/src/lib/kb-live";
@@ -53,7 +53,8 @@ export async function GET(_req: Request, { params }: Params) {
 
   const ancestorIds: string[] = [];
   let currentParentId = page.parentId;
-  while (currentParentId) {
+  // Un ciclo heredado no deja la petición dando vueltas.
+  while (currentParentId && !ancestorIds.includes(currentParentId)) {
     ancestorIds.unshift(currentParentId);
     const parent = await prisma.kbPage.findFirst({
       where: { ...KB_LIVE, id: currentParentId, organizationId: orgId },
@@ -216,6 +217,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (updated && !updated.isFolder) after(() => autoSync(orgId, "doc", id));
     return NextResponse.json({ ok: true, updatedAt: updated?.updatedAt ?? null, version: updated ? kbTextVersion(updated) : null });
   } catch (err) {
+    if (err instanceof KbParentError) return NextResponse.json({ error: err.message }, { status: err.status });
     console.error("[kb PATCH]", err);
     return NextResponse.json(
       { error: "Error al guardar la página", detail: err instanceof Error ? err.message : "Unknown" },

@@ -118,7 +118,8 @@ export function KbUploadDialog({ files, folderId, onClose, onNavigate }: { files
         parents.add(row.folderId);
         patch(row.key, { state: "done" });
       } else {
-        patch(row.key, { state: "failed", error: result.status === 404 ? "Esa carpeta ya no existe. Elige otra." : `${result.error}. El archivo sigue aquí: puedes reintentar.` });
+        // Sin su carpeta, el destino pasa a ser lo que enseña el selector: el inicio.
+        patch(row.key, result.status === 404 ? { state: "failed", folderId: null, reason: null, error: "Esa carpeta ya no existe. Irá al inicio de Docs, o elige otra." } : { state: "failed", error: `${result.error}. El archivo sigue aquí: puedes reintentar.` });
       }
     }
     for (const parentId of parents) await kb.syncTree({ type: "create", parentId });

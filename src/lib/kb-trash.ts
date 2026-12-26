@@ -31,6 +31,22 @@ export async function isInside(db: Pick<Tx, "kbPage">, organizationId: string, t
   return kbDescendants(pages, id).some((page) => page.id === targetId);
 }
 
+/** No se puede colgar una página de ese sitio; `message` se enseña tal cual. */
+export class KbParentError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Comprueba el destino con el árbol apartado: entre mirar y escribir nadie más mueve ni borra. Llamar dentro de la transacción que escribe. */
+export async function claimKbParent(tx: Tx, organizationId: string, parentId: string, id: string): Promise<void> {
+  await lockOrgDocs(tx, organizationId);
+  if ((await tx.kbPage.count({ where: { ...KB_LIVE, id: parentId, organizationId } })) === 0) throw new KbParentError("Esa carpeta ya no existe.", 404);
+  if (await isInside(tx, organizationId, parentId, id)) throw new KbParentError("No puedes mover una carpeta dentro de sí misma", 400);
+}
+
 const inOrder = [{ sortOrder: "asc" as const }, { updatedAt: "desc" as const }];
 
 /** Manda una página a la papelera. Sin `withContents`, lo de dentro sube al sitio donde estaba. `null` si ya no existe. */

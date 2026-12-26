@@ -4,7 +4,7 @@
 // (igual que `delete_content_item`) y se niegan si dejarían datos huérfanos importantes.
 import { saveKbPage } from "@/src/lib/kb-content-save";
 import { createKbPage } from "@/src/lib/kb-create";
-import { trashKbPage } from "@/src/lib/kb-trash";
+import { KbParentError, trashKbPage } from "@/src/lib/kb-trash";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
@@ -585,15 +585,15 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
       if (data.parentId) {
         if (data.parentId === id) return err("Una página no puede ser su propia carpeta");
         if (!(await owns("kbPage", data.parentId))) return err("Página padre no encontrada");
-        // Sin ciclos: la nueva carpeta no puede colgar de esta página.
-        let cursor: string | null = data.parentId;
-        for (let depth = 0; cursor && depth < 50; depth++) {
-          if (cursor === id) return err("No se puede mover una carpeta dentro de sí misma");
-          cursor = (await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id: cursor, organizationId: org }, select: { parentId: true } }))?.parentId ?? null;
-        }
       }
       if (!Object.keys(data).length) return err("No hay nada que cambiar");
-      if ((await saveKbPage({ id, organizationId: org }, data)) === 0) return err("Página no encontrada");
+      try {
+        if ((await saveKbPage({ id, organizationId: org }, data)) === 0) return err("Página no encontrada");
+      } catch (e) {
+        // Carpeta borrada mientras tanto, o que cuelga de esta misma página.
+        if (e instanceof KbParentError) return err(e.message);
+        throw e;
+      }
       const page = await prisma.kbPage.findFirstOrThrow({ where: { ...KB_LIVE, id, organizationId: org }, select: { id: true, title: true, isFolder: true, parentId: true, isPublished: true } });
       return json({ ...page, crmUrl: urls()?.kbPageCrm(page.id) ?? null });
     },

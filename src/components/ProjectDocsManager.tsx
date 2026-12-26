@@ -13,6 +13,7 @@ import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
 import { useLoad } from "@/src/hooks/useLoad";
 import { input as inputCls } from "@/src/lib/crm-ui";
+import { publicLinkQuestion, relationAudience } from "@/src/lib/kb-relations";
 import { projectSection } from "@/src/lib/project-ui";
 import { matchesText, vaultRequest } from "@/src/lib/vault-ui";
 
@@ -145,14 +146,22 @@ function FolderDialog({ link, onClose }: { link: LinkPage; onClose: () => void }
 export default function ProjectDocsManager({ projectId, projectName }: { projectId: string; projectName: string }) {
   const router = useRouter();
   const { addToast } = useToast();
+  const { confirm } = useConfirm();
   const { data: relations, error, loading, retry, reload, setData } = useLoad<KbRelation[]>("cargar los docs del proyecto", `/api/kb/relations?entityType=PROJECT&entityId=${encodeURIComponent(projectId)}`);
   const [dialog, setDialog] = useState<"pick" | "folder" | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const linkedIds = useMemo(() => new Set((relations ?? []).map((relation) => relation.page.id)), [relations]);
 
   /** Vincula y devuelve el texto del fallo, o vacío si salió bien. */
-  async function link(pageId: string, done = "Vinculado al proyecto.") {
-    const result = await vaultRequest("vincular el documento", `/api/kb/${pageId}/relations`, "POST", { entityType: "PROJECT", entityId: projectId, entityLabel: projectName });
+  async function link(pageId: string, done = "Vinculado al proyecto.", again = false) {
+    const send = (acceptPublic: boolean) => vaultRequest("vincular el documento", `/api/kb/${pageId}/relations`, "POST", { entityType: "PROJECT", entityId: projectId, entityLabel: projectName, acceptPublic });
+    // Deshacer vuelve a como estaba: ya se veía desde fuera.
+    let result = await send(again);
+    const audience = result.ok ? null : relationAudience(result.status, result.data);
+    if (audience) {
+      if (!(await confirm(publicLinkQuestion(audience)))) return "No se vinculó: el proyecto es público.";
+      result = await send(true);
+    }
     if (!result.ok) return result.error;
     addToast(done, "success");
     void reload();
@@ -169,7 +178,7 @@ export default function ProjectDocsManager({ projectId, projectName }: { project
     router.refresh();
     addToast("Quitado del proyecto. Sigue en Docs.", "success", {
       label: "Deshacer",
-      onClick: () => void link(relation.page.id, "Vinculado otra vez.").then((failure) => failure && addToast(failure, "error")),
+      onClick: () => void link(relation.page.id, "Vinculado otra vez.", true).then((failure) => failure && addToast(failure, "error")),
     });
   }
 
