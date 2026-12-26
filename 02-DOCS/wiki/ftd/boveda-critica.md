@@ -18,14 +18,25 @@ La crítica de `/boveda` dejó 55 avisos, 13 graves. La dueña pidió primero lo
 - **Fuera:** pedir cada contraseña solo al mostrarla y registrar quién la vio. Es una decisión de la dueña.
 
 ## Tareas
-- [ ] Servidor: lista propia, validación de la etiqueta — pruebas en verde
-- [ ] Ficha, accesos y formularios — visto en pantalla
-- [ ] Ventanas y borrado de cliente — visto en pantalla
-- [ ] Lista, barra lateral y buscador — visto en pantalla
-- [ ] Tipos, estilo, pruebas y compilación
-- [ ] Revisión independiente
+- [x] Servidor: lista propia, validación de la etiqueta — pruebas en verde
+- [x] Ficha, accesos y formularios — visto en pantalla
+- [x] Ventanas y borrado de cliente — visto en pantalla
+- [x] Lista, barra lateral y buscador — visto en pantalla
+- [x] Tipos, estilo, pruebas y compilación
+- [x] Revisión independiente
 
 ## Evidencia
+- `npm test`: 2226 de 2226. `tsc` y `eslint` de los archivos nuevos: sin avisos. `next build`: correcto.
+- Revisión independiente: 12 fallos encontrados y 11 corregidos (B1-B7, B9-B12). El más serio: la ventana de borrado podía decir «sin cobros» con un dato viejo; ahora el servidor responde 409 y se pregunta otra vez.
+- En pantalla con datos inventados, a 1280 y 390 px: errores visibles, doble clic guarda una vez, editar manda solo lo que cambió, copia que falla lo dice, borrado con «Reintentar», buscador con teclado, foco de vuelta, tema oscuro con los colores forzados.
+
+## Sin comprobar
+- Teclado de un iPhone real y lector de pantalla real.
+- Suscripciones usa la nueva ventana de borrado: probada desde la Bóveda, no desde esa pantalla.
+
+## Pendiente de decidir
+- B8: el cobro automático del mes solo se crea al abrir Suscripciones o al crear un proyecto. Antes también al abrir la Bóveda. Conviene una tarea programada; la tabla no impide cobros duplicados.
+- Pedir cada contraseña solo al mostrarla y registrar quién la vio.
 
 ## Siguiente paso
-Fusionado en main el 2026-12-25 (226aec6f).
+Decidir lo pendiente.
