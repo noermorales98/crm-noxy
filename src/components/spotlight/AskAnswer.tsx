@@ -1,5 +1,6 @@
 "use client";
 
+import { createAnswerReader, PROBLEM } from "@/src/lib/assistant-answer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -42,19 +43,15 @@ export function useAsk() {
       if (!res.ok || !res.body) return void answer(() => "No se pudo obtener respuesta. Inténtalo de nuevo.");
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let first = true;
+      const reply = createAnswerReader();
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        let chunk = decoder.decode(value, { stream: true });
-        // El primer fragmento puede ser solo la etiqueta de la clave usada (\x1b…): no es texto.
-        if (first) {
-          first = false;
-          if (chunk.startsWith("\x1b")) continue;
-        }
-        if (chunk.includes("\x1b")) chunk = chunk.replace(/\x1b[^\n]*/g, "");
-        answer((previous) => previous + chunk);
+        const { text: more } = reply.push(decoder.decode(value, { stream: true }));
+        if (more) answer((previous) => previous + more);
       }
+      const problem = reply.problem() ?? (reply.done() ? null : PROBLEM.cut);
+      if (problem) answer((previous) => [previous.trim(), problem].filter(Boolean).join("\n\n"));
     } catch (error) {
       if ((error as Error).name !== "AbortError") answer((previous) => `${previous}${previous ? "\n\n" : ""}Se interrumpió la respuesta.`);
     } finally {

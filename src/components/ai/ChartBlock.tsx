@@ -4,17 +4,20 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Button } from "@/src/components/ui";
 import { axisTicks, lineSegments, visibleLabels } from "@/src/lib/assistant-chart-math";
+import motion from "./chart-block.module.css";
 import { DATASETS, formatValue, isEmptyChart, parseChartBlock, parseChartData, sharesOf, type ChartData, type ChartForm, type ChartPoint, type DatasetId } from "@/src/lib/assistant-datasets";
 
 // El mismo gráfico se dibuja en el chat y en pantalla completa: se pide una vez por minuto. La clave lleva la
 // organización: al cambiar de una a otra nunca se enseñan los números de la anterior.
 const FRESH_MS = 60_000;
+/** Pasado esto se dice que falló y se ofrece «Reintentar», en vez de cargar para siempre. */
+const LOAD_TIMEOUT_MS = 15_000;
 type Loaded = { ok: true; data: ChartData } | { ok: false; reason: "permiso" | "fallo" };
 const cache = new Map<string, { at: number; value: Promise<Loaded> }>();
 
 async function requestChart(dataset: DatasetId): Promise<Loaded> {
   try {
-    const res = await fetch(`/api/assistant/charts?dataset=${dataset}`, { cache: "no-store" });
+    const res = await fetch(`/api/assistant/charts?dataset=${dataset}`, { cache: "no-store", signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
     if (res.status === 403) return { ok: false, reason: "permiso" };
     const data = res.ok ? parseChartData(await res.json()) : null;
     return data ? { ok: true, data } : { ok: false, reason: "fallo" };
@@ -53,7 +56,7 @@ export function ChartBlock({ raw, streaming }: { raw: string; streaming?: boolea
 }
 
 function ChartCard({ dataset, form }: { dataset: DatasetId; form: ChartForm }) {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const orgId = session?.currentOrganizationId ?? "";
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; value: Loaded } | null>(null);
@@ -68,14 +71,15 @@ function ChartCard({ dataset, form }: { dataset: DatasetId; form: ChartForm }) {
     return () => { live = false; };
   }, [orgId, dataset, key]);
 
-  const loaded = result?.key === key ? result.value : null;
+  // Con la sesión ya leída y sin organización no hay nada que pedir: se dice, no se carga para siempre.
+  const loaded: Loaded | null = result?.key === key ? result.value : status !== "loading" && !orgId ? { ok: false, reason: "fallo" } : null;
   const title = DATASETS[dataset].title;
 
   if (!loaded) {
     return (
       <div className={FRAME} role="status" aria-label={`Cargando «${title}»`}>
         <p className="text-sm font-semibold">{title}</p>
-        <div aria-hidden="true" className="mt-3 h-36 w-full rounded-control bg-surface-sidebar motion-safe:animate-pulse" />
+        <ChartSkeleton form={form} />
       </div>
     );
   }
@@ -129,6 +133,28 @@ function ChartCard({ dataset, form }: { dataset: DatasetId; form: ChartForm }) {
   );
 }
 
+/** El hueco del gráfico con su misma forma y casi su mismo alto, para que el texto de abajo no salte al llegar. */
+function ChartSkeleton({ form }: { form: ChartForm }) {
+  const tint = "bg-[color-mix(in_srgb,var(--color-text-primary)_10%,transparent)]";
+  if (form === "linea") {
+    return (
+      <div aria-hidden="true" className="mt-14 mb-14 flex h-44 flex-col justify-between pb-6 motion-safe:animate-pulse">
+        {[0, 1, 2].map((i) => <span key={i} className={`block h-px w-full ${tint}`} />)}
+      </div>
+    );
+  }
+  return (
+    <div aria-hidden="true" className="mt-8 mb-12 flex flex-col gap-5 motion-safe:animate-pulse">
+      {["w-full", "w-3/5", "w-2/5"].map((w) => (
+        <span key={w} className="block">
+          <span className={`block h-3 w-24 rounded-[4px] ${tint}`} />
+          <span className={`mt-2 block h-2.5 rounded-r-[4px] ${w} ${tint}`} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** Un chat viejo enseña los números de hoy, no los del día en que se escribió: se dice siempre. */
 function asOf(iso: string): string {
   const at = new Date(iso);
@@ -159,7 +185,7 @@ function BarRows({ data, form }: { data: ChartData; form: ChartForm }) {
             </div>
             <div aria-hidden="true" className={`mt-1 h-2.5 overflow-hidden rounded-r-[4px] ${track ? "bg-[color-mix(in_srgb,var(--color-text-primary)_8%,transparent)]" : ""}`}>
               {/* Un valor mayor que cero siempre deja una marca visible. */}
-              <div className="h-full rounded-r-[4px] bg-action-ink" style={{ width: `${Math.min(100, width)}%`, minWidth: p.value ? 3 : 0 }} />
+              <div className={`h-full rounded-r-[4px] bg-action-ink ${motion.bar}`} style={{ width: `${Math.min(100, width)}%`, minWidth: p.value ? 3 : 0 }} />
             </div>
           </li>
         );
@@ -219,11 +245,11 @@ function LineChart({ data }: { data: ChartData }) {
               </g>
             ))}
             {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--color-control)" strokeWidth={1} />}
-            {lineSegments(spots).map((d) => (
-              <path key={d} d={d} fill="none" stroke="var(--color-action-ink)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            {lineSegments(spots).map((d, i) => (
+              <path key={i} d={d} pathLength={1} className={motion.line} fill="none" stroke="var(--color-action-ink)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             ))}
             {spots.map((s, i) => s.y === null ? null : (
-              <circle key={points[i].label + i} cx={s.x} cy={s.y} r={i === shown ? 6 : 4} fill="var(--color-action-ink)" stroke="var(--color-surface-elevated)" strokeWidth={2} />
+              <circle key={points[i].label + i} className={motion.dot} cx={s.x} cy={s.y} r={i === shown ? 6 : 4} fill="var(--color-action-ink)" stroke="var(--color-surface-elevated)" strokeWidth={2} />
             ))}
             {points.map((p, i) => labels.has(i) && (
               <text key={p.label + i} x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"} fontSize={12} fill="var(--color-text-secondary-strong)">{p.label}</text>

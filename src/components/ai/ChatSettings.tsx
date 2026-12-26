@@ -36,7 +36,7 @@ function ModelPanel() {
 }
 
 /** Engranaje discreto en la esquina del chat. Abre un panel con las habilidades (/comandos), la revisión de contenido y las programaciones del asistente. */
-export default function ChatSettings() {
+export default function ChatSettings({ inline = false }: { inline?: boolean }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("skills");
   const panelRef = useRef<HTMLDivElement>(null);
@@ -56,7 +56,7 @@ export default function ChatSettings() {
         aria-label="Ajustes del asistente"
         aria-haspopup="dialog"
         title="Ajustes del asistente"
-        className="absolute right-3 top-3 z-20 flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-10"
+        className={`${inline ? "-mr-2 shrink-0" : "absolute right-3 top-3 z-20"} flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-10`}
       >
         <HugeiconsIcon icon={Settings01Icon} size={18} aria-hidden="true" />
       </button>

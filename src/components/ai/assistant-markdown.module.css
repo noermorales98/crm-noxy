@@ -76,3 +76,27 @@
 .tableScroll :is(th, td) { min-width: 72px; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
 .tableScroll :is(th, td):last-child { padding-right: 0; }
 .tableScroll th { color: var(--color-text-secondary-strong); font-size: 12px; font-weight: 600; }
+
+.tableScroll:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* Mientras se escribe: cada párrafo aparece suave y el cursor va pegado a la última palabra. */
+.writing > :is(p, h1, h2, h3, h4, ul, ol):last-child::after,
+.writing > :is(ul, ol):last-child > li:last-child::after {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  background: var(--color-text-primary);
+  content: "";
+  vertical-align: -0.15em;
+}
+.writing > :is(ul, ol):last-child::after { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .writing > :is(p, ul, ol, h1, h2, h3, h4, blockquote) { animation: writeIn 240ms ease-out; }
+  .writing > :last-child::after,
+  .writing > :last-child > li:last-child::after { animation: caret 1.2s ease-in-out infinite; }
+}
+
+@keyframes writeIn { from { opacity: 0; } }
+@keyframes caret { 50% { opacity: 0.25; } }

@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const inputSource = readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8");
+const retrySource = readFileSync(new URL("./RetryDialog.tsx", import.meta.url), "utf8");
+const actionSource = readFileSync(new URL("../../../../src/components/ai/ActionCard.tsx", import.meta.url), "utf8");
+const waitingSource = readFileSync(new URL("./ThinkingStatus.tsx", import.meta.url), "utf8");
 const bubbleSource = readFileSync(new URL("./MessageBubble.tsx", import.meta.url), "utf8");
 const markdownSource = readFileSync(new URL("../../../../src/components/ai/AssistantMarkdown.tsx", import.meta.url), "utf8");
 const globals = readFileSync(new URL("../../../globals.css", import.meta.url), "utf8");
@@ -27,7 +30,7 @@ test("the redesign preserves message capabilities", () => {
   assert.match(markdownSource, /ReactMarkdown/);
   assert.match(markdownSource, /ActionBlock/);
   assert.match(markdownSource, /ChartBlock/);
-  assert.match(bubbleSource, /openRetry/);
+  assert.match(bubbleSource, /RetryDialog/);
   assert.match(bubbleSource, /handleCopy/);
   assert.match(bubbleSource, /setFullscreen/);
   assert.doesNotMatch(viewSource, /PixelGrid/);
@@ -97,7 +100,7 @@ test("the chat follows the theme: tokens only, no glass, no text under 12px", ()
 
 test("portaled and retry controls retain scoped accessibility styles", () => {
   assert.match(chatStyles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.fullscreenBackdrop/);
-  assert.match(bubbleSource, /styles\.retryOption/);
+  assert.match(retrySource, /styles\.retryOption/);
   // El foco visible existe y su color contrasta al menos 3:1 con el fondo (WCAG 1.4.11).
   const focus = /\.retryOption:focus-visible[^{]*\{[^}]*outline:\s*\d+px solid (var\([^)]+\))/.exec(chatStyles)?.[1];
   assert.ok(contrast(token(focus), CHAT_BG) >= 3);
@@ -105,7 +108,7 @@ test("portaled and retry controls retain scoped accessibility styles", () => {
 
 test("metadata keeps readable contrast and touch targets", () => {
   // Texto secundario: al menos 4.5:1 sobre el fondo del chat (WCAG 1.4.3).
-  for (const selector of [".emptyCopy", ".disclaimer", ".metaLabel", ".metaButton", ".iconButton"]) {
+  for (const selector of [".emptyCopy", ".disclaimer", ".metaButton", ".iconButton"]) {
     const ratio = contrast(token(ruleProp(selector, "color")), CHAT_BG);
     assert.ok(ratio >= 4.5, `${selector} con poco contraste: ${ratio.toFixed(2)}`);
   }
@@ -114,4 +117,23 @@ test("metadata keeps readable contrast and touch targets", () => {
     assert.equal(ruleProp(selector, "min-height"), "44px");
     assert.equal(ruleProp(selector, "min-width"), "44px");
   }
+});
+
+test("a failed or stopped answer says so next to what was already written", () => {
+  assert.match(viewSource, /PROBLEM\.stopped/);
+  assert.match(viewSource, /PROBLEM\.cut/);
+  assert.match(viewSource, /PROBLEM\.unanswered/);
+  assert.match(bubbleSource, /note\.text/);
+});
+
+test("cards that run by themselves only run in an answer written on this screen", () => {
+  assert.match(actionSource, /useContext\(AnswerScopeContext\)/);
+  assert.match(actionSource, /!fresh/);
+  // Un reintento no es «fresh»: repetiría la tarea o el borrador.
+  assert.equal(viewSource.match(/fresh: true/g)?.length, 1);
+});
+
+test("the waiting state is honest and still with reduced motion", () => {
+  assert.match(waitingSource, /waitingStatus/);
+  assert.match(chatStyles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.thinkingLines i/);
 });

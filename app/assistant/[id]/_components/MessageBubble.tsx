@@ -1,19 +1,27 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, RotateCcw, Check, Copy, Maximize2, Minimize2, X } from "lucide-react";
-import { getModelGroups, type AiModel } from "@/src/lib/ai-models";
+import { ChevronDown, CircleAlert, RotateCcw, Check, Copy, Maximize2, Minimize2, X } from "lucide-react";
 import { AssistantMarkdown } from "@/src/components/ai/AssistantMarkdown";
+import { Button } from "@/src/components/ui";
+import { withoutCharts } from "@/src/lib/assistant-answer";
 import styles from "../assistant-chat.module.css";
-import ThinkingStatus from "./ThinkingStatus";
+import RetryDialog from "./RetryDialog";
+import ThinkingStatus, { type Waiting } from "./ThinkingStatus";
 import { stripEmojis } from "@/src/lib/strip-emoji";
 import {
-  createAbortableRequestLifecycle,
   createReplaceableTimer,
   getDialogTabTarget,
   resolveMessageBubblePresentation,
   type MessageBubblePresentation,
 } from "./message-bubble-behavior";
+
+/** Un aviso sobre la respuesta: va aparte del texto, así un fallo nunca borra lo ya escrito. */
+export interface AnswerNote {
+  text: string;
+  /** La respuesta sirve tal cual: se avisa sin pedir que se repita. */
+  soft?: boolean;
+}
 
 interface Props {
   role: "user" | "assistant";
@@ -26,6 +34,12 @@ interface Props {
   avatar?: React.ReactNode;
   onRetry?: (modelId: string, accountId?: string) => void;
   presentation?: MessageBubblePresentation;
+  /** Qué se dice mientras llega la primera palabra. */
+  waiting?: Waiting;
+  note?: AnswerNote;
+  /** Escrita ahora y por primera vez (ver answer-scope.ts). */
+  fresh?: boolean;
+  chatId?: string;
 }
 
 export default function MessageBubble({
@@ -39,6 +53,10 @@ export default function MessageBubble({
   avatar,
   onRetry,
   presentation,
+  waiting = { connected: false },
+  note,
+  fresh,
+  chatId,
 }: Props) {
   const isUser = role === "user";
   // Las respuestas de la IA se muestran sin emojis (no se tocan los bloques de código ni lo que escribe la persona).
@@ -49,35 +67,14 @@ export default function MessageBubble({
   const [retryOpen, setRetryOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const [groups, setGroups] = useState(() => getModelGroups());
-  const [groupsLoaded, setGroupsLoaded] = useState(false);
-  // Cuentas guardadas (OpenRouter y NVIDIA) para reintentar con una en concreto; vacío = automático.
-  const [accounts, setAccounts] = useState<{ id: string; label: string; provider: "openrouter" | "nvidia" }[]>([]);
-  const [accountId, setAccountId] = useState("");
-  const containerRef = useRef<HTMLDivElement>(null);
+  // Los gráficos de una plantilla salen antes que el texto: la espera sigue hasta la primera palabra.
+  const hasText = isUser || withoutCharts(content).trim().length > 0;
   const fullscreenTriggerRef = useRef<HTMLButtonElement>(null);
   const fullscreenBackdropRef = useRef<HTMLDivElement>(null);
   const fullscreenDialogRef = useRef<HTMLDivElement>(null);
   const fullscreenCloseRef = useRef<HTMLButtonElement>(null);
   const copyResetTimerRef = useRef<ReturnType<typeof createReplaceableTimer> | null>(null);
   const copyLifecycleActiveRef = useRef(false);
-  const modelRequestLifecycleRef = useRef<ReturnType<typeof createAbortableRequestLifecycle> | null>(null);
-
-  useEffect(() => {
-    if (!retryOpen) return;
-    function onClickOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setRetryOpen(false);
-      }
-    }
-    const onEscape = (e: KeyboardEvent) => { if (e.key === "Escape") setRetryOpen(false); };
-    document.addEventListener("mousedown", onClickOutside);
-    document.addEventListener("keydown", onEscape);
-    return () => {
-      document.removeEventListener("mousedown", onClickOutside);
-      document.removeEventListener("keydown", onEscape);
-    };
-  }, [retryOpen]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -145,56 +142,14 @@ export default function MessageBubble({
       copyLifecycleActiveRef.current = false;
       copyResetTimerRef.current?.dispose();
       copyResetTimerRef.current = null;
-      modelRequestLifecycleRef.current?.dispose();
-      modelRequestLifecycleRef.current = null;
     };
   }, []);
 
-  const handleSelect = (model: AiModel) => {
-    setRetryOpen(false);
-    // La cuenta elegida solo vale para el proveedor al que pertenece; con otro modelo se usa el orden automático.
-    const chosen = accounts.find((a) => a.id === accountId);
-    onRetry?.(model.id, chosen && chosen.provider === model.provider ? chosen.id : undefined);
-  };
-
-  const openRetry = async () => {
-    if (!groupsLoaded) {
-      modelRequestLifecycleRef.current ??= createAbortableRequestLifecycle();
-      const request = modelRequestLifecycleRef.current.start();
-      try {
-        // Catálogo completo (de fábrica, personalizados y los modelos vigentes de NVIDIA) y las cuentas guardadas.
-        const [res, accRes] = await Promise.all([
-          fetch("/api/ai/models", { cache: "no-store", signal: request.signal }),
-          fetch("/api/settings/ai-accounts", { cache: "no-store", signal: request.signal }).catch(() => null),
-        ]);
-        if (!request.isCurrent()) return;
-        if (res.ok) {
-          const list = (await res.json()) as { id: string; name: string; group: string; provider: "openrouter" | "nvidia"; configured?: boolean; description?: string; tags?: string[] }[];
-          if (!request.isCurrent()) return;
-          const byGroup = new Map<string, AiModel[]>();
-          for (const m of list) {
-            if (m.configured === false) continue;
-            const bucket = byGroup.get(m.group) ?? [];
-            bucket.push({ id: m.id, name: m.name, provider: m.provider, group: m.group, description: m.description ?? "", tags: m.tags ?? [] });
-            byGroup.set(m.group, bucket);
-          }
-          if (byGroup.size) setGroups([...byGroup.entries()].map(([group, models]) => ({ group, models })));
-        }
-        if (accRes?.ok) {
-          const snap = (await accRes.json()) as { providers?: { provider: "openrouter" | "nvidia"; accounts: { id: string; label: string; enabled: boolean }[] }[] };
-          if (!request.isCurrent()) return;
-          setAccounts((snap.providers ?? []).flatMap((p) => p.accounts.filter((a) => a.enabled).map((a) => ({ id: a.id, label: a.label, provider: p.provider }))));
-        }
-      } catch {}
-      if (!request.finish()) return;
-      setGroupsLoaded(true);
-    }
-    setRetryOpen((v) => !v);
-  };
+  const answeredBy = [modelName, accountLabel, switchedAccount && "cuenta de respaldo"].filter(Boolean).join(" · ");
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(content);
+      await navigator.clipboard.writeText(withoutCharts(content).trim());
       if (!copyLifecycleActiveRef.current) return;
       setCopied(true);
       if (copyResetTimerRef.current === null) {
@@ -236,7 +191,7 @@ export default function MessageBubble({
               : "rounded-surface px-4 py-3 text-sm leading-relaxed bg-action-primary text-action-primary-foreground rounded-br-sm"}
             style={{ wordBreak: "break-word", overflowWrap: "break-word" }}
           >
-            <p style={{ whiteSpace: "pre-wrap" }}>{content}</p>
+            <p style={{ whiteSpace: "pre-wrap" }}><span className="sr-only">Tú: </span>{content}</p>
           </div>
         ) : (
           /* Assistant bubble — full height, horizontal scroll only for code/tables */
@@ -253,45 +208,46 @@ export default function MessageBubble({
                 : "px-4 py-3 text-sm leading-relaxed overflow-x-hidden"}
               style={{ wordBreak: "break-word", overflowWrap: "break-word" }}
             >
-              {streaming && !content.trim() && <ThinkingStatus />}
-              <AssistantMarkdown content={content} streaming={streaming} />
-              {streaming && content.trim() && (
-                <span
-                  className={usesSoftCards
-                    ? styles.streamingCaret
-                    : "inline-block w-0.5 h-4 bg-text-primary ml-0.5 animate-pulse"}
-                  aria-hidden="true"
-                />
+              <span className="sr-only">Asistente: </span>
+              <AssistantMarkdown content={content} streaming={streaming} fresh={fresh} chatId={chatId} />
+              {streaming && !hasText && <ThinkingStatus {...waiting} />}
+              {note && !streaming && (
+                <div className={styles.note}>
+                  <CircleAlert size={18} aria-hidden="true" />
+                  <p>{note.text}</p>
+                  {onRetry && currentModelId && !note.soft && (
+                    <Button variant="secondary" onClick={() => onRetry(currentModelId)}>Reintentar</Button>
+                  )}
+                </div>
               )}
             </div>
           </div>
         )}
 
         {/* Meta row: model · reintentar · key · copiar */}
-        {!isUser && !streaming && content.trim() && (
+        {!isUser && !streaming && (hasText || onRetry) && (
           <div
-            ref={containerRef}
             className={usesSoftCards
               ? styles.metaRow
               : "relative flex items-center gap-1.5 mt-1 ml-1 flex-wrap"}
           >
-            <button type="button" onClick={handleCopy} className={styles.metaButton}>
+            {hasText && <button type="button" onClick={handleCopy} className={styles.metaButton}>
               {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
               <span aria-live="polite">{copied ? "Copiado" : "Copiar"}</span>
-            </button>
-            {onRetry && currentModelId && (
+            </button>}
+            {onRetry && currentModelId && (!note || note.soft) && (
               <button type="button" onClick={() => onRetry(currentModelId)} className={styles.metaButton}>
                 <RotateCcw size={14} aria-hidden="true" />
                 Reintentar
               </button>
             )}
             {onRetry && (
-              <button type="button" onClick={openRetry} aria-expanded={retryOpen} className={styles.metaButton}>
+              <button type="button" onClick={() => setRetryOpen(true)} aria-haspopup="dialog" className={styles.metaButton}>
                 Otro modelo
                 <ChevronDown size={14} aria-hidden="true" />
               </button>
             )}
-            <button
+            {hasText && <button
               ref={fullscreenTriggerRef}
               type="button"
               onClick={() => setFullscreen(true)}
@@ -300,69 +256,17 @@ export default function MessageBubble({
               className={`${styles.metaButton} ${styles.iconButton}`}
             >
               <Maximize2 size={14} aria-hidden="true" />
-            </button>
-            {(modelName || accountLabel || switchedAccount) && (
-              <span className={styles.metaLabel}>
-                {[modelName, accountLabel, switchedAccount && "cuenta de respaldo"].filter(Boolean).join(" · ")}
-              </span>
-            )}
-
-            {retryOpen && (
-              <div className={usesSoftCards
-                ? styles.retryMenu
-                : "crm-floating-menu absolute bottom-full left-0 mb-2 w-60 bg-white rounded-xl border border-border-subtle overflow-hidden z-50"}
-              >
-                <div className="px-3 py-2 border-b border-border-subtle bg-surface-sidebar">
-                  <p className="text-xs font-semibold text-text-secondary ">
-                    Repetir la respuesta con
-                  </p>
-                </div>
-                {accounts.length > 0 && (
-                  <div className="px-3 py-2 border-b border-border-subtle">
-                    <label className="block text-xs font-semibold text-text-secondary  mb-1" htmlFor="retry-account">Cuenta</label>
-                    <select
-                      id="retry-account"
-                      value={accountId}
-                      onChange={(e) => setAccountId(e.target.value)}
-                      className="w-full rounded-control border border-line bg-surface-elevated px-2 text-sm text-text-primary"
-                    >
-                      <option value="">Automática</option>
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>{a.provider === "nvidia" ? "NVIDIA" : "OpenRouter"} · {a.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                <div className="max-h-52 overflow-y-auto">
-                  {groups.map(({ group, models }) => (
-                    <div key={group}>
-                      <p className="px-3 pt-2.5 pb-0.5 text-xs font-semibold text-text-secondary ">
-                        {group}
-                      </p>
-                      {models.map((m) => {
-                        const isCurrent = m.id === currentModelId;
-                        return (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => handleSelect(m)}
-                            className={`${usesSoftCards ? styles.retryOption : ""} w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors ${
-                              isCurrent
-                                ? "bg-surface-sidebar text-action-ink"
-                                : "hover:bg-surface-sidebar text-text-primary"
-                            }`}
-                          >
-                            <span className="flex-1 truncate">{m.name}</span>
-                            {isCurrent && (
-                              <Check size={11} strokeWidth={2.5} className="shrink-0 text-action-ink" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              </div>
+            </button>}
+            {retryOpen && onRetry && (
+              <RetryDialog
+                currentModelId={currentModelId}
+                answeredBy={hasText ? answeredBy : undefined}
+                onClose={() => setRetryOpen(false)}
+                onPick={(modelId, accountId) => {
+                  setRetryOpen(false);
+                  onRetry(modelId, accountId);
+                }}
+              />
             )}
           </div>
         )}
@@ -414,7 +318,7 @@ export default function MessageBubble({
                   className={usesSoftCards ? styles.fullscreenContent : "pr-8"}
                   style={{ wordBreak: "break-word", overflowWrap: "break-word" }}
                 >
-                  <AssistantMarkdown content={content} streaming={streaming} />
+                  <AssistantMarkdown content={content} streaming={streaming} chatId={chatId} />
                 </div>
 
                 {/* Minimize footer button */}

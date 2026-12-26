@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assistantRequestErrorMessage, beginConversationTransition, completeConversationTransition, createAssistantStreamOperationManager, createPendingConversationTransitionStore, ensureConversationTransition, persistBeforeClosingStream } from "./assistant-stream-lifecycle.ts";
+import { beginConversationTransition, completeConversationTransition, createAssistantStreamOperationManager, createPendingConversationTransitionStore, ensureConversationTransition, persistBeforeClosingStream } from "./assistant-stream-lifecycle.ts";
 
 test("a new conversation publishes its route only after the stream completes", () => {
   const pending = beginConversationTransition("new", "conversation-123");
@@ -40,13 +40,6 @@ test("assistant persistence finishes before the response stream closes", async (
   finishPersistence?.();
   await completion;
   assert.deepEqual(events, ["persist:start", "persist:end", "close"]);
-});
-
-test("a failed assistant request produces visible feedback", () => {
-  assert.equal(
-    assistantRequestErrorMessage(502),
-    "No pude generar una respuesta en este momento. Intenta de nuevo o selecciona otro modelo. (Error 502)",
-  );
 });
 
 test("starting a new stream aborts and invalidates the previous operation", () => {

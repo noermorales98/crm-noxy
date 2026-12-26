@@ -54,7 +54,7 @@ export default function TemplatePicker({ viewer, agent, onTemplate, onSkill, onC
                     <span className="block text-sm font-medium text-text-primary">{item.template.title}</span>
                     <span className="block text-xs text-text-secondary-strong">{item.template.hint}{firstBlank(item.template.prompt) ? " · la completas tú" : ""}</span>
                   </span>
-                  {item.template.chart && <HugeiconsIcon icon={ChartLineData01Icon} size={16} className="shrink-0 text-text-secondary-strong" aria-label="Con gráfico" />}
+                  {item.template.charts && <HugeiconsIcon icon={ChartLineData01Icon} size={16} className="shrink-0 text-text-secondary-strong" aria-label="Con gráfico" />}
                 </button>
               </li>
             ) : (

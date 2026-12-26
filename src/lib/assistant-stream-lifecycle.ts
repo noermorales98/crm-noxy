@@ -182,11 +182,6 @@ export async function persistBeforeClosingStream(
   }
 }
 
-export function assistantRequestErrorMessage(status?: number): string {
-  const suffix = status ? ` (Error ${status})` : "";
-  return `No pude generar una respuesta en este momento. Intenta de nuevo o selecciona otro modelo.${suffix}`;
-}
-
 /**
  * Al reintentar, qué parte del historial se conserva y qué respuesta se sustituye. Solo vale para la última pregunta:
  * si el historial no termina con ese mismo mensaje, devuelve null y se trata como un mensaje nuevo.

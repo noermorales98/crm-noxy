@@ -19,13 +19,13 @@ export function randomBlobSeed(): string {
  * La criatura del chat: una cara geométrica distinta por conversación que parpadea, mira el cursor y reacciona
  * (pensando mientras la IA responde, contenta al terminar). Decorativa: el estado real se anuncia en el texto.
  */
-export default function ChatBlobatar({ seed, size = 40, mood = "idle", follow = false, className }: { seed: string; size?: number; mood?: BlobMood; follow?: boolean; className?: string }) {
+export default function ChatBlobatar({ seed, size = 40, mood = "idle", follow = false, still = false, className }: { seed: string; size?: number; mood?: BlobMood; follow?: boolean; /** Quieta y sin puntos: en el chat, el estado ya lo dice el texto. */ still?: boolean; className?: string }) {
   const { ref } = useGaze({ travel: size >= 64 ? 3.5 : 2.5, lookAt: follow ? "pointer" : undefined });
   return (
     <span className={className} aria-hidden="true" style={{ display: "inline-flex", flexShrink: 0, position: "relative" }}>
-      <Blobatar ref={ref} name={seed} size={size} animate="always" expression={MOODS[mood]} />
+      <Blobatar ref={ref} name={seed} size={size} animate={still && mood === "idle" ? undefined : "always"} expression={MOODS[mood]} />
       {/* Mientras piensa: tres puntos que laten debajo de la cara (como el estado «thinking» del presence-avatar de blobatar). */}
-      {mood === "thinking" && (
+      {mood === "thinking" && !still && (
         <span style={{ position: "absolute", left: "50%", bottom: -Math.max(4, size * 0.1), transform: "translateX(-50%)", display: "flex", gap: Math.max(3, size * 0.06) }}>
           {[0, 1, 2].map((i) => (
             <i

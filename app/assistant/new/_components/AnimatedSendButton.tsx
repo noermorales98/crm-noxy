@@ -1,12 +1,8 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- The approved remote SVG assets must use native img elements. */
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ASSISTANT_NEW_COPY } from "./assistant-new-copy";
 import styles from "../assistant-new.module.css";
-
-const A = "https://qclay.design/lovable/sixsense";
 
 interface AnimatedSendButtonProps {
   disabled: boolean;
@@ -129,7 +125,6 @@ export default function AnimatedSendButton({
       <span className={styles.sendFallbackBorder} aria-hidden="true" />
       <span ref={ringRef} className={styles.sendRing} aria-hidden="true" />
       <span className={styles.sendInner} aria-hidden="true">
-        <img className={styles.sendDots} src={`${A}/dots.svg`} alt="" width="36" height="36" />
         {arrowToggle > 0 && (
           <span key={`shine-${arrowToggle}`} className={styles.sendShine} />
         )}

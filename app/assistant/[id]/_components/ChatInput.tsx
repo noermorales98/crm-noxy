@@ -13,6 +13,8 @@ import { suggestSkills, type AiSkill } from "@/src/lib/ai-skills";
 import { firstBlank, type AssistantTemplate } from "@/src/lib/assistant-templates";
 import styles from "../assistant-chat.module.css";
 
+export const COMPOSER_ID = "caja-del-asistente";
+
 interface Props {
   /** `title` es el nombre que tendrá el chat si este es su primer mensaje. */
   onSend: (content: string, title?: string) => void;
@@ -28,7 +30,7 @@ interface Props {
   inline?: boolean;
 }
 
-export default function ChatInput({ onSend, onStop, busy, agent = null, placeholder = "Escribe un mensaje…", agentName, inline = false }: Props) {
+export default function ChatInput({ onSend, onStop, busy, agent = null, placeholder = "Escribe, o usa / para habilidades", agentName, inline = false }: Props) {
   const { data: session } = useSession();
   const [value, setValue] = useState("");
   const [picking, setPicking] = useState(false);
@@ -106,7 +108,9 @@ export default function ChatInput({ onSend, onStop, busy, agent = null, placehol
         return;
       }
     }
-    if (e.key === "Enter" && !e.shiftKey) {
+    // En el teléfono no hay Mayús+Intro: ahí Intro hace un salto de línea y se envía con el botón.
+    const touch = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+    if (e.key === "Enter" && !e.shiftKey && (!touch || e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       submit();
     }
@@ -118,6 +122,7 @@ export default function ChatInput({ onSend, onStop, busy, agent = null, placehol
       <div className={styles.composerInner}>
         <textarea
           ref={textareaRef}
+          id={COMPOSER_ID}
           value={value}
           onChange={(e) => change(e.target.value)}
           onKeyDown={handleKeyDown}

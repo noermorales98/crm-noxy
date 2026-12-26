@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import ChatInput from "./ChatInput";
-import MessageBubble from "./MessageBubble";
+import ChatInput, { COMPOSER_ID } from "./ChatInput";
+import MessageBubble, { type AnswerNote } from "./MessageBubble";
 import { AI_MODELS, DEFAULT_MODEL_ID, normalizeModelId } from "@/src/lib/ai-models";
 import { providerOfModelId } from "@/src/lib/ai-provider";
 import ChatSettings from "@/src/components/ai/ChatSettings";
@@ -13,17 +13,18 @@ import { blobColors, chatBlobSeed } from "@/src/lib/chat-blob";
 import { agentById, isAgentId, type AgentId } from "@/src/lib/ai-agents";
 import { storedChatAgent } from "@/src/lib/chat-agent";
 import { AgentFace, AGENT_COLOR } from "@/src/components/ai/AgentFace";
-import { AgentChatBar, AgentGreeting, AgentThinking } from "@/src/components/ai/AgentChatParts";
+import { AgentChatBar, AgentGreeting } from "@/src/components/ai/AgentChatParts";
 import { useSession } from "next-auth/react";
 import { ArrowDown } from "lucide-react";
 import styles from "../assistant-chat.module.css";
 import {
-  assistantRequestErrorMessage,
   completeConversationTransition,
   createAssistantStreamOperationManager,
   createPendingConversationTransitionStore,
   ensureConversationTransition,
 } from "@/src/lib/assistant-stream-lifecycle";
+import { chartBlocks, createAnswerReader, isSoftProblem, mayStillBeAnswered, PROBLEM, promisedCharts, requestProblem, SLOW_MS, withoutCharts } from "@/src/lib/assistant-answer";
+import { chatTitle as titleFrom } from "@/src/lib/chat-title";
 
 function AgentHomeFallback() {
   return <div className="h-full w-full bg-surface-app" aria-hidden="true" />;
@@ -45,10 +46,17 @@ interface Message {
   model?: string;
   keyUsed?: string;
   accountLabel?: string;
+  /** Qué pasó con la respuesta, aparte de su texto. */
+  note?: AnswerNote;
+  /** Escrita en esta pantalla y por primera vez: sus tarjetas automáticas pueden correr. */
+  fresh?: boolean;
+  /** Hueco de una respuesta que quizá se sigue escribiendo en otra pantalla: id de su pregunta. */
+  pendingFor?: string;
 }
 
 interface Props {
   conversationId: string;
+  title?: string;
   initialMessages: Message[];
   emptyExperience?: "references";
   /** Registro o pantalla que se consultaba cuando empezó el chat. */
@@ -76,6 +84,26 @@ function setStored(key: string, value: string) {
   try { localStorage.setItem(key, value); } catch {}
 }
 
+/**
+ * Una pregunta guardada sin respuesta se dice. Si es reciente quizá se está contestando en otra pantalla: se espera, sin
+ * ofrecer «Reintentar», que guardaría dos respuestas. Si no, se puede repetir.
+ */
+function withUnanswered(messages: Message[]): Message[] {
+  const last = messages[messages.length - 1];
+  if (last?.role !== "user") return messages;
+  const pending = mayStillBeAnswered(last.createdAt, Date.now());
+  return [...messages, {
+    id: `${last.id}-sin-respuesta`, role: "assistant", content: "", createdAt: last.createdAt,
+    note: pending ? { text: PROBLEM.pending, soft: true } : { text: PROBLEM.unanswered },
+    pendingFor: pending ? last.id : undefined,
+  }];
+}
+
+/** Con ratón y teclado, el foco vuelve a la caja. En el teléfono no: abriría el teclado sobre la respuesta. */
+function focusComposer() {
+  if (window.matchMedia("(pointer: fine)").matches) document.getElementById(COMPOSER_ID)?.focus();
+}
+
 function isAbortError(error: unknown): boolean {
   return error instanceof DOMException
     ? error.name === "AbortError"
@@ -93,10 +121,17 @@ function defaultKeyUsed(modelId: string, preferKey: "1" | "2"): string | undefin
   return preferKey === "2" ? "secundaria" : "primaria";
 }
 
-export default function ChatView({ conversationId, initialMessages, emptyExperience, contextLabel, contextPage, initialAgent = null }: Props) {
+export default function ChatView({ conversationId, title = "", initialMessages, emptyExperience, contextLabel, contextPage, initialAgent = null }: Props) {
   const { data: session } = useSession();
-  const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [messages, setMessages] = useState<Message[]>(() => withUnanswered(initialMessages));
   const [streaming, setStreaming] = useState(false);
+  // El modelo ya aceptó la pregunta: la espera deja de ser por el CRM.
+  const [connected, setConnected] = useState(false);
+  // Id real del chat, también antes de que la dirección cambie.
+  const [chatId, setChatId] = useState(conversationId);
+  const [heading, setHeading] = useState(title);
+  // Lo que oye el lector de pantalla: una frase al empezar, si tarda y al terminar. Nunca el texto letra a letra.
+  const [spoken, setSpoken] = useState("");
   const [model, setModel] = useState<string>(DEFAULT_MODEL_ID);
   const [preferredKey, setPreferredKey] = useState<"1" | "2">("1");
   // Nombres de TODOS los modelos disponibles (también los de NVIDIA): sin esto un modelo fuera de la lista fija se mostraba como Gemma.
@@ -128,15 +163,48 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     activeConversationIdRef.current = conversationId;
     streamingIdRef.current = null;
     setStreaming(false);
+    setChatId(conversationId);
   }, [conversationId, conversationTransitions, streamManager]);
 
   // Solo al cambiar de conversación: si dependiera de `initialMessages`, un render del servidor (p. ej. tras el
   // replaceState de la primera respuesta) vaciaría el chat que se está viendo.
   const initialMessagesRef = useRef(initialMessages);
   initialMessagesRef.current = initialMessages;
+  const titleRef = useRef(title);
+  titleRef.current = title;
   useEffect(() => {
-    setMessages(initialMessagesRef.current);
+    setMessages(withUnanswered(initialMessagesRef.current));
+    setHeading(titleRef.current);
+    setSpoken("");
   }, [conversationId]);
+  const waitingFor = messages.find((m) => m.pendingFor);
+  const pendingFor = waitingFor?.pendingFor;
+  const askedAt = waitingFor?.createdAt;
+  useEffect(() => {
+    if (!pendingFor || !askedAt) return;
+    const controller = new AbortController();
+    const replace = (next: Partial<Message>) => setMessages((prev) => prev.map((m) => m.pendingFor === pendingFor ? { ...m, note: undefined, pendingFor: undefined, ...next } : m));
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/assistant/conversations/${conversationId}`, { cache: "no-store", signal: controller.signal });
+        const saved: Message[] = res.ok ? (await res.json()).messages : [];
+        if (controller.signal.aborted) return;
+        const answer = saved[saved.findIndex((m) => m.id === pendingFor) + 1];
+        if (answer?.role === "assistant" && saved.some((m) => m.id === pendingFor)) {
+          replace({ id: answer.id, content: answer.content });
+          setSpoken("Respuesta lista.");
+          return;
+        }
+      } catch { /* sin conexión: se vuelve a mirar hasta que se acabe el tiempo */ }
+      if (!controller.signal.aborted && !mayStillBeAnswered(askedAt, Date.now())) replace({ note: { text: PROBLEM.unanswered } });
+    }, 4_000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [pendingFor, askedAt, conversationId]);
+  useEffect(() => {
+    if (!streaming) return;
+    const timer = setTimeout(() => setSpoken("Está tardando más de lo normal. Puedes esperar o detenerlo."), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [streaming]);
 
   useEffect(() => () => {
     conversationTransitions.discard();
@@ -252,16 +320,22 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
 
   const stopStreaming = () => {
     streamManager.abortCurrent();
+    focusComposer();
   };
 
-  const showAssistantError = (assistantId: string, status?: number) => {
-    setMessages((prev) =>
-      prev.map((message) =>
-        message.id === assistantId
-          ? { ...message, content: assistantRequestErrorMessage(status) }
-          : message,
-      ),
-    );
+  /**
+   * Cierra una respuesta. Si falló o se detuvo, se dice debajo de lo que ya había; un reintento que no termina devuelve
+   * la respuesta anterior, que es la que sigue guardada.
+   */
+  const settle = (assistantId: string, problem: string | null, previous?: Message) => {
+    const failed = problem !== null && !isSoftProblem(problem);
+    setSpoken(problem ?? "Respuesta lista.");
+    if (!problem) return;
+    setMessages((prev) => prev.map((m) => {
+      if (m.id !== assistantId) return m;
+      if (failed && previous && (previous.note ? withoutCharts(previous.content) : previous.content).trim()) return { ...previous, fresh: false, note: { text: `${problem} Esta es la respuesta anterior.` } };
+      return { ...m, note: { text: problem, soft: !failed } };
+    }));
   };
 
   const streamIntoMessage = async (
@@ -272,11 +346,14 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     onKeyDetected?: (key: string) => void,
     accountId?: string,
     onResponseMeta?: (meta: { model?: string; accountLabel?: string }) => void,
-    { title, retry }: { title?: string; retry?: boolean } = {},
+    { title, previous }: { title?: string; previous?: Message } = {},
   ) => {
     const operation = streamManager.start();
     const operationConversationId = activeConversationIdRef.current;
     const transitionScope = conversationTransitions.captureScope();
+    let problem: string | null = null;
+    setConnected(false);
+    setSpoken("Pensando.");
 
     try {
       const pendingConversation = conversationTransitions.currentFor(operationConversationId);
@@ -286,12 +363,13 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       );
       if (!operation.isCurrent()) return;
       if (!conversation) {
-        showAssistantError(assistantId);
+        problem = requestProblem(500);
         return;
       }
       if (operationConversationId === "new" && !pendingConversation) {
         if (!conversationTransitions.remember(conversation, transitionScope)) return;
         activeConversationIdRef.current = conversation.id;
+        setChatId(conversation.id);
         setStored(`assistant-blob-${conversation.id}`, blobSeed);
         if (agentRef.current) setStored(`assistant-agent-${conversation.id}`, agentRef.current);
       }
@@ -299,15 +377,16 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       const res = await fetch("/api/assistant/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId: conversation.id, content: userContent, model: activeModel, preferKey: activeKey, accountId, agent: agentRef.current ?? undefined, title: chatTitle.trim().slice(0, CHAT_TITLE_MAX) || title, retry }),
+        body: JSON.stringify({ conversationId: conversation.id, content: userContent, model: activeModel, preferKey: activeKey, accountId, agent: agentRef.current ?? undefined, title: chatTitle.trim().slice(0, CHAT_TITLE_MAX) || title, retry: previous !== undefined }),
         signal: operation.signal,
       });
 
       if (!operation.isCurrent()) return;
       if (!res.ok || !res.body) {
-        showAssistantError(assistantId, res.status);
+        problem = requestProblem(res.status);
         return;
       }
+      setConnected(true);
 
       // El servidor dice con qué modelo y cuenta respondió de verdad (puede haber cambiado si el pedido falló).
       const headerValue = (name: string) => {
@@ -319,7 +398,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let keyChecked = false;
+      const answer = createAnswerReader();
       let streamCompleted = false;
 
       try {
@@ -330,27 +409,20 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
             streamCompleted = true;
             break;
           }
-          let chunk = decoder.decode(value, { stream: true });
-
-          if (!keyChecked) {
-            keyChecked = true;
-            if (chunk.charCodeAt(0) === 0x1b && chunk.length >= 2) {
-              const key = MARKER_MAP[chunk[1]];
-              if (key && operation.isCurrent()) onKeyDetected?.(key);
-              chunk = chunk.slice(2);
-            }
-          }
-
-          if (!chunk) continue;
+          const { text, account } = answer.push(decoder.decode(value, { stream: true }));
+          const key = account && MARKER_MAP[account];
+          if (key) onKeyDetected?.(key);
+          if (!text) continue;
           setMessages((prev) =>
-            prev.map((m) => m.id === assistantId ? { ...m, content: m.content + chunk } : m),
+            prev.map((m) => m.id === assistantId ? { ...m, content: m.content + text } : m),
           );
         }
       } catch (error: unknown) {
-        if (!isAbortError(error)) throw error;
+        if (!isAbortError(error)) problem = PROBLEM.cut;
       } finally {
         reader.releaseLock();
       }
+      problem ??= answer.problem() ?? (streamCompleted && !answer.done() ? PROBLEM.cut : null);
 
       // Un chat nuevo que se detuvo a medias también queda en el historial: el servidor ya guardó la pregunta. Al salir a
       // otro chat no se publica (el efecto de arriba descarta la transición).
@@ -370,15 +442,20 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       }
     } catch (error: unknown) {
       if (!isAbortError(error) && operation.isCurrent()) {
-        showAssistantError(assistantId);
+        problem = requestProblem();
       }
     } finally {
       if (operation.finish()) {
+        // Si se cambió de chat, esta respuesta ya no está en la pantalla.
+        if (streamingIdRef.current === assistantId) settle(assistantId, operation.signal.aborted ? PROBLEM.stopped : problem, previous);
         setStreaming(false);
         streamingIdRef.current = null;
       }
     }
   };
+
+  /** Los gráficos de una plantilla no dependen del modelo: se ven desde el primer momento, mientras él escribe. */
+  const openingFor = (question: string) => chartBlocks(promisedCharts(question, { role: session?.role, permissions: session?.permissions }, agentRef.current));
 
   const sendMessage = async (content: string, title?: string) => {
     followRef.current = true;
@@ -391,6 +468,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     };
     const assistantId = crypto.randomUUID();
     streamingIdRef.current = assistantId;
+    if (!heading) setHeading(chatTitle.trim() || title || titleFrom(content));
 
     setMessages((prev) => [
       ...prev,
@@ -398,13 +476,15 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       {
         id: assistantId,
         role: "assistant",
-        content: "",
+        content: openingFor(content),
         createdAt: new Date().toISOString(),
+        fresh: true,
         model,
         keyUsed: defaultKeyUsed(model, preferredKey),
       },
     ]);
     setStreaming(true);
+    focusComposer();
 
     await streamIntoMessage(assistantId, content, model, preferredKey, (key) => {
       setMessages((prev) =>
@@ -425,6 +505,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     const userMsg = currentMessages.slice(0, msgIdx).reverse().find((m) => m.role === "user");
     if (!userMsg) return;
 
+    const previous = currentMessages[msgIdx];
     // «Reintentar» repite con el modelo que contestó; solo elegir otro lo deja como preferido.
     if (newModelId !== (currentMessages[msgIdx].model ?? model)) switchModel(newModelId);
 
@@ -437,7 +518,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
           ? {
               id: newAssistantId,
               role: "assistant",
-              content: "",
+              content: openingFor(userMsg.content),
               createdAt: new Date().toISOString(),
               model: newModelId,
               keyUsed: defaultKeyUsed(newModelId, preferredKey),
@@ -446,6 +527,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       ),
     );
     setStreaming(true);
+    focusComposer();
 
     await streamIntoMessage(newAssistantId, userMsg.content, newModelId, preferredKey, (key) => {
       setMessages((prev) =>
@@ -453,7 +535,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       );
     }, accountId, (meta) => {
       setMessages((prev) => prev.map((m) => m.id === newAssistantId ? { ...m, model: meta.model ?? m.model, accountLabel: meta.accountLabel } : m));
-    }, { retry: true });
+    }, { previous });
   };
 
   const isEmpty = messages.length === 0;
@@ -465,10 +547,13 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
 
   return (
     <div className={styles.experience} style={chatVars}>
-      <ChatSettings />
+      <header className={styles.chatHeader}>
+        {activeAgent ? <AgentChatBar agent={activeAgent} canRestart={!isEmpty && !streaming} title={heading} /> : <h1 className={styles.chatTitle}>{heading || "Chat nuevo"}</h1>}
+        <ChatSettings inline />
+      </header>
+      <p role="status" className="sr-only">{spoken}</p>
       <div ref={scrollAreaRef} onScroll={onScroll} className={styles.scrollArea}>
         <div className={styles.messageColumn}>
-          {activeAgent && <AgentChatBar agent={activeAgent} canRestart={!isEmpty && !streaming} />}
           {isEmpty && activeAgent ? (
             <AgentGreeting agent={activeAgent} name={session?.user?.name} onAsk={sendMessage} disabled={streaming} />
           ) : isEmpty ? (
@@ -487,23 +572,29 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
                 <span className="rounded-full bg-surface-sidebar px-2.5 py-1 font-medium text-text-primary">{contextPage && CONTEXT_KIND[contextPage] ? `${CONTEXT_KIND[contextPage]} · ` : ""}{contextLabel}</span>
               </p>
             )}
-            {messages.map((m, i) => activeAgent && m.role === "assistant" && !m.content && streaming && m.id === streamingIdRef.current ? (
-              <AgentThinking key={m.id} agent={activeAgent} />
-            ) : (
-              <MessageBubble
-                key={m.id}
-                presentation="soft-card"
-                role={m.role}
-                content={m.content}
-                streaming={streaming && m.id === streamingIdRef.current}
-                modelName={m.model ? nameOfModel(m.model) : undefined}
-                currentModelId={m.model ?? model}
-                keyUsed={m.keyUsed}
-                accountLabel={m.accountLabel}
-                avatar={m.role === "user" ? undefined : activeAgent ? <AgentFace shape={activeAgent.figura} className="size-8" /> : <ChatBlobatar seed={blobSeed} size={32} mood={streaming && m.id === streamingIdRef.current ? "thinking" : "idle"} />}
-                onRetry={m.role === "assistant" && i === messages.length - 1 ? (newModelId, accountId) => retryMessage(m.id, newModelId, accountId) : undefined}
-              />
-            ))}
+            {messages.map((m, i) => {
+              const writing = streaming && m.id === streamingIdRef.current;
+              const last = i === messages.length - 1;
+              return (
+                <MessageBubble
+                  key={m.id}
+                  presentation="soft-card"
+                  role={m.role}
+                  content={m.content}
+                  streaming={writing}
+                  waiting={{ connected, opening: activeAgent?.frases[0] }}
+                  note={m.note}
+                  fresh={m.fresh}
+                  chatId={chatId === "new" ? undefined : chatId}
+                  modelName={m.model ? nameOfModel(m.model) : undefined}
+                  currentModelId={m.model ?? model}
+                  keyUsed={m.keyUsed}
+                  accountLabel={m.accountLabel}
+                  avatar={m.role === "user" ? undefined : activeAgent ? <AgentFace shape={activeAgent.figura} className="size-8" thinking={writing} /> : <ChatBlobatar still seed={blobSeed} size={32} mood={writing ? "thinking" : last && justFinished && !m.note ? "happy" : "idle"} />}
+                  onRetry={m.role === "assistant" && last && !m.pendingFor ? (newModelId, accountId) => retryMessage(m.id, newModelId, accountId) : undefined}
+                />
+              );
+            })}
             </>
           )}
         </div>
