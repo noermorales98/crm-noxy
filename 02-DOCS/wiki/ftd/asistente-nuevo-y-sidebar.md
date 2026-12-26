@@ -71,6 +71,8 @@ Acceso fijo: probado a 1280 px en las cinco secciones (Trabajo, Ventas, Correo, 
 
 Revisión independiente: cuatro fallos en la barra, corregidos: el menú se cerraba al abrir un destino en otra pestaña y al terminar la primera respuesta; la pestaña alternaba sin verse en el riel; «Asistente» se anunciaba como página actual por duplicado.
 
+Un solo buscador: con datos reales, «citas» da 4 chats (uno por sus mensajes), «sunny» uno por su agente, y también salen desde Ventas. La revisión independiente no encontró forma de ver chats ajenos; se corrigió que un chat por nombre quedara fuera si otros más recientes lo mencionaban. Límites aceptados: hasta 10 chats por búsqueda; los muy antiguos sin agente guardado no salen por el nombre del agente. `app/api/assistant/conversations/search` queda sin uso.
+
 ## Siguiente
 
 Decidir si los chats nuevos llevan nombres más distintos.
