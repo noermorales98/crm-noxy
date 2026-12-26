@@ -16,13 +16,15 @@ type DialogProps = {
   busy?: boolean;
   /** Dónde empieza el foco. Por defecto, el primer campo; en un borrado, el botón que no hace nada. */
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Más ancha en escritorio: un formulario en dos columnas cabe sin desplazarse. */
+  wide?: boolean;
 };
 
 /**
  * Ventana del CRM. Se pinta en `body`, para que ningún contenedor la tape ni la recorte: centrada en escritorio y hoja
  * inferior en el teléfono. El foco entra, Tab no sale, Escape cierra y el foco vuelve al botón que la abrió.
  */
-export function Dialog({ title, onClose, children, footer, busy = false, initialFocus }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, busy = false, initialFocus, wide = false }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const close = () => {
@@ -48,7 +50,7 @@ export function Dialog({ title, onClose, children, footer, busy = false, initial
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="crm-floating-menu relative flex max-h-[min(85dvh,100%)] outline-none! w-full flex-col overflow-hidden rounded-t-surface border-line bg-surface-elevated text-text-primary sm:max-w-md sm:rounded-surface sm:border"
+        className={`crm-floating-menu relative flex max-h-[min(85dvh,100%)] outline-none! w-full flex-col overflow-hidden rounded-t-surface border-line bg-surface-elevated text-text-primary ${wide ? "sm:max-w-xl" : "sm:max-w-md"} sm:rounded-surface sm:border`}
       >
         <div className="flex shrink-0 items-start gap-2 border-b border-line py-2 pl-5 pr-2">
           <h2 id={titleId} className="min-w-0 flex-1 break-words py-2.5 text-base font-semibold leading-snug">{title}</h2>

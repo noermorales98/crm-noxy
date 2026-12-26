@@ -109,7 +109,7 @@ const SCREENS: Record<string, Screen> = {
   },
   agenda: {
     pages: ["app/appointment-types/page.tsx", "app/availability/page.tsx"],
-    files: ["app/appointment-types/page.tsx", "app/availability/page.tsx"],
+    files: ["app/appointment-types/page.tsx", "app/availability/page.tsx", "src/components/scheduling/AppointmentTypeDialog.tsx", "src/components/scheduling/ScheduleDialog.tsx", "src/components/scheduling/SpecialDateDialog.tsx", "src/components/scheduling/AvailabilityCalendar.tsx", "src/components/scheduling/WeekStrip.tsx"],
   },
   mail: { pages: [], files: ["app/emails/page.tsx"], level: "pass" },
   campaigns: { pages: ["app/campaigns/page.tsx"], files: ["app/campaigns/page.tsx"] },

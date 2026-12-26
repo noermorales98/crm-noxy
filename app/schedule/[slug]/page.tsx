@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkCircle01Icon, ArrowLeft01Icon, ArrowRight01Icon, Clock01Icon, Location01Icon, Calendar01Icon, GlobeIcon, ArrowDown01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { isDayOpen } from "@/src/lib/booking-hours";
 import { useToast } from "@/src/context/ToastContext";
 import { Button } from "@/src/components/ui";
 
@@ -180,13 +181,7 @@ export default function SchedulePage() {
   const getDaysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
   const getFirstDayOfMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
 
-  const isDateAvailable = (date: Date) => {
-    if (!appointmentType?.schedule?.slots) return false;
-    const dayOfWeek = date.getDay();
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const maxDate = new Date(); maxDate.setDate(maxDate.getDate() + (appointmentType.maxAdvanceDays || 30));
-    return date >= today && date <= maxDate && appointmentType.schedule.slots.some((s: any) => s.dayOfWeek === dayOfWeek && s.isAvailable);
-  };
+  const isDateAvailable = (date: Date) => isDayOpen(appointmentType, date);
 
   const prevMonth = () => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
   const nextMonth = () => setCurrentMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));

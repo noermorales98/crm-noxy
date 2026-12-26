@@ -1,7 +1,7 @@
 import { openMailSecret } from "@/src/lib/mail-secret";
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
-import { busyAppointmentsWhere } from "@/src/lib/appointment-busy";
+import { isStartOpen } from "@/src/lib/booking-slots";
 import { randomUUID } from "crypto";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import nodemailer from "nodemailer";
@@ -87,7 +87,7 @@ export async function POST(
     // Validate appointment type belongs to same org
     const apptType = await prisma.appointmentType.findFirst({
       where: { id: appointmentTypeId, organizationId: deal.organizationId, isActive: true },
-      include: { company: { select: { id: true, name: true, smtpHost: true, smtpPort: true, smtpUser: true, smtpPass: true, smtpFromEmail: true, smtpSecure: true } } },
+      include: { schedule: { include: { slots: true } }, company: { select: { id: true, name: true, smtpHost: true, smtpPort: true, smtpUser: true, smtpPass: true, smtpFromEmail: true, smtpSecure: true } } },
     });
     if (!apptType) {
       return NextResponse.json({ error: "Tipo de cita no válido" }, { status: 404, headers: corsHeaders() });
@@ -96,17 +96,8 @@ export async function POST(
     const start = new Date(startTime);
     const end = new Date(start.getTime() + apptType.duration * 60000);
 
-    // Check conflicts across all appointment types sharing the same schedule
-    const conflict = await prisma.appointment.findFirst({
-      where: {
-        ...busyAppointmentsWhere({ organizationId: apptType.organizationId, scheduleId: apptType.scheduleId }),
-        status: { not: "CANCELLED" },
-        startTime: { lt: end },
-        endTime: { gt: start },
-      },
-    });
-
-    if (conflict) {
+    // La misma cuenta que enseñó los huecos: cita encima, bloqueo, horario, descanso, pasado y máximo de días.
+    if (!(await isStartOpen(apptType, start))) {
       return NextResponse.json(
         { error: "Este horario ya no está disponible." },
         { status: 409, headers: corsHeaders() }

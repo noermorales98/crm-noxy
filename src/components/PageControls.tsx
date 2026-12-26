@@ -20,12 +20,13 @@ import { useHeader, type HeaderAction } from "@/src/context/HeaderContext";
 // acciones. Los pinta PageHeader; las páginas sin PageHeader los llevan en PageBar.
 
 const CONTROL =
-  "flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:min-h-9 lg:min-w-9";
+  "flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:min-h-10 lg:min-w-10";
 const MENU = "crm-floating-menu absolute z-[80] mt-2 rounded-surface border border-line bg-surface-elevated";
-// Ordenar y filtrar van juntos en una pieza con contorno (ring: no suma alto) (como un control segmentado), a la altura del botón principal.
+// Ordenar y filtrar van juntos en una pieza (como un control segmentado) con el alto exacto de `<Button>`: 44 px en móvil y 40 en
+// escritorio. El contorno se pinta por dentro: por fuera, la pieza se veía 2 px más alta que los botones de al lado.
 // Sin esquina propia: la pone el grupo, que sigue el radio de botón del ajuste de Apariencia.
 const SEGMENT =
-  "relative flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none max-sm:px-0 lg:min-h-9";
+  "relative flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus motion-reduce:transition-none max-sm:px-0 lg:min-h-10";
 const SEGMENT_IDLE = "text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary";
 const SEGMENT_ON = "text-text-primary";
 /** Punto de «hay algo activo» en el móvil, donde el control es solo un icono. */
@@ -61,7 +62,7 @@ export function BackLink() {
       aria-label="Regresar"
       title="Regresar"
       // Botón de volver visible: círculo con borde fino, la flecha en el color del texto.
-      className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-elevated text-text-primary outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:size-9"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-elevated text-text-primary outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:size-10"
     >
       <HugeiconsIcon icon={ArrowLeft01Icon} size={18} aria-hidden="true" />
     </Link>
@@ -366,7 +367,7 @@ function ControlGroups({ segments }: { segments: Segment[] }) {
             key={sig}
             role="group"
             aria-label="Ordenar, filtrar y acciones"
-            className={`flex items-stretch divide-x divide-line rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated ring-1 ring-line [&>*:first-child]:rounded-l-[inherit] [&>*:first-child>*]:rounded-l-[inherit] [&>*:last-child]:rounded-r-[inherit] [&>*:last-child>*]:rounded-r-[inherit] ${hide}`}
+            className={`relative flex items-stretch divide-x divide-line rounded-[var(--radius-button,var(--radius-control))] bg-surface-elevated after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-line [&>*:first-child]:rounded-l-[inherit] [&>*:first-child>*]:rounded-l-[inherit] [&>*:last-child]:rounded-r-[inherit] [&>*:last-child>*]:rounded-r-[inherit] ${hide}`}
           >
             {keys.map((key) => segments.find((s) => s.key === key)!.node(`${sig}-${key}`))}
           </div>
