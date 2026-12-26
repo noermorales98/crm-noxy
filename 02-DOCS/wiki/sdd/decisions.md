@@ -279,3 +279,15 @@ Options    — tablero Por decidir · Agregado · Descartado con la nota a la de
 Decision   — tres columnas; la preparación de una cita futura va en la columna de datos; botones con el color del tema.
 Why        — la línea apilada obligaba a bajar para ver nota y pasos a la vez; las tres columnas los dejan juntos en escritorio.
 Note       — sustituye la decisión anterior de llevar «Preguntar a la IA» a «Más»: el diseño elegido la hace acción principal.
+
+## 2026-12-26 — Papelera con marca en la misma tabla  (feature: documentos-editor-visual, task: T102)
+Context   — Lo borrado debe poder recuperarse 30 días, con su historial y relaciones.
+Options    — (a) marca de borrado en la página; (b) tabla aparte con copia.
+Decision   — (a), con una prueba que falla si alguna lectura no excluye lo borrado.
+Why        — No copia datos. El riesgo de olvidar una lectura lo cubre la prueba.
+
+## 2026-12-26 — Carpeta sugerida sin IA externa  (feature: documentos-editor-visual, task: T105)
+Options    — (a) reglas y parecido de palabras; (b) preguntar a un modelo.
+Decision   — (a).
+Why        — Inmediata, sin gasto, sin enviar documentos fuera, y siempre puede dar el motivo.
+

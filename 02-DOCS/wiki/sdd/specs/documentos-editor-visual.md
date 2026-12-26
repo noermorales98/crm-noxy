@@ -6,12 +6,12 @@ tags: [sdd, spec, documentos]
 timestamp: 2026-12-26T09:00:00Z
 topic: sdd
 slug: documentos-editor-visual
-status: draft
+status: approved
 ---
 
 # Spec — Documentos con editor visual
 
-> Slug: `documentos-editor-visual` · Status: draft · Created: 2026-12-26
+> Slug: `documentos-editor-visual` · Status: approved (dueña, 2026-12-26) · Created: 2026-12-26
 > Inherits: [constitution](../constitution.md)
 
 ## Problem & why
@@ -71,7 +71,7 @@ Con permiso de Documentos y de Citas:
 - Guardar en la carpeta Reuniones una nota de la cita, venga de Granola, de Notion o escrita a mano. Sale un documento por nota. La descripción de la cita no es una nota.
 
 ## What result they get
-Referencia: [boceto](assets/documentos-editor-visual/boceto.html), **pendiente de que la dueña lo apruebe**. Muestra la hoja de edición, la subida, el borrado de una carpeta, la papelera, los documentos de un cliente y el botón de la cita.
+Referencia: [boceto](assets/documentos-editor-visual/boceto.html), aprobado por la dueña el 2026-12-26. Muestra la hoja de edición, la subida, el borrado de una carpeta, la papelera, los documentos de un cliente y el botón de la cita.
 
 ## What it must respect
 - El texto sigue siendo Markdown. De él dependen las sugerencias de clientes, el enlace compartido, el PDF, el envío a Notion, el historial, el asistente y las conexiones externas.

@@ -78,4 +78,5 @@
 | FTD — La contraseña de correo solo va a su servidor | `02-DOCS/wiki/ftd/proteger-contrasena-correo.md` |
 | FTD — Docs: los siete avisos graves de la segunda crítica (sugerencias, compartir, avisos) | `02-DOCS/wiki/ftd/kb-siete-graves.md` |
 | FTD — Empresas: las contraseñas de correo no salen al navegador | `02-DOCS/wiki/ftd/empresas-sin-contrasenas.md` |
-| Spec — Documentos con editor visual (borrador, espera aprobación) | `02-DOCS/wiki/sdd/specs/documentos-editor-visual.md` |
+| Spec — Documentos con editor visual (aprobada) | `02-DOCS/wiki/sdd/specs/documentos-editor-visual.md` |
+| Plan — Documentos con editor visual (entrega 1, tareas T101–T109) | `02-DOCS/wiki/sdd/plans/documentos-editor-visual.md` |
