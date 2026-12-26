@@ -46,8 +46,9 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 - [x] Un título ocupa el sitio del botón en el menú, para que un doble clic no saque del asistente
 
 - [x] Acceso fijo «Asistente» junto a «Buscar», en todas las secciones y también en el riel (elegido por Noeli)
+- [x] «Nuevo chat» en el riel, dentro del asistente (elegido por Noeli); fuera, el icono «Asistente» ya abre uno nuevo
 
-Pendiente de decidir: «Nuevo chat» en el riel contraído; un solo buscador; nombres de chat más distintos; un solo indicador de foco.
+Pendiente de decidir: un solo buscador; nombres de chat más distintos; un solo indicador de foco.
 
 ## Pruebas
 
@@ -67,4 +68,4 @@ Acceso fijo: probado a 1280 px en las cinco secciones (Trabajo, Ventas, Correo, 
 
 ## Siguiente
 
-Decidir si el riel contraído lleva «Nuevo chat».
+Decidir si queda un solo buscador.
