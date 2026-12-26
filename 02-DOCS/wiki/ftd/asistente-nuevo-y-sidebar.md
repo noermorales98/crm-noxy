@@ -52,6 +52,8 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 - [x] Barra en modo oscuro: lo activo se lee más que el resto y la barra de desplazamiento no compite. Solo en oscuro (elegido por Noeli)
 - [x] El mismo arreglo en todo el CRM: pestañas, iconos y listas, solo en oscuro (elegido por Noeli)
 - [x] Calendario de contenido en oscuro dentro del CRM; el público no cambia (elegido por Noeli)
+- [x] «Buscar» y «Asistente» unidos en «Buscar o preguntar»; sustituye al acceso fijo de antes (elegido por Noeli tras la crítica)
+- [x] Icono de «Asistente»: la carita, como la que flota (pedido por Noeli)
 
 Pendiente de decidir: un solo indicador de foco.
 
@@ -87,6 +89,8 @@ Calendario de contenido: rejilla, filtros y ventana de detalle siguen el tema os
 
 Encontrado y no tocado: en Perfil, la etiqueta sobre la foto sale en blanco en oscuro.
 
+Buscar o preguntar: `npm test` 2379 en verde, tipos limpios. Visto en claro: barra abierta y estrecha, ventana al abrirse, vista de preguntar sin enviar nada, una pregunta escrita que sube al primer puesto, etiqueta de la carita y teléfono a 375 px. No se ha enviado ninguna pregunta real en la prueba. Una revisión independiente encontró cuatro fallos, corregidos y con test o prueba en pantalla: una orden con «?» se enviaba al asistente, volver atrás repetía la pregunta, «Ver tus chats» no enseñaba chats en el teléfono (ahora «Abrir el asistente») y «Qué Rico» contaba como pregunta. Esas correcciones no tienen segunda revisión. Crítica en `.impeccable/critique/2026-12-26T07-02-44Z__src-components-sidebar-tsx.md`.
+
 ## Siguiente
 
-Decidir qué hacer con «Buscar» y «Asistente» en la barra (crítica de impeccable pedida por Noeli).
+Decidir cómo bajar el peso del botón «Menú» sobre los chats (crítica de impeccable pedida por Noeli).
