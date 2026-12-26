@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: ventanas-crear
-status: in-review
+status: done
 ---
 # Crear deal, correo y proyecto sin cambiar de pantalla, y «Nueva entrega» rehecha
 
@@ -61,4 +61,4 @@ Volver atrás: `git revert -m 1` de la fusión. Sin cambios en la base ni depend
 - Quien solo tiene permiso de Correo no puede cargar las cuentas, como ya pasaba en Correo.
 
 ## Next
-Preguntar a Noeli si se junta en local.
+Noeli aprobó juntarlo en local el 2026-12-25. Falta probarlo con datos reales y publicar.

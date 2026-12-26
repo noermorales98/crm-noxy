@@ -11,4 +11,4 @@ sources: []
 
 - Hecho: `02-DOCS/wiki/ftd/ventanas-crear-y-nueva-entrega.md`.
 - Decisiones: en `02-DOCS/wiki/harness/decisions.md`.
-- Pendiente: que Noeli apruebe juntarlo en local.
+- Pendiente: probarlo con datos reales y publicar.
