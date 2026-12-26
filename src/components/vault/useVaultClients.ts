@@ -14,7 +14,7 @@ export function useVaultClients() {
 
   const load = useCallback(async () => {
     const turn = ++latest.current;
-    const result = await vaultRequest<VaultClient[]>("cargar los clientes", "/api/vault/clients");
+    const result = await vaultRequest<VaultClient[]>("cargar la lista de clientes", "/api/vault/clients");
     if (turn !== latest.current) return;
     if (result.ok) setClients(result.data);
     setError(result.ok ? "" : result.error);

@@ -45,7 +45,7 @@ export default function SocialRow({
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium text-text-secondary">{platform.label}</p>
         {href ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-sm text-action-ink hover:underline lg:min-h-6">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-sm text-action-ink underline underline-offset-2 hover:no-underline lg:min-h-6">
             <span className="truncate">{entry.url}</span>
             <span className="sr-only"> (se abre en otra pestaña)</span>
           </a>

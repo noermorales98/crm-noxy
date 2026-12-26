@@ -39,9 +39,9 @@ export default function ImportExistingModal({
 
   const load = useCallback(async () => {
     const [companies, contacts, clients] = await Promise.all([
-      vaultRequest<Company[]>("cargar las empresas", "/api/companies"),
-      vaultRequest<Contact[]>("cargar los contactos", "/api/contacts"),
-      vaultRequest<VaultClient[]>("cargar los clientes", "/api/vault/clients"),
+      vaultRequest<Company[]>("cargar la lista de empresas", "/api/companies"),
+      vaultRequest<Contact[]>("cargar la lista de contactos", "/api/contacts"),
+      vaultRequest<VaultClient[]>("cargar la lista de clientes", "/api/vault/clients"),
     ]);
     // Sin alguna de las tres listas se ofrecería algo que ya está, o parecería que no hay nada.
     if (!companies.ok) return setLoadError(companies.error);

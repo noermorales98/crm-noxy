@@ -107,7 +107,7 @@ export default function VaultPasswordRow({
           </p>
         )}
         {entry.url && (href ? (
-          <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-sm text-action-ink hover:underline lg:min-h-8">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-sm text-action-ink underline underline-offset-2 hover:no-underline lg:min-h-8">
             <span className="truncate">{entry.url}</span>
             <span className="sr-only"> (se abre en otra pestaña)</span>
           </a>
