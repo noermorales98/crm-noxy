@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: clientes-tareas-citas
-status: in-progress
+status: done
+merged: 2026-12-25
+merged_by: Noeli
 ---
 # Marcas (/clientes), Tareas y Citas: revisión y mejora
 
@@ -53,4 +55,4 @@ Fuera: `/pipeline/clientes` (Suscripciones), el detalle de la cita, acciones en 
 (se rellena al terminar)
 
 ## Next
-Escribir el código.
+Fusionado en main el 2026-12-25 (2f289075).
