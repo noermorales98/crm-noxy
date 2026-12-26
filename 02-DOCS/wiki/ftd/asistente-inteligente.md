@@ -57,7 +57,7 @@ Arreglado: un 0 % real salía como «sin datos»; un reintento fallido borraba l
 
 ## Pruebas
 
-- `npm test`: 2306 bien, 0 mal. Pruebas de `app/`: 19 bien, 0 mal. Tipos y `next build` correctos.
+- `npm test`: 2342 bien, junto con `main`, 0 mal. Pruebas de `app/`: 19 bien, 0 mal. Tipos y `next build` correctos.
 - Altos medidos dentro de `.noxy-product-frame`: 40 px en ordenador y 44 en teléfono. La entrada cabe sin scroll en 1280 × 800.
 
 No ejecutado:

@@ -54,8 +54,8 @@ const EMPTY_COMPOSE: ComposeFields = { to: "", cc: "", subject: "", bodyHtml: ""
 
 /** Responder o dar seguimiento: se escribe debajo del correo, con destinatario y asunto ya puestos. */
 const isAnswer = (kind: ComposeKind) => kind === "reply" || kind === "followup";
-/** Fila de un campo: la línea de abajo marca dónde está el foco. */
-const FIELD_ROW = "-mx-5 flex items-center gap-3 px-5 py-3 has-[input:focus,select:focus]:shadow-[inset_0_-2px_0_var(--color-text-primary)]";
+/** Fila de un campo. Al escribir basta el cursor; el desplegable no tiene, y con el teclado se marca con un fondo suave. */
+const FIELD_ROW = "-mx-5 flex items-center gap-3 px-5 py-3 has-[select:focus-visible]:bg-nav-hover";
 
 const FOOT_BUTTON = "flex min-h-11 items-center justify-center gap-1.5 rounded-control border border-line bg-surface-elevated px-3 py-2 text-sm text-text-secondary transition-colors hover:bg-nav-hover hover:text-text-primary max-sm:hidden lg:min-h-10";
 

@@ -86,3 +86,7 @@ F15, F18–F20, F23–F30, F32–F36, F38–F44: menú móvil, filas, textos de 
 
 ## Siguiente paso
 Enviar una respuesta de prueba a una dirección propia antes de desplegar. Desplegar solo cuando se pida (push a `main`).
+
+## Ajuste del 2026-12-25
+
+Noeli pidió quitar la barra negra que salía bajo el campo activo al redactar. Al escribir se ve el cursor. El desplegable «Cuenta», que no tiene cursor, se marca con un fondo suave solo al usar el teclado (`FIELD_ROW` en `app/emails/page.tsx`).
