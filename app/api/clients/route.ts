@@ -48,6 +48,7 @@ export async function GET(req: Request) {
           },
         });
         client.payments.unshift(newPayment as any);
+        client._count.payments += 1;
       }
     }
 

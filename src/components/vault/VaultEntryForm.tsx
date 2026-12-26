@@ -8,7 +8,7 @@ import { Button } from "@/src/components/ui";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { changedFields } from "@/src/lib/vault-ui";
 import FormError from "./FormError";
-import { SOCIAL_PLATFORMS, type VaultEntry, type VaultFields } from "./constants";
+import { SOCIAL_PLATFORMS, unreadableText, type VaultEntry, type VaultFields } from "./constants";
 
 const labelCls = "text-sm font-medium text-text-primary";
 
@@ -81,7 +81,7 @@ export default function VaultEntryForm({
     <form onSubmit={submit} onKeyDown={onKeyDown} noValidate aria-label={entry ? `Editar ${entry.label}` : kind === "social" ? "Nueva red social" : "Nueva contraseña"} className="flex flex-col gap-4 p-4">
       {entry?.unreadable && (
         <p className="rounded-control bg-danger-soft px-3 py-2.5 text-sm text-danger">
-          La contraseña o las notas guardadas no se pueden leer. Si dejas esos campos vacíos, se conserva lo guardado; si escribes, lo reemplazas.
+          No se {unreadableText(entry)}. Si no escribes ahí, se conserva lo guardado; si escribes, lo reemplazas.
         </p>
       )}
       {kind === "social" ? (

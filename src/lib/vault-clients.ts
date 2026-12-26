@@ -5,7 +5,6 @@ import type { VaultClient } from "@/src/lib/vault-ui";
 export async function listVaultClients(organizationId: string, withPayments: boolean): Promise<VaultClient[]> {
   const clients = await prisma.client.findMany({
     where: { organizationId },
-    orderBy: { name: "asc" },
     select: {
       id: true,
       name: true,
@@ -17,6 +16,8 @@ export async function listVaultClients(organizationId: string, withPayments: boo
       _count: { select: { vaultEntries: true, payments: true } },
     },
   });
+  // El orden de la base depende de su configuración; así «Ángel» va siempre con la A.
+  clients.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
   return clients.map((client) => ({
     id: client.id,
     name: client.name,

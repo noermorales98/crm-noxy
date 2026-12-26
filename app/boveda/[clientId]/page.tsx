@@ -52,10 +52,7 @@ export default function BovedaClientPage() {
             <DeleteVaultClient
               client={client}
               onClose={() => setDeleting(false)}
-              onDeleted={() => {
-                router.push("/boveda");
-                router.refresh();
-              }}
+              onDone={(result) => { if (result === "delete") router.push("/boveda"); }}
             />
           )}
         </>

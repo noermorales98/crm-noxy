@@ -24,7 +24,6 @@ export default function VaultNav({ onNavigate }: { onNavigate?: () => void }) {
       onNavigate?.();
       router.push("/boveda");
     }
-    router.refresh();
   }
 
   return (
@@ -102,7 +101,7 @@ export default function VaultNav({ onNavigate }: { onNavigate?: () => void }) {
       )}
 
       {dialogs}
-      {deleting && <DeleteVaultClient client={deleting} onClose={() => setDeleting(null)} onDeleted={() => afterDelete(deleting.id)} />}
+      {deleting && <DeleteVaultClient client={deleting} onClose={() => setDeleting(null)} onDone={(result) => { if (result === "delete") afterDelete(deleting.id); }} />}
     </div>
   );
 }

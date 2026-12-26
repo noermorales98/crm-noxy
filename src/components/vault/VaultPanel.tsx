@@ -6,9 +6,10 @@ import { Add01Icon } from "@hugeicons/core-free-icons";
 import { Button, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
-import { announceVaultChange, matchesText, vaultRequest } from "@/src/lib/vault-ui";
+import { matchesText, vaultRequest } from "@/src/lib/vault-ui";
 import VaultPasswordRow from "./VaultPasswordRow";
 import SocialRow from "./SocialRow";
+import { useVaultChanged } from "./useVaultClients";
 import SearchField from "./SearchField";
 import VaultEntryForm from "./VaultEntryForm";
 import type { VaultEntry, VaultFields } from "./constants";
@@ -56,10 +57,12 @@ const listCls = "divide-y divide-line overflow-hidden rounded-surface border bor
 export default function VaultPanel({ clientId }: { clientId: string }) {
   const { confirm } = useConfirm();
   const { addToast } = useToast();
+  const vaultChanged = useVaultChanged();
   const [entries, setEntries] = useState<VaultEntry[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [adding, setAdding] = useState<Kind | null>(null);
   const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<string[]>([]);
   const addSocialRef = useRef<HTMLButtonElement>(null);
   const addCredentialRef = useRef<HTMLButtonElement>(null);
   const endpoint = `/api/clients/${clientId}/vault`;
@@ -89,7 +92,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
     setQuery("");
     closeAdd(kind);
     addToast("Acceso guardado", "success");
-    announceVaultChange();
+    vaultChanged();
     return null;
   }
 
@@ -98,6 +101,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
     if (!result.ok) return result.error;
     setEntries((current) => current?.map((entry) => (entry.id === entryId ? result.data : entry)) ?? null);
     addToast("Cambios guardados", "success");
+    vaultChanged();
     return null;
   }
 
@@ -111,7 +115,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
     setEntries((current) => current?.filter((item) => item.id !== entry.id) ?? null);
     focusAdd(entry.type === "social" ? "social" : "credential");
     addToast(`«${name}» eliminado`, "success");
-    announceVaultChange();
+    vaultChanged();
   }
 
   async function askRemove(entry: VaultEntry, name: string) {
@@ -137,8 +141,9 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
   // Las notas sueltas antiguas también son accesos: se ven aquí, no solo se cuentan.
   const credentials = entries.filter((entry) => entry.type !== "social");
   const socials = entries.filter((entry) => entry.type === "social");
+  // Una fila en edición no se filtra: se perdería lo escrito.
   const canFilter = credentials.length >= FILTER_FROM;
-  const visible = canFilter ? credentials.filter((entry) => matchesText(query, entry.label, entry.username, entry.url)) : credentials;
+  const visible = canFilter ? credentials.filter((entry) => editing.includes(entry.id) || matchesText(query, entry.label, entry.username, entry.url)) : credentials;
 
   return (
     <div className="flex flex-col gap-8">
@@ -157,7 +162,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
         {visible.length > 0 ? (
           <ul className={listCls}>
             {visible.map((entry) => (
-              <VaultPasswordRow key={entry.id} entry={entry} onUpdate={update} onDelete={askRemove} />
+              <VaultPasswordRow key={entry.id} entry={entry} onEditing={(on) => setEditing((ids) => (on ? [...ids, entry.id] : ids.filter((id) => id !== entry.id)))} onUpdate={update} onDelete={askRemove} />
             ))}
           </ul>
         ) : credentials.length > 0 ? (

@@ -29,10 +29,13 @@ export function matchesText(query: string, ...fields: (string | null | undefined
  * lo que no es una página web (ftp://, javascript:, un usuario suelto) no se enlaza.
  */
 export function vaultHref(url: string | null | undefined): string | null {
-  const text = url?.trim();
+  const text = url?.trim().replace(/^\/\//, "");
   if (!text) return null;
   if (/^(javascript|data|vbscript|file|blob|mailto|tel):/i.test(text)) return null;
-  const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text.replace(/^\/\//, "")}`;
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
+  // Sin «https://», un correo, un @usuario con punto o un teléfono abrirían la web de un desconocido.
+  if (!hasScheme && (/^[^/]*@/.test(text) || !/[a-z]|^\d+\.\d+\.\d+\.\d+(:\d+)?$/i.test(text.split("/")[0]))) return null;
+  const candidate = hasScheme ? text : `https://${text}`;
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
@@ -45,6 +48,11 @@ export function vaultHref(url: string | null | undefined): string | null {
 /** Solo los campos que cambiaron: así editar una nota no reescribe una contraseña que no se pudo leer. */
 export function changedFields<T extends Record<string, string>>(before: T, after: T): Partial<T> {
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => before[key] !== value)) as Partial<T>;
+}
+
+/** ¿Se perdería más de lo que decía la ventana de borrado? Sin recuento, se da por visto cero. */
+export function losesMoreThanSeen(seen: { entries: string | null; payments: string | null }, now: { entries: number; payments: number }): boolean {
+  return now.entries > (Number(seen.entries) || 0) || now.payments > (Number(seen.payments) || 0);
 }
 
 export function plural(count: number, one: string, many: string): string {
@@ -62,11 +70,11 @@ export function vaultErrorText(action: string, status: number, serverMessage?: u
   if (status === 0) return `No se pudo ${action}: no hay conexión. Inténtalo de nuevo.`;
   if (status === 401) return `No se pudo ${action}: tu sesión terminó. Vuelve a entrar.`;
   if (status === 403) return `No se pudo ${action}: no tienes permiso.`;
-  if ((status === 400 || status === 404) && typeof serverMessage === "string" && serverMessage) return serverMessage;
+  if ((status === 400 || status === 404 || status === 409) && typeof serverMessage === "string" && serverMessage) return serverMessage;
   return `No se pudo ${action}. Inténtalo de nuevo en un momento.`;
 }
 
-export type VaultResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
+export type VaultResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string; data?: unknown };
 
 /** Petición que nunca lanza: devuelve los datos o el texto del fallo. `action` completa «No se pudo …». */
 export async function vaultRequest<T>(action: string, url: string, method = "GET", body?: unknown): Promise<VaultResult<T>> {
@@ -75,7 +83,7 @@ export async function vaultRequest<T>(action: string, url: string, method = "GET
     const data = await res.json().catch(() => null);
     if (res.ok && data !== null) return { ok: true, data: data as T };
     const status = res.ok ? 500 : res.status;
-    return { ok: false, status, error: vaultErrorText(action, status, (data as { error?: unknown } | null)?.error) };
+    return { ok: false, status, error: vaultErrorText(action, status, (data as { error?: unknown } | null)?.error), data };
   } catch {
     return { ok: false, status: 0, error: vaultErrorText(action, 0) };
   }

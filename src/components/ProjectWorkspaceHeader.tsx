@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
+import { hasPermission } from "@/src/lib/permissions";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Building04Icon,
@@ -33,6 +35,8 @@ interface ProjectWorkspaceHeaderProps {
 
 export default function ProjectWorkspaceHeader({ project, tasksCount, docsCount, submissionsCount }: ProjectWorkspaceHeaderProps) {
   const pathname = usePathname();
+  const { data: session } = useSession();
+  const canSeeVault = Boolean(session?.user) && hasPermission(session?.role, session?.permissions, "vault");
   const base = `/projects/${project.id}`;
 
   const tabs = [
@@ -81,7 +85,7 @@ export default function ProjectWorkspaceHeader({ project, tasksCount, docsCount,
                     {project.emailAccountCompany.name}
                   </span>
                 )}
-                {project.clientId && (
+                {project.clientId && canSeeVault && (
                   <Link
                     href={`/boveda/${project.clientId}`}
                     className={`${chip} min-h-11 border border-line text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:min-h-7`}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { assertOrgRefs } from "@/src/lib/org-refs";
+import { losesMoreThanSeen } from "@/src/lib/vault-ui";
 import { auth } from "@/auth";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -57,13 +58,17 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     const organizationId = (session as any).currentOrganizationId;
     if (!organizationId) return NextResponse.json({ error: "Sin organización" }, { status: 400 });
 
-    const vault = new URL(req.url).searchParams.get("vault");
+    const search = new URL(req.url).searchParams;
+    const vault = search.get("vault");
     if (vault !== "delete" && vault !== "keep") {
       return NextResponse.json({ error: "Indica si se borra o se conserva la bóveda" }, { status: 400 });
     }
 
-    const existing = await prisma.client.findFirst({ where: { id, organizationId } });
-    if (!existing) return NextResponse.json({ error: "Cliente no encontrado" }, { status: 404 });
+    const existing = await prisma.client.findFirst({
+      where: { id, organizationId },
+      select: { _count: { select: { vaultEntries: true, payments: true } } },
+    });
+    if (!existing) return NextResponse.json({ error: "Este cliente ya no existe. Recarga la página." }, { status: 404 });
 
     if (vault === "keep") {
       await prisma.client.update({
@@ -71,6 +76,12 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
         data: { listedInClients: false, isActive: false },
       });
       return NextResponse.json({ success: true, keptVault: true });
+    }
+
+    // Borrar arrastra accesos y cobros: si hay más de los que la persona vio en la ventana, se le vuelve a preguntar.
+    const now = { entries: existing._count.vaultEntries, payments: existing._count.payments };
+    if (losesMoreThanSeen({ entries: search.get("entries"), payments: search.get("payments") }, now)) {
+      return NextResponse.json({ error: "Este cliente tiene más datos guardados de los que se veían. Revisa lo que se pierde y confirma otra vez.", ...now }, { status: 409 });
     }
 
     await prisma.client.delete({ where: { id } });

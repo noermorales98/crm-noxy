@@ -28,6 +28,8 @@ export type VaultEntry = {
   notes: string | null;
   /** Hay algo guardado que el servidor no pudo descifrar. */
   unreadable?: boolean;
+  passwordUnreadable?: boolean;
+  notesUnreadable?: boolean;
 };
 
 export type VaultFields = { label: string; username: string; password: string; url: string; notes: string };
@@ -35,3 +37,9 @@ export type VaultFields = { label: string; username: string; password: string; u
 /** Botón de solo icono de una fila: 44 px en táctil y 36 px en escritorio. */
 export const rowIconButton =
   "flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9";
+
+/** Sigue a «No se …»: dice qué dato guardado no se pudo descifrar. */
+export function unreadableText(entry: VaultEntry): string {
+  if (entry.passwordUnreadable && entry.notesUnreadable) return "pueden leer la contraseña ni las notas guardadas";
+  return entry.notesUnreadable ? "pueden leer las notas guardadas" : "puede leer la contraseña guardada";
+}

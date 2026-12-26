@@ -33,8 +33,10 @@ export default function DeleteClientVaultDialog({
   onDeleteVault: () => void;
 }) {
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const [understood, setUnderstood] = useState(false);
-  const losses = [entries > 0 && plural(entries, "acceso", "accesos"), payments > 0 && plural(payments, "cobro", "cobros")].filter(Boolean);
+  const losses = [entries > 0 && plural(entries, "acceso", "accesos"), payments > 0 && plural(payments, "cobro", "cobros")].filter(Boolean).join(" y ");
+  // Se guarda qué se aceptó perder: si el recuento cambia, hay que volver a marcar la casilla.
+  const [accepted, setAccepted] = useState("");
+  const understood = accepted === losses;
 
   return (
     <Dialog
@@ -50,7 +52,7 @@ export default function DeleteClientVaultDialog({
           <section className="flex flex-col items-start gap-3 border-b border-line pb-5">
             <div>
               <h3 className="text-sm font-semibold">Quitar solo de Suscripciones</h3>
-              <p className="mt-1 text-sm text-text-secondary">Queda inactivo y deja de salir en Suscripciones. Sus accesos y cobros se conservan, y sigue en la Bóveda.</p>
+              <p className="mt-1 text-sm text-text-secondary">Queda inactivo y deja de salir en Suscripciones. Sus accesos y cobros se conservan, y sigue en la Bóveda. Desde el CRM no se puede volver a poner en Suscripciones.</p>
             </div>
             <Button variant="secondary" onClick={onKeepVault} loading={busy === "keep"} disabled={busy !== null}>Quitar y conservar todo</Button>
           </section>
@@ -59,17 +61,17 @@ export default function DeleteClientVaultDialog({
           <div>
             <h3 className="text-sm font-semibold">Eliminar para siempre</h3>
             <p className="mt-1 text-sm text-text-secondary">
-              {losses.length > 0 ? `Se borra el cliente con ${losses.join(" y ")}.` : "Se borra el cliente. No tiene accesos ni cobros guardados."}
+              {losses ? `Se borra el cliente con ${losses}.` : "Se borra el cliente. No tiene accesos ni cobros guardados."}
               {" "}Sus proyectos, deals y videos se conservan, sin cliente. No se puede deshacer.
             </p>
           </div>
-          {losses.length > 0 && (
+          {losses && (
             <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm">
-              <input type="checkbox" checked={understood} onChange={(event) => setUnderstood(event.target.checked)} disabled={busy !== null} className="size-4 shrink-0" />
-              Entiendo que se pierden {losses.join(" y ")}
+              <input type="checkbox" checked={understood} onChange={(event) => setAccepted(event.target.checked ? losses : "")} disabled={busy !== null} className="size-4 shrink-0" />
+              Entiendo que se pierden {losses}
             </label>
           )}
-          <Button variant="danger" onClick={onDeleteVault} loading={busy === "delete"} disabled={busy !== null || (losses.length > 0 && !understood)}>
+          <Button variant="danger" onClick={onDeleteVault} loading={busy === "delete"} disabled={busy !== null || !understood}>
             Eliminar para siempre
           </Button>
         </section>

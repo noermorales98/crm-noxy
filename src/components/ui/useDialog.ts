@@ -38,9 +38,19 @@ export function useDialog(ref: RefObject<HTMLElement | null>, open: boolean, onC
       }
       if (event.key !== "Tab") return;
       const list = items();
-      if (list.length === 0) return;
+      if (list.length === 0) {
+        // Todo bloqueado mientras se guarda: el foco se queda en la ventana.
+        event.preventDefault();
+        ref.current?.focus();
+        return;
+      }
       const first = list[0];
       const last = list[list.length - 1];
+      if (!ref.current?.contains(document.activeElement) || document.activeElement === ref.current) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();

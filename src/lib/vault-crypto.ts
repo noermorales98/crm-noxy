@@ -38,8 +38,8 @@ export function sealVaultData<T extends VaultSecrets>(data: T, key: string): T {
 }
 
 /** Entrada tal como la devuelve la API: texto legible o `null` con `unreadable: true`, jamás una caja cruda. */
-export function openVaultEntry<T extends VaultSecrets>(entry: T, key: string): T & { unreadable: boolean } {
+export function openVaultEntry<T extends VaultSecrets>(entry: T, key: string): T & { unreadable: boolean; passwordUnreadable: boolean; notesUnreadable: boolean } {
   const password = openValue(entry.password, key);
   const notes = openValue(entry.notes, key);
-  return { ...entry, password: password.value, notes: notes.value, unreadable: password.unreadable || notes.unreadable };
+  return { ...entry, password: password.value, notes: notes.value, unreadable: password.unreadable || notes.unreadable, passwordUnreadable: password.unreadable, notesUnreadable: notes.unreadable };
 }

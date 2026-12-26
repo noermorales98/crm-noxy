@@ -7,19 +7,21 @@ import { vaultHref } from "@/src/lib/vault-ui";
 import CopyButton from "./CopyButton";
 import VaultEntryForm from "./VaultEntryForm";
 import { useRowEditing } from "./useRowEditing";
-import { rowIconButton, type VaultEntry, type VaultFields } from "./constants";
+import { rowIconButton, unreadableText, type VaultEntry, type VaultFields } from "./constants";
 
 export default function VaultPasswordRow({
   entry,
   onUpdate,
   onDelete,
+  onEditing,
 }: {
   entry: VaultEntry;
   onUpdate: (id: string, values: Partial<VaultFields>) => Promise<string | null>;
   onDelete: (entry: VaultEntry, name: string) => void;
+  onEditing: (editing: boolean) => void;
 }) {
   const [show, setShow] = useState(false);
-  const { editing, editButton, startEditing, stopEditing } = useRowEditing();
+  const { editing, editButton, startEditing, stopEditing } = useRowEditing(onEditing);
   const href = vaultHref(entry.url);
 
   if (editing) {
@@ -101,7 +103,7 @@ export default function VaultPasswordRow({
         )}
         {entry.unreadable && (
           <p className="mt-1 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
-            No se puede leer la contraseña o las notas guardadas. Avisa a quien administra el CRM antes de volver a escribirlas.
+            No se {unreadableText(entry)}. Avisa a quien administra el CRM antes de volver a escribir ahí.
           </p>
         )}
         {entry.url && (href ? (

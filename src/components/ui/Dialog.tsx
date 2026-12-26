@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react"
 import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { useKeyboardBox } from "@/src/hooks/useKeyboardBox";
 import { useDialog } from "./useDialog";
 
 type DialogProps = {
@@ -31,16 +32,23 @@ export function Dialog({ title, onClose, children, footer, busy = false, initial
   useEffect(() => {
     initialFocus?.current?.focus();
   }, [initialFocus]);
+  // Al bloquearse los botones se perdería el foco: pasa a la ventana.
+  useEffect(() => {
+    if (busy) ref.current?.focus();
+  }, [busy]);
+  // En el teléfono, la ventana se queda encima del teclado y no detrás.
+  const keyboard = useKeyboardBox(true);
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end sm:items-center sm:justify-center sm:p-4">
+    <div style={keyboard ? { top: keyboard.top, height: keyboard.height, bottom: "auto" } : undefined} className="fixed inset-0 z-[80] flex items-end sm:items-center sm:justify-center sm:p-4">
       <div className="absolute inset-0 bg-brand-obsidian/35" onClick={close} aria-hidden="true" />
       <div
         ref={ref}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="crm-floating-menu relative flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-surface border-line bg-surface-elevated text-text-primary sm:max-w-md sm:rounded-surface sm:border"
+        className="crm-floating-menu relative flex max-h-[min(85dvh,100%)] outline-none! w-full flex-col overflow-hidden rounded-t-surface border-line bg-surface-elevated text-text-primary sm:max-w-md sm:rounded-surface sm:border"
       >
         <div className="flex shrink-0 items-start gap-2 border-b border-line py-2 pl-5 pr-2">
           <h2 id={titleId} className="min-w-0 flex-1 break-words py-2.5 text-base font-semibold leading-snug">{title}</h2>

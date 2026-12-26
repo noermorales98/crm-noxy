@@ -62,6 +62,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "Escribe un nombre para el acceso." }, { status: 400 });
     }
 
+    if (fields.label !== undefined) fields.label = fields.label.trim();
+
     const updateData: Record<string, any> = {};
     for (const k of ["type", "label", "username", "password", "url", "notes"] as const) {
       if (fields[k] !== undefined) updateData[k] = fields[k] ?? null;

@@ -29,7 +29,8 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost: "font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary",
   // `crm-btn-link`: en el detalle de cita lleva subrayado (crm-framed.css), porque con temas neutros la tinta es casi el texto.
   link: "crm-btn-link font-semibold text-action-ink hover:bg-nav-hover",
-  danger: "bg-danger font-semibold text-white hover:brightness-90 disabled:hover:brightness-100",
+  // La tinta es la superficie: blanca en claro y oscura en oscuro, donde el rojo del tema es claro.
+  danger: "bg-danger font-semibold text-surface-elevated hover:brightness-90 disabled:hover:brightness-100",
 };
 
 const SIZES: Record<ButtonSize, string> = {
