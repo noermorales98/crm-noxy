@@ -12,6 +12,7 @@ export { ErrorState } from "./ErrorState";
 export { Skeleton } from "./Skeleton";
 export { Enter } from "./Enter";
 export { cn } from "./cn";
+export { Dialog } from "./Dialog";
 export { useDialog } from "./useDialog";
 export { useScrollLock } from "./useScrollLock";
 export { Switch } from "./Switch";

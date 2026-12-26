@@ -24,7 +24,7 @@ export async function GET(req: Request) {
         company: { select: { id: true, name: true } },
         contact: { select: { id: true, firstName: true, lastName: true } },
         payments: { orderBy: [{ year: "desc" }, { month: "desc" }], take: 13 },
-        _count: { select: { vaultEntries: true } },
+        _count: { select: { vaultEntries: true, payments: true } },
       },
     });
 
@@ -48,6 +48,7 @@ export async function GET(req: Request) {
           },
         });
         client.payments.unshift(newPayment as any);
+        client._count.payments += 1;
       }
     }
 

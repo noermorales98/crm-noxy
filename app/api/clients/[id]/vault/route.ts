@@ -30,14 +30,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const organizationId = (session as any).currentOrganizationId;
 
     const client = await prisma.client.findFirst({ where: { id, organizationId } });
-    if (!client) return NextResponse.json({ error: "Cliente no encontrado" }, { status: 404 });
+    if (!client) return NextResponse.json({ error: "Este cliente ya no existe. Recarga la página." }, { status: 404 });
 
     const { type, label, username, password, url, notes } = await req.json();
-    if (!label) return NextResponse.json({ error: "label requerido" }, { status: 400 });
+    if (typeof label !== "string" || !label.trim()) return NextResponse.json({ error: "Escribe un nombre para el acceso." }, { status: 400 });
 
     const key = appSecretKey();
     const entry = await prisma.clientVaultEntry.create({
-      data: sealVaultData({ type: type || "credential", label, username: username || null, password: password || null, url: url || null, notes: notes || null, clientId: id, organizationId }, key),
+      data: sealVaultData({ type: type || "credential", label: label.trim(), username: username || null, password: password || null, url: url || null, notes: notes || null, clientId: id, organizationId }, key),
     });
     return NextResponse.json(openVaultEntry(entry, key), { status: 201 });
   } catch (e) {
@@ -53,10 +53,16 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const organizationId = (session as any).currentOrganizationId;
 
     const { entryId, ...fields } = await req.json();
-    if (!entryId) return NextResponse.json({ error: "entryId requerido" }, { status: 400 });
+    if (!entryId) return NextResponse.json({ error: "Falta indicar el acceso." }, { status: 400 });
 
     const existing = await prisma.clientVaultEntry.findFirst({ where: { id: entryId, clientId: id, organizationId } });
-    if (!existing) return NextResponse.json({ error: "Entrada no encontrada" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "Este acceso ya no existe. Recarga la página." }, { status: 404 });
+
+    if (fields.label !== undefined && (typeof fields.label !== "string" || !fields.label.trim())) {
+      return NextResponse.json({ error: "Escribe un nombre para el acceso." }, { status: 400 });
+    }
+
+    if (fields.label !== undefined) fields.label = fields.label.trim();
 
     const updateData: Record<string, any> = {};
     for (const k of ["type", "label", "username", "password", "url", "notes"] as const) {
@@ -86,7 +92,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
     const { entryId } = await req.json();
     const existing = await prisma.clientVaultEntry.findFirst({ where: { id: entryId, clientId: id, organizationId } });
-    if (!existing) return NextResponse.json({ error: "Entrada no encontrada" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "Este acceso ya no existe. Recarga la página." }, { status: 404 });
 
     await prisma.clientVaultEntry.delete({ where: { id: entryId } });
     return NextResponse.json({ success: true });

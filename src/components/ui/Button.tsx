@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 import { buttonClass, type ButtonSize, type ButtonVariant } from "./button-class";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -6,6 +6,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   size?: ButtonSize;
   /** Acción en curso: desactiva el botón, lo anuncia con aria-busy y muestra un indicador. */
   loading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 };
 
 /**

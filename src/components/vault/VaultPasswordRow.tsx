@@ -2,166 +2,120 @@
 
 import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Edit01Icon,
-  Delete02Icon,
-  LockPasswordIcon,
-  EyeIcon,
-  ViewOffIcon,
-} from "@hugeicons/core-free-icons";
-import { inputCompact as inputCls } from "@/src/lib/crm-ui";
-import { Button } from "@/src/components/ui";
+import { Edit01Icon, Delete02Icon, LockPasswordIcon, EyeIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
+import { vaultHref } from "@/src/lib/vault-ui";
+import CopyButton from "./CopyButton";
+import VaultEntryForm from "./VaultEntryForm";
+import { useRowEditing } from "./useRowEditing";
+import { rowIconButton, unreadableText, type VaultEntry, type VaultFields } from "./constants";
 
 export default function VaultPasswordRow({
   entry,
   onUpdate,
   onDelete,
+  onEditing,
 }: {
-  entry: any;
-  onUpdate: (id: string, data: Partial<any>) => void;
-  onDelete: (id: string) => void;
+  entry: VaultEntry;
+  onUpdate: (id: string, values: Partial<VaultFields>) => Promise<string | null>;
+  onDelete: (entry: VaultEntry, name: string) => void;
+  onEditing: (editing: boolean) => void;
 }) {
   const [show, setShow] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({
-    label: entry.label,
-    username: entry.username || "",
-    password: entry.password || "",
-    url: entry.url || "",
-    notes: entry.notes || "",
-  });
-
-  function save() {
-    onUpdate(entry.id, form);
-    setEditing(false);
-  }
+  const { editing, editButton, startEditing, stopEditing } = useRowEditing(onEditing);
+  const href = vaultHref(entry.url);
 
   if (editing) {
     return (
-      <div className="bg-surface-sidebar rounded-lg p-4 flex flex-col gap-3 border border-line">
-        <input
-          value={form.label}
-          onChange={(e) => setForm((f) => ({ ...f, label: e.target.value }))}
-          className={inputCls}
-          placeholder="Etiqueta (ej. cPanel, WordPress)"
+      <li>
+        <VaultEntryForm
+          kind="credential"
+          entry={entry}
+          onCancel={stopEditing}
+          onSubmit={async (values) => {
+            const failure = await onUpdate(entry.id, values);
+            if (!failure) {
+              setShow(false);
+              stopEditing();
+            }
+            return failure;
+          }}
         />
-        <input
-          value={form.username}
-          onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
-          className={inputCls}
-          placeholder="Usuario / email"
-        />
-        <div className="relative">
-          <input
-            type={show ? "text" : "password"}
-            value={form.password}
-            onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-            className={`${inputCls} pr-10`}
-            placeholder="Contraseña"
-          />
-          <button
-            type="button"
-            onClick={() => setShow((s) => !s)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary"
-          >
-            <HugeiconsIcon icon={show ? ViewOffIcon : EyeIcon} size={16} />
-          </button>
-        </div>
-        <input
-          value={form.url}
-          onChange={(e) => setForm((f) => ({ ...f, url: e.target.value }))}
-          className={inputCls}
-          placeholder="URL (opcional)"
-        />
-        <textarea
-          value={form.notes}
-          onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-          className={`${inputCls} resize-none`}
-          rows={2}
-          placeholder="Notas adicionales"
-        />
-        <div className="flex gap-2">
-          <button
-            onClick={() => setEditing(false)}
-            className="flex-1 py-2 text-xs font-semibold text-text-secondary bg-surface-sidebar hover:bg-nav-active rounded-lg transition-colors"
-          >
-            Cancelar
-          </button>
-          <Button
-            size="sm"
-            onClick={save}
-            className="flex-1"
-          >
-            Guardar
-          </Button>
-        </div>
-      </div>
+      </li>
     );
   }
 
   return (
-    <div className="group/vault flex items-start gap-3 bg-surface-elevated border border-line rounded-lg p-4 hover:border-line transition-colors">
-      <div className="w-9 h-9 rounded-lg bg-action-primary flex items-center justify-center shrink-0">
-        <HugeiconsIcon icon={LockPasswordIcon} size={16} className="text-action-primary-foreground" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-text-primary">{entry.label}</p>
-        {entry.username && (
-          <p className="text-xs text-text-secondary truncate">{entry.username}</p>
-        )}
-        {entry.password && (
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-xs font-mono text-text-primary">
-              {show ? entry.password : "•".repeat(Math.min(entry.password.length, 12))}
-            </span>
-            <button
-              type="button"
-              onClick={() => setShow((s) => !s)}
-              aria-label={show ? "Ocultar contraseña" : "Mostrar contraseña"}
-              aria-pressed={show}
-              className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-8"
-            >
-              <HugeiconsIcon icon={show ? ViewOffIcon : EyeIcon} size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigator.clipboard.writeText(entry.password)}
-              className="min-h-11 text-sm font-semibold text-text-secondary hover:text-text-primary bg-surface-sidebar hover:bg-nav-active px-3 rounded-control transition-colors lg:min-h-8"
-            >
-              Copiar
-            </button>
-          </div>
-        )}
-        {entry.url && (
-          <a
-            href={entry.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block truncate text-xs leading-[44px] text-blue-600 hover:underline lg:mt-0.5 lg:leading-normal"
+    <li className="flex items-start gap-3 px-4 py-3">
+      <span aria-hidden="true" className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-full bg-nav-active text-[var(--nav-active-ink)] max-sm:hidden">
+        <HugeiconsIcon icon={LockPasswordIcon} size={16} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start gap-1">
+          <h3 className="min-w-0 flex-1 break-words py-2.5 text-sm font-semibold leading-6 text-text-primary lg:py-1.5">{entry.label}</h3>
+          <button ref={editButton} type="button" onClick={startEditing} aria-label={`Editar ${entry.label}`} title="Editar" className={rowIconButton}>
+            <HugeiconsIcon icon={Edit01Icon} size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(entry, entry.label)}
+            aria-label={`Eliminar ${entry.label}`}
+            title="Eliminar"
+            className={`${rowIconButton} hover:bg-danger-soft! hover:text-danger!`}
           >
-            {entry.url}
-          </a>
+            <HugeiconsIcon icon={Delete02Icon} size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {(entry.username || entry.password) && (
+          <dl className="flex flex-col gap-1">
+            {entry.username && (
+              <div className="flex flex-wrap items-center gap-x-2">
+                <dt className="w-20 shrink-0 text-xs text-text-secondary">Usuario</dt>
+                <dd className="flex min-w-0 max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="min-w-0 break-all text-sm text-text-primary">{entry.username}</span>
+                  <CopyButton value={entry.username} what="usuario" entryLabel={entry.label} />
+                </dd>
+              </div>
+            )}
+            {entry.password && (
+              <div className="flex flex-wrap items-center gap-x-2">
+                <dt className="w-20 shrink-0 text-xs text-text-secondary">Contraseña</dt>
+                <dd className="flex min-w-0 max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                  {/* Número fijo de puntos: la longitud real también es una pista. */}
+                  <span className="min-w-0 break-all font-mono text-sm text-text-primary">
+                    {show ? entry.password : <><span aria-hidden="true">••••••••••</span><span className="sr-only">Oculta</span></>}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setShow((value) => !value)}
+                      aria-label={`${show ? "Ocultar" : "Mostrar"} contraseña de ${entry.label}`}
+                      title={show ? "Ocultar" : "Mostrar"}
+                      className={rowIconButton}
+                    >
+                      <HugeiconsIcon icon={show ? ViewOffIcon : EyeIcon} size={16} aria-hidden="true" />
+                    </button>
+                    <CopyButton value={entry.password} what="contraseña" entryLabel={entry.label} />
+                  </span>
+                </dd>
+              </div>
+            )}
+          </dl>
         )}
-        {entry.notes && <p className="text-xs text-text-secondary mt-1">{entry.notes}</p>}
+        {entry.unreadable && (
+          <p className="mt-1 rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">
+            No se {unreadableText(entry)}. Avisa a quien administra el CRM antes de volver a escribir ahí.
+          </p>
+        )}
+        {entry.url && (href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-sm text-action-ink hover:underline lg:min-h-8">
+            <span className="truncate">{entry.url}</span>
+            <span className="sr-only"> (se abre en otra pestaña)</span>
+          </a>
+        ) : (
+          <p className="mt-1 break-all text-sm text-text-secondary">{entry.url}</p>
+        ))}
+        {entry.notes && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-secondary">{entry.notes}</p>}
       </div>
-      <div className="flex gap-1 transition-opacity lg:opacity-0 lg:group-hover/vault:opacity-100 lg:focus-within:opacity-100">
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          aria-label={`Editar ${entry.label}`}
-          className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-8"
-        >
-          <HugeiconsIcon icon={Edit01Icon} size={16} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onDelete(entry.id)}
-          aria-label={`Eliminar ${entry.label}`}
-          className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-8"
-        >
-          <HugeiconsIcon icon={Delete02Icon} size={16} />
-        </button>
-      </div>
-    </div>
+    </li>
   );
 }

@@ -49,6 +49,7 @@ test("an unreadable box never reaches the client as raw ciphertext", () => {
   assert.equal(shown.password, null);
   assert.equal(shown.notes, null);
   assert.equal(shown.unreadable, true);
+  assert.equal(shown.passwordUnreadable || shown.notesUnreadable, true);
   assert.ok(!JSON.stringify(shown).includes("v1:"));
   const tampered = openVaultEntry({ type: "credential", password: box.slice(0, -2) + "AA", notes: null }, KEY);
   assert.equal(tampered.password, null);

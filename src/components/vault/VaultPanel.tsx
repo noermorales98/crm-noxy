@@ -1,294 +1,197 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, LockPasswordIcon, EyeIcon, ViewOffIcon } from "@hugeicons/core-free-icons";
-import { inputCompact as inputCls } from "@/src/lib/crm-ui";
-import { Button } from "@/src/components/ui";
+import { Add01Icon } from "@hugeicons/core-free-icons";
+import { Button, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { useToast } from "@/src/context/ToastContext";
+import { matchesText, vaultRequest } from "@/src/lib/vault-ui";
 import VaultPasswordRow from "./VaultPasswordRow";
 import SocialRow from "./SocialRow";
-import { SOCIAL_PLATFORMS } from "./constants";
+import { useVaultChanged } from "./useVaultClients";
+import SearchField from "./SearchField";
+import VaultEntryForm from "./VaultEntryForm";
+import type { VaultEntry, VaultFields } from "./constants";
 
-export default function VaultPanel({
-  clientId,
-  clientName,
-}: {
-  clientId: string;
-  clientName?: string;
+/** Con pocas contraseñas el filtro estorba más de lo que ayuda. */
+const FILTER_FROM = 8;
+
+type Kind = "credential" | "social";
+
+function Section({ title, count, addLabel, addRef, onAdd, adding, children }: {
+  title: string;
+  count: number;
+  addLabel: string;
+  addRef: RefObject<HTMLButtonElement | null>;
+  onAdd: () => void;
+  adding: boolean;
+  children: ReactNode;
 }) {
-  const [vaultEntries, setVaultEntries] = useState<any[]>([]);
-  const [loadingVault, setLoadingVault] = useState(false);
-  const [showAddCredential, setShowAddCredential] = useState(false);
-  const [showAddSocial, setShowAddSocial] = useState(false);
-  const [newCred, setNewCred] = useState({
-    label: "",
-    username: "",
-    password: "",
-    url: "",
-    notes: "",
-  });
-  const [newSocial, setNewSocial] = useState({ platform: "instagram", url: "" });
-  const [showNewPass, setShowNewPass] = useState(false);
+  return (
+    <section>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-text-primary">
+          {title}
+          {count > 0 && <span className="ml-2 text-sm font-medium tabular-nums text-text-secondary">{count}</span>}
+        </h2>
+        <button
+          ref={addRef}
+          type="button"
+          onClick={onAdd}
+          disabled={adding}
+          className="flex min-h-11 items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-action-ink hover:bg-nav-hover disabled:opacity-50 lg:min-h-9"
+        >
+          <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
+          {addLabel}
+        </button>
+      </div>
+      {children}
+    </section>
+  );
+}
 
-  const fetchVault = useCallback(async () => {
-    setLoadingVault(true);
-    try {
-      const res = await fetch(`/api/clients/${clientId}/vault`);
-      if (res.ok) setVaultEntries(await res.json());
-    } finally {
-      setLoadingVault(false);
-    }
-  }, [clientId]);
+const listCls = "divide-y divide-line overflow-hidden rounded-surface border border-line bg-surface-elevated";
+
+/** Accesos de un cliente. Va con `key={clientId}`: al cambiar de cliente no queda nada del anterior a la vista. */
+export default function VaultPanel({ clientId }: { clientId: string }) {
+  const { confirm } = useConfirm();
+  const { addToast } = useToast();
+  const vaultChanged = useVaultChanged();
+  const [entries, setEntries] = useState<VaultEntry[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [adding, setAdding] = useState<Kind | null>(null);
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<string[]>([]);
+  const addSocialRef = useRef<HTMLButtonElement>(null);
+  const addCredentialRef = useRef<HTMLButtonElement>(null);
+  const endpoint = `/api/clients/${clientId}/vault`;
+
+  const load = useCallback(async () => {
+    const result = await vaultRequest<VaultEntry[]>("cargar los accesos", endpoint);
+    if (result.ok) setEntries(result.data);
+    setLoadError(result.ok ? "" : result.error);
+  }, [endpoint]);
 
   useEffect(() => {
-    fetchVault();
-  }, [fetchVault]);
+    void (async () => { await load(); })();
+  }, [load]);
 
-  async function addCredential() {
-    if (!newCred.label) return;
-    const res = await fetch(`/api/clients/${clientId}/vault`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "credential", ...newCred }),
-    });
-    if (res.ok) {
-      const entry = await res.json();
-      setVaultEntries((prev) => [entry, ...prev]);
-      setNewCred({ label: "", username: "", password: "", url: "", notes: "" });
-      setShowAddCredential(false);
+  const focusAdd = (kind: Kind) => requestAnimationFrame(() => (kind === "social" ? addSocialRef : addCredentialRef).current?.focus());
+
+  function closeAdd(kind: Kind) {
+    setAdding(null);
+    focusAdd(kind);
+  }
+
+  async function add(kind: Kind, values: Partial<VaultFields>): Promise<string | null> {
+    const body = kind === "social" ? { type: kind, label: values.label, url: values.url } : { type: kind, ...values };
+    const result = await vaultRequest<VaultEntry>("guardar el acceso", endpoint, "POST", body);
+    if (!result.ok) return result.error;
+    setEntries((current) => (kind === "social" ? [...(current ?? []), result.data] : [result.data, ...(current ?? [])]));
+    setQuery("");
+    closeAdd(kind);
+    addToast("Acceso guardado", "success");
+    vaultChanged();
+    return null;
+  }
+
+  async function update(entryId: string, values: Partial<VaultFields>): Promise<string | null> {
+    const result = await vaultRequest<VaultEntry>("guardar los cambios", endpoint, "PATCH", { entryId, ...values });
+    if (!result.ok) return result.error;
+    setEntries((current) => current?.map((entry) => (entry.id === entryId ? result.data : entry)) ?? null);
+    addToast("Cambios guardados", "success");
+    vaultChanged();
+    return null;
+  }
+
+  async function remove(entry: VaultEntry, name: string) {
+    const result = await vaultRequest(`eliminar «${name}»`, endpoint, "DELETE", { entryId: entry.id });
+    // 404: otra persona ya lo borró; el resultado es el mismo.
+    if (!result.ok && result.status !== 404) {
+      addToast(result.error, "error", { label: "Reintentar", onClick: () => void remove(entry, name) });
+      return;
     }
+    setEntries((current) => current?.filter((item) => item.id !== entry.id) ?? null);
+    focusAdd(entry.type === "social" ? "social" : "credential");
+    addToast(`«${name}» eliminado`, "success");
+    vaultChanged();
   }
 
-  async function addSocial() {
-    if (!newSocial.url) return;
-    const res = await fetch(`/api/clients/${clientId}/vault`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "social", label: newSocial.platform, url: newSocial.url }),
+  async function askRemove(entry: VaultEntry, name: string) {
+    const what = entry.type === "social" ? "el enlace guardado" : "el usuario, la contraseña y las notas guardadas";
+    const yes = await confirm({
+      title: `¿Eliminar «${name}»?`,
+      description: `Se borra ${what}. No se puede deshacer.`,
+      confirmText: "Eliminar",
+      variant: "danger",
     });
-    if (res.ok) {
-      const entry = await res.json();
-      setVaultEntries((prev) => [...prev, entry]);
-      setNewSocial({ platform: "instagram", url: "" });
-      setShowAddSocial(false);
-    }
+    if (yes) await remove(entry, name);
   }
 
-  async function updateVaultEntry(entryId: string, data: Partial<any>) {
-    const res = await fetch(`/api/clients/${clientId}/vault`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ entryId, ...data }),
-    });
-    if (res.ok) {
-      const updated = await res.json();
-      setVaultEntries((prev) => prev.map((e) => (e.id === entryId ? updated : e)));
-    }
+  if (loadError) {
+    return (
+      <div className="rounded-surface border border-line bg-surface-elevated">
+        <ErrorState title={loadError} onRetry={() => { setLoadError(""); setEntries(null); void load(); }} />
+      </div>
+    );
   }
+  if (!entries) return <Skeleton shape="rows" count={5} label="Cargando accesos" />;
 
-  async function deleteVaultEntry(entryId: string) {
-    const res = await fetch(`/api/clients/${clientId}/vault`, {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ entryId }),
-    });
-    if (res.ok) setVaultEntries((prev) => prev.filter((e) => e.id !== entryId));
-  }
-
-  const credentials = vaultEntries.filter((e) => e.type === "credential");
-  const socials = vaultEntries.filter((e) => e.type === "social");
+  // Las notas sueltas antiguas también son accesos: se ven aquí, no solo se cuentan.
+  const credentials = entries.filter((entry) => entry.type !== "social");
+  const socials = entries.filter((entry) => entry.type === "social");
+  // Una fila en edición no se filtra: se perdería lo escrito.
+  const canFilter = credentials.length >= FILTER_FROM;
+  const visible = canFilter ? credentials.filter((entry) => editing.includes(entry.id) || matchesText(query, entry.label, entry.username, entry.url)) : credentials;
 
   return (
-    <div className="crm-mobile-bottom-clearance flex-1 overflow-y-auto">
-      {clientName && (
-        <div className="px-6 pt-6 pb-2">
-          <h2 className="text-lg font-bold text-text-primary">{clientName}</h2>
-          <p className="text-sm text-text-secondary mt-0.5">
-            Contraseñas y accesos del cliente
-          </p>
-        </div>
-      )}
-
-      <div className="p-6 flex flex-col gap-6">
-        {loadingVault ? (
-          <div className="flex justify-center py-8">
-            <div className="w-6 h-6 border-2 border-line border-t-action-primary rounded-full animate-spin" />
+    <div className="flex flex-col gap-8">
+      <Section title="Contraseñas" count={credentials.length} addLabel="Agregar contraseña" addRef={addCredentialRef} onAdd={() => setAdding("credential")} adding={adding !== null}>
+        {canFilter && (
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <SearchField value={query} onChange={setQuery} label="Filtrar contraseñas por nombre, usuario o página" placeholder="Filtrar contraseñas…" />
+            <p role="status" className="text-sm text-text-secondary">{query.trim() ? `${visible.length} de ${credentials.length}` : ""}</p>
           </div>
-        ) : (
-          <>
-            {/* Redes sociales */}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-bold text-text-secondary">
-                  Redes sociales
-                </p>
-                <button
-                  onClick={() => setShowAddSocial((s) => !s)}
-                  className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors lg:min-h-8"
-                >
-                  <HugeiconsIcon icon={Add01Icon} size={13} />
-                  Agregar
-                </button>
-              </div>
-
-              {showAddSocial && (
-                <div className="bg-surface-sidebar rounded-lg p-4 flex flex-col gap-3 mb-3 border border-line">
-                  <select
-                    value={newSocial.platform}
-                    onChange={(e) => setNewSocial((s) => ({ ...s, platform: e.target.value }))}
-                    className={inputCls}
-                  >
-                    {SOCIAL_PLATFORMS.map((p) => (
-                      <option key={p.value} value={p.value}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    value={newSocial.url}
-                    onChange={(e) => setNewSocial((s) => ({ ...s, url: e.target.value }))}
-                    className={inputCls}
-                    placeholder="https://..."
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setShowAddSocial(false)}
-                      className="flex-1 py-2 text-xs font-semibold text-text-secondary bg-surface-sidebar hover:bg-nav-active rounded-lg transition-colors"
-                    >
-                      Cancelar
-                    </button>
-                    <Button
-                      size="sm"
-                      onClick={addSocial}
-                      disabled={!newSocial.url}
-                      className="flex-1"
-                    >
-                      Guardar
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {socials.length === 0 && !showAddSocial ? (
-                <p className="text-sm text-text-secondary py-3 text-center">
-                  Sin redes sociales guardadas.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {socials.map((e) => (
-                    <SocialRow key={e.id} entry={e} onDelete={deleteVaultEntry} />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Contraseñas */}
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-bold text-text-secondary">
-                  Bóveda de contraseñas
-                </p>
-                <button
-                  onClick={() => setShowAddCredential((s) => !s)}
-                  className="flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-text-secondary hover:text-text-primary transition-colors lg:min-h-8"
-                >
-                  <HugeiconsIcon icon={Add01Icon} size={13} />
-                  Agregar
-                </button>
-              </div>
-
-              {showAddCredential && (
-                <div className="bg-surface-sidebar rounded-lg p-4 flex flex-col gap-3 mb-3 border border-line">
-                  <input
-                    value={newCred.label}
-                    onChange={(e) => setNewCred((c) => ({ ...c, label: e.target.value }))}
-                    className={inputCls}
-                    placeholder="Etiqueta (ej. cPanel, WordPress, Google Ads)"
-                    autoFocus
-                  />
-                  <input
-                    value={newCred.username}
-                    onChange={(e) => setNewCred((c) => ({ ...c, username: e.target.value }))}
-                    className={inputCls}
-                    placeholder="Usuario o email"
-                  />
-                  <div className="relative">
-                    <input
-                      type={showNewPass ? "text" : "password"}
-                      value={newCred.password}
-                      onChange={(e) => setNewCred((c) => ({ ...c, password: e.target.value }))}
-                      className={`${inputCls} pr-10`}
-                      placeholder="Contraseña"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNewPass((s) => !s)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary"
-                    >
-                      <HugeiconsIcon icon={showNewPass ? ViewOffIcon : EyeIcon} size={16} />
-                    </button>
-                  </div>
-                  <input
-                    value={newCred.url}
-                    onChange={(e) => setNewCred((c) => ({ ...c, url: e.target.value }))}
-                    className={inputCls}
-                    placeholder="URL (opcional)"
-                  />
-                  <textarea
-                    value={newCred.notes}
-                    onChange={(e) => setNewCred((c) => ({ ...c, notes: e.target.value }))}
-                    className={`${inputCls} resize-none`}
-                    rows={2}
-                    placeholder="Notas adicionales"
-                  />
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setShowAddCredential(false)}
-                      className="flex-1 py-2 text-xs font-semibold text-text-secondary bg-surface-sidebar hover:bg-nav-active rounded-lg transition-colors"
-                    >
-                      Cancelar
-                    </button>
-                    <Button
-                      size="sm"
-                      onClick={addCredential}
-                      disabled={!newCred.label}
-                      className="flex-1"
-                    >
-                      Guardar
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {credentials.length === 0 && !showAddCredential ? (
-                <div className="text-center py-6">
-                  <div className="w-10 h-10 bg-surface-sidebar rounded-lg flex items-center justify-center mx-auto mb-3">
-                    <HugeiconsIcon icon={LockPasswordIcon} size={18} color="#9ca3af" />
-                  </div>
-                  <p className="text-sm text-text-secondary">Sin contraseñas guardadas.</p>
-                  <button
-                    onClick={() => setShowAddCredential(true)}
-                    className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-text-secondary hover:text-text-primary underline underline-offset-2 transition-colors lg:min-h-8"
-                  >
-                    Guardar primera contraseña
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {credentials.map((e) => (
-                    <VaultPasswordRow
-                      key={e.id}
-                      entry={e}
-                      onUpdate={updateVaultEntry}
-                      onDelete={deleteVaultEntry}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          </>
         )}
-      </div>
+        {adding === "credential" && (
+          <div className={`${listCls} mb-3`}>
+            <VaultEntryForm kind="credential" onCancel={() => closeAdd("credential")} onSubmit={(values) => add("credential", values)} />
+          </div>
+        )}
+        {visible.length > 0 ? (
+          <ul className={listCls}>
+            {visible.map((entry) => (
+              <VaultPasswordRow key={entry.id} entry={entry} onEditing={(on) => setEditing((ids) => (on ? [...ids, entry.id] : ids.filter((id) => id !== entry.id)))} onUpdate={update} onDelete={askRemove} />
+            ))}
+          </ul>
+        ) : credentials.length > 0 ? (
+          <div className={listCls}>
+            <EmptyState title="Ninguna contraseña coincide" action={<Button variant="secondary" onClick={() => setQuery("")}>Quitar el filtro</Button>} />
+          </div>
+        ) : adding !== "credential" && (
+          <div className={listCls}>
+            <EmptyState title="Sin contraseñas guardadas" body="Se guardan cifradas. Las puede ver el equipo con permiso de Bóveda." />
+          </div>
+        )}
+      </Section>
+
+      <Section title="Redes sociales" count={socials.length} addLabel="Agregar red" addRef={addSocialRef} onAdd={() => setAdding("social")} adding={adding !== null}>
+        {adding === "social" && (
+          <div className={`${listCls} mb-3`}>
+            <VaultEntryForm kind="social" onCancel={() => closeAdd("social")} onSubmit={(values) => add("social", values)} />
+          </div>
+        )}
+        {socials.length > 0 ? (
+          <ul className={listCls}>
+            {socials.map((entry) => (
+              <SocialRow key={entry.id} entry={entry} onUpdate={update} onDelete={askRemove} />
+            ))}
+          </ul>
+        ) : adding !== "social" && (
+          <p className="rounded-surface border border-line bg-surface-elevated px-4 py-5 text-center text-sm text-text-secondary">Sin redes sociales guardadas.</p>
+        )}
+      </Section>
     </div>
   );
 }

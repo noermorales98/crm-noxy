@@ -1,44 +1,70 @@
 "use client";
 
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Delete02Icon } from "@hugeicons/core-free-icons";
-import { SOCIAL_PLATFORMS } from "./constants";
+import { Delete02Icon, Edit01Icon } from "@hugeicons/core-free-icons";
+import { vaultHref } from "@/src/lib/vault-ui";
+import VaultEntryForm from "./VaultEntryForm";
+import { useRowEditing } from "./useRowEditing";
+import { rowIconButton, SOCIAL_PLATFORMS, type VaultEntry, type VaultFields } from "./constants";
 
 export default function SocialRow({
   entry,
+  onUpdate,
   onDelete,
 }: {
-  entry: any;
-  onDelete: (id: string) => void;
+  entry: VaultEntry;
+  onUpdate: (id: string, values: Partial<VaultFields>) => Promise<string | null>;
+  onDelete: (entry: VaultEntry, name: string) => void;
 }) {
-  const platform =
-    SOCIAL_PLATFORMS.find((p) => p.value === entry.label) ||
-    SOCIAL_PLATFORMS[SOCIAL_PLATFORMS.length - 1];
+  const { editing, editButton, startEditing, stopEditing } = useRowEditing();
+  const platform = SOCIAL_PLATFORMS.find((p) => p.value === entry.label) ?? SOCIAL_PLATFORMS[SOCIAL_PLATFORMS.length - 1];
+  const href = vaultHref(entry.url);
+
+  if (editing) {
+    return (
+      <li>
+        <VaultEntryForm
+          kind="social"
+          entry={entry}
+          onCancel={stopEditing}
+          onSubmit={async (values) => {
+            const failure = await onUpdate(entry.id, values);
+            if (!failure) stopEditing();
+            return failure;
+          }}
+        />
+      </li>
+    );
+  }
 
   return (
-    <div className="group/social flex items-center gap-3 bg-surface-elevated border border-line rounded-lg px-4 py-3 hover:border-line transition-colors">
-      <div className={`shrink-0 ${platform.color}`}>
+    <li className="flex items-center gap-3 px-4 py-2">
+      <span aria-hidden="true" className={`shrink-0 ${platform.color}`}>
         <HugeiconsIcon icon={platform.icon} size={18} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-text-secondary">{platform.label}</p>
+        {href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center text-sm text-action-ink hover:underline lg:min-h-6">
+            <span className="truncate">{entry.url}</span>
+            <span className="sr-only"> (se abre en otra pestaña)</span>
+          </a>
+        ) : (
+          <p className="break-all text-sm text-text-primary">{entry.url}</p>
+        )}
       </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold text-text-secondary">{platform.label}</p>
-        <a
-          href={entry.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block truncate text-sm leading-[44px] text-blue-600 hover:underline lg:leading-normal"
-        >
-          {entry.url}
-        </a>
-      </div>
+      <button ref={editButton} type="button" onClick={startEditing} aria-label={`Editar ${platform.label}`} title="Editar" className={rowIconButton}>
+        <HugeiconsIcon icon={Edit01Icon} size={16} aria-hidden="true" />
+      </button>
       <button
         type="button"
-        onClick={() => onDelete(entry.id)}
-        aria-label="Eliminar enlace"
-        className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary transition-all hover:bg-danger-soft hover:text-danger lg:size-8 lg:opacity-0 lg:group-hover/social:opacity-100 lg:focus-visible:opacity-100"
+        onClick={() => onDelete(entry, platform.label)}
+        aria-label={`Eliminar ${platform.label}`}
+        title="Eliminar"
+        className={`${rowIconButton} hover:bg-danger-soft! hover:text-danger!`}
       >
-        <HugeiconsIcon icon={Delete02Icon} size={16} />
+        <HugeiconsIcon icon={Delete02Icon} size={16} aria-hidden="true" />
       </button>
-    </div>
+    </li>
   );
 }
