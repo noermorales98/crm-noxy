@@ -5,7 +5,7 @@ export async function GET(req: Request, context: { params: Promise<{ token: stri
   try {
     const { token } = await context.params;
     const project = await getPublicProjectByToken(token);
-    if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!project) return NextResponse.json({ error: "Este enlace ya no está disponible." }, { status: 404 });
 
     const formId = new URL(req.url).searchParams.get("formId");
     const data = await getPublicProjectSubmissions({

@@ -9,7 +9,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     const currentOrganizationId = (session as any)?.currentOrganizationId;
 
     if (!session?.user || !currentOrganizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const { id } = await context.params;
@@ -22,7 +22,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     });
 
     if (!project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+      return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -30,7 +30,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     });
   } catch (error: any) {
     console.error("GET /api/projects/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }
 
@@ -40,7 +40,7 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     const currentOrganizationId = (session as any)?.currentOrganizationId;
 
     if (!session?.user || !currentOrganizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const { id } = await context.params;
@@ -50,7 +50,7 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     });
 
     if (!project) {
-      return NextResponse.json({ error: "Project not found or unauthorized" }, { status: 404 });
+      return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
     }
 
     await prisma.project.delete({
@@ -60,7 +60,7 @@ export async function DELETE(_req: Request, context: { params: Promise<{ id: str
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("DELETE /api/projects/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }
 
@@ -70,7 +70,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     const currentOrganizationId = (session as any)?.currentOrganizationId;
 
     if (!session?.user || !currentOrganizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const { id } = await context.params;
@@ -80,7 +80,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     });
 
     if (!project) {
-      return NextResponse.json({ error: "Project not found or unauthorized" }, { status: 404 });
+      return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
     }
 
     const payload = await req.json();
@@ -92,8 +92,13 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
       const allowedKeys = ["name", "description", "icon", "companyId", "contactId", "clientId", "emailAccountCompanyId"] as const;
       const data: Record<string, string | null> = {};
       for (const key of allowedKeys) {
-        if (key in fields) data[key] = fields[key] || null;
+        if (!(key in fields)) continue;
+        const value = fields[key];
+        if (value !== null && typeof value !== "string") return NextResponse.json({ error: "Uno de los datos no es válido." }, { status: 400 });
+        data[key] = value?.trim() || null;
       }
+      if ("name" in data && !data.name) return NextResponse.json({ error: "Escribe el nombre del proyecto." }, { status: 400 });
+      if (data.name && data.name.length > 190) return NextResponse.json({ error: "El nombre es demasiado largo." }, { status: 400 });
       const refError = await assertOrgRefs(prisma as never, currentOrganizationId, { companyId: data.companyId, contactId: data.contactId, clientId: data.clientId, emailAccountCompanyId: data.emailAccountCompanyId });
       if (refError) return NextResponse.json({ error: refError }, { status: 400 });
       await prisma.project.update({ where: { id }, data });
@@ -135,7 +140,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     }
 
     if (!resourceType || !Array.isArray(resourceIds)) {
-      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+      return NextResponse.json({ error: "No se envió ningún cambio." }, { status: 400 });
     }
 
     // Only tasks are linked/unlinked from the project side; forms and campaigns
@@ -152,12 +157,12 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
         });
       }
     } else {
-      return NextResponse.json({ error: "Invalid resourceType" }, { status: 400 });
+      return NextResponse.json({ error: "Ese tipo de vínculo no existe." }, { status: 400 });
     }
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
     console.error("PUT /api/projects/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }

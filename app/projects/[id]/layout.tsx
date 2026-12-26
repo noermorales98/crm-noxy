@@ -1,10 +1,20 @@
 import { prisma, isDbUnavailableError } from "@/src/lib/db";
 import { AiPageContext } from "@/src/components/ai/AskAiButton";
-import { auth } from "@/auth";
-import { notFound } from "next/navigation";
 import ProjectWorkspaceHeader from "@/src/components/ProjectWorkspaceHeader";
 import { ProjectHeaderSetter } from "@/src/components/ProjectHeaderSetter";
 import DbUnavailableNotice from "@/src/components/DbUnavailableNotice";
+import { requireProject } from "@/src/lib/project-info";
+import { countProjectSubmissions } from "@/src/lib/project-submissions";
+
+async function loadProject(id: string) {
+  const { project, can, organizationId } = await requireProject(id);
+  const [tasks, docs, submissions] = await Promise.all([
+    prisma.task.count({ where: { projectId: id, organizationId, isCompleted: false } }),
+    can.kb ? prisma.kbPageRelation.count({ where: { entityType: "PROJECT", entityId: id, page: { organizationId } } }) : 0,
+    countProjectSubmissions(id, organizationId),
+  ]);
+  return { project, can, counts: { tasks, docs, submissions } };
+}
 
 export default async function ProjectLayout({
   children,
@@ -14,44 +24,10 @@ export default async function ProjectLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth();
-  if (!session?.user) return <div>Access Denied</div>;
-  const currentOrganizationId = (session as { currentOrganizationId?: string }).currentOrganizationId;
 
   let loaded;
   try {
-    const project = await prisma.project.findUnique({
-      where: { id, organizationId: currentOrganizationId },
-      include: {
-        clientCompany: { select: { id: true, name: true } },
-        contact: { select: { id: true, firstName: true, lastName: true } },
-        client: { select: { id: true, name: true } },
-        emailAccountCompany: { select: { id: true, name: true } },
-        _count: { select: { tasks: { where: { isCompleted: false } } } },
-      },
-    });
-
-    if (!project) return notFound();
-
-    const docsCount = await prisma.kbPageRelation.count({
-      where: { entityType: "PROJECT", entityId: project.id },
-    });
-
-    const projectForms = await prisma.form.findMany({
-      where: { projectId: project.id },
-      select: { id: true },
-    });
-    const submissionsCount =
-      projectForms.length === 0
-        ? 0
-        : await prisma.contact.count({
-            where: {
-              organizationId: currentOrganizationId,
-              sourceFormId: { in: projectForms.map((f) => f.id) },
-            },
-          });
-
-    loaded = { project, docsCount, submissionsCount };
+    loaded = await loadProject(id);
   } catch (error) {
     if (!isDbUnavailableError(error)) throw error;
     return (
@@ -66,27 +42,13 @@ export default async function ProjectLayout({
     );
   }
 
-  const { project, docsCount, submissionsCount } = loaded;
+  const { project, can, counts } = loaded;
   return (
     <>
       <AiPageContext context={{ page: "project", id: project.id, label: project.name }} />
-      <ProjectHeaderSetter
-        projectId={project.id}
-        projectName={project.name}
-        initial={{
-          companyId: project.companyId,
-          contactId: project.contactId,
-          clientId: project.clientId,
-          emailAccountCompanyId: project.emailAccountCompanyId,
-        }}
-      />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-app">
-        <ProjectWorkspaceHeader
-          project={project}
-          tasksCount={project._count.tasks}
-          docsCount={docsCount}
-          submissionsCount={submissionsCount}
-        />
+      <ProjectHeaderSetter projectName={project.name} />
+      <div className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col overflow-y-auto bg-surface-app">
+        <ProjectWorkspaceHeader project={project} counts={counts} can={can} />
         {children}
       </div>
     </>

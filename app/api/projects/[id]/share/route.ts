@@ -37,17 +37,17 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     const session = await auth();
     const organizationId = (session as any)?.currentOrganizationId as string | undefined;
     if (!session?.user || !organizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const { id } = await context.params;
     const project = await getOwnedProject(id, organizationId);
-    if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    if (!project) return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
 
     return NextResponse.json(sharePayload(project));
   } catch (error) {
     console.error("GET /api/projects/[id]/share error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }
 
@@ -56,12 +56,12 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     const session = await auth();
     const organizationId = (session as any)?.currentOrganizationId as string | undefined;
     if (!session?.user || !organizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
     }
 
     const { id } = await context.params;
     const project = await getOwnedProject(id, organizationId);
-    if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    if (!project) return NextResponse.json({ error: "Este proyecto ya no existe." }, { status: 404 });
 
     const body = await req.json().catch(() => ({}));
     const data: { isPublic?: boolean; publicToken?: string } = {};
@@ -86,7 +86,7 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     return NextResponse.json(sharePayload(updated));
   } catch (error) {
     console.error("PATCH /api/projects/[id]/share error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Algo falló en el servidor. Vuelve a intentarlo." }, { status: 500 });
   }
 }
 

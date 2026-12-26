@@ -7,12 +7,12 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_req: Request, { params }: Params) {
   const session = await auth();
   const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { id } = await params;
 
   const page = await prisma.kbPage.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
-  if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!page) return NextResponse.json({ error: "Ese documento ya no existe." }, { status: 404 });
 
   const relations = await prisma.kbPageRelation.findMany({
     where: { pageId: id },
@@ -25,7 +25,7 @@ export async function GET(_req: Request, { params }: Params) {
 export async function POST(req: Request, { params }: Params) {
   const session = await auth();
   const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { id } = await params;
   const { entityType, entityId, entityLabel } = await req.json();
@@ -35,7 +35,7 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const page = await prisma.kbPage.findFirst({ where: { id, organizationId: orgId }, select: { id: true } });
-  if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!page) return NextResponse.json({ error: "Ese documento ya no existe." }, { status: 404 });
 
   const relation = await prisma.kbPageRelation.upsert({
     where: { pageId_entityType_entityId: { pageId: id, entityType, entityId } },
