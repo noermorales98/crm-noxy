@@ -64,3 +64,9 @@
 - Ningún envío sale con un Intro: el correo se abre en su redactor y el aviso se revisa antes.
 - La Bóveda no se busca: solo se puede ir a su pantalla.
 - En el teléfono el campo de búsqueda va abajo (opciones: abajo / arriba).
+
+## 2026-12-25 — Ventanas de crear
+
+- Deal, correo y proyecto se crean encima de la pantalla actual (opciones: ventana / ir a su pantalla).
+- Un solo redactor de correo para Correo y para la ventana (opciones: uno solo / una versión corta aparte).
+- En «Nueva entrega», elegir un cliente rellena su empresa y su contacto, sin pisar lo elegido a mano.

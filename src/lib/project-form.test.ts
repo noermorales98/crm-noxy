@@ -19,6 +19,12 @@ test("cambiar de cliente no deja los datos del anterior", () => {
   assert.deepEqual([form.clientId, form.companyId, form.contactId], ["c2", "e2", ""]);
 });
 
+test("quitar un cliente y elegir otro tampoco deja los datos del primero", () => {
+  const removed = pickClient(pickClient(empty, "c1", clients), "", clients);
+  const form = pickClient(removed, "c2", clients, "c1");
+  assert.deepEqual([form.clientId, form.companyId, form.contactId], ["c2", "e2", ""]);
+});
+
 test("lo elegido a mano no se pisa, y quitar el cliente no borra nada", () => {
   const manual = pickClient({ ...empty, companyId: "otra" }, "c1", clients);
   assert.deepEqual([manual.companyId, manual.contactId], ["otra", "p1"]);

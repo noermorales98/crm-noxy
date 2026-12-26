@@ -7,9 +7,10 @@ export type ClientOption = { id: string; name: string; company?: Linked; contact
 /**
  * Elegir un cliente rellena su empresa y su contacto si estaban vacíos o venían del cliente anterior.
  * Lo que la persona eligió a mano no se toca, y quitar el cliente no borra nada.
+ * `previousId` es el último cliente elegido: tras quitarlo, lo que rellenó sigue siendo suyo y el siguiente lo sustituye.
  */
-export function pickClient(form: ProjectForm, clientId: string, clients: readonly ClientOption[]): ProjectForm {
-  const before = clients.find((client) => client.id === form.clientId);
+export function pickClient(form: ProjectForm, clientId: string, clients: readonly ClientOption[], previousId = form.clientId): ProjectForm {
+  const before = clients.find((client) => client.id === previousId);
   const next = clients.find((client) => client.id === clientId);
   const fill = (current: string, old: Linked, value: Linked) => (next && (!current || current === old?.id) ? (value?.id ?? "") : current);
   return { ...form, clientId, companyId: fill(form.companyId, before?.company, next?.company), contactId: fill(form.contactId, before?.contact, next?.contact) };

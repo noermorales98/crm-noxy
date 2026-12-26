@@ -34,6 +34,8 @@ export function useProjectForm(project: ProjectInfo | null, name = "") {
     emailAccountCompanyId: project?.mailAccount?.id ?? "",
   }));
   const [form, setForm] = useState(initial);
+  /** Último cliente elegido, aunque ya se haya quitado. */
+  const [lastClient, setLastClient] = useState("");
   const [options, setOptions] = useState(NO_OPTIONS);
   const [load, setLoad] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -65,7 +67,8 @@ export function useProjectForm(project: ProjectInfo | null, name = "") {
     changes: changedFields(initial, form),
     set: (key: keyof ProjectForm, value: string) => {
       if (key === "name") setNameError("");
-      setForm((current) => (key === "clientId" ? pickClient(current, value, options.clientId) : { ...current, [key]: value }));
+      if (key === "clientId" && form.clientId) setLastClient(form.clientId);
+      setForm((current) => (key === "clientId" ? pickClient(current, value, options.clientId, current.clientId || lastClient) : { ...current, [key]: value }));
     },
     retry: () => {
       setLoad("loading");

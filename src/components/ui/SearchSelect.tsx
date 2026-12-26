@@ -40,6 +40,13 @@ export function SearchSelect({ id, options, value, onChange, none, describedBy }
     onChange(option.id);
     reset();
   };
+  /** Al salir, un nombre escrito entero cuenta como elegido; con dos iguales no se adivina. */
+  const leave = () => {
+    const typed = text?.trim();
+    const same = typed ? options.filter((option) => option.name.trim().localeCompare(typed, "es", { sensitivity: "base" }) === 0) : [];
+    if (same.length === 1 && same[0].id !== value) onChange(same[0].id);
+    reset();
+  };
   const move = (step: number) => {
     if (results.length === 0) return;
     const next = active < 0 ? (step > 0 ? 0 : results.length - 1) : (active + step + results.length) % results.length;
@@ -65,7 +72,7 @@ export function SearchSelect({ id, options, value, onChange, none, describedBy }
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && reset()}>
+    <div className="flex min-w-0 flex-col gap-1.5" onBlur={(event) => !event.currentTarget.contains(event.relatedTarget) && leave()}>
       <div className="relative">
         <input
           ref={inputRef}
