@@ -15,15 +15,23 @@ export async function GET(req: Request) {
   // `from`: solo citas que empiezan desde esa fecha (la lista abre con una ventana de 90 días y pide el resto aparte).
   const fromParam = searchParams.get("from");
   const from = fromParam ? new Date(fromParam) : null;
+  // `to`: con `from`, solo las de esos días (el formulario avisa de empalmes sin traerse toda la agenda).
+  const toParam = searchParams.get("to");
+  const to = toParam ? new Date(toParam) : null;
+  const startTime = {
+    ...(from && !Number.isNaN(from.getTime()) ? { gte: from } : {}),
+    ...(to && !Number.isNaN(to.getTime()) ? { lt: to } : {}),
+  };
 
   const appointments = await prisma.appointment.findMany({
     where: {
       organizationId: session.currentOrganizationId,
       ...(status ? { status } : {}),
-      ...(from && !Number.isNaN(from.getTime()) ? { startTime: { gte: from } } : {}),
+      ...(Object.keys(startTime).length ? { startTime } : {}),
     },
     include: {
-      appointmentType: { select: { name: true, duration: true, color: true } },
+      // El `id` hace falta para editar desde la lista: sin él, guardar quitaba el tipo.
+      appointmentType: { select: { id: true, name: true, duration: true, color: true } },
       contact: { select: { firstName: true, lastName: true, email: true } },
       deal: { select: { id: true, title: true } }
     },

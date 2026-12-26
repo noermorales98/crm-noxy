@@ -18,7 +18,7 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     });
 
     if (!task) {
-      return NextResponse.json({ error: "Task not found or unauthorized" }, { status: 404 });
+      return NextResponse.json({ error: "Esta tarea ya no existe." }, { status: 404 });
     }
 
     await prisma.task.delete({

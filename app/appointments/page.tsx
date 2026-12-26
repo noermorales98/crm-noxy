@@ -11,7 +11,6 @@ import {
   Delete02Icon,
   Mail01Icon,
   Note01Icon,
-  Search01Icon,
   PencilEdit01Icon,
   CallIcon,
   Undo02Icon,
@@ -23,14 +22,18 @@ import { ManualAppointmentDialog, type EditableAppointment } from "@/src/compone
 import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem, type ChipTone } from "@/src/components/ui";
 import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, statusActionsFor, todaySummary, type AppointmentTab, type StatusAction } from "@/src/lib/appointment-groups";
 import { useAppointmentStatus } from "@/src/components/appointments/useAppointmentStatus";
+import SearchField from "@/src/components/vault/SearchField";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { useNow, useRefreshOnReturn } from "@/src/hooks/useNow";
+import { plural } from "@/src/lib/vault-ui";
 
 type AppointmentRow = EditableAppointment & {
   status: string;
   appointmentType: { id: string; name?: string | null; color?: string | null } | null;
 };
 
+const STATUS_ICONS = { complete: CheckmarkCircle01Icon, no_show: UserRemove01Icon, cancel: Cancel01Icon, reopen: Undo02Icon } as const;
 const STATUS_TONES: Record<string, ChipTone> = { CONFIRMED: "neutral", COMPLETED: "done", CANCELLED: "late", NO_SHOW: "warn" };
 const STATUS_LABELS: Record<string, string> = { CONFIRMED: "Confirmada", COMPLETED: "Completada", CANCELLED: "Cancelada", NO_SHOW: "No asistió" };
 
@@ -45,7 +48,7 @@ const TABS: { key: AppointmentTab; label: string }[] = [
 ];
 
 const EMPTY: Record<AppointmentTab, { title: string; body: string }> = {
-  upcoming: { title: "No tienes citas próximas", body: "Crea una con «Nueva cita» o comparte tu enlace de agenda para que te reserven." },
+  upcoming: { title: "No tienes citas próximas", body: "Crea una o comparte tu enlace de agenda para que te reserven." },
   past: { title: "Aún no hay citas anteriores", body: "Las citas que ya pasaron o que marques como completadas aparecen aquí." },
   cancelled: { title: "No hay citas canceladas", body: "Cuando canceles una cita quedará aquí y su horario se libera." },
   all: { title: "Sin citas", body: "Las citas que agenden tus clientes o que crees a mano aparecerán aquí." },
@@ -53,7 +56,8 @@ const EMPTY: Record<AppointmentTab, { title: string; body: string }> = {
 
 const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
-const inputCls = "w-full min-h-11 rounded-control border border-line bg-surface-elevated px-3 text-sm text-text-primary placeholder:text-text-secondary lg:min-h-10";
+/** «45 min», «1 h», «1 h 30 min». */
+const durationText = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)} h`, (minutes % 60 || minutes < 60) && `${minutes % 60} min`].filter(Boolean).join(" ");
 const minutesBetween = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 60000);
 
 export default function AppointmentsPage() {
@@ -72,12 +76,13 @@ export default function AppointmentsPage() {
   const { setConfig, resetState } = useHeader();
   const router = useRouter();
 
-  // «Ahora» se fija al cargar los datos: las pestañas y los avisos «Por cerrar» se calculan contra ese instante.
-  const now = useMemo(() => new Date(), [appointments]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Avanza solo: una cita que termina con la pantalla abierta pasa a «Falta registrar resultado» sin recargar.
+  const now = useNow();
   const counts = useMemo(() => appointmentTabCounts(appointments, now), [appointments, now]);
 
   // `refresh`: recarga tras una acción; si falla, la lista ya cargada se queda y se avisa con un toast.
   const latestRequest = useRef(0);
+  const retry = useRef<() => void>(null);
   const fetchAppointments = useCallback(
     async ({ refresh = false }: { refresh?: boolean } = {}) => {
       const request = ++latestRequest.current;
@@ -99,7 +104,8 @@ export default function AppointmentsPage() {
         // se trata abajo
       }
       if (!ok) {
-        if (refresh) addToast("No se pudo actualizar la lista de citas.", "error");
+        if (request !== latestRequest.current) return;
+        if (refresh) addToast("No se pudo actualizar la lista de citas.", "error", { label: "Reintentar", onClick: () => void retry.current?.() });
         else setLoadError(true);
       }
       setIsLoading(false);
@@ -113,22 +119,25 @@ export default function AppointmentsPage() {
   }, []);
 
   useEffect(() => {
-    setConfig({ title: "Citas", titleBadge: firstLoad ? undefined : counts.upcoming, pageHeader: true });
+    setConfig({ title: "Citas", pageHeader: true });
     return () => setConfig({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstLoad, counts.upcoming]);
+  }, []);
 
   useEffect(() => {
     void fetchAppointments();
   }, [fetchAppointments]);
 
   const refreshAfterChange = useCallback(() => void fetchAppointments({ refresh: true }), [fetchAppointments]);
+  useEffect(() => {
+    retry.current = refreshAfterChange;
+  }, [refreshAfterChange]);
+  useRefreshOnReturn(refreshAfterChange);
   const { setStatus, cancel, remove } = useAppointmentStatus(refreshAfterChange);
 
   // Todas las acciones viven en un menú; las destructivas (cancelar, eliminar) van al final, en rojo y con confirmación.
-  const STATUS_ICONS = { complete: CheckmarkCircle01Icon, no_show: UserRemove01Icon, cancel: Cancel01Icon, reopen: Undo02Icon } as const;
   const runStatus = (appt: AppointmentRow, action: StatusAction) =>
-    action.key === "cancel" ? void cancel(appt) : void setStatus(appt.id, action.status, action.done);
+    action.key === "cancel" ? void cancel(appt) : void setStatus(appt.id, action.status, action.done, {}, appt.status === "CANCELLED" ? undefined : appt.status);
   const menuFor = (appt: AppointmentRow): ActionMenuItem[] => [
     { key: "edit", label: "Editar o reprogramar", icon: PencilEdit01Icon, onSelect: () => setEditing(appt) },
     { key: "meeting", label: "Abrir la cita", icon: Note01Icon, onSelect: () => router.push(`/appointments/${appt.id}`) },
@@ -140,20 +149,21 @@ export default function AppointmentsPage() {
     const isOver = needsResult(appt, now);
     const title = appt.title?.trim() || appt.appointmentType?.name || "Cita";
     const person = appt.guestName && appt.guestName !== appt.title ? appt.guestName : null;
-    const accent = appt.appointmentType?.color || "var(--color-line)";
     const details = [person, appt.title?.trim() ? appt.appointmentType?.name : null].filter(Boolean).join(" · ");
     return (
       <div className="flex w-full items-start gap-3 py-1.5 sm:gap-4">
-        <div className="w-[4.5rem] shrink-0 border-l-2 pl-3 sm:w-24" style={{ borderColor: accent }}>
+        <div className="w-[4.75rem] shrink-0 whitespace-nowrap sm:w-24">
           <p className="text-sm font-semibold tabular-nums text-text-primary">{clock(appt.startTime)}</p>
-          <p className="text-xs tabular-nums text-text-secondary">{minutesBetween(appt.startTime, appt.endTime)} min</p>
+          <p className="text-xs tabular-nums text-text-secondary">a {clock(appt.endTime)}</p>
+          <p className="text-xs tabular-nums text-text-secondary">{durationText(minutesBetween(appt.startTime, appt.endTime))}</p>
         </div>
 
-        <div className={`min-w-0 flex-1 ${appt.status === "CANCELLED" ? "opacity-60" : ""}`}>
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href={`/appointments/${appt.id}`} className="truncate text-sm font-semibold text-text-primary hover:underline focus-visible:underline">{title}</Link>
+            {appt.appointmentType?.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: appt.appointmentType.color }} />}
+            <Link href={`/appointments/${appt.id}`} className={`min-w-0 max-w-full break-words text-sm font-semibold hover:underline focus-visible:underline max-lg:py-1 ${appt.status === "CANCELLED" ? "text-text-secondary line-through" : "text-text-primary"}`}>{title}</Link>
             {!appt.appointmentType && <Chip>Apartado</Chip>}
-            {isOver ? <Chip tone="warn">Falta registrar resultado</Chip> : <Chip tone={STATUS_TONES[appt.status] ?? "neutral"}>{STATUS_LABELS[appt.status] ?? appt.status}</Chip>}
+            {isOver ? <Chip tone="warn">Falta registrar resultado</Chip> : appt.status !== "CONFIRMED" && <Chip tone={STATUS_TONES[appt.status] ?? "neutral"}>{STATUS_LABELS[appt.status] ?? appt.status}</Chip>}
           </div>
           {details && <p className="mt-0.5 truncate text-sm text-text-secondary">{details}</p>}
           {(appt.guestEmail || appt.guestPhone) && (
@@ -184,17 +194,19 @@ export default function AppointmentsPage() {
           )}
         </div>
 
-        <ActionMenu label={`Acciones de la cita «${title}»`} items={menuFor(appt)} />
+        <ActionMenu portal menuClassName="w-64" label={`Acciones de la cita «${title}»`} items={menuFor(appt)} />
       </div>
     );
   };
 
   const visible = searchAppointments(filterAppointments(appointments, tab, now), search);
+  // Búsqueda sin resultados en esta pestaña: puede que la cita esté en otra.
+  const elsewhere = tab !== "all" && search.trim() && visible.length === 0 ? searchAppointments(appointments, search).length : 0;
   const groups = groupAppointmentsByDay(visible, browserTimezone(), now, tab === "upcoming" ? "asc" : "desc");
   const summary = useMemo(() => todaySummary(appointments, browserTimezone(), now), [appointments, now]);
   const subtitle = summary.next
     ? `${summary.today > 0 ? `${summary.today} ${summary.today === 1 ? "cita hoy" : "citas hoy"} · ` : ""}siguiente ${summary.next.day === "Hoy" ? "" : `${summary.next.day.toLowerCase()} `}a las ${clock(summary.next.startTime)}${summary.next.who ? ` con ${summary.next.who}` : ""}`
-    : `${counts.upcoming} próximas`;
+    : "Nada agendado por delante";
   const partial = !fullHistory;
 
   return (
@@ -204,7 +216,7 @@ export default function AppointmentsPage() {
           <PageHeader
             subtitleOnMobile
           title="Citas"
-            subtitle={firstLoad ? "Cargando citas…" : subtitle}
+            subtitle={firstLoad ? "Cargando citas…" : loadError && appointments.length === 0 ? undefined : subtitle}
             actions={
               <Button
                 type="button"
@@ -218,30 +230,28 @@ export default function AppointmentsPage() {
         </Enter>
         <Enter index={1}>
           <FilterBar
-            search={
-              <div className="relative">
-                <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label="Buscar citas"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Buscar por persona, título o correo"
-                  className={`${inputCls} pl-9`}
-                />
-              </div>
-            }
+            search={<SearchField value={search} onChange={setSearch} label="Buscar citas" placeholder="Buscar por persona, título o correo" />}
             segments={
               <Segmented
                 label="Vista de las citas"
                 value={tab}
                 onChange={(value) => setTab(value as AppointmentTab)}
-                options={TABS.map((item) => ({ value: item.key, label: `${item.label} · ${counts[item.key]}${partial && item.key !== "upcoming" ? "+" : ""}` }))}
+                options={TABS.map((item) => {
+                  if (firstLoad || (loadError && appointments.length === 0)) return { value: item.key, label: item.label };
+                  const more = partial && item.key !== "upcoming";
+                  return { value: item.key, label: `${item.label} · ${counts[item.key]}${more ? "+" : ""}`, ariaLabel: more ? `${item.label}, ${counts[item.key]} o más` : undefined };
+                })}
               />
             }
           />
         </Enter>
         <Enter index={2}>
+          {loadError && appointments.length > 0 && (
+            <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">
+              <span>No se pudieron cargar más citas. Lo que ves puede no estar completo.</span>
+              <Button size="sm" variant="outline" loading={isLoading} onClick={() => void fetchAppointments()}>Reintentar</Button>
+            </div>
+          )}
           {firstLoad ? (
             <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
               <Skeleton shape="rows" count={4} label="Cargando citas" />
@@ -252,7 +262,15 @@ export default function AppointmentsPage() {
             </div>
           ) : groups.length === 0 ? (
             <div className="rounded-surface border border-line bg-surface-elevated">
-              {search.trim() ? <EmptyState title="Sin resultados" body={`Ninguna cita coincide con «${search.trim()}» en esta vista.`} /> : <EmptyState title={EMPTY[tab].title} body={EMPTY[tab].body} />}
+              {search.trim() ? (
+                <EmptyState
+                  title="Sin resultados"
+                  body={elsewhere > 0 ? `Ninguna coincide con «${search.trim()}» aquí, pero hay ${plural(elsewhere, "cita", "citas")} en «Todas».` : `Ninguna cita coincide con «${search.trim()}».`}
+                  action={elsewhere > 0 ? <Button variant="secondary" onClick={() => setTab("all")}>Ver en «Todas»</Button> : <Button variant="secondary" onClick={() => setSearch("")}>Borrar búsqueda</Button>}
+                />
+              ) : (
+                <EmptyState title={EMPTY[tab].title} body={EMPTY[tab].body} action={tab === "upcoming" || tab === "all" ? <Button onClick={() => setShowNew(true)}>Crear cita</Button> : undefined} />
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-6">
@@ -277,7 +295,7 @@ export default function AppointmentsPage() {
           )}
           {partial && tab !== "upcoming" && !firstLoad && !loadError && (
             <div className="mt-4 flex justify-center">
-              <Button variant="secondary" onClick={() => setFullHistory(true)}>Cargar citas de hace más de {WINDOW_DAYS} días</Button>
+              <Button variant="secondary" loading={isLoading} onClick={() => setFullHistory(true)}>Cargar citas de hace más de {WINDOW_DAYS} días</Button>
             </div>
           )}
         </Enter>

@@ -22,11 +22,11 @@ test("F4: «Falta registrar resultado» es un aviso con «Se hizo» y «No asist
 });
 
 test("F6: búsqueda por persona, título o correo y ventana de 90 días con carga aparte", () => {
-  assert.match(page, /aria-label="Buscar citas"/);
+  assert.match(page, /label="Buscar citas"/);
   assert.match(page, /searchAppointments\(filterAppointments/);
   assert.match(page, /WINDOW_DAYS = 90/);
   assert.match(page, /\?from=\$\{encodeURIComponent/);
-  assert.match(list, /startTime: \{ gte: from \}/);
+  assert.match(list, /\{ gte: from \}/);
 });
 
 test("F9: cancelar borra el evento de Google, avisa solo si se marca la casilla y dice qué pasa", () => {
@@ -50,7 +50,8 @@ test("F9: eliminar una cita también quita su evento de Google", () => {
 });
 
 test("F19/F20: cerrar, volver y llamar/escribir miden 44 px en móvil", () => {
-  assert.match(code("../components/ManualAppointmentDialog.tsx"), /aria-label="Cerrar" className="flex size-11 [^"]*lg:size-9/);
+  assert.match(code("../components/ManualAppointmentDialog.tsx"), /<Dialog\b/, "usa la ventana común");
+  assert.match(code("../components/ui/Dialog.tsx"), /aria-label="Cerrar"\s+className="flex size-11 /);
   assert.match(code("../components/appointments/AppointmentHeader.tsx"), /aria-label="Volver a Citas agendadas"[\s\S]{0,80}className="flex size-11 [^"]*lg:size-9/);
   assert.match(page, /href=\{`tel:\$\{appt\.guestPhone\}`\} className="inline-flex min-h-11 [^"]*lg:min-h-0"/);
   assert.match(page, /href=\{`mailto:\$\{appt\.guestEmail\}`\} className="inline-flex min-h-11 [^"]*lg:min-h-0"/);
@@ -98,4 +99,9 @@ test("F8: el foco no se pierde: vuelve al botón del menú y, tras registrar el 
   assert.match(detail, /document\.getElementById\("appointment-info"\)\?\.focus\(\);\s*runStatus\(action\)/);
   assert.match(code("../components/appointments/AppointmentInfoCard.tsx"), /id="appointment-info" tabIndex=\{-1\}/);
   assert.match(detail, /current === "ready" && loadedId\.current === id \? current : "loading"/, "otra cita pasa por el esqueleto");
+});
+
+test("editar una cita desde la lista no le quita el tipo", () => {
+  assert.match(list.slice(0, list.indexOf("export async function POST")), /appointmentType: \{ select: \{ id: true,/, "la lista trae el id del tipo");
+  assert.match(code("../components/ManualAppointmentDialog.tsx"), /form\.typeId !== initial\.typeId \? \{ appointmentTypeId/, "el tipo solo viaja si cambió");
 });

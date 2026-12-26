@@ -111,7 +111,7 @@ export default function AppointmentPage() {
   const statusActions = appointment ? statusActionsFor(appointment, now) : [];
   const runStatus = (action: StatusAction) => {
     if (!appointment) return;
-    void (action.key === "cancel" ? cancel(appointment) : setStatus(appointment.id, action.status, action.done));
+    void (action.key === "cancel" ? cancel(appointment) : setStatus(appointment.id, action.status, action.done, {}, appointment.status === "CANCELLED" ? undefined : appointment.status));
   };
   const menuActions: AppointmentMenuAction[] = appointment
     ? [
