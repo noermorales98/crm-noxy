@@ -487,6 +487,14 @@ body {
   background: #6B7184;
 }
 
+/* En oscuro, el gris de arriba era lo más brillante de la pantalla: aquí va más apagado. */
+html[data-crm-scheme="dark"] ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--color-surface-sidebar) 65%, var(--text-secondary));
+}
+html[data-crm-scheme="dark"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
 /* Movimiento expresivo: solo transform/opacity y solo sin preferencia de movimiento reducido.
    .crm-enter anima una vez al montar (índice en --i); .crm-lift y .crm-press dan respuesta física. */
 @keyframes crm-enter {
@@ -1123,6 +1131,36 @@ body {
     width: 20px;
     height: 20px;
   }
+}
+
+/* Calendario de contenido en el modo oscuro del CRM. `data-crm-scheme` solo lo pone el shell privado: la vista pública
+   /calendario no lo lleva, así que no cambia. */
+html[data-crm-scheme="dark"] :is(.ncc-root, .ncc-overlay, .ncc-modal) {
+  --ink: var(--color-text-primary);
+  --paper: var(--color-surface-app);
+  --paper-2: var(--color-nav-hover);
+  --terracotta: var(--color-action-ink);
+  --line: color-mix(in srgb, var(--color-surface-elevated) 84%, #FFFFFF);
+  --muted: var(--color-text-secondary);
+  --ncc-day: var(--color-surface-elevated);
+  --ncc-field: var(--color-surface-app);
+  --ncc-on-accent: var(--color-surface-app);
+  --ncc-picked: var(--color-nav-active);
+  --ncc-danger: var(--color-danger);
+}
+html[data-crm-scheme="dark"] .ncc-modal {
+  --paper: var(--color-surface-elevated);
+}
+html[data-crm-scheme="dark"] .ncc-root button[aria-pressed="true"] {
+  background-color: var(--color-nav-active);
+  color: var(--color-text-primary);
+}
+html[data-crm-scheme="dark"] .ncc-root button[aria-pressed="false"]:hover {
+  color: var(--color-text-primary);
+}
+html[data-crm-scheme="dark"] .ncc-root .ncc-done {
+  background-color: var(--color-text-primary);
+  color: var(--color-surface-app);
 }
 
 /* Popups en móvil: la cápsula de navegación inferior (z-55) tapaba los modales, así que aquí dejan de

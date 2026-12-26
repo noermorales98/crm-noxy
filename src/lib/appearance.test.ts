@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DEFAULT_APPEARANCE, RADII, parseAppearance, radiusVars, serializeAppearance } from "./appearance.ts";
 import { appearanceStyleSheet, borderVars, darkPaletteOverrides, frameVars } from "./appearance-css.ts";
+import { readFileSync } from "node:fs";
 import { CRM_THEMES, actionInk, contrastRatio, darkTheme, navActiveInk, resolveCrmTheme } from "./crm-themes.ts";
 
 test("parseAppearance: ida y vuelta, y basura vuelve al valor por defecto", () => {
@@ -32,6 +33,15 @@ test("cada tema tiene variante oscura con contraste AA (texto, secundario, tinta
     }
     assert.ok(contrastRatio(k.actionPrimaryForeground, k.actionPrimary) >= 4.5, `${light.id}: texto del botón`);
     assert.ok(contrastRatio(navActiveInk(t), k.navActive) >= 4.5, `${light.id}: tinta del activo`);
+    // Lo elegido se distingue de lo demás: su letra nunca es más apagada y su fondo se ve sobre cualquier superficie.
+    assert.ok(contrastRatio(navActiveInk(t), k.navActive) >= contrastRatio(k.textSecondary, k.navActive), `${light.id}: el activo parece desactivado`);
+    for (const s of [k.surfaceApp, k.surfaceSidebar, k.surfaceElevated]) {
+      assert.ok(contrastRatio(k.navActive, s) >= 1.2, `${light.id}: fondo del activo sobre ${s}`);
+      assert.ok(contrastRatio(k.navHover, s) >= 1.05, `${light.id}: fondo al pasar el puntero sobre ${s}`);
+    }
+    assert.ok(contrastRatio(k.navActive, k.navHover) >= 1.08, `${light.id}: activo y puntero encima se confunden`);
+    // «Hoy» en el mini calendario: el número va en el color de la tarjeta sobre la tinta del activo, en claro y en oscuro.
+    for (const v of [light, t]) assert.ok(contrastRatio(v.tokens.surfaceElevated, navActiveInk(v)) >= 4.5, `${v.id}: hoy`);
   }
 });
 
@@ -124,4 +134,13 @@ test("con «Redondo» los botones son píldoras; con los demás radios siguen al
   assert.match(round, /:not\(\.text-left,\[role="menuitem"\],\[role="option"\],\[role="tab"\]/);
   assert.match(round, /\{border-radius:var\(--radius-button\)\}/);
   assert.doesNotMatch(appearanceStyleSheet(base, { mode: "light", radius: "sharp", borders: "normal" }), /--radius-button/);
+});
+
+test("lo elegido con tinta de acción y los iconos índigo fijos se leen en oscuro", () => {
+  const css = darkPaletteOverrides(".S");
+  assert.match(css, /\.S \.bg-nav-active\.text-action-ink,\.S \.bg-nav-active\.text-action-ink svg\[color\]\{color:var\(--nav-active-ink\)\}/);
+  assert.match(css, /svg\[color="#3545D6"\].*\{color:var\(--color-action-ink\)\}/);
+  assert.match(css, /\.S \.text-text-tertiary\{color:var\(--color-text-secondary\)\}/);
+  const month = readFileSync(new URL("../components/content/ContentMiniMonth.tsx", import.meta.url), "utf8");
+  assert.match(month, /bg-\[var\(--nav-active-ink\)\] font-semibold text-surface-elevated/, "«hoy» no puede ir en blanco: en oscuro el fondo es claro");
 });

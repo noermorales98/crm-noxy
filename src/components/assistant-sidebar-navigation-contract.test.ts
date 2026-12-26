@@ -26,7 +26,7 @@ const sidebarComponentSource = sidebarSource.slice(sidebarSource.indexOf("export
 // (chooseDestination → onNavigate). La barra fijada no se cierra: ver closeForNavigation.
 test("mode destinations close the floating panel before navigating", () => {
   assert.match(sidebarComponentSource, /const chooseDestination = \(\) => \{[\s\S]*?onNavigate\?\.\(\);[\s\S]*?\};/);
-  assert.match(sidebarComponentSource, /<NavLeaf[\s\S]*?onChoose=\{chooseDestination\}[\s\S]*?\/>/);
+  assert.match(sidebarComponentSource, /<NavLeaf[\s\S]*?chooseDestination\(\);[\s\S]*?\/>/);
 });
 
 // Ronda 3: el asistente usa la sidebar acoplada de siempre en escritorio; no hay fijar, soltar ni vistazo,
@@ -75,4 +75,41 @@ test("assistant history exposes accessible loading and refresh feedback", () => 
   assert.match(assistantNavSource, /aria-hidden="true"/);
   assert.match(assistantNavSource, /role="status"/);
   assert.match(assistantNavSource, /No se pudo actualizar el historial/);
+});
+
+// 2026-12-26: con el menú de Contenido encima, el primer chat quedaba a mitad de pantalla.
+test("on the assistant the sidebar shows only the chats, and the mode tab brings its menu back", () => {
+  assert.match(sidebarComponentSource, /const showChats = onAssistant && canAssist && hasTabs && !collapsed && picked === null;/);
+  assert.match(sidebarComponentSource, /\{showChats \? \([\s\S]*?onClick=\{openModeMenu\}[\s\S]*?Volver al menú de[\s\S]*?>Asistente<\/h2>[\s\S]*?<AssistantNav \/>[\s\S]*?\) : groups\.map\(/, "a visible way back to the menu");
+  assert.match(sidebarComponentSource, /!showChats && shownRecents\.length > 0/, "no second history under the chats");
+  assert.match(sidebarComponentSource, /if \(backToChats && isPlainClick\(event\)\) \{[^}]*setPicked\(null\);/, "the Asistente row returns to the chats");
+  assert.doesNotMatch(sidebarComponentSource, /const chooseDestination = \(\) => \{[^}]*setPicked/, "opening a row in another tab keeps the menu");
+  assert.match(sidebarComponentSource, /chatGotItsAddress && picked \? \{ \.\.\.picked, path: pathname \} : null/, "the first answer does not close the menu");
+});
+
+test("«Nuevo chat» also resets the screen when the address does not change", () => {
+  assert.match(staticLinkTag("/assistant/new"), /onClick=\{announceNewChat\}/);
+});
+
+// 2026-12-26: «Buscar» y «Asistente» juntos saturaban la barra; ahora es un solo control que dice las dos cosas.
+test("one control searches and asks, and names the assistant only for who can open it", () => {
+  assert.match(sidebarComponentSource, /const searchLabel = canAssist \? "Buscar o preguntar" : "Buscar";/);
+  assert.match(sidebarComponentSource, /truncate">\{searchLabel\}<\/span>/);
+  assert.doesNotMatch(sidebarComponentSource, /assistantLink/);
+  const spotlight = readFileSync(new URL("./SpotlightSearch.tsx", import.meta.url), "utf8");
+  assert.match(spotlight, /!text\) \{\s*if \(canAsk\) add\("ask-open"/, "asking is the first option when it opens");
+  const openAsk = spotlight.slice(spotlight.indexOf("const openAsk"), spotlight.indexOf("const askAi"));
+  assert.match(openAsk, /show\(\{ name: "ask" \}\)/);
+  assert.doesNotMatch(openAsk, /void ask\(/, "opening it sends nothing");
+  assert.match(spotlight, /const question = canAsk && [^;]*!order && isQuestion\(text\) && !thread\.some/, "an order wins over a question, and an asked one is not resent");
+});
+
+test("the collapsed rail can start a new chat while in the assistant", () => {
+  assert.match(sidebarComponentSource, /const railNewChat = collapsed && canAssist && onAssistant \?/);
+  assert.match(sidebarComponentSource, /aria-label="Nuevo chat"[\s\S]*?announceNewChat\(event\)/, "it also empties a chat that is already open");
+  assert.match(sidebarComponentSource, /\{searchButton\}\s*\{railNewChat\}/);
+});
+
+test("there is one search: the general one also finds the chats", () => {
+  assert.doesNotMatch(assistantNavSource, /type="search"|Buscar en tus chats/);
 });

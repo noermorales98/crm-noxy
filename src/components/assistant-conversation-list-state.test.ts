@@ -114,22 +114,6 @@ test("splitPinned separa los fijados, conserva el orden e ignora ids que ya no e
   assert.deepEqual(out.rest.map((x: { id: string }) => x.id), ["b"]);
 });
 
-test("buscar mira título y agente sin acentos, y suma lo que el servidor halló en los mensajes", async () => {
-  const { filterConversations } = await import("./assistant-conversation-list-state.ts");
-  const list = [
-    { id: "a", title: "Cotización de Café Altura", updatedAt: "2026-01-03", agentId: "cotizaciones" },
-    { id: "b", title: "Qué citas tengo mañana", updatedAt: "2026-01-02", agentId: "agenda" },
-    { id: "c", title: "Otra cosa", updatedAt: "2026-01-01" },
-  ];
-  const agent = (c: { agentId?: string | null }) => (c.agentId === "agenda" ? "Sunny Agenda" : "");
-  const ids = (q: string, content: string[] = []) => filterConversations(list, q, agent, content).map((c) => c.id);
-  assert.deepEqual(ids("cafe cotizacion"), ["a"]);
-  assert.deepEqual(ids("sunny"), ["b"]);
-  assert.deepEqual(ids("ferrer", ["c", "de-otra-persona"]), ["c"]);
-  assert.deepEqual(ids("ferrer"), []);
-  assert.deepEqual(ids("  "), ["a", "b", "c"]);
-});
-
 test("los chats viejos se agrupan por mes, con el año si es otro; los nombres repetidos llevan fecha", async () => {
   const { groupConversationsByDay: group, repeatedTitles, scheduledTitle, shortWhen } = await import("./assistant-conversation-list-state.ts");
   const now = new Date(2026, 1, 20, 12);

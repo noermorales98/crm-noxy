@@ -548,8 +548,11 @@ export function contrastRatio(foreground: string, background: string): number {
  * Color del destino activo en el marco claro (texto e icono sobre la pastilla `navActive`).
  * Usa la acción del tema cuando alcanza AA sobre la pastilla; si no (Azul Recuerdo, Lima),
  * vuelve al texto principal, como manda la regla de pares de DESIGN.md.
+ * En oscuro es siempre el texto principal: la acción, aunque pasa AA, quedaba más apagada que lo no elegido y el activo
+ * parecía desactivado.
  */
 export function navActiveInk(theme: CrmThemeDefinition): string {
+  if (theme.isDark) return theme.tokens.textPrimary;
   const { actionPrimary, navActive, textPrimary } = theme.tokens;
   return contrastRatio(actionPrimary, navActive) >= 4.5 ? actionPrimary : textPrimary;
 }
@@ -609,14 +612,19 @@ function lightenUntil(color: string, surfaces: string[], min: number): string {
 
 export function darkTheme(theme: CrmThemeDefinition): CrmThemeDefinition {
   const tint = theme.tokens.actionPrimary === OBSIDIAN || theme.tokens.actionPrimary === SECONDARY_TEXT ? "#8A90A6" : theme.tokens.actionPrimary;
-  // Casi negro: el matiz del tema solo se insinúa en las superficies (1-5 %), no las vuelve azul marino; se nota más en la selección.
+  // Casi negro: el matiz del tema solo se insinúa en las superficies (1-5 %), no las vuelve azul marino.
   const surfaceApp = mixHex(DARK_BASE, tint, 0.012);
   const surfaceSidebar = mixHex(DARK_BASE, tint, 0.022);
   const surfaceElevated = mixHex(DARK_BASE, tint, 0.045);
-  const navActive = mixHex(DARK_BASE, tint, 0.18);
-  const navHover = mixHex(DARK_BASE, tint, 0.09);
+  // La selección sale del color ya aclarado: con el original, los temas de acción oscura (Plata) la dejaban invisible.
+  const lightTint = lightenUntil(tint, [surfaceApp, surfaceSidebar, surfaceElevated], 4.5);
+  // Un color muy luminoso (Lima) se mezcla menos: si no, los avisos de color encima dejan de leerse.
+  let amount = 0.2;
+  while (contrastRatio(mixHex(surfaceElevated, lightTint, amount), surfaceElevated) > 1.4) amount -= 0.01;
+  const navActive = mixHex(surfaceElevated, lightTint, amount);
+  const navHover = mixHex(surfaceElevated, lightTint, amount / 2);
   const surfaces = [surfaceApp, surfaceSidebar, surfaceElevated, navActive, navHover];
-  const actionPrimary = lightenUntil(tint, surfaces, 4.5);
+  const actionPrimary = lightenUntil(lightTint, surfaces, 4.5);
   const foreground = contrastRatio(DARK_BASE, actionPrimary) >= 4.5 ? DARK_BASE : "#FFFFFF";
   return {
     ...theme,

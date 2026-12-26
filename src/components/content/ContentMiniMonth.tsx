@@ -98,7 +98,7 @@ export default function ContentMiniMonth() {
               onClick={() => openMonth(cell.year, cell.month)}
               className={`mx-auto flex size-6 min-h-0! min-w-0! items-center justify-center rounded-full text-xs ${
                 isToday
-                  ? "bg-[var(--nav-active-ink)] font-semibold text-white"
+                  ? "bg-[var(--nav-active-ink)] font-semibold text-surface-elevated"
                   : cell.inMonth
                     ? "text-text-primary hover:bg-nav-hover"
                     : "text-text-tertiary hover:bg-nav-hover"

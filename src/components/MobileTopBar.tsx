@@ -8,6 +8,8 @@ import { ArrowLeft01Icon, Menu01Icon, Search01Icon } from "@hugeicons/core-free-
 import NotificationsMenu from "@/src/components/NotificationsMenu";
 import { useOptionalMobileChrome } from "@/src/context/MobileChromeContext";
 import { useGlobalSearch } from "@/src/context/SearchContext";
+import { useSession } from "next-auth/react";
+import { hasPermission } from "@/src/lib/permissions";
 import { sectionTitleFor } from "@/src/lib/crm-navigation";
 
 const BUTTON =
@@ -18,6 +20,8 @@ export default function MobileTopBar() {
   const pathname = usePathname() ?? "/";
   const mobileChrome = useOptionalMobileChrome();
   const { openSearch } = useGlobalSearch();
+  const { data: session } = useSession();
+  const canAsk = hasPermission(session?.role, session?.permissions, "assistant");
   const [notifOpen, setNotifOpen] = useState(false);
   // En un detalle, «volver» y su título ocupan el sitio del menú, el logo y la sección: una sola barra, sin repetir.
   const detail = mobileChrome?.detailHeader ?? null;
@@ -46,7 +50,7 @@ export default function MobileTopBar() {
           <p className="min-w-0 flex-1 truncate text-base font-semibold text-text-primary">{sectionTitleFor(pathname)}</p>
         </>
       )}
-      <button type="button" aria-label="Buscar" onClick={openSearch} className={BUTTON}>
+      <button type="button" aria-label={canAsk ? "Buscar o preguntar" : "Buscar"} onClick={openSearch} className={BUTTON}>
         <HugeiconsIcon icon={Search01Icon} size={19} aria-hidden="true" />
       </button>
       <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="below" />

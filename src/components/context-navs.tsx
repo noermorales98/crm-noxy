@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Building04Icon, InboxIcon, Add01Icon, Archive01Icon, SentIcon, SpamIcon, PencilEdit01Icon, Search01Icon, Settings01Icon, Delete01Icon, File02Icon, AtIcon, MailsIcon, PinIcon, PinOffIcon, Tick02Icon, Clock01Icon } from "@hugeicons/core-free-icons";
+import { Building04Icon, InboxIcon, Add01Icon, Archive01Icon, SentIcon, SpamIcon, PencilEdit01Icon, Settings01Icon, Delete01Icon, File02Icon, AtIcon, MailsIcon, PinIcon, PinOffIcon, Tick02Icon, Clock01Icon } from "@hugeicons/core-free-icons";
 import { useOptionalEmailContext } from "@/src/context/EmailContext";
 import { useAssistantConversations } from "@/src/components/useAssistantConversations";
 import { Blobatar } from "@blobatar/react";
@@ -15,8 +15,9 @@ import { storedChatAgent } from "@/src/lib/chat-agent";
 import { agentById } from "@/src/lib/ai-agents";
 import { AgentFace } from "@/src/components/ai/AgentFace";
 import { ActionMenu, type ActionMenuItem } from "@/src/components/ui";
+import { announceNewChat } from "@/src/lib/new-chat-view";
 import { usePinnedChats } from "@/src/hooks/usePinnedChats";
-import { filterConversations, groupConversationsByDay, repeatedTitles, scheduledTitle, shortWhen, splitPinned, type AiConversation } from "@/src/components/assistant-conversation-list-state";
+import { groupConversationsByDay, repeatedTitles, scheduledTitle, shortWhen, splitPinned, type AiConversation } from "@/src/components/assistant-conversation-list-state";
 import { ICON_SIZE, ICON_IDLE, branchActionClass, sectionLabelClass, navItemClass, rowClass, CountBadge, NavLeaf, CappedList } from "@/src/components/sidebar-parts";
 
 // ─── Rama: Correo ──────────────────────────────────────────────────────────────
@@ -228,32 +229,9 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
 
 // ─── Rama: Asistente ───────────────────────────────────────────────────────────
 
-const HISTORY_CAP = 8;
-/** Con menos chats que esto, buscar estorba más de lo que ayuda. */
-const SEARCH_FROM = 6;
-
+const HISTORY_CAP = 15;
 /** Agente de un chat. El de la base manda; localStorage cubre los chats creados antes de guardarlo en el servidor. */
 const agentOf = (conv: { id: string; agentId?: string | null }) => agentById(conv.agentId) ?? agentById(storedChatAgent(conv.id));
-
-/** Chats cuyo contenido menciona lo buscado. Se pregunta al servidor al dejar de escribir y desde 3 letras. */
-function useContentMatches(query: string): { ids: string[]; searching: boolean } {
-  const q = query.trim();
-  const [found, setFound] = useState<{ q: string; ids: string[] }>({ q: "", ids: [] });
-  useEffect(() => {
-    if (q.length < 3) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      fetch(`/api/assistant/conversations/search?q=${encodeURIComponent(q)}`, { signal: controller.signal, cache: "no-store" })
-        .then((r) => (r.ok ? (r.json() as Promise<unknown>) : []))
-        // Si falla, quedan los resultados por nombre, que no dependen de la red.
-        .catch(() => [])
-        .then((ids) => { if (!controller.signal.aborted) setFound({ q, ids: Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [] }); });
-    }, 300);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [q]);
-  if (q.length < 3) return { ids: [], searching: false };
-  return found.q === q ? { ids: found.ids, searching: false } : { ids: [], searching: true };
-}
 
 export function AssistantNav() {
   const router = useRouter();
@@ -271,7 +249,6 @@ export function AssistantNav() {
   const [renameValue, setRenameValue] = useState("");
   // Escape quita el campo y el navegador puede avisar de «salió del campo»: sin esto, cancelar guardaba.
   const cancelledRename = useRef(false);
-  const [query, setQuery] = useState("");
   const { pinned, toggle: togglePin } = usePinnedChats();
   const [showAll, setShowAll] = useState(false);
 
@@ -329,40 +306,18 @@ export function AssistantNav() {
     { key: "delete", label: "Eliminar", icon: Delete01Icon, tone: "danger", onSelect: () => void deleteConv(conv) },
   ];
 
-  // Buscando: una sola lista con todo lo que coincide. Si no, los anclados arriba y el resto por día y por mes.
-  const { ids: contentIds, searching } = useContentMatches(query);
-  const isSearching = query.trim().length > 0;
-  const results = isSearching
-    ? filterConversations(conversations, query, (c) => { const a = agentOf(c); return a ? `${a.nombre} ${a.tarea}` : "asistente"; }, contentIds)
-    : [];
+  // Los anclados arriba y el resto por día y por mes. Buscar un chat es cosa de «Buscar» (⌘K), que los incluye.
   const { pinned: pinnedList, rest } = splitPinned(conversations, pinned);
   const visible = showAll ? rest : rest.slice(0, HISTORY_CAP);
-  const groups: Array<{ label: string; conversations: AiConversation[] }> = isSearching
-    ? results.length ? [{ label: results.length === 1 ? "1 resultado" : `${results.length} resultados`, conversations: results }] : []
-    : [...(pinnedList.length ? [{ label: "Anclados", conversations: pinnedList }] : []), ...groupConversationsByDay(visible)];
+  const groups: Array<{ label: string; conversations: AiConversation[] }> = [...(pinnedList.length ? [{ label: "Anclados", conversations: pinnedList }] : []), ...groupConversationsByDay(visible)];
   const repeated = repeatedTitles(conversations);
 
   return (
     <div className="flex flex-col">
-      <Link href="/assistant/new" prefetch className={branchActionClass} aria-current={pathname === "/assistant/new" ? "page" : undefined}>
+      <Link href="/assistant/new" prefetch onClick={announceNewChat} className={branchActionClass} aria-current={pathname === "/assistant/new" ? "page" : undefined}>
         <HugeiconsIcon icon={Add01Icon} size={ICON_SIZE} aria-hidden="true" />
-        Nuevo
+        Nuevo chat
       </Link>
-
-      {conversations.length >= SEARCH_FROM && (
-        <div className="relative mt-2">
-          <HugeiconsIcon icon={Search01Icon} size={ICON_SIZE} aria-hidden="true" className="pointer-events-none absolute left-[var(--sb-inset)] top-1/2 -translate-y-1/2 text-text-secondary-strong" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Escape" && query) { e.preventDefault(); e.stopPropagation(); setQuery(""); } }}
-            placeholder="Buscar en tus chats"
-            aria-label="Buscar en tus chats por nombre, agente o contenido"
-            className="min-h-11 w-full rounded-control border border-line bg-transparent pl-[calc(var(--sb-inset)+var(--sb-gap)+16px)] pr-2 text-base text-text-primary placeholder:text-text-secondary-strong lg:text-sm"
-          />
-        </div>
-      )}
 
       <div
         role="region"
@@ -453,17 +408,14 @@ export function AssistantNav() {
                 })}
               </div>
             ))}
-            {isSearching && results.length === 0 && (
-              <p role="status" className="px-3 py-3 text-xs text-text-secondary-strong">{searching ? "Buscando…" : `Ningún chat con «${query.trim()}».`}</p>
-            )}
-            {!isSearching && rest.length > HISTORY_CAP && (
+            {rest.length > HISTORY_CAP && (
               <button
                 type="button"
                 aria-expanded={showAll}
                 onClick={() => setShowAll((v) => !v)}
                 className={`${rowClass(false)} text-text-secondary-strong`}
               >
-                {showAll ? "Ver menos" : `Ver todas (${rest.length})`}
+                {showAll ? "Ver menos" : `Ver todos (${rest.length})`}
               </button>
             )}
           </>

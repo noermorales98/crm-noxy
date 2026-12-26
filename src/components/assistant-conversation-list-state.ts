@@ -76,20 +76,6 @@ export function groupConversationsByDay(conversations: readonly AiConversation[]
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-/**
- * Chats que coinciden con lo escrito: todas las palabras en el título o en el agente («luna», «ventas»), más los que el
- * servidor encontró por su contenido.
- */
-export function filterConversations(conversations: readonly AiConversation[], query: string, agentText: (c: AiConversation) => string, contentIds: readonly string[] = []): AiConversation[] {
-  const words = norm(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return [...conversations];
-  const byContent = new Set(contentIds);
-  return conversations.filter((c) => {
-    const hay = norm(`${c.title} ${agentText(c)}`);
-    return byContent.has(c.id) || words.every((w) => hay.includes(w));
-  });
-}
-
 /** Chats con el mismo nombre: llevan su fecha a la derecha. Los demás no, para no llenar la barra de datos. */
 export function repeatedTitles(conversations: readonly AiConversation[]): Set<string> {
   const seen = new Map<string, string[]>();

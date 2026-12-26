@@ -64,6 +64,8 @@ interface Props {
   contextPage?: string | null;
   /** Agente del equipo con el que se abre un chat nuevo (?agente=…). */
   initialAgent?: AgentId | null;
+  /** Un chat nuevo ya tiene id y la dirección va a cambiar a la suya. */
+  onPublished?: (id: string) => void;
 }
 
 const CONTEXT_KIND: Record<string, string> = { deal: "Deal", contact: "Contacto", company: "Empresa", appointment: "Cita", quote: "Cotización", client: "Cliente", project: "Proyecto", task: "Tarea", tasks: "Tareas", pipeline: "Pipeline", companies: "Empresas", email: "Correo" };
@@ -121,7 +123,7 @@ function defaultKeyUsed(modelId: string, preferKey: "1" | "2"): string | undefin
   return preferKey === "2" ? "secundaria" : "primaria";
 }
 
-export default function ChatView({ conversationId, title = "", initialMessages, emptyExperience, contextLabel, contextPage, initialAgent = null }: Props) {
+export default function ChatView({ conversationId, title = "", initialMessages, emptyExperience, contextLabel, contextPage, initialAgent = null, onPublished }: Props) {
   const { data: session } = useSession();
   const [messages, setMessages] = useState<Message[]>(() => withUnanswered(initialMessages));
   const [streaming, setStreaming] = useState(false);
@@ -377,7 +379,7 @@ export default function ChatView({ conversationId, title = "", initialMessages, 
       const res = await fetch("/api/assistant/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId: conversation.id, content: userContent, model: activeModel, preferKey: activeKey, accountId, agent: agentRef.current ?? undefined, title: chatTitle.trim().slice(0, CHAT_TITLE_MAX) || title, retry: previous !== undefined }),
+        body: JSON.stringify({ conversationId: conversation.id, content: userContent, model: activeModel, preferKey: activeKey, accountId, agent: agentRef.current ?? undefined, title: chatTitle.trim().slice(0, CHAT_TITLE_MAX) || undefined, suggestedTitle: title, retry: previous !== undefined }),
         signal: operation.signal,
       });
 
@@ -434,6 +436,7 @@ export default function ChatView({ conversationId, title = "", initialMessages, 
           ? conversationTransitions.publish(conversation, transitionScope)
           : completeConversationTransition(conversation);
         if (completion) {
+          onPublished?.(conversation.id);
           window.history.replaceState(null, "", completion.url);
           if (completion.notifySidebar) {
             window.dispatchEvent(new CustomEvent("assistant:conversations-changed"));

@@ -1,5 +1,5 @@
 // Lo que comparten el servidor y el buscador. Aparte, para que el navegador no cargue las consultas.
-export type HitType = "contact" | "company" | "deal" | "project" | "task" | "appointment" | "quote" | "form" | "email" | "kb" | "contentClient" | "subscription";
+export type HitType = "contact" | "company" | "deal" | "project" | "task" | "appointment" | "quote" | "form" | "email" | "kb" | "contentClient" | "subscription" | "chat";
 
 export type SearchHit = {
   id: string;

@@ -375,7 +375,7 @@ export function AiFloatingBubble() {
             <div className="flex items-start gap-2">
               <p className="min-w-0 flex-1 text-sm leading-snug text-text-primary">
                 <span className="mb-0.5 block text-xs font-semibold text-text-secondary-strong">
-                  {helloAgent.nombre} · {helloAgent.tarea}
+                  Asistente · {helloAgent.tarea}
                 </span>
                 <strong className="block">¡Hola! Soy {helloAgent.nombre}.</strong>
                 {helloAgent.descripcion} Tócame cuando necesites algo.
@@ -396,17 +396,23 @@ export function AiFloatingBubble() {
           closeHello();
           toggle();
         }}
-        aria-label={isOpen ? "Cerrar asistente" : `Abrir a ${agent.nombre} (${agent.tarea})`}
+        aria-label={isOpen ? "Cerrar asistente" : `Asistente: abrir a ${agent.nombre} (${agent.tarea})`}
         aria-expanded={isOpen}
         aria-controls="agent-panel"
-        title={isOpen ? "Cerrar asistente" : `${agent.nombre} · ${agent.tarea}`}
+        title={isOpen ? "Cerrar asistente" : undefined}
         data-agent-happy={isOpen || helloAgent ? "" : undefined}
         data-agent-say={say ? "" : undefined}
-        className="agent-hover agent-blink fixed right-6 bottom-6 z-50 grid size-[4.25rem] place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+        className="group/face agent-hover agent-blink fixed right-6 bottom-6 z-50 grid size-[4.25rem] place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
       >
         <span className="agent-face-wrap absolute inset-1 overflow-hidden rounded-full bg-white shadow-[0_2px_8px_-2px_rgb(11_11_24/0.18),inset_0_0_0_1px_rgb(11_11_24/0.08)]">
           <AgentFaceDrawing shape={agent.figura} />
         </span>
+        {/* La cara sola no dice qué es: al acercarse o enfocarla sale su nombre. */}
+        {!isOpen && !helloAgent && (
+          <span aria-hidden="true" className="pointer-events-none absolute right-full top-1/2 mr-2 -translate-y-1/2 whitespace-nowrap rounded-control border border-line bg-surface-elevated px-3 py-1.5 text-left text-sm font-semibold text-text-primary opacity-0 shadow-overlay transition-opacity duration-150 group-hover/face:opacity-100 group-focus-visible/face:opacity-100 motion-reduce:transition-none">
+            Asistente <span className="font-normal text-text-secondary-strong">· {agent.nombre}</span>
+          </span>
+        )}
         {isOpen && (
           <span className="absolute -top-0.5 -right-0.5 grid size-6 place-items-center rounded-full bg-brand-obsidian text-white ring-2 ring-surface-app" aria-hidden>
             <HugeiconsIcon icon={Cancel01Icon} size={13} />

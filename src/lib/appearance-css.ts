@@ -74,6 +74,11 @@ export function darkPaletteOverrides(scope: string): string {
     // Iconos con color oscuro fijo (atributo `color` de Hugeicons) y el isotipo azul de Noxy, que pasa a blanco.
     `${scope} :is(svg[color="#0B0B18"],svg[color="#0b0b18"],svg[color="#000000"],svg[color="#000"],svg[color="black"]){color:var(--color-text-primary)}`,
     `${scope} :is(svg[color="#6B7184"],svg[color="#6B7280"],svg[color="#555B6E"]){color:var(--color-text-secondary)}`,
+    `${scope} :is(svg[color="#3545D6"],svg[color="#3545d6"]){color:var(--color-action-ink)}`,
+    // Lo elegido con tinta de acción (`bg-nav-active text-action-ink`) quedaba más apagado que lo no elegido.
+    `${scope} .bg-nav-active.text-action-ink,${scope} .bg-nav-active.text-action-ink svg[color]{color:var(--nav-active-ink)}`,
+    // Clase sin color propio (mini calendario): heredaba el negro.
+    `${scope} .text-text-tertiary{color:var(--color-text-secondary)}`,
     `${scope} img[src$="Isotipo_Azul.svg"]{filter:brightness(0) invert(1)}`,
     // Colores escritos en línea (`style="color:#0B0B18"`, fondos blancos): ganan a las clases, así que se corrigen con !important.
     `${scope} :is([style^="color:#0B0B18" i],[style*=";color:#0B0B18" i]){color:var(--color-text-primary) !important}`,

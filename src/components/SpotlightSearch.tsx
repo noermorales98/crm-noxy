@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  AiMagicIcon,
+  AiChatIcon,
   AlertCircleIcon,
   ArrowLeft01Icon,
   ArrowUpRight01Icon,
@@ -27,6 +27,7 @@ import {
   MoreHorizontalIcon,
   RepeatIcon,
   Search01Icon,
+  SmileIcon,
   Task01Icon,
   UserAdd01Icon,
   UserMultipleIcon,
@@ -53,6 +54,7 @@ import {
   createFromText,
   groupHits,
   highlight,
+  isQuestion,
   matchCommands,
   matchPages,
   matchScore,
@@ -82,6 +84,7 @@ const HIT_ICON: Record<HitType, Icon> = {
   kb: Book01Icon,
   contentClient: Calendar03Icon,
   subscription: RepeatIcon,
+  chat: AiChatIcon,
 };
 const HIT_GROUP: Record<HitType, string> = {
   contact: "Contactos",
@@ -96,6 +99,7 @@ const HIT_GROUP: Record<HitType, string> = {
   kb: "Docs",
   contentClient: "Contenido",
   subscription: "Suscripciones",
+  chat: "Tus chats",
 };
 const COMMAND_ICON: Record<CommandId, Icon> = {
   correo: Mail01Icon,
@@ -232,6 +236,11 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
     setSearched(query);
     show({ name: "actions", hit });
   };
+  /** Abre la conversación sin enviar nada: la pregunta se escribe después. */
+  const openAsk = () => {
+    setSearched("");
+    show({ name: "ask" });
+  };
   const askAi = (question: string) => {
     setSearched(query);
     show({ name: "ask" });
@@ -248,6 +257,9 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
   };
 
   const text = query.trim();
+  const order = view.name === "search" && text ? parseOrder(text, access) : null;
+  // Una orden («aviso ¿alguien me cubre?») manda sobre la pregunta, y lo ya preguntado no se reenvía con otro Intro al volver.
+  const question = canAsk && view.name === "search" && !order && isQuestion(text) && !thread.some((message) => message.role === "user" && message.text === text);
   const groups: Group[] = [];
   const add = (key: string, label: string, rows: Row[], tiles?: boolean) => {
     if (rows.length > 0) groups.push({ key, label, rows, tiles });
@@ -264,6 +276,7 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
       });
     add("actions", `Acciones de ${view.hit.title}`, rows);
   } else if (view.name === "search" && !text) {
+    if (canAsk) add("ask-open", "Asistente", [{ key: "ask-open", title: "Preguntar al asistente", subtitle: thread.length > 0 ? "Sigue la conversación" : "Escribe tu duda y te responde aquí", icon: SmileIcon, iconClass: "text-action-ink", run: openAsk }]);
     add(
       "create",
       "Crear y enviar",
@@ -282,30 +295,35 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
         .map((visit) => ({ key: `recent:${visit.href}`, title: visit.label, icon: NAV_ICONS[visit.root] ?? Home01Icon, href: visit.href, run: () => go(visit.href) })),
     );
   } else if (view.name === "search") {
-    const order = parseOrder(text, access);
     const commands = matchCommands(text, access);
     const pages = matchPages(text, access);
     const commandRow = ({ item }: (typeof commands)[number]): Row => ({ key: `command:${item.id}`, title: item.title, icon: COMMAND_ICON[item.id], run: () => runCommand(item.id) });
     const pageRow = ({ item }: (typeof pages)[number]): Row => ({ key: `page:${item.href}`, title: item.title, subtitle: item.subtitle, icon: NAV_ICONS[item.href] ?? NAV_ICONS[`/${item.href.split("/")[1]}`] ?? Home01Icon, href: item.href, run: () => go(item.href) });
     const orderRows = order ? [{ key: `order:${order.command.id}`, title: `${order.command.title}: `, typed: order.text, subtitle: "Abre la ventana ya rellena", icon: COMMAND_ICON[order.command.id], run: () => runCommand(order.command.id, order.prefill) }] : [];
 
+    const askRows: Row[] = [{ key: "ask", title: "Preguntar al asistente: ", typed: text, icon: SmileIcon, iconClass: "text-action-ink", run: () => askAi(text) }];
+    if (question) add("ask", "Asistente", askRows);
+
     // Lo que se llama como lo escrito va arriba; lo que solo coincide por palabras relacionadas, debajo de los resultados.
     add("order", "Acción", orderRows);
     add("pages", "Ir a", pages.filter((page) => page.score < 3).slice(0, 4).map(pageRow));
     add("commands", "Acciones", commands.filter((command) => command.score < 3).slice(0, 4).map(commandRow));
-    for (const group of groupHits(search.hits, text))
-      add(group.type, HIT_GROUP[group.type], group.hits.map((hit) => ({ key: `${hit.type}:${hit.id}`, title: hit.title, subtitle: hit.subtitle, icon: HIT_ICON[hit.type], href: hit.href, hit: hit.id === "kb-all" ? undefined : hit, run: () => go(hit.href) })));
+    // En el asistente se buscan sobre todo chats: su grupo va delante.
+    for (const group of groupHits(search.hits, text, pathname.startsWith("/assistant") ? "chat" : undefined))
+      add(group.type, HIT_GROUP[group.type], group.hits.map((hit) => ({ key: `${hit.type}:${hit.id}`, title: hit.title, subtitle: hit.subtitle, icon: HIT_ICON[hit.type], href: hit.href, hit: hit.id === "kb-all" || hit.type === "chat" ? undefined : hit, run: () => go(hit.href) })));
     add("related", "Relacionado", [...commands.filter((command) => command.score === 3).slice(0, 3).map(commandRow), ...pages.filter((page) => page.score === 3).slice(0, 3).map(pageRow)]);
-    if (groups.length === 0 && !search.loading)
+    if (!groups.some((group) => group.key !== "ask") && !search.loading)
       add("create-text", "Crear con ese texto", createFromText(text, access).map((item) => ({ key: `create:${item.command.id}`, title: `${item.command.title}: `, typed: item.text, icon: COMMAND_ICON[item.command.id], run: () => runCommand(item.command.id, item.prefill) })));
-    if (canAsk) add("ask", "Asistente", [{ key: "ask", title: "Preguntar a la IA: ", typed: text, icon: AiMagicIcon, run: () => askAi(text) }]);
+    if (canAsk && !question) add("ask", "Asistente", askRows);
   }
 
   const rows = groups.flatMap((group) => group.rows);
-  const tiles = groups[0]?.tiles ? groups[0].rows.length : 0;
+  const tilesAt = groups.findIndex((group) => group.tiles);
+  const tiles = tilesAt < 0 ? 0 : groups[tilesAt].rows.length;
+  const lead = groups.slice(0, Math.max(0, tilesAt)).reduce((sum, group) => sum + group.rows.length, 0);
   const found = search.hits.length;
-  // Mientras se busca no se elige sola la fila de la IA: un Intro rápido no debe gastar una pregunta sin querer.
-  const automatic = rows[0]?.key === "ask" ? undefined : rows[0];
+  // Mientras se busca no se elige sola la fila de la IA: un Intro rápido no debe gastar una pregunta sin querer. Si lo escrito es una pregunta, sí.
+  const automatic = rows[0]?.key === "ask" && !question ? undefined : rows[0];
   const active = rows.find((row) => row.key === picked) ?? automatic;
   const activeIndex = active ? rows.indexOf(active) : -1;
   const rowId = (row: Row) => `${id}-row-${rows.indexOf(row)}`;
@@ -356,7 +374,7 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
       return;
     }
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    const next = nextIndex(event.key as NavKey, activeIndex, rows.length, tiles);
+    const next = nextIndex(event.key as NavKey, activeIndex, rows.length, tiles, lead);
     if (next === null) return;
     event.preventDefault();
     setPicked(rows[next].key);
@@ -415,7 +433,7 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
   const noResults = view.name === "search" && Boolean(text) && !search.loading && !search.error && !groups.some((group) => !["create-text", "ask"].includes(group.key));
   const status =
     view.name === "search" && text && !search.loading && !search.error ? (noResults ? "Sin resultados" : `${rows.length} opciones, ${found} ${found === 1 ? "resultado" : "resultados"}`) : "";
-  const placeholder = view.name === "ask" ? "Sigue preguntando…" : view.name === "actions" ? "Elige una acción" : "Busca o escribe qué hacer";
+  const placeholder = view.name === "ask" ? (thread.length > 0 ? "Sigue preguntando…" : "Escribe tu pregunta") : view.name === "actions" ? "Elige una acción" : canAsk ? "Busca o pregunta algo" : "Busca o escribe qué hacer";
   const deep = view.name === "actions" || view.name === "ask";
 
   return (
@@ -454,7 +472,7 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
               }}
               onKeyDown={onKeyDown}
               placeholder={placeholder}
-              aria-label={view.name === "ask" ? "Pregunta para la IA" : view.name === "actions" ? `Acciones de ${view.hit.title}` : "Buscar o hacer algo en el CRM"}
+              aria-label={view.name === "ask" ? "Pregunta para el asistente" : view.name === "actions" ? `Acciones de ${view.hit.title}` : "Buscar o hacer algo en el CRM"}
               {...(view.name === "ask" ? {} : { role: "combobox", "aria-expanded": rows.length > 0, "aria-haspopup": "grid" as const, "aria-controls": `${id}-list`, "aria-autocomplete": "list" as const, "aria-activedescendant": active ? rowId(active) : undefined })}
               autoComplete="off"
               autoCorrect="off"

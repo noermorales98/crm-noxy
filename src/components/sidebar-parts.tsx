@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Home01Icon, Building04Icon, UserMultipleIcon, Task01Icon, InboxIcon, BrowserIcon, Calendar01Icon, Clock01Icon, CalendarCheckIn01Icon, BarChartIcon, FolderKanbanIcon, Book01Icon, Settings01Icon, AiChatIcon, Invoice01Icon, LockPasswordIcon, ClockIcon, DashboardSquare01Icon, UserGroupIcon, Calendar03Icon, Video01Icon, Share08Icon, Notification03Icon, RepeatIcon } from "@hugeicons/core-free-icons";
+import { Home01Icon, Building04Icon, UserMultipleIcon, Task01Icon, InboxIcon, BrowserIcon, Calendar01Icon, Clock01Icon, CalendarCheckIn01Icon, BarChartIcon, FolderKanbanIcon, Book01Icon, Settings01Icon, SmileIcon, Invoice01Icon, LockPasswordIcon, ClockIcon, DashboardSquare01Icon, UserGroupIcon, Calendar03Icon, Video01Icon, Share08Icon, Notification03Icon, RepeatIcon } from "@hugeicons/core-free-icons";
 import { NAV_ITEM_ACTIVE } from "@/src/lib/crm-navigation";
 
 // ─── Piezas de la sidebar (marco claro) ─────────────────────────────────────────
@@ -56,7 +56,8 @@ export const NAV_ICONS: Record<string, typeof Home01Icon> = {
   "/appointments": CalendarCheckIn01Icon,
   "/emails": InboxIcon,
   "/kb": Book01Icon,
-  "/assistant": AiChatIcon,
+  // La misma carita que flota en pantalla: así se reconoce al asistente.
+  "/assistant": SmileIcon,
   "/boveda": LockPasswordIcon,
   // Contenido: cada pantalla con su propio icono (antes todas caían en el megáfono de la sección).
   "/contenido": DashboardSquare01Icon,
@@ -94,7 +95,7 @@ export function NavLeaf({
   label: string;
   icon: typeof Home01Icon;
   isActive: boolean;
-  onChoose?: () => void;
+  onChoose?: (event: MouseEvent<HTMLAnchorElement>) => void;
   trailing?: ReactNode;
 }) {
   return (

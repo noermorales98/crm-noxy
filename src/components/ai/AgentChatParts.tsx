@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import { SECTION_LABEL, thinkingPhrases, type Agent } from "@/src/lib/ai-agents";
+import { announceNewChat } from "@/src/lib/new-chat-view";
 import { AgentFace } from "./AgentFace";
 
 /** «‹ Equipo / Sunny · Agenda» y, a la derecha, «Nueva conversación». */
@@ -33,6 +34,7 @@ export function AgentChatBar({ agent, canRestart, title }: { agent: Agent; canRe
       {canRestart && (
         <Link
           href={`/assistant/new?agente=${agent.id}`}
+          onClick={announceNewChat}
           className="flex min-h-11 lg:min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-text-primary outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus"
         >
           <Plus size={16} aria-hidden />

@@ -73,6 +73,7 @@ export function longDateLabel(iso: string): string {
 }
 
 // ─── CSS (estilo del calendario de referencia, clases con prefijo ncc-) ──────
+// Las variables `--ncc-*` solo existen en el modo oscuro del CRM (app/globals.css); la vista pública usa el color de reserva.
 
 export const CALENDAR_CSS = `
 .ncc-root, .ncc-overlay, .ncc-modal{
@@ -89,12 +90,12 @@ export const CALENDAR_CSS = `
 .ncc-weekdays,.ncc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--line);}
 .ncc-weekdays{margin-bottom:0;}
 .ncc-weekdays div{text-align:center;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 0;background:var(--paper);}
-.ncc-day{background:#fff;border:none;border-radius:0;min-height:120px;padding:4px 4px 4px;position:relative;display:flex;flex-direction:column;gap:2px;}
+.ncc-day{background:var(--ncc-day,#fff);border:none;border-radius:0;min-height:120px;padding:4px 4px 4px;position:relative;display:flex;flex-direction:column;gap:2px;}
 .ncc-day.empty{background:var(--paper);border:none;}
 .ncc-day.today{box-shadow:none;}
 .ncc-dayhead{display:flex;align-items:center;gap:4px;flex:none;min-height:22px;margin:0 0 2px 2px;}
 .ncc-daynum{font-family:"Open Sauce Two",system-ui,sans-serif;font-size:12px;font-weight:500;color:var(--ink);opacity:1;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:50%;flex:none;}
-.ncc-day.today .ncc-daynum{background:var(--terracotta);color:#fff;}
+.ncc-day.today .ncc-daynum{background:var(--terracotta);color:var(--ncc-on-accent,#fff);}
 .ncc-hoy-word{font-size:11px;font-weight:600;color:var(--terracotta);line-height:1;}
 .ncc-day.editable{cursor:pointer;}
 .ncc-day-items{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow:hidden;}
@@ -139,7 +140,7 @@ export const CALENDAR_CSS = `
 .ncc-note-menu{position:absolute;top:32px;right:0;min-width:140px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(11,11,24,0.16);padding:4px;z-index:6;}
 .ncc-note-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;border-radius:8px;padding:8px 10px;min-height:44px;font-size:14px;color:var(--ink);cursor:pointer;font-family:inherit;}
 .ncc-note-menu button:hover{background:var(--paper-2);}
-.ncc-note-menu button.is-danger{color:#b42318;}
+.ncc-note-menu button.is-danger{color:var(--ncc-danger,#b42318);}
 .ncc-note-actions{display:flex;gap:16px;margin-top:2px;}
 .ncc-note-actions button{border:none;background:transparent;padding:0;min-height:44px;font-size:13px;font-weight:600;color:var(--terracotta);cursor:pointer;font-family:inherit;}
 .ncc-kind-badge{display:inline-block;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;font-weight:700;color:#fff;padding:5px 11px;border-radius:20px;margin-bottom:14px;}
@@ -157,7 +158,7 @@ export const CALENDAR_CSS = `
 .ncc-more-menu{position:absolute;top:50px;left:12px;min-width:160px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(11,11,24,0.16);padding:4px;z-index:5;}
 .ncc-more-menu button{display:block;width:100%;text-align:left;border:none;background:transparent;border-radius:8px;padding:8px 10px;font-size:14px;color:var(--ink);cursor:pointer;font-family:inherit;}
 .ncc-more-menu button:hover{background:var(--paper-2);}
-.ncc-more-menu button.is-danger{color:#b42318;}
+.ncc-more-menu button.is-danger{color:var(--ncc-danger,#b42318);}
 .ncc-fill{display:flex;flex-direction:column;flex:1;min-height:0;height:100%;overflow-y:auto;}
 .ncc-root.ncc-root-fit{min-height:0;height:100%;}
 .ncc-fill .ncc-weekdays{flex:none;}
@@ -414,7 +415,7 @@ export function CalendarFilterBar({
             )}
             <button
               type="button"
-              className="mt-5 min-h-11 w-full rounded-full bg-[#0B0B18] text-sm font-semibold text-white"
+              className="ncc-done mt-5 min-h-11 w-full rounded-full bg-[#0B0B18] text-sm font-semibold text-white"
               onClick={() => setOpen(false)}
             >
               Listo
@@ -485,7 +486,7 @@ const noteFieldStyle: React.CSSProperties = {
   marginTop: 8,
   borderRadius: 10,
   border: "1px solid var(--line)",
-  background: "#fff",
+  background: "var(--ncc-field, #fff)",
   color: "var(--ink)",
   padding: "8px 10px",
   fontSize: 14,
@@ -634,7 +635,7 @@ function EditorNoteField({
           border: "none",
           borderRadius: 8,
           background: "var(--terracotta)",
-          color: "#fff",
+          color: "var(--ncc-on-accent, #fff)",
           fontSize: 13,
           fontWeight: 600,
           minHeight: 44,
@@ -672,7 +673,7 @@ function EditorNoteField({
       >
         {saving ? "Revisando…" : "Revisar con IA"}
       </button>
-      {error && <p style={{ color: "#b42318", fontSize: 12, marginTop: 6 }}>{error}</p>}
+      {error && <p style={{ color: "var(--ncc-danger, #b42318)", fontSize: 12, marginTop: 6 }}>{error}</p>}
     </div>
   );
 }
@@ -713,7 +714,7 @@ export function PublishStatusPicker({
             gap: 6,
             borderRadius: 999,
             border: "none",
-            background: current === status ? "#fff" : "transparent",
+            background: current === status ? "var(--ncc-picked, #fff)" : "transparent",
             boxShadow: current === status ? "0 1px 3px rgba(11,11,24,0.12)" : "none",
             fontWeight: current === status ? 600 : 500,
             fontSize: 12,
@@ -769,7 +770,7 @@ function PublishStatusField({
       <div style={{ marginTop: 6 }}>
         <PublishStatusPicker value={current} disabled={saving} onSelect={(status) => void save(status)} />
       </div>
-      {error && <p style={{ color: "#b42318", fontSize: 12, marginTop: 6 }}>{error}</p>}
+      {error && <p style={{ color: "var(--ncc-danger, #b42318)", fontSize: 12, marginTop: 6 }}>{error}</p>}
     </div>
   );
 }

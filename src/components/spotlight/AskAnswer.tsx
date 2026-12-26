@@ -64,7 +64,15 @@ export function useAsk() {
 
 export default function AskAnswer({ thread, asking, conversationId, onClose }: Omit<ReturnType<typeof useAsk>, "ask"> & { onClose: () => void }) {
   return (
-    <div className="flex flex-col gap-3 px-4 py-4">
+    <div className="flex flex-col gap-3 px-4 py-4 max-lg:mt-auto">
+      {thread.length === 0 && (
+        <>
+          <p className="max-w-[65ch] text-sm leading-relaxed text-text-primary">Pregunta con tus palabras, por ejemplo «¿qué tengo pendiente hoy?». La conversación se guarda en tus chats.</p>
+          <Link href="/assistant" onClick={onClose} className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold text-action-ink hover:underline lg:min-h-10">
+            Abrir el asistente <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} aria-hidden="true" />
+          </Link>
+        </>
+      )}
       {/* Se anuncia al terminar, no letra a letra. */}
       <div role="log" aria-busy={asking} className="flex flex-col gap-3">
         {thread.map((message, index) => (

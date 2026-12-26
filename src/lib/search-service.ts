@@ -1,8 +1,10 @@
 // Búsqueda global del CRM. Recibe la base como argumento: así las pruebas comprueban, con una simulada, que cada
 // consulta lleva la organización y que un módulo sin permiso ni siquiera se consulta.
 import type { PrismaClient } from "@prisma/client";
+import { AGENTS, agentById, storedAgentId } from "./ai-agents.ts";
 import { dealArchiveFilter } from "./deal-filters.ts";
 import { markdownContentSnippet } from "./kb-search-snippet.ts";
+import { NOTIFY_FALLBACK_TZ } from "./notify-time.ts";
 import { hasPermission, type ModulePermissions, type PermissionModule, type RoleName } from "./permissions.ts";
 import { SEARCH_MAX, SEARCH_MIN, type HitType, type SearchHit, type SearchResponse } from "./search-types.ts";
 import { dealSearchSubtitle, quoteSearchSubtitle } from "./search-subtitles.ts";
@@ -23,17 +25,24 @@ export const HIT_PERMISSION: Record<HitType, PermissionModule> = {
   email: "mail",
   kb: "kb",
   contentClient: "content",
+  chat: "assistant",
 };
 
 const PER_TYPE = 5;
 /** Se piden más de los que se enseñan para poder poner delante los que empiezan por lo escrito. */
 const POOL = 12;
 const MAX_WORDS = 6;
+/** El texto de los mensajes se mira desde 3 letras: con menos coincide casi todo. */
+const CHAT_TEXT_MIN = 3;
+/** Más que del resto: es el único sitio donde se buscan los chats. */
+const CHATS = 10;
 
-export type SearchDb = Pick<PrismaClient, "contact" | "company" | "deal" | "project" | "task" | "appointment" | "quote" | "form" | "email" | "kbPage" | "contentClient" | "client">;
+export type SearchDb = Pick<PrismaClient, "contact" | "company" | "deal" | "project" | "task" | "appointment" | "quote" | "form" | "email" | "kbPage" | "contentClient" | "client" | "aiConversation">;
 
 export type SearchScope = {
   organizationId: string;
+  /** Quien busca. Los chats del asistente son privados: sin este dato no se consultan. */
+  userId?: string | null;
   role: RoleName | null | undefined;
   permissions: Partial<ModulePermissions> | null | undefined;
   includeArchived?: boolean;
@@ -50,7 +59,7 @@ const everyWord = (words: string[], fields: (word: string) => object[]) => ({ AN
 const has = (word: string) => ({ contains: word });
 
 /** Primero lo que se llama justo así, luego lo que empieza por lo escrito y luego el resto, en su orden. */
-function best(hits: SearchHit[], q: string): SearchHit[] {
+function best(hits: SearchHit[], q: string, limit = PER_TYPE): SearchHit[] {
   const needle = foldText(q);
   const score = (hit: SearchHit) => {
     const title = foldText(hit.title);
@@ -59,7 +68,7 @@ function best(hits: SearchHit[], q: string): SearchHit[] {
   return hits
     .map((hit) => ({ hit, score: score(hit) }))
     .sort((a, b) => a.score - b.score)
-    .slice(0, PER_TYPE)
+    .slice(0, limit)
     .map(({ hit }) => hit);
 }
 
@@ -72,11 +81,12 @@ const day = (date: Date, timeZone: string) => {
     return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" }).format(date);
   }
 };
+const chatDay = (date: Date) => new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: NOTIFY_FALLBACK_TZ }).format(date);
 const mailBox = (mail: { type: string; isArchived: boolean }) => (mail.type === "DRAFT" ? "drafts" : mail.isArchived ? "archived" : mail.type === "SENT" ? "sent" : "inbox");
 
 /** Una consulta por tipo; todas llevan la organización y devuelven solo lo que se pinta. */
 function sources(db: SearchDb, scope: SearchScope, words: string[], q: string): Record<HitType, () => Promise<SearchHit[]>> {
-  const { organizationId } = scope;
+  const { organizationId, userId } = scope;
   return {
     contact: async () =>
       (
@@ -192,6 +202,29 @@ function sources(db: SearchDb, scope: SearchScope, words: string[], q: string): 
           select: { id: true, name: true, isActive: true },
         })
       ).map((c) => ({ id: c.id, type: "contentClient", title: c.name, subtitle: c.isActive ? "Calendario de contenido" : "Calendario en pausa", href: `/contenido/${c.id}` })),
+    // Chats propios, nunca los de otra persona: por nombre o agente (cada palabra) o por lo que dicen sus mensajes (tal cual).
+    chat: async () => {
+      if (!userId) return [];
+      const byName = everyWord(words, (w) => [{ title: has(w) }, { agentId: { in: AGENTS.filter((agent) => foldText(`${agent.nombre} ${agent.tarea}`).includes(foldText(w))).map((agent) => agent.id) } }]);
+      const find = (match: object, take: number) =>
+        db.aiConversation.findMany({
+          where: { organizationId, userId, AND: [{ messages: { some: {} } }, match] },
+          orderBy: { updatedAt: "desc" },
+          take,
+          select: { id: true, title: true, agentId: true, updatedAt: true },
+        });
+      // Primero por nombre: en una sola consulta, los que solo lo mencionan, si son más recientes, dejarían fuera al que se llama así.
+      const named = await find(byName, POOL);
+      const room = CHATS - named.length;
+      const mentioned = room > 0 && q.length >= CHAT_TEXT_MIN ? await find({ id: { notIn: named.map((c) => c.id) }, messages: { some: { content: has(q) } } }, room) : [];
+      const chats = [...named, ...mentioned];
+      return chats.map((c) => {
+        const agent = agentById(storedAgentId(c));
+        const name = foldText(`${c.title} ${agent ? `${agent.nombre} ${agent.tarea}` : ""}`);
+        const inMessages = !words.every((word) => name.includes(foldText(word)));
+        return { id: c.id, type: "chat", title: c.title.replace(/^⏰\s*/u, ""), subtitle: join(agent && `${agent.nombre}, ${agent.tarea}`, chatDay(c.updatedAt), inMessages ? "Lo dice en los mensajes" : null), href: `/assistant/${c.id}` };
+      });
+    },
   };
 }
 
@@ -201,7 +234,7 @@ export async function searchCrm(db: SearchDb, scope: SearchScope, rawQuery: stri
   const words = searchWords(q);
   if (!scope.organizationId || q.length < SEARCH_MIN || words.length === 0) return { hits: [], failed: [] };
 
-  const types = searchableTypes(scope.role, scope.permissions);
+  const types = searchableTypes(scope.role, scope.permissions).filter((type) => type !== "chat" || Boolean(scope.userId));
   const run = sources(db, scope, words, q);
   const settled = await Promise.allSettled(types.map((type) => run[type]()));
   const rejected = settled.filter((result): result is PromiseRejectedResult => result.status === "rejected");
@@ -216,7 +249,7 @@ export async function searchCrm(db: SearchDb, scope: SearchScope, rawQuery: stri
       failed.push(type);
       return;
     }
-    hits.push(...best(result.value, q));
+    hits.push(...best(result.value, q, type === "chat" ? CHATS : PER_TYPE));
     if (type === "kb" && result.value.length > PER_TYPE) {
       hits.push({ id: "kb-all", type: "kb", title: `Ver todo lo de «${q}» en Docs`, subtitle: "Abre la búsqueda de Docs", href: `/kb?q=${encodeURIComponent(q)}` });
     }

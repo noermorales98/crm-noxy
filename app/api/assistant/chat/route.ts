@@ -4,9 +4,9 @@ import { buildModelChain, classifyStatus, shouldPromote } from "@/src/lib/ai-fai
 import { CHAT_ENDPOINTS, PROVIDER_LABEL, providerHeaders, providerModelName, providerOfModelId, type ChatProvider } from "@/src/lib/ai-provider";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
-import { buildAssistantContext } from "@/src/lib/assistant-context";
+import { buildAssistantContext, orgTimeZone } from "@/src/lib/assistant-context";
 import { figuresPrompt, DATASETS, type Viewer } from "@/src/lib/assistant-datasets";
-import { chatTitle } from "@/src/lib/chat-title";
+import { chatTitle, distinctTitle } from "@/src/lib/chat-title";
 import { hasPermission } from "@/src/lib/permissions";
 import { listSkills } from "@/src/lib/ai-skills-store";
 import { expandSkill, matchSkill } from "@/src/lib/ai-skills";
@@ -148,6 +148,7 @@ export async function POST(req: Request) {
   let conversationId: string, content: string, model: string, preferKey: "1" | "2";
   let accountId: string | null = null;
   let customTitle = "";
+  let suggestedTitle = "";
   let retry = false;
   let agentId: unknown = null;
   let pageContext: { page: string; id?: string; label?: string; data?: Record<string, unknown> } | null = null;
@@ -160,6 +161,8 @@ export async function POST(req: Request) {
       accountId?: string;
       agent?: string;
       title?: string;
+      /** Nombre de la plantilla usada: vale como nombre, pero no lo eligió la persona. */
+      suggestedTitle?: string;
       retry?: boolean;
       pageContext?: { page: string; id?: string; label?: string; data?: Record<string, unknown> };
     };
@@ -168,6 +171,7 @@ export async function POST(req: Request) {
     model = normalizeModelId(body.model);
     preferKey = body.preferKey ?? "1";
     customTitle = typeof body.title === "string" ? body.title.trim().slice(0, 60) : "";
+    suggestedTitle = typeof body.suggestedTitle === "string" ? body.suggestedTitle.trim().slice(0, 60) : "";
     accountId = typeof body.accountId === "string" && body.accountId ? body.accountId : null;
     pageContext = body.pageContext ?? null;
     agentId = body.agent;
@@ -204,10 +208,25 @@ export async function POST(req: Request) {
   // Guardar el mensaje y el título ya no se esperan: la respuesta no depende de ellos y la función sigue viva mientras dura el stream.
   const isFirstMessage = conversation.messages.length === 0;
   // Si la persona le puso nombre al chat antes de empezar, se respeta; si no, se toma del primer mensaje.
-  const title = customTitle || chatTitle(trimmed);
+  // Solo se guarda si el nombre sigue siendo el de salida: así no pisa uno que la persona cambie mientras tanto.
+  // El automático se distingue de los que ya tiene: si no se pueden leer, se queda sin distinguir.
+  const nameChat = async () => {
+    if (customTitle) return customTitle;
+    const name = suggestedTitle || chatTitle(trimmed);
+    try {
+      const [others, timeZone] = await Promise.all([
+        prisma.aiConversation.findMany({ where: { userId: session.user.id!, organizationId: orgId, id: { not: conversationId }, messages: { some: {} } }, select: { title: true } }),
+        orgTimeZone(orgId),
+      ]);
+      return distinctTitle(name, others.map((other) => other.title), new Date(), timeZone);
+    } catch (err) {
+      console.error("[assistant/chat] no se pudo comparar el nombre del chat:", err);
+      return name;
+    }
+  };
   void Promise.all([
     redo ? null : prisma.aiMessage.create({ data: { conversationId, role: "user", content: trimmed } }),
-    isFirstMessage && !redo ? prisma.aiConversation.update({ where: { id: conversationId }, data: { title } }) : null,
+    isFirstMessage && !redo ? nameChat().then((title) => prisma.aiConversation.updateMany({ where: { id: conversationId, title: conversation.title }, data: { title } })) : null,
     // El contexto adjunto se guarda una vez, para saber después de qué trataba el chat.
     !conversation.contextLabel && pageContext?.label
       ? prisma.aiConversation.update({ where: { id: conversationId }, data: { contextLabel: pageContext.label.slice(0, 200), contextPage: String(pageContext.page ?? "").slice(0, 40) || null } })

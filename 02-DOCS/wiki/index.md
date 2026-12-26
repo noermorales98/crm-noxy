@@ -72,6 +72,7 @@
 | Spec — Empresa libre en un contacto | `02-DOCS/wiki/sdd/specs/contactos-empresa-libre.md` |
 | FTD — Tipos de cita y Disponibilidad: rediseño con menos scroll | `02-DOCS/wiki/ftd/citas-horarios-rediseno.md` |
 | FTD — Asistente: respuestas con datos, gráficos, plantillas, historial y pantalla de chat | `02-DOCS/wiki/ftd/asistente-inteligente.md` |
+| FTD — Asistente: «Nuevo chat» siempre abre uno y la barra enseña los chats primero | `02-DOCS/wiki/ftd/asistente-nuevo-y-sidebar.md` |
 | FTD — Ficha de proyecto rediseñada | `02-DOCS/wiki/ftd/proyecto-ficha-rediseno.md` |
 | FTD — Botones y campos con el mismo alto | `02-DOCS/wiki/ftd/botones-mismo-alto.md` |
 | FTD — La contraseña de correo solo va a su servidor | `02-DOCS/wiki/ftd/proteger-contrasena-correo.md` |

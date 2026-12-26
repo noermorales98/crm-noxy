@@ -166,7 +166,8 @@ export function actionsFor(hit: SearchHit, access: Access): HitAction[] {
   if (link && allowed.has("tarea")) actions.push({ id: "command", title: "Crear tarea vinculada", command: "tarea", prefill: { link } });
   if (hit.type === "contact" && allowed.has("cita")) actions.push({ id: "command", title: "Agendar cita", command: "cita", prefill: { name: hit.title, to: hit.email, phone: hit.phone, link } });
   if (hit.type === "company" && canOpen("/contacts", access)) actions.push({ id: "open", title: "Ver sus contactos", href: `/contacts?empresa=${encodeURIComponent(hit.id)}` });
-  if (allowed.has("aviso") && hit.type !== "email") actions.push({ id: "command", title: "Avisar al equipo", command: "aviso", prefill: { page: { href: hit.href, label: hit.title } } });
+  // Un chat es solo de quien lo escribió: avisar al equipo llevaría a una página que no pueden abrir.
+  if (allowed.has("aviso") && hit.type !== "email" && hit.type !== "chat") actions.push({ id: "command", title: "Avisar al equipo", command: "aviso", prefill: { page: { href: hit.href, label: hit.title } } });
   if (hit.email) actions.push({ id: "copy", title: "Copiar su correo", text: hit.email, done: "Correo copiado." });
   if (hit.phone) actions.push({ id: "copy", title: "Copiar su teléfono", text: hit.phone, done: "Teléfono copiado." });
   return actions;
@@ -181,14 +182,14 @@ export function stillMatching(hits: readonly SearchHit[], query: string): Search
   });
 }
 
-const TYPE_ORDER: HitType[] = ["contact", "company", "deal", "project", "task", "appointment", "quote", "subscription", "email", "kb", "form", "contentClient"];
+const TYPE_ORDER: HitType[] = ["contact", "company", "deal", "project", "task", "appointment", "quote", "subscription", "email", "kb", "form", "contentClient", "chat"];
 
-/** Resultados por tipo. El grupo con la mejor coincidencia va primero; a igualdad, el orden de siempre. */
-export function groupHits(hits: readonly SearchHit[], query: string): { type: HitType; hits: SearchHit[] }[] {
+/** Resultados por tipo. El grupo con la mejor coincidencia va primero; a igualdad, el orden de siempre. `first` va delante de todos. */
+export function groupHits(hits: readonly SearchHit[], query: string, first?: HitType): { type: HitType; hits: SearchHit[] }[] {
   const score = (group: SearchHit[]) => Math.min(...group.map((hit) => matchScore(query, hit.title) ?? 4));
   return TYPE_ORDER.map((type) => ({ type, hits: hits.filter((hit) => hit.type === type) }))
     .filter((group) => group.hits.length > 0)
-    .map((group) => ({ ...group, score: score(group.hits) }))
+    .map((group) => ({ ...group, score: group.type === first ? -1 : score(group.hits) }))
     .sort((a, b) => a.score - b.score)
     .map(({ type, hits: list }) => ({ type, hits: list }));
 }
@@ -219,26 +220,34 @@ export type NavKey = "ArrowDown" | "ArrowUp" | "ArrowLeft" | "ArrowRight" | "Hom
 export const TILE_COLUMNS = 3;
 
 /**
- * Siguiente fila al pulsar una flecha. `tiles`: cuántas de las primeras van en cuadrícula de tres columnas (los accesos
- * de «Crear»). En la lista, izquierda y derecha no mueven: devuelven `null` y el campo sigue moviendo su cursor.
+ * Siguiente fila al pulsar una flecha. `tiles`: cuántas van en cuadrícula de tres columnas (los accesos de «Crear»),
+ * detrás de `lead` filas sueltas (la del asistente). En la lista, izquierda y derecha no mueven: devuelven `null` y el campo sigue moviendo su cursor.
  */
-export function nextIndex(key: NavKey, index: number, total: number, tiles: number): number | null {
+export function nextIndex(key: NavKey, index: number, total: number, tiles: number, lead = 0): number | null {
   if (total === 0) return null;
-  const inTiles = index >= 0 && index < tiles;
+  const tile = index - lead;
+  const inTiles = index >= 0 && tile >= 0 && tile < tiles;
   if (key === "Home") return 0;
   if (key === "End") return total - 1;
-  if (key === "ArrowLeft") return inTiles ? Math.max(0, index - 1) : null;
-  if (key === "ArrowRight") return inTiles ? Math.min(tiles - 1, index + 1) : null;
+  if (key === "ArrowLeft") return inTiles ? Math.max(lead, index - 1) : null;
+  if (key === "ArrowRight") return inTiles ? Math.min(lead + tiles - 1, index + 1) : null;
   if (index < 0) return key === "ArrowDown" ? 0 : total - 1;
   if (key === "ArrowDown") {
     if (!inTiles) return (index + 1) % total;
-    if (index + TILE_COLUMNS < tiles) return index + TILE_COLUMNS;
+    if (tile + TILE_COLUMNS < tiles) return index + TILE_COLUMNS;
     const lastRow = Math.floor((tiles - 1) / TILE_COLUMNS);
-    if (Math.floor(index / TILE_COLUMNS) < lastRow) return tiles - 1;
-    return tiles < total ? tiles : 0;
+    if (Math.floor(tile / TILE_COLUMNS) < lastRow) return lead + tiles - 1;
+    return lead + tiles < total ? lead + tiles : 0;
   }
-  if (!inTiles) return index === tiles && tiles > 0 ? tiles - 1 : index === 0 ? total - 1 : index - 1;
-  return index - TILE_COLUMNS >= 0 ? index - TILE_COLUMNS : total - 1;
+  if (inTiles && tile >= TILE_COLUMNS) return index - TILE_COLUMNS;
+  const above = inTiles ? lead - 1 : index - 1;
+  return above >= 0 ? above : total - 1;
+}
+
+/** ¿Lo escrito es claramente una pregunta? Pide signo de interrogación o una palabra con tilde («cuánto», «qué»…: sin ella, «Como en casa» sería un nombre) seguida de dos más («Qué Rico» también lo es). */
+export function isQuestion(text: string): boolean {
+  const value = text.trim().normalize("NFC");
+  return /^¿.*\p{L}|\p{L}.*\?$/u.test(value) || /^(por |a |de |con |para |en )?(qué|cuáles|cuál|cuántos|cuántas|cuánto|cuánta|cómo|quiénes|quién|dónde|cuándo)\s+\p{L}+\s+\p{L}/iu.test(value);
 }
 
 export type TodayItem = { key: string; title: string; subtitle: string; href: string; tone: "danger" | "warning" | "info" };

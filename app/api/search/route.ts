@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   try {
     const result = await searchCrm(
       prisma,
-      { organizationId, role: session.role, permissions: session.permissions, includeArchived: wantsArchived(searchParams.get("includeArchived")) },
+      { organizationId, userId: session.user.id, role: session.role, permissions: session.permissions, includeArchived: wantsArchived(searchParams.get("includeArchived")) },
       searchParams.get("q") ?? "",
     );
     return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });

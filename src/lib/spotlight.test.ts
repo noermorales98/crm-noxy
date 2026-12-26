@@ -3,7 +3,7 @@ import test from "node:test";
 import { ALL_PERMISSIONS, MEMBER_DEFAULT_PERMISSIONS, type ModulePermissions } from "./permissions.ts";
 import { recentsOfOrg } from "./recent-visits.ts";
 import type { SearchHit } from "./search-types.ts";
-import { COMMANDS, actionsFor, canOpen, createFromText, groupHits, highlight, matchCommands, matchPages, nextIndex, parseOrder, stillMatching, todayItems, visibleCommands, type Access } from "./spotlight.ts";
+import { COMMANDS, actionsFor, canOpen, createFromText, groupHits, highlight, isQuestion, matchCommands, matchPages, nextIndex, parseOrder, stillMatching, todayItems, visibleCommands, type Access } from "./spotlight.ts";
 
 const owner: Access = { role: "OWNER", permissions: ALL_PERMISSIONS };
 const member: Access = { role: "MEMBER", permissions: MEMBER_DEFAULT_PERMISSIONS };
@@ -76,6 +76,9 @@ test("grupos: la mejor coincidencia primero; lo viejo que ya no coincide se quit
   const deal: SearchHit = { id: "d", type: "deal", title: "Ana", href: "/pipeline/d" };
   assert.deepEqual(groupHits([ana, deal], "ana").map((g) => g.type), ["deal", "contact"]);
   assert.deepEqual(stillMatching([ana, deal], "ana lop"), [ana]);
+  const chat: SearchHit = { id: "h", type: "chat", title: "Cobros", href: "/assistant/h" };
+  assert.deepEqual(groupHits([deal, chat], "ana").map((g) => g.type), ["deal", "chat"]);
+  assert.deepEqual(groupHits([deal, chat], "ana", "chat").map((g) => g.type), ["chat", "deal"], "en el asistente, los chats delante");
 });
 
 test("marca lo que coincide sin perder tildes", () => {
@@ -102,6 +105,24 @@ test("flechas: cuadrícula de tres y luego lista, sin quedarse atrapado", () => 
     for (let step = 0; step < 20 && at !== tiles + 2; step++) at = nextIndex("ArrowDown", at, tiles + 3, tiles)!;
     assert.equal(at, tiles + 2);
   }
+});
+
+test("flechas con una fila suelta antes de la cuadrícula", () => {
+  // 0 = asistente, 1-9 = cuadrícula, 10-11 = lista.
+  const at = (key: "ArrowDown" | "ArrowUp" | "ArrowLeft" | "ArrowRight", index: number) => nextIndex(key, index, 12, 9, 1);
+  assert.deepEqual([at("ArrowDown", 0), at("ArrowDown", 1), at("ArrowDown", 9), at("ArrowDown", 11)], [1, 4, 10, 0]);
+  assert.deepEqual([at("ArrowUp", 0), at("ArrowUp", 2), at("ArrowUp", 5), at("ArrowUp", 10)], [11, 0, 2, 9]);
+  assert.deepEqual([at("ArrowLeft", 0), at("ArrowRight", 0), at("ArrowLeft", 1), at("ArrowRight", 9)], [null, null, 1, 9]);
+  for (const tiles of [1, 2, 3, 5, 9]) {
+    const seen = new Set<number>();
+    for (let step = 0, i = 0; step < 20; step++) { seen.add(i); i = nextIndex("ArrowDown", i, tiles + 3, tiles, 1)!; }
+    assert.ok(seen.has(1) && seen.has(tiles + 1) && seen.has(tiles + 2));
+  }
+});
+
+test("solo cuenta como pregunta lo que lo es claramente", () => {
+  for (const yes of ["¿qué tengo hoy", "tengo citas hoy?", "cuánto debe Ana", "Por qué bajó el mes", "CÓMO va el mes"]) assert.ok(isQuestion(yes), yes);
+  for (const no of ["", "?", "¿", "¿?", "Ana López", "Como en casa", "que", "qué", "cotización", "Quesos Ana", "Qué Rico"]) assert.ok(!isQuestion(no), no);
 });
 
 test("para hoy: máximo tres y solo lo que se puede abrir", () => {

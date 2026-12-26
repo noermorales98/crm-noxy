@@ -16,6 +16,9 @@ import {
 } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  Add01Icon,
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
   ChartIncreaseIcon,
   Clock01Icon,
   LibraryIcon,
@@ -37,7 +40,7 @@ import ContentMiniMonth from "@/src/components/content/ContentMiniMonth";
 import { isContentCalendarPath } from "@/src/lib/content-month";
 import SettingsSidebar from "@/src/components/SettingsSidebar";
 import { KbRootActions } from "@/src/components/kb/KbRootActions";
-import { CountBadge, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
+import { CountBadge, ICON_SIZE, NAV_ICONS, NavLeaf, groupLabelClass } from "@/src/components/sidebar-parts";
 import SidebarBrandList from "@/src/components/sidebar/SidebarBrandList";
 import ShortcutsDialog from "@/src/components/sidebar/ShortcutsDialog";
 import { useSidebarMotion } from "@/src/components/sidebar/useSidebarMotion";
@@ -48,6 +51,7 @@ import { useThemeBoot } from "@/src/context/CrmThemeContext";
 import { useSidebarSummary } from "@/src/hooks/useSidebarSummary";
 import { listHints, modeAlert, type Tone } from "@/src/lib/sidebar-insights";
 import { play } from "cuelume";
+import { NEW_CHAT_PATH, announceNewChat, isPlainClick } from "@/src/lib/new-chat-view";
 import type { ModulePermissions, RoleName } from "@/src/lib/permissions";
 import {
   MODE_STORAGE_KEY,
@@ -232,16 +236,31 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   // La elección manual vale solo para la ruta en que se hizo; al navegar manda de nuevo la ruta.
   const [picked, setPicked] = useState<{ mode: NavMode; path: string } | null>(null);
   const routeMode = modeForPath(pathname);
+  const onAssistant = pathname === "/assistant" || pathname.startsWith("/assistant/");
+  // Al cambiar de pantalla se olvida la elección: volver a la misma ruta no debe recuperarla.
+  const [pickedOn, setPickedOn] = useState(pathname);
+  if (pickedOn !== pathname) {
+    // Un chat nuevo recibe su dirección al terminar la primera respuesta: no es cambiar de pantalla, y el menú abierto sigue abierto.
+    const chatGotItsAddress = pickedOn === NEW_CHAT_PATH && pathname.startsWith("/assistant/");
+    setPickedOn(pathname);
+    setPicked(chatGotItsAddress && picked ? { ...picked, path: pathname } : null);
+  }
   useEffect(() => {
     if (routeMode) writeStorage(MODE_STORAGE_KEY, routeMode);
   }, [routeMode]);
   const wanted = picked && picked.path === pathname ? picked.mode : resolveMode(pathname, stored);
   const activeMode = modes.find((mode) => mode.key === wanted)?.key ?? modes[0]?.key ?? null;
   const groups = modes.find((mode) => mode.key === activeMode)?.groups ?? [];
+  const canCollapse = variant === "docked";
+  const collapsedPref = useStoredValue(SIDEBAR_COLLAPSED_STORAGE_KEY) === "1";
+  const collapsed = canCollapse && collapsedPref;
   // Elegir un modo abre su primera pantalla (Trabajo → Inicio, Ventas → Pipeline…), decisión de la dueña 2026-12-17.
   // Si ya estás en una pantalla de ese modo, solo vuelve a su lista: no te saca de donde estás.
   const pickMode = (mode: NavMode) => {
-    setPicked({ mode, path: pathname });
+    // En el asistente, la pestaña abierta alterna entre sus chats y el menú del modo.
+    // En el riel no se ve ese cambio, así que ahí no alterna: al desplegar la barra saldrían los chats, como siempre.
+    const backToOwnList = onAssistant && (collapsed ? mode === routeMode : picked?.mode === mode);
+    setPicked(backToOwnList ? null : { mode, path: pathname });
     writeStorage(MODE_STORAGE_KEY, mode);
     if (mode === routeMode) return;
     const def = modes.find((item) => item.key === mode);
@@ -273,9 +292,6 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
   });
 
   // ── Riel (solo la sidebar acoplada de escritorio) ─────────────────────────────
-  const canCollapse = variant === "docked";
-  const collapsedPref = useStoredValue(SIDEBAR_COLLAPSED_STORAGE_KEY) === "1";
-  const collapsed = canCollapse && collapsedPref;
 
   const toggleCollapsed = useCallback(() => {
     const wasCollapsed = (readStorage(SIDEBAR_COLLAPSED_STORAGE_KEY) ?? memoryStorage.get(SIDEBAR_COLLAPSED_STORAGE_KEY)) === "1";
@@ -424,16 +440,53 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     </button>
   ) : null;
 
+  // Un solo control para buscar y para el asistente: al abrirlo, «Preguntar al asistente» es la primera opción.
+  const searchLabel = canAssist ? "Buscar o preguntar" : "Buscar";
   const searchButton = (
-    <button type="button" onClick={() => { onNavigate?.(); openSearch(); }} aria-label="Buscar" data-sidebar-search {...tipProps("Buscar · ⌘K")} className={ICON_BUTTON}>
+    <button type="button" onClick={() => { onNavigate?.(); openSearch(); }} aria-label={searchLabel} data-sidebar-search {...tipProps(`${searchLabel} · ⌘K`)} className={ICON_BUTTON}>
       <HugeiconsIcon icon={Search01Icon} size={18} aria-hidden="true" />
     </button>
   );
 
   // Debajo de la lista del modo, integrada en la misma sidebar (no hay segunda columna).
   const section = contextPanelFor(pathname);
-  const onAssistant = pathname === "/assistant" || pathname.startsWith("/assistant/");
-  const ownsSection = (href: string) => (onAssistant ? href === "/assistant" : section !== null && href === CONTEXT_OWNER_HREF[section]);
+  // En el asistente la barra enseña solo sus chats: con el menú de Contenido encima quedaban al fondo. Pulsar la pestaña
+  // del modo enseña ese menú, y su fila «Asistente» devuelve a los chats sin salir del que está abierto. Con un solo modo no hay pestañas: los chats van bajo su fila.
+  const hasTabs = modes.length > 1;
+  const showChats = onAssistant && canAssist && hasTabs && !collapsed && picked === null;
+  // Al cambiar entre chats y menú desaparece lo que se pulsó: el foco pasa a su equivalente en la otra lista.
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    listRef.current?.querySelector<HTMLElement>(showChats ? "[data-chats-menu]" : "[aria-current=page]")?.focus();
+  }, [showChats]);
+  // El riel no enseña los chats: sin esto, dentro del asistente no había forma de empezar otro sin desplegar la barra.
+  const railNewChat = collapsed && canAssist && onAssistant ? (
+    <Link
+      href={NEW_CHAT_PATH}
+      prefetch
+      data-rail-new-chat
+      aria-label="Nuevo chat"
+      {...tipProps("Nuevo chat")}
+      onClick={(event) => {
+        announceNewChat(event);
+        if (isPlainClick(event)) setPicked(null);
+        chooseDestination();
+      }}
+      className={ICON_BUTTON}
+    >
+      <HugeiconsIcon icon={Add01Icon} size={18} aria-hidden="true" />
+    </Link>
+  ) : null;
+  const activeModeLabel = modes.find((mode) => mode.key === activeMode)?.label ?? "la sección";
+  const openModeMenu = () => {
+    if (!activeMode) return;
+    hideTip();
+    moveFocus.current = true;
+    setPicked({ mode: activeMode, path: pathname });
+  };
+  const ownsSection = (href: string) => onAssistant ? !hasTabs && href === "/assistant" : section !== null && href === CONTEXT_OWNER_HREF[section];
 
   // Lista de los destinos del modo, o su icono en el riel.
   const itemRow = (item: NavEntry) => {
@@ -467,7 +520,9 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
       );
     }
     // En Correo, la carpeta abierta (p. ej. «Entrada») ya marca dónde estás: el elemento padre no repite la pastilla.
-    const childMarksPage = section === "mail" && !onAssistant && item.href === CONTEXT_OWNER_HREF.mail;
+    const childMarksPage = section === "mail" && item.href === CONTEXT_OWNER_HREF.mail;
+    // Con el menú abierto desde un chat, la fila «Asistente» es la vuelta a los chats, y lo dice.
+    const backToChats = onAssistant && hasTabs && item.href === "/assistant";
     return (
       <NavLeaf
         key={item.href}
@@ -475,9 +530,21 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
         label={item.label}
         icon={icon}
         isActive={isActive && !childMarksPage}
-        onChoose={chooseDestination}
+        onChoose={(event) => {
+          if (backToChats && isPlainClick(event)) {
+            event.preventDefault();
+            moveFocus.current = true;
+            setPicked(null);
+          }
+          chooseDestination();
+        }}
         trailing={
-          badge > 0 ? (
+          backToChats ? (
+            <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-text-secondary-strong">
+              Ver chats
+              <HugeiconsIcon icon={ArrowRight01Icon} size={14} aria-hidden="true" />
+            </span>
+          ) : badge > 0 ? (
             <CountBadge count={badge} label={`${badge} correos sin leer`} />
           ) : hintFor(item.href) ? (
             <span
@@ -493,7 +560,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
     );
   };
 
-  const lowerSection = onAssistant ? <AssistantNav /> : section ? <ContextContent section={section} onNavigate={onNavigate} /> : null;
+  const lowerSection = onAssistant ? (hasTabs ? null : <AssistantNav />) : section ? <ContextContent section={section} onNavigate={onNavigate} /> : null;
   // Un modo de un solo destino (Correo) no repite su nombre en una fila: con su lista abierta, se muestra la lista y ya.
   const singleDestination = groups.length === 1 && groups[0].items.length === 1 ? groups[0].items[0].href : null;
   const singleList = singleDestination && lowerSection && ownsSection(singleDestination) ? singleDestination : null;
@@ -508,6 +575,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           <div className="flex shrink-0 flex-col items-center gap-0.5 px-2 pb-2 pt-2.5">
             {collapseButton}
             {searchButton}
+            {railNewChat}
             <NotificationsMenu open={notifOpen} onOpenChange={setNotifOpen} placement="right" onNavigate={onNavigate} />
           </div>
         ) : (
@@ -524,11 +592,12 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                 type="button"
                 onClick={() => { onNavigate?.(); openSearch(); }}
                 data-sidebar-search
+                title={`${searchLabel} · ⌘K`}
                 className="flex h-11 w-full items-center gap-[var(--sb-gap)] rounded-control border border-line bg-transparent [[data-borders=none]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] [[data-borders=soft]_&]:bg-[color-mix(in_oklab,var(--color-nav-active)_70%,transparent)] pl-[calc(var(--sb-inset)-1px)] pr-2 text-left text-sm text-text-placeholder outline-none transition-colors duration-150 hover:bg-nav-hover [[data-borders=none]_&]:hover:bg-nav-active [[data-borders=soft]_&]:hover:bg-nav-active focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:h-9 lg:!min-h-9"
               >
                 <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" />
-                <span className="flex-1">Buscar</span>
-                <kbd className="rounded border border-line px-1.5 font-sans text-xs text-text-secondary">⌘K</kbd>
+                <span className="min-w-0 flex-1 truncate">{searchLabel}</span>
+                <kbd aria-hidden="true" className="rounded border border-line px-1.5 font-sans text-xs text-text-secondary">⌘K</kbd>
               </button>
             </div>
           </>
@@ -565,8 +634,8 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
                   aria-label={alert ? `${mode.label}, ${alert.aria}` : mode.label}
                   tabIndex={selected ? 0 : -1}
                   onClick={() => { hideTip(); pickMode(mode.key); }}
-                  {...(selected && !collapsed ? {} : modeTipProps(`${mode.label} · ⌥${modes.indexOf(mode) + 1}`))}
-                  className={`relative flex h-11 items-center justify-center gap-1.5 rounded-[9px] ${collapsed ? "w-full" : selected ? "min-w-0 flex-1 px-2" : "w-11 shrink-0 lg:w-9"} outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-w-0 ${
+                  {...(selected && !collapsed ? (onAssistant ? modeTipProps(showChats ? `Ver el menú de ${mode.label}` : "Ver tus chats") : {}) : modeTipProps(`${mode.label} · ⌥${modes.indexOf(mode) + 1}`))}
+                  className={`relative flex h-11 items-center justify-center gap-1.5 rounded-[9px] ${collapsed ? "w-full" : selected ? "min-w-0 flex-1 px-2 lg:gap-1 lg:px-1" : "w-11 shrink-0 lg:w-8"} outline-none transition-[background-color,color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-w-0 ${
                     collapsed ? "lg:h-9 lg:!min-h-9" : "lg:h-[30px] lg:!min-h-[30px]"
                   } ${selected ? "bg-surface-elevated text-text-primary shadow-[0_1px_2px_rgb(0_0_0/0.08),0_1px_1px_rgb(0_0_0/0.04)] group-data-[pill=on]/tabs:bg-transparent group-data-[pill=on]/tabs:shadow-none" : "text-text-secondary-strong hover:text-text-primary"}`}
                 >
@@ -598,7 +667,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
 
         {/* ── Lista del modo: su nombre arriba (los iconos solos no orientan) y la lista plana ── */}
         <nav
-          aria-label="Destinos"
+          aria-label={showChats ? "Chats del asistente" : "Destinos"}
           className={`relative isolate min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-3 ${collapsed ? "border-t border-line px-2 pt-2 [scrollbar-gutter:stable_both-edges]" : "px-[var(--sb-pad)]"}`}
         >
           <div
@@ -608,7 +677,29 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
             aria-labelledby={activeMode ? `sidebar-tab-${activeMode}` : undefined}
             className={collapsed ? "flex flex-col items-center gap-0.5" : undefined}
           >
-            {groups.map((group, index) =>
+            {/* Ocupa el sitio de «‹ Menú»: sin él, un doble clic caía en la primera pantalla del menú y sacaba del asistente. */}
+            {onAssistant && hasTabs && !collapsed && !showChats && (
+              <h2 className="mb-2 flex min-h-11 select-none items-center px-[var(--sb-inset)] text-sm font-semibold text-text-primary lg:min-h-[var(--sb-row)]">
+                {modes.find((mode) => mode.key === activeMode)?.label}
+              </h2>
+            )}
+            {showChats ? (
+              <>
+                {/* Volver es secundario: sin recuadro, como «Volver al CRM» en Ajustes, para que mande «Nuevo chat». */}
+                <button
+                  type="button"
+                  data-chats-menu
+                  onClick={openModeMenu}
+                  aria-label={`Volver al menú de ${activeModeLabel}`}
+                  className="mb-2 flex min-h-11 w-full items-center gap-[var(--sb-gap)] rounded-control px-[var(--sb-inset)] text-left text-sm text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:!min-h-[var(--sb-row)]"
+                >
+                  <HugeiconsIcon icon={ArrowLeft01Icon} size={ICON_SIZE} aria-hidden="true" className="shrink-0" />
+                  <span className="min-w-0 truncate">Menú de {activeModeLabel}</span>
+                </button>
+                <h2 className="sr-only">Asistente</h2>
+                <AssistantNav />
+              </>
+            ) : groups.map((group, index) =>
               collapsed ? (
                 <div key={group.label} className={`flex flex-col items-center gap-0.5 ${index > 0 ? "mt-3 border-t border-line pt-3" : ""}`}>
                   {group.items.map(itemRow)}
@@ -642,7 +733,7 @@ function MainSidebar({ variant = "docked", onNavigate, headerControl }: SidebarP
           </div>
 
           {/* Recientes: fichas y pantallas abiertas hace poco que no están en la lista del modo abierto. */}
-          {!collapsed && shownRecents.length > 0 && (
+          {!collapsed && !showChats && shownRecents.length > 0 && (
             <div data-sidebar-recents>
               <h3 className={groupLabelClass}>Recientes</h3>
               {shownRecents.map((visit) => (

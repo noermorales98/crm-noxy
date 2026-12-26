@@ -74,3 +74,13 @@
 - Deal, correo y proyecto se crean encima de la pantalla actual (opciones: ventana / ir a su pantalla).
 - Un solo redactor de correo para Correo y para la ventana (opciones: uno solo / una versión corta aparte).
 - En «Nueva entrega», elegir un cliente rellena su empresa y su contacto, sin pisar lo elegido a mano.
+
+## 2026-12-26 — Asistente y barra lateral
+
+- Un solo control «Buscar o preguntar», con el asistente como primera opción (opciones: unirlos / «Asistente» como fila de la lista / aligerar los dos). Sustituye al acceso fijo «Asistente» del mismo día: los dos juntos saturaban.
+- Lo escrito que es claramente una pregunta pone al asistente primero; si no, va el último y no se elige solo.
+- Icono del asistente: la carita, como la que flota (antes, un globo con un chip).
+- Un solo buscador, que también encuentra los chats (opciones: uno / lupa propia en el asistente).
+- Los nombres de los chats nuevos salen de reglas, sin IA; los antiguos no se tocan.
+- Modo oscuro: el calendario de contenido lo sigue dentro del CRM; el calendario público se queda en claro.
+- Volver al menú desde los chats: fila gris «‹ Menú de Contenido» (opciones: fila discreta / solo quitar el recuadro / recuadro suave).

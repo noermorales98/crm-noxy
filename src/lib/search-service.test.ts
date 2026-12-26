@@ -7,7 +7,7 @@ import { HIT_PERMISSION, searchCrm, searchableTypes, type SearchDb } from "./sea
 type Call = { model: string; where: Record<string, unknown>; select: Record<string, unknown>; take: number };
 
 /** Base simulada: apunta cada consulta y devuelve las filas dadas para ese modelo. */
-function fakeDb(rows: Record<string, unknown[] | Error> = {}) {
+function fakeDb(rows: Record<string, unknown[] | Error | ((where: string) => unknown[])> = {}) {
   const calls: Call[] = [];
   const db = new Proxy({}, {
     get: (_target, model: string) => ({
@@ -15,7 +15,7 @@ function fakeDb(rows: Record<string, unknown[] | Error> = {}) {
         calls.push({ model, ...args });
         const found = rows[model] ?? [];
         if (found instanceof Error) throw found;
-        return found;
+        return typeof found === "function" ? found(JSON.stringify(args.where)) : found;
       },
     }),
   }) as SearchDb;
@@ -34,10 +34,11 @@ const quiet = async <T>(run: () => Promise<T>) => {
 
 test("cada consulta lleva la organización abierta y un tope de filas", async () => {
   const { db, calls } = fakeDb();
-  await searchCrm(db, { organizationId: "orgA", role: "OWNER", permissions: null }, "ana");
-  assert.equal(calls.length, Object.keys(HIT_PERMISSION).length);
+  await searchCrm(db, { organizationId: "orgA", userId: "yo", role: "OWNER", permissions: null }, "ana");
+  assert.deepEqual(new Set(calls.map((call) => call.model)).size, Object.keys(HIT_PERMISSION).length);
   for (const call of calls) {
     assert.equal(call.where.organizationId, "orgA", call.model);
+    if (call.model === "aiConversation") assert.equal(call.where.userId, "yo", "ni la dueña ve los chats de otra persona");
     assert.ok(call.take > 0 && call.take <= 12, `${call.model} sin tope`);
   }
 });
@@ -105,4 +106,29 @@ test("la ruta exige sesión y organización, y pasa rol y permisos de la sesión
   assert.match(route, /status: 401/);
   assert.match(route, /role: session\.role, permissions: session\.permissions/);
   assert.doesNotMatch(route, /searchParams\.get\("(org|role)/);
+});
+
+test("los chats del asistente: solo los propios, con permiso, por nombre, agente o mensajes", async () => {
+  const chat = (id: string, title: string, agentId: string | null) => ({ id, title, agentId, updatedAt: new Date("2026-12-20T18:00:00Z") });
+  const { db, calls } = fakeDb({ aiConversation: (where) => (where.includes("notIn") ? [chat("1", "⏰ Mi día", null)] : [chat("2", "Ferrer: cuotas", "agenda")]) });
+  const scope = { organizationId: "orgA", role: "MEMBER" as const, permissions: only("assistant") };
+  const { hits } = await searchCrm(db, { ...scope, userId: "yo" }, "ferrer");
+  assert.equal(calls.length, 2, "por nombre y luego por mensajes");
+  for (const call of calls) assert.deepEqual([call.where.userId, call.where.organizationId], ["yo", "orgA"]);
+  assert.doesNotMatch(JSON.stringify(calls[0].where), /content/, "el nombre se busca aparte");
+  assert.match(JSON.stringify(calls[1].where), /"notIn":\["2"\][\s\S]*"messages":\{"some":\{"content":\{"contains":"ferrer"/);
+  assert.deepEqual(hits.map((hit) => [hit.title, hit.href]), [["Ferrer: cuotas", "/assistant/2"], ["Mi día", "/assistant/1"]]);
+  assert.match(hits[0].subtitle!, /^Sunny, Agenda · 20 dic 2026$/);
+  assert.match(hits[1].subtitle!, /Lo dice en los mensajes$/);
+
+  const agent = fakeDb();
+  await searchCrm(agent.db, { ...scope, userId: "yo" }, "sunny");
+  assert.match(JSON.stringify(agent.calls[0].where), /"agentId":\{"in":\["agenda"\]\}/);
+
+  for (const [who, permissions] of [[undefined, only("assistant")], ["yo", only("crm")]] as const) {
+    const hidden = fakeDb();
+    await searchCrm(hidden.db, { ...scope, permissions, userId: who }, "ferrer");
+    assert.ok(!hidden.calls.some((call) => call.model === "aiConversation"));
+  }
+  assert.match(readFileSync(new URL("../../app/api/search/route.ts", import.meta.url), "utf8"), /userId: session\.user\.id/);
 });
