@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: main
-status: in-progress
+status: done
 ---
 
 # Asistente: «Nuevo» siempre abre un chat y la barra enseña los chats primero
@@ -16,7 +16,7 @@ Petición de Noeli (2026-12-26): «Nuevo» funciona una vez y luego no responde;
 
 | Qué fallaba | Ahora |
 |---|---|
-| Siete pantallas de Contenido antes de los chats: el primero empezaba a 520 px de 810. | En el asistente la barra enseña solo los chats. Pulsar la pestaña «Contenido» enseña su menú. |
+| Siete pantallas de Contenido antes de los chats: el primero empezaba a 520 px de 810. | En el asistente la barra enseña solo los chats. Pulsar la pestaña «Contenido» enseña su menú; pulsarla otra vez, o «Asistente», devuelve a los chats sin salir del que está abierto. |
 | Dos buscadores casi iguales, uno encima del otro. | El de chats es una lupa junto a «Nuevo chat» y se abre al tocarla. |
 | «Nuevo» no decía qué crea. | «Nuevo chat». |
 | «Recientes» repetía otra lista de historial debajo del historial. | No sale en el asistente. |
@@ -30,13 +30,37 @@ Fuera: el riel contraído, el menú del teléfono y mover el Asistente a otra se
 
 ## Lista
 
-- [ ] «Nuevo» abre un chat vacío siempre: tras una respuesta, mientras responde y con un agente
-- [ ] Volver atrás a un chat recién creado enseña ese chat, no una pantalla vacía
-- [ ] Barra con los chats arriba, y el menú de Contenido a un clic
-- [ ] Pruebas, tipos y revisión
+- [x] «Nuevo» abre un chat vacío siempre: tras una respuesta, mientras responde y con un agente
+- [x] Volver atrás a un chat recién creado enseña ese chat, no una pantalla vacía
+- [x] Barra con los chats arriba, y el menú de Contenido a un clic
+- [x] Pruebas, tipos y revisión
+
+## Segunda vuelta: cómo se vuelve (2026-12-26)
+
+Petición de Noeli: al desaparecer el menú no se sabe cómo regresar; que sea fácil para quien no conoce el CRM.
+
+Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encontró avisos.
+
+- [x] Cabecera «‹ Menú · Asistente» sobre los chats: dice dónde estás y cómo volver
+- [x] En el menú, la fila «Asistente» dice «Ver chats ›»; el foco del teclado acompaña en los dos sentidos
+- [x] Un título ocupa el sitio del botón en el menú, para que un doble clic no saque del asistente
+
+Pendiente de decidir: un acceso fijo a «Asistente» desde todas las secciones; «Nuevo chat» en el riel contraído; un solo buscador; nombres de chat más distintos; un solo indicador de foco.
 
 ## Pruebas
 
+- Fallo reproducido antes del cambio: dirección `/assistant/new` con el chat anterior en pantalla.
+- En `localhost:3000`, a 1280 px y con la respuesta simulada (sin escribir en la base): «Nuevo chat» vacía la pantalla tras una respuesta, dos veces seguidas, a media respuesta, con un agente y tras un error. «Atrás» abre el chat correcto.
+- Primer chat a 227 px de 810; antes, a 520.
+- `npm test`: 2368 bien, 0 mal. Pruebas de `app/`: 20 bien, 0 mal. Tipos correctos. Sin avisos de lint nuevos.
+- Un revisor independiente: tres casos, corregidos (cuentas con un solo modo, volver a los chats sin salir del abierto y «Nueva conversación» tras un error).
+
+No ejecutado: `next build`, una respuesta de un modelo real, una cuenta con un solo modo (revisada por código) y el modo oscuro.
+
+`rsc risk` da nivel 2 por dos migraciones de commits anteriores sin subir, no por este cambio.
+
+Volver atrás: `git revert` del commit. No hay migraciones.
+
 ## Siguiente
 
-Hacer el cambio y medirlo en `localhost:3000`.
+Decidir si «Asistente» tiene un acceso fijo en todas las secciones.
