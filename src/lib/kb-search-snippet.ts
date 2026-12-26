@@ -5,6 +5,7 @@ export function stripMarkdown(text: string): string {
     .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^([ \t>]*)\[!(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*$/gim, "$1")
     .replace(/[*_~>|]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -29,4 +30,17 @@ export function markdownContentSnippet(
   if (start > 0) snippet = `…${snippet}`;
   if (end < plain.length) snippet = `${snippet}…`;
   return snippet;
+}
+
+/** Palabras que se leen en la página: ni el texto de los gráficos y diagramas ni los signos de Markdown. */
+export function kbWordCount(markdown: string) {
+  let words = 0;
+  let fence: { mark: string; drawing: boolean } | null = null;
+  for (const line of markdown.split("\n")) {
+    const [, mark, lang = ""] = /^(?:[\s>]|[-*+]\s|\d+[.)]\s)*(`{3,}|~{3,})\s*([\p{L}]*)/u.exec(line) ?? [];
+    if (mark && !fence) fence = { mark, drawing: /^(?:grafico|mermaid)$/i.test(lang) };
+    else if (mark && fence && !lang && mark.startsWith(fence.mark)) fence = null;
+    else if (!fence?.drawing && !/^[\s>]*\[![a-z]+\]\s*$/i.test(line)) words += line.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+  }
+  return words;
 }

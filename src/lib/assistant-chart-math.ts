@@ -35,6 +35,21 @@ export function visibleLabels(count: number, width: number, minGap = 48): Set<nu
   return out;
 }
 
+/** Porcentajes enteros que siempre suman 100. Los negativos cuentan como cero. */
+export function wholeShares(numbers: readonly number[]): number[] {
+  const values = numbers.map((n) => Math.max(0, n));
+  const total = values.reduce((a, b) => a + b, 0);
+  if (total <= 0) return values.map(() => 0);
+  const exact = values.map((v) => (v / total) * 100);
+  const out = exact.map(Math.floor);
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  for (const i of exact.map((v, i) => [v - Math.floor(v), i] as const).sort((a, b) => b[0] - a[0]).map(([, i]) => i)) {
+    if (left-- <= 0) break;
+    out[i]++;
+  }
+  return out;
+}
+
 const NUMERIC = /^[-+]?\s*(?:[A-Z]{3}\s*)?\$?\s*\d[\d.,\s]*(?:%|[A-Z]{3})?$/;
 
 /** Una columna de cantidades se alinea a la derecha. Las celdas vacías o con guion no cuentan. */

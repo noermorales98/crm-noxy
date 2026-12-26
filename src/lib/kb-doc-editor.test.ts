@@ -4,8 +4,8 @@ import { JSDOM } from "jsdom";
 import { DOMParser as PMParser, DOMSerializer, Slice, type Node as PMNode } from "prosemirror-model";
 import { EditorState, NodeSelection, TextSelection, type Command } from "prosemirror-state";
 import { addRowBefore, deleteRow } from "prosemirror-tables";
-import { redo, undo, history } from "prosemirror-history";
-import { activeFormats, insertCodeBlock, insertInline, insertRule, insertTable, kbKeys, kbShapePlugin, removeLink, setBlock, setLink, toggleList, toggleQuote } from "./kb-doc-commands.ts";
+import { closeHistory, redo, undo, history } from "prosemirror-history";
+import { activeFormats, insertCallout, insertCodeBlock, insertInline, insertRule, insertTable, kbKeys, kbShapePlugin, putVisual, removeLink, setBlock, setCallout, setLink, toggleList, toggleQuote } from "./kb-doc-commands.ts";
 import { readKbDoc, writeKbDoc } from "./kb-doc-markdown.ts";
 import { cleanPastedHtml, flatSlice, pastedTextSlice } from "./kb-doc-paste.ts";
 import { kbSchema } from "./kb-doc-schema.ts";
@@ -118,9 +118,11 @@ test("menú «/»: busca sin acentos, y no ofrece lo que no cabe", () => {
   assert.deepEqual(keys("titulo"), ["h1", "h2", "h3"]);
   assert.deepEqual(keys("cod"), ["code"]);
   assert.deepEqual(keys("zzz"), []);
-  assert.ok(!keys("").some((name) => /chart|callout|diagram/.test(name)));
+  assert.deepEqual([keys("graf"), keys("recuadro"), keys("flechas")], [["chart"], ["callout"], ["diagram"]]);
+  assert.ok(!keys("", at("> [!NOTE]\n> den|tro")).includes("callout"));
   const table = run(EditorState.create({ doc: readKbDoc("").doc, plugins: [kbShapePlugin()] }), insertTable);
   assert.deepEqual(keys("tabla", table), []);
+  assert.ok(!keys("", table).some((name) => /chart|callout|diagram/.test(name)));
 });
 
 test("menú «/»: se abre, sigue lo escrito y se cierra cuando no hay nada así", () => {
@@ -236,4 +238,49 @@ test("cortar y pegar conserva las direcciones que no se abren; lo de fuera no pu
 test("celdas unidas hacia abajo: cada dato sigue en su columna", () => {
   const html = "<table><tr><td>A</td><td>B</td></tr><tr><td rowspan=2>x</td><td>1</td></tr><tr><td>2</td></tr></table>";
   assert.equal(pasted(html).replace(/ +\|/g, " |"), "| A | B |\n| - | - |\n| x | 1 |\n| | 2 |");
+});
+
+test("recuadro: se pone, cambia de clase y se quita dejando su texto", () => {
+  let state = run(at("ho|la"), insertCallout);
+  assert.equal(text(state), "> [!NOTE]\n> hola");
+  assert.equal(activeFormats(state).callout, "NOTE");
+  state = run(state, setCallout("WARNING"));
+  assert.equal(text(state), "> [!WARNING]\n> hola");
+  state = run(state, setCallout(null));
+  assert.equal(text(state), "hola");
+  assert.equal(state.selection.$from.parentOffset, 2);
+  assert.equal(setCallout(null)(state), false);
+  // Se sale con Intro en un renglón vacío.
+  state = run(at("> [!NOTE]\n> hola|"), key("Enter"), key("Enter"));
+  state = state.apply(state.tr.insertText("fuera"));
+  assert.equal(text(state), "> [!NOTE]\n> hola\n\nfuera");
+});
+
+test("gráfico: se pone, se cambia en su sitio, y borrar a su lado primero lo elige", () => {
+  const chart = (value: string) => ({ kind: "chart" as const, type: "barras" as const, title: "", head: ["Canal", "Total"] as [string, string], rows: [{ label: "Instagram", value }] });
+  let state = run(at("antes|"), putVisual(chart("46"), null));
+  assert.match(text(state), /^antes\n\n```grafico\ntipo: barras\n\n\| Canal \| Total \|\n\| --- \| ---: \|\n\| Instagram \| 46 \|\n```$/);
+  const pos = state.doc.firstChild!.nodeSize;
+  state = run(state.apply(closeHistory(state.tr)), putVisual(chart("50"), pos));
+  assert.match(text(state), /\| 50 \|/);
+  assert.deepEqual(activeFormats(state).visual, { pos, visual: chart("50") });
+  assert.match(text(run(state, undo)), /\| 46 \|/);
+  assert.equal(putVisual(chart("1"), 0)(state), false);
+  const beside = run(at("```mermaid\nflowchart TD\nA --> B\n```\n\n|x"), key("Backspace"));
+  assert.ok(beside.selection instanceof NodeSelection && beside.selection.node.type.name === "visual");
+});
+
+test("copiar y pegar en la hoja conserva gráficos y recuadros; uno inventado desde fuera se queda en código", () => {
+  const { document } = new JSDOM("").window;
+  const markdown = "> [!TIP]\n> hola\n\n```mermaid\nflowchart TD\n  A --> B\n```";
+  const box = document.createElement("div");
+  box.append(DOMSerializer.fromSchema(kbSchema).serializeFragment(readKbDoc(markdown).doc.content, { document }));
+  const parse = (html: string) => {
+    const div = document.createElement("div");
+    div.innerHTML = html;
+    return PMParser.fromSchema(kbSchema).parse(div);
+  };
+  assert.equal(writeKbDoc(parse(box.innerHTML), readKbDoc("").source), markdown);
+  const fake = parse('<pre data-kb-visual="grafico">tipo: nada</pre><aside data-callout="constructor">x</aside>');
+  assert.deepEqual(fake.children.map((node) => node.type.name), ["code_block", "paragraph"]);
 });

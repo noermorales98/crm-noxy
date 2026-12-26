@@ -5,7 +5,9 @@ import type { Mark, MarkType, Node as PMNode, NodeType, ResolvedPos } from "pros
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from "prosemirror-schema-list";
 import { Plugin, NodeSelection, Selection, TextSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { addRowAfter, goToNextCell, isInTable, selectedRect } from "prosemirror-tables";
+import type { KbCalloutKind } from "./kb-callout.ts";
 import { kbSchema, normalizeKbUrl } from "./kb-doc-schema.ts";
+import { KB_VISUAL_LANG, readKbVisual, writeKbVisual, type KbVisual } from "./kb-visual.ts";
 
 /** Órdenes del editor de Docs. No tocan la pantalla: reciben el estado y devuelven el cambio. */
 
@@ -54,7 +56,10 @@ export type KbActive = {
   block: KbBlockKind | null;
   list: KbListKind | null;
   quote: boolean;
+  callout: KbCalloutKind | null;
   inTable: boolean;
+  /** El gráfico o diagrama elegido. */
+  visual: { pos: number; visual: KbVisual } | null;
   image: { pos: number; alt: string } | null;
 };
 
@@ -83,6 +88,7 @@ export function activeFormats(state: EditorState): KbActive {
   const item = closest($from, (node) => node.type === N.list_item);
   const list = closest($from, isListNode);
   const node = "node" in state.selection ? (state.selection.node as PMNode) : null;
+  const visual = node?.type === N.visual ? readKbVisual(node.attrs.lang, node.attrs.source) : null;
   const { parent } = $from;
   return {
     strong: hasMark(state, M.strong),
@@ -93,7 +99,9 @@ export function activeFormats(state: EditorState): KbActive {
     block: parent.type === N.paragraph ? "text" : parent.type === N.heading && parent.attrs.level <= 3 ? (`h${parent.attrs.level}` as KbBlockKind) : null,
     list: !list ? null : list.node.type === N.ordered_list ? "ordered" : item && item.node.attrs.checked !== null ? "task" : "bullet",
     quote: closest($from, (n) => n.type === N.blockquote) !== null,
+    callout: closest($from, (n) => n.type === N.callout)?.node.attrs.kind ?? null,
     inTable: isInTable(state),
+    visual: visual && { pos: state.selection.from, visual },
     image: node?.type === N.image ? { pos: state.selection.from, alt: node.attrs.alt } : null,
   };
 }
@@ -128,6 +136,22 @@ export const toggleQuote: Command = (state, dispatch) => {
   return quote ? lift(state, dispatch) : wrapIn(N.blockquote)(state, dispatch);
 };
 
+/** Pone el recuadro, le cambia la clase o, con `null`, lo quita y deja su texto. */
+export const setCallout = (kind: KbCalloutKind | null): Command => (state, dispatch) => {
+  const callout = closest(state.selection.$from, (node) => node.type === N.callout);
+  if (!callout) return kind !== null && wrapIn(N.callout, { kind })(state, dispatch);
+  if (dispatch) {
+    const tr = state.tr;
+    if (kind) tr.setNodeAttribute(callout.pos, "kind", kind);
+    else tr.replaceWith(callout.pos, callout.pos + callout.node.nodeSize, callout.node.content).setSelection(TextSelection.near(tr.doc.resolve(state.selection.from - 1)));
+    dispatch(tr.scrollIntoView());
+  }
+  return true;
+};
+
+/** Desde el menú: solo donde aún no hay recuadro. */
+export const insertCallout: Command = (state, dispatch) => activeFormats(state).callout === null && setCallout("NOTE")(state, dispatch);
+
 /** Un bloque nuevo: en el sitio del párrafo vacío o debajo del actual. */
 const insertBlock = (make: () => PMNode, cursorInside = false): Command => (state, dispatch) => {
   const { $from } = state.selection;
@@ -159,6 +183,18 @@ export const newTable = (rows = 3, columns = 3) =>
 export const insertTable = insertBlock(() => newTable(), true);
 export const insertRule = insertBlock(() => N.horizontal_rule.create());
 export const insertCodeBlock = insertBlock(() => N.code_block.create(), true);
+
+/** Pone un gráfico o un diagrama nuevo o, con `at`, cambia el que hay ahí. */
+export const putVisual = (visual: KbVisual, at: number | null): Command => (state, dispatch) => {
+  const attrs = { lang: KB_VISUAL_LANG[visual.kind], source: writeKbVisual(visual) };
+  if (at === null) return insertBlock(() => N.visual.create(attrs))(state, dispatch);
+  if (state.doc.nodeAt(at)?.type !== N.visual) return false;
+  if (dispatch) {
+    const tr = state.tr.setNodeMarkup(at, null, attrs);
+    dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+  }
+  return true;
+};
 
 /** Una imagen o un icono donde está el cursor. */
 export const insertInline = (node: PMNode): Command => (state, dispatch) => {
@@ -336,7 +372,7 @@ const indentCode: Command = (state, dispatch) => {
   return true;
 };
 
-/** Junto a un bloque que la hoja no sabe editar, borrar primero lo elige: así nadie lo pierde de un toque sin verlo. */
+/** Junto a un gráfico, un diagrama o un bloque que la hoja no sabe editar, borrar primero lo elige: así nadie lo pierde de un toque sin verlo. */
 const selectRawBeside = (side: -1 | 1): Command => (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.parentOffset !== (side < 0 ? 0 : $from.parent.content.size)) return false;
@@ -344,7 +380,7 @@ const selectRawBeside = (side: -1 | 1): Command => (state, dispatch) => {
     const $edge = state.doc.resolve(side < 0 ? $from.before(depth) : $from.after(depth));
     const beside = side < 0 ? $edge.nodeBefore : $edge.nodeAfter;
     if (!beside) continue;
-    if (beside.type !== N.raw_block) return false;
+    if (beside.type !== N.raw_block && beside.type !== N.visual) return false;
     dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, side < 0 ? $edge.pos - beside.nodeSize : $edge.pos)).scrollIntoView());
     return true;
   }

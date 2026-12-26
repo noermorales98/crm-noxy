@@ -86,3 +86,33 @@ test("el PDF dibuja las imágenes de párrafos y listas, y en las celdas pone su
   const text = doc.output();
   for (const word of ["Antes", "[foto]", "codigo"]) assert.ok(text.includes(word), `${word}\n${text.match(/\(.*\) Tj/g)}`);
 });
+
+test("el PDF dibuja gráficos, diagramas y recuadros, y parte entre hojas los que no caben", async () => {
+  const { jsPDF } = await import("jspdf");
+  const { renderVectorPagesToPdf } = (await import(new URL("src/lib/kb-pdf-vector.ts", ROOT).href)) as typeof import("./kb-pdf-vector");
+  const { getMarkdownTheme } = (await import(new URL("src/lib/kb-markdown-themes.ts", ROOT).href)) as typeof import("./kb-markdown-themes");
+  const render = (content: string) => {
+    const doc = new jsPDF({ unit: "mm", format: "letter" });
+    renderVectorPagesToPdf(doc, [{ title: "Hola", content }], getMarkdownTheme("minimal"));
+    return { pages: doc.getNumberOfPages(), text: doc.output() };
+  };
+  const chart = (type: string, rows: string[]) => `\`\`\`grafico\ntipo: ${type}\ntitulo: Por canal\n| Canal | Total |\n| - | - |\n${rows.join("\n")}\n\`\`\``;
+  for (const type of ["barras", "lineas", "dona"]) {
+    const { text } = render(chart(type, ["| Instagram | 46 |", "| Correo | 24 |"]));
+    assert.ok(text.includes("(Por canal) Tj") && text.includes("Instagram") && !text.includes("tipo:"), type);
+    assert.ok(!text.includes("NaN"), type);
+  }
+  const steps = Array.from({ length: 39 }, (_, i) => `n${i}[Paso ${i}] --> n${i + 1}[Paso ${i + 1}]`).join("\n");
+  const long = render(`Antes\n\n\`\`\`mermaid\nflowchart TD\n${steps}\n\`\`\`\n\nDespués`);
+  assert.ok(long.pages >= 3 && long.text.includes("(Paso 39) Tj") && !long.text.includes("flowchart"), String(long.pages));
+  // El marco solo rodea lo que hay: si el gráfico se va a la hoja siguiente, el recuadro empieza allí.
+  const doc = new jsPDF({ unit: "mm", format: "letter" });
+  const frames: number[] = [];
+  const rounded = doc.roundedRect.bind(doc);
+  doc.roundedRect = ((...args: Parameters<typeof rounded>) => (args[6] === "S" && args[2] > 100 && frames.push(doc.getCurrentPageInfo().pageNumber), rounded(...args))) as typeof doc.roundedRect;
+  const quoted = chart("barras", Array.from({ length: 12 }, (_, i) => `| d${i} | ${i + 1} |`)).replace(/^/gm, "> ");
+  renderVectorPagesToPdf(doc, [{ title: "Hola", content: `${"Párrafo\n\n".repeat(16)}> [!NOTE]\n${quoted}` }], getMarkdownTheme("minimal"));
+  assert.deepEqual(frames, [2]);
+  const boxed = render(`> [!WARNING]\n> Uno\n>\n${Array.from({ length: 60 }, (_, i) => `> - punto ${i}`).join("\n")}\n>\n> | A | B |\n> | - | - |\n> | 1 | 2 |\n\nFuera`);
+  assert.ok(boxed.pages >= 2 && boxed.text.includes("(punto 59) Tj") && boxed.text.includes("Fuera") && !boxed.text.includes("!WARNING"), String(boxed.pages));
+});

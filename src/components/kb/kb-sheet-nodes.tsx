@@ -6,22 +6,26 @@ import type { Node as PMNode } from "prosemirror-model";
 import type { NodeViewConstructor } from "prosemirror-view";
 import KbMarkdown, { InlineMdIcon } from "@/src/components/kb/KbMarkdown";
 import KbMarkdownHr from "@/src/components/kb/KbMarkdownHr";
+import { KbVisualFigure } from "@/src/components/kb/KbVisualFigure";
 import { kbImageSrc } from "@/src/lib/kb-image";
 import { getHrVariant, type KbMarkdownThemeTokens } from "@/src/lib/kb-markdown-themes";
+import { readKbVisual } from "@/src/lib/kb-visual";
 
-type Look = { theme: KbMarkdownThemeTokens; imageBase?: string; rawNote: string };
+type Look = { theme: KbMarkdownThemeTokens; imageBase?: string; rawNote: string; editVisual: (pos: number) => void };
 
 /** Una pieza dibujada con React que se borra o se mueve entera. */
-function drawn(tag: "div" | "span", className: string, render: (node: PMNode) => ReactNode): NodeViewConstructor {
-  return (node) => {
+function drawn(tag: "div" | "span", className: string, render: (node: PMNode, getPos: () => number | undefined) => ReactNode): NodeViewConstructor {
+  return (node, _view, getPos) => {
     const dom = document.createElement(tag);
     dom.className = className;
     dom.contentEditable = "false";
     const root = createRoot(dom);
-    root.render(render(node));
+    root.render(render(node, getPos));
     return {
       dom,
       ignoreMutation: () => true,
+      // Un botón de dentro es del botón, no del texto.
+      stopEvent: (event) => (event.target as Element).closest?.("button") != null,
       update: (next) => next.type === node.type && next.eq(node),
       // React no deja desmontar mientras pinta: se hace justo después.
       destroy: () => queueMicrotask(() => root.unmount()),
@@ -66,10 +70,14 @@ const listItem: NodeViewConstructor = (node, view, getPos) => {
   };
 };
 
-export function kbNodeViews({ theme, imageBase, rawNote }: Look): Record<string, NodeViewConstructor> {
+export function kbNodeViews({ theme, imageBase, rawNote, editVisual }: Look): Record<string, NodeViewConstructor> {
   return {
     list_item: listItem,
     icon: drawn("span", "", (node) => <InlineMdIcon name={node.attrs.name} color={theme.accent} />),
+    visual: drawn("div", "kb-visual-block", (node, getPos) => {
+      const visual = readKbVisual(node.attrs.lang, node.attrs.source);
+      return visual && <KbVisualFigure visual={visual} theme={theme} onEdit={() => editVisual(getPos() ?? 0)} />;
+    }),
     raw_block: drawn("div", "kb-raw", (node) => (
       <>
         {/* El HTML y las definiciones no se pintan al leer: aquí se enseña su texto, para que nadie los borre sin saber que están. */}

@@ -1,13 +1,13 @@
 import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from "prosemirror-state";
-import { insertCodeBlock, insertRule, insertTable, setBlock, toggleList, toggleQuote } from "./kb-doc-commands.ts";
+import { insertCallout, insertCodeBlock, insertRule, insertTable, setBlock, toggleList, toggleQuote } from "./kb-doc-commands.ts";
 
 /** Menú que se abre al escribir «/»: qué ofrece y dónde está. La pantalla solo lo pinta. */
-export type KbInsertKey = "text" | "h1" | "h2" | "h3" | "bullet" | "ordered" | "task" | "table" | "image" | "quote" | "code" | "rule" | "icon";
+export type KbInsertKey = "text" | "h1" | "h2" | "h3" | "bullet" | "ordered" | "task" | "table" | "image" | "chart" | "callout" | "diagram" | "quote" | "code" | "rule" | "icon";
 export type KbInsertItem = {
   key: KbInsertKey;
   label: string;
   words: string;
-  /** Sin orden propia: la pantalla abre una ventana (elegir la imagen o el icono). */
+  /** Sin orden propia: la pantalla abre una ventana (la imagen, el icono, el gráfico o el diagrama). */
   command?: Command;
 };
 
@@ -21,6 +21,9 @@ export const KB_INSERTS: KbInsertItem[] = [
   { key: "task", label: "Lista de tareas", words: "pendientes casillas checklist", command: toggleList("task") },
   { key: "table", label: "Tabla", words: "filas columnas", command: insertTable },
   { key: "image", label: "Imagen", words: "foto captura" },
+  { key: "chart", label: "Gráfico", words: "barras lineas dona datos" },
+  { key: "callout", label: "Recuadro destacado", words: "nota aviso acuerdo importante", command: insertCallout },
+  { key: "diagram", label: "Diagrama", words: "pasos flechas flujo proceso" },
   { key: "quote", label: "Cita", words: "frase", command: toggleQuote },
   { key: "code", label: "Código", words: "programa bloque", command: insertCodeBlock },
   { key: "rule", label: "Línea divisoria", words: "separador raya", command: insertRule },
@@ -33,7 +36,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
 export function matchingInserts(state: EditorState, query: string): KbInsertItem[] {
   const wanted = plain(query.trim());
   return KB_INSERTS.filter((item) => {
-    if (item.command && !item.command(state)) return false;
+    if (item.command ? !item.command(state) : (item.key === "chart" || item.key === "diagram") && !insertRule(state)) return false;
     return !wanted || plain(`${item.label} ${item.words}`).split(" ").some((word) => word.startsWith(wanted)) || plain(item.label).startsWith(wanted);
   });
 }

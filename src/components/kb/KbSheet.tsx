@@ -8,11 +8,12 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { createPortal } from "react-dom";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
-  CheckListIcon, Heading01Icon, Heading02Icon, Heading03Icon, Image01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon,
-  MinusSignIcon, QuoteDownIcon, SmileIcon, SourceCodeIcon, TableIcon, TextIcon,
+  ChartColumnIcon, CheckListIcon, Flowchart01Icon, Heading01Icon, Heading02Icon, Heading03Icon, Image01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon,
+  MinusSignIcon, NoteIcon, QuoteDownIcon, SmileIcon, SourceCodeIcon, TableIcon, TextIcon,
 } from "@hugeicons/core-free-icons";
 import { KbDialog } from "@/src/components/kb/KbDialog";
 import { KbInlineIconDialog } from "@/src/components/kb/KbInlineIconDialog";
+import { KbChartDialog, KbDiagramDialog } from "@/src/components/kb/KbVisualDialogs";
 import { kbProseClass } from "@/src/components/kb/KbMarkdown";
 import { kbNodeViews } from "@/src/components/kb/kb-sheet-nodes";
 import { Button } from "@/src/components/ui";
@@ -22,7 +23,7 @@ import { insertInline, removeLink, setLink } from "@/src/lib/kb-doc-commands";
 import { isSafeKbUrl, kbSchema, normalizeKbUrl } from "@/src/lib/kb-doc-schema";
 import type { KbInsertKey } from "@/src/lib/kb-doc-slash";
 import { KB_IMAGE_ACCEPT, kbImageId } from "@/src/lib/kb-image";
-import { getMarkdownTheme, themeCssVars } from "@/src/lib/kb-markdown-themes";
+import { getMarkdownTheme, themeCssVars, type KbMarkdownThemeTokens } from "@/src/lib/kb-markdown-themes";
 import { KbSheetController } from "@/src/lib/kb-sheet";
 
 export const useKbSheet = () => useState(() => new KbSheetController())[0];
@@ -57,7 +58,7 @@ export function KbSheet({ sheet, value, onChange, onTitle, theme, label, describ
       label, describedBy, listId, onChange, onTitle,
       notify: (message) => addToast(message, "error"),
       images: uploadTo ? { upload: (file) => uploadKbImage(uploadTo, file), copyHere: (id) => copyKbImageHere(uploadTo, id) } : undefined,
-      nodeViews: kbNodeViews({ theme: getMarkdownTheme(theme), imageBase, rawNote }),
+      nodeViews: kbNodeViews({ theme: getMarkdownTheme(theme), imageBase, rawNote, editVisual: (pos) => sheet.editVisual(pos) }),
     });
     sheet.setValue(value);
   });
@@ -71,14 +72,14 @@ export function KbSheet({ sheet, value, onChange, onTitle, theme, label, describ
     <div className="kb-sheet">
       <div ref={place} className={kbProseClass(tokens)} style={themeCssVars(tokens) as CSSProperties} />
       <SlashMenu sheet={sheet} listId={listId} />
-      <Dialogs sheet={sheet} canUpload={Boolean(uploadTo)} />
+      <Dialogs sheet={sheet} canUpload={Boolean(uploadTo)} theme={tokens} />
     </div>
   );
 }
 
 export const INSERT_ICONS: Record<KbInsertKey, IconSvgElement> = {
   text: TextIcon, h1: Heading01Icon, h2: Heading02Icon, h3: Heading03Icon, bullet: LeftToRightListBulletIcon, ordered: LeftToRightListNumberIcon,
-  task: CheckListIcon, table: TableIcon, image: Image01Icon, quote: QuoteDownIcon, code: SourceCodeIcon, rule: MinusSignIcon, icon: SmileIcon,
+  task: CheckListIcon, table: TableIcon, image: Image01Icon, chart: ChartColumnIcon, callout: NoteIcon, diagram: Flowchart01Icon, quote: QuoteDownIcon, code: SourceCodeIcon, rule: MinusSignIcon, icon: SmileIcon,
 };
 
 /** Lista que se abre al escribir «/». El foco sigue en el texto; las flechas mueven la opción marcada. */
@@ -140,10 +141,12 @@ function SlashMenu({ sheet, listId }: { sheet: KbSheetController; listId: string
   );
 }
 
-function Dialogs({ sheet, canUpload }: { sheet: KbSheetController; canUpload: boolean }) {
+function Dialogs({ sheet, canUpload, theme }: { sheet: KbSheetController; canUpload: boolean; theme: KbMarkdownThemeTokens }) {
   const { dialog } = useSheetState(sheet);
   if (dialog === "link") return <LinkDialog sheet={sheet} />;
   if (dialog === "image") return <ImageDialog sheet={sheet} canUpload={canUpload} />;
+  if (dialog === "chart") return <KbChartDialog sheet={sheet} theme={theme} />;
+  if (dialog === "diagram") return <KbDiagramDialog sheet={sheet} theme={theme} />;
   if (dialog === "icon") return <KbInlineIconDialog onClose={sheet.closeDialog} onInsert={(name) => sheet.run(insertInline(kbSchema.nodes.icon.create({ name })))} />;
   return null;
 }

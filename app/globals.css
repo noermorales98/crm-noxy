@@ -797,6 +797,93 @@ html[data-crm-scheme="dark"] ::-webkit-scrollbar-thumb:hover {
   margin-bottom: 0;
 }
 
+/* Recuadros de Docs (`> [!NOTE]`). El color de cada clase solo tiñe; el texto sigue en la tinta del tema. */
+.kb-prose .kb-callout {
+  --callout: #3545d6;
+  margin: 1.25rem 0;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid color-mix(in srgb, var(--callout) 35%, var(--kb-bg));
+  border-radius: var(--kb-radius-md);
+  background: color-mix(in srgb, var(--callout) 9%, var(--kb-bg));
+}
+.kb-prose .kb-callout[data-callout="TIP"] { --callout: #008a17; }
+.kb-prose .kb-callout[data-callout="IMPORTANT"] { --callout: #6a4ce2; }
+.kb-prose .kb-callout[data-callout="WARNING"] { --callout: #b26a00; }
+.kb-prose .kb-callout[data-callout="CAUTION"] { --callout: #c92a2b; }
+.kb-prose .kb-callout[data-label]::before {
+  content: attr(data-label);
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.kb-prose .kb-callout > :first-child { margin-top: 0; }
+.kb-prose .kb-callout > :last-child { margin-bottom: 0; }
+
+/* Gráficos y diagramas de Docs: el dibujo es SVG (`KbVisualFigure`). */
+.kb-visual {
+  margin: 1.5rem 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+.kb-visual figcaption {
+  margin-bottom: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.kb-visual .kb-visual__near {
+  margin: 0;
+  min-height: 1.25rem;
+}
+.kb-visual__draw {
+  max-width: 100%;
+  padding: 1px 0;
+  overflow-x: auto;
+}
+.kb-visual__draw svg {
+  max-width: none;
+  /* Los bordes de las cajas caen justo en el filo del dibujo. */
+  overflow: visible;
+}
+.kb-visual__spot {
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.kb-visual table {
+  width: 100%;
+  margin: 0;
+}
+.kb-visual .kb-visual__number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.kb-visual .kb-visual__action {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kb-visual .kb-visual__action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.kb-visual-preview {
+  margin-top: 1.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+}
+.kb-visual-preview .kb-visual__action {
+  display: none;
+}
+
 .kb-prose code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.875em;

@@ -169,3 +169,26 @@ test("atajos al escribir y teclas de formato", () => {
   view.dispatch(view.state.tr.insertText("b"));
   assert.match(saved(), /^a(?: {2}|\\)\nb$/);
 });
+
+test("si el documento cambia con la ventana abierta, se guarda en su dibujo y no en el de al lado", () => {
+  const drawing = (text: string) => `\`\`\`mermaid\nflowchart TD\n  n1["${text}"]\n\`\`\``;
+  const edited = { kind: "diagram" as const, direction: "TD", steps: [{ id: "n1", text: "B editado", shape: "paso" as const }], arrows: [] };
+  const open = () => {
+    const made = sheet(`hola\n\n${drawing("A")}\n\n${drawing("B")}\n\nfin`);
+    const { doc } = made.controller.view!.state;
+    made.controller.editVisual(doc.child(0).nodeSize + doc.child(1).nodeSize);
+    assert.equal(made.controller.getSnapshot().dialog, "diagram");
+    return made;
+  };
+  const moved = open();
+  moved.controller.view!.dispatch(moved.controller.view!.state.tr.insertText("x", 1));
+  moved.controller.saveVisual(edited);
+  assert.equal(moved.seen.saved, `xhola\n\n${drawing("A")}\n\n${drawing("B editado")}\n\nfin`);
+  // Alguien lo quitó: lo escrito en la ventana no se pierde.
+  const gone = open();
+  const { state } = gone.controller.view!;
+  gone.controller.view!.dispatch(state.tr.delete(state.selection.from, state.selection.to));
+  gone.controller.saveVisual(edited);
+  assert.match(gone.seen.saved, /n1\["A"\]/);
+  assert.match(gone.seen.saved, /B editado/);
+});

@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import { completeWithAi, resolveRequestedModelId } from "@/src/lib/ai-completion";
 
 const SYSTEM_PROMPT =
-  "Eres un asistente experto en redacción de documentos en español. Responde directamente con el contenido pedido, sin explicaciones ni comentarios adicionales. Usa Markdown cuando sea apropiado.";
+  "Eres un asistente experto en redacción de documentos en español. Responde directamente con el contenido pedido, sin explicaciones ni comentarios adicionales. Usa Markdown cuando sea apropiado. Si el texto trae bloques ```grafico o ```mermaid, o líneas `> [!…]`, déjalos exactamente igual.";
 
 export async function POST(req: Request) {
   const session = await auth();

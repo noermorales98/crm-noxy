@@ -24,6 +24,7 @@ import { renderPagesToPdf } from "@/src/lib/kb-pdf-export";
 import { slugifyPdfFilename } from "@/src/lib/kb-pdf-tree";
 import { useOptionalKbContext } from "@/src/context/KbContext";
 import { useToast } from "@/src/context/ToastContext";
+import { kbWordCount } from "@/src/lib/kb-search-snippet";
 import { sendToNotion } from "@/src/lib/notion-client";
 import { KB_RENAMED_EVENT, type KbRenamedDetail } from "@/src/lib/kb-client";
 import { clearOldKbDraft, draftDecision, loadKbDraft, loadOldKbDraft, sameKbFields, saveOldKbDraft, type KbDocFields, type KbDraft } from "@/src/lib/kb-draft";
@@ -420,7 +421,7 @@ export default function KbEditor({
   const line = `color-mix(in srgb, ${theme.accent} 18%, transparent)`;
   const editing = mode === "edit";
   const deferredContent = useDeferredValue(content);
-  const words = useMemo(() => deferredContent.split(/\s+/).filter(Boolean).length, [deferredContent]);
+  const words = useMemo(() => kbWordCount(deferredContent), [deferredContent]);
 
   return (
     <div data-kb className="flex h-full min-w-0 w-full flex-col overflow-x-hidden">

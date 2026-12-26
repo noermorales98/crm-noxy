@@ -4,17 +4,18 @@ import { gapCursor } from "prosemirror-gapcursor";
 import { history } from "prosemirror-history";
 import { keymap } from "prosemirror-keymap";
 import type { Fragment, Node as PMNode } from "prosemirror-model";
-import { EditorState, Plugin, PluginKey, Selection, TextSelection, type Command, type Transaction } from "prosemirror-state";
+import { EditorState, NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type Transaction } from "prosemirror-state";
 import { isInTable, tableEditing } from "prosemirror-tables";
 import { Decoration, DecorationSet, EditorView, type NodeViewConstructor } from "prosemirror-view";
-import { activeFormats, kbInputRules, kbKeys, kbShapePlugin, setLink, withLastLine, type KbActive } from "./kb-doc-commands.ts";
+import { activeFormats, kbInputRules, kbKeys, kbShapePlugin, putVisual, setLink, withLastLine, type KbActive } from "./kb-doc-commands.ts";
 import { kbBlocksText, readKbDoc, writeKbDoc, type KbSource } from "./kb-doc-markdown.ts";
 import { cleanPastedHtml, flatSlice, pastedTextSlice } from "./kb-doc-paste.ts";
 import { isSafeKbUrl, kbSchema, normalizeKbUrl } from "./kb-doc-schema.ts";
+import type { KbVisual } from "./kb-visual.ts";
 import { KB_INSERTS, kbSlashKey, kbSlashPlugin, matchingInserts, type KbInsertItem, type KbInsertKey } from "./kb-doc-slash.ts";
 import { KB_IMAGE_MAX_BYTES, KB_IMAGE_PROBLEMS, kbImageId } from "./kb-image.ts";
 
-export type KbSheetDialog = "link" | "image" | "icon";
+export type KbSheetDialog = "link" | "image" | "icon" | "chart" | "diagram";
 type Uploaded = { ok: true; src: string } | { ok: false; error: string };
 
 export type KbSheetOptions = {
@@ -83,7 +84,7 @@ export function replaceChangedBlocks(state: EditorState, next: PMNode): Transact
 }
 
 const EMPTY: KbSheetSnapshot = {
-  active: { strong: false, em: false, strike: false, code: false, link: null, block: "text", list: null, quote: false, inTable: false, image: null },
+  active: { strong: false, em: false, strike: false, code: false, link: null, block: "text", list: null, quote: false, callout: null, inTable: false, visual: null, image: null },
   canUndo: false,
   canRedo: false,
   slash: null,
@@ -110,6 +111,8 @@ export class KbSheetController {
   private listeners = new Set<() => void>();
   private snapshot = EMPTY;
   private dialog: KbSheetDialog | null = null;
+  /** Dónde está ahora el dibujo de la ventana abierta: el documento puede cambiar mientras tanto. `null` = es nuevo. */
+  private target: number | null = null;
   /** Tras Escape, Tab sale del texto en vez de mover la lista o la celda. */
   private leaving = false;
 
@@ -177,9 +180,18 @@ export class KbSheetController {
         window.open(href, "_blank", "noopener,noreferrer");
         return true;
       },
+      handleDoubleClickOn: (_view, _pos, node, nodePos) => {
+        if (node.type !== N.visual) return false;
+        this.editVisual(nodePos);
+        return true;
+      },
       handleKeyDown: (view, event) => {
         if (event.key === "Escape") this.leaving = !kbSlashKey.getState(view.state);
         else if (event.key !== "Shift" && event.key !== "Tab") this.leaving = false;
+        if (event.key === "Enter" && !event.metaKey && !event.ctrlKey && this.snapshot.active.visual) {
+          this.editVisual(view.state.selection.from);
+          return true;
+        }
         return false;
       },
       handleDOMEvents: {
@@ -222,6 +234,10 @@ export class KbSheetController {
     const { view } = this;
     if (!view) return;
     view.updateState(view.state.apply(tr));
+    if (tr.docChanged && this.target !== null) {
+      const { pos, deletedAfter } = tr.mapping.mapResult(this.target);
+      this.target = deletedAfter ? null : pos;
+    }
     if (tr.docChanged && !tr.getMeta("kb-external")) {
       const markdown = this.write(tr);
       if (markdown !== (this.pending.at(-1) ?? this.value)) {
@@ -281,7 +297,16 @@ export class KbSheetController {
     view.focus();
   }
 
+  /** Elige el gráfico o diagrama que hay ahí y abre su ventana. */
+  editVisual(pos: number) {
+    const { view } = this;
+    if (view?.state.doc.nodeAt(pos)?.type !== N.visual) return;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    this.open(this.snapshot.active.visual!.visual.kind);
+  }
   open(dialog: KbSheetDialog) {
+    const { visual } = this.snapshot.active;
+    this.target = visual?.visual.kind === dialog ? visual.pos : null;
     this.dialog = dialog;
     this.publish();
   }
@@ -290,10 +315,18 @@ export class KbSheetController {
     this.publish();
   };
 
+  /** Deja puesto lo que hay en la ventana. Si el dibujo que se cambiaba ya no está, se pone de nuevo donde está el cursor. */
+  saveVisual(visual: KbVisual) {
+    const command = putVisual(visual, this.target);
+    if (!this.can(command)) return this.options.notify("Aquí no cabe. Cierra la ventana y pon el cursor en otro párrafo");
+    this.closeDialog();
+    this.run(command);
+  }
+
   insert(key: KbInsertKey) {
     const item = KB_INSERTS.find((one) => one.key === key)!;
     if (item.command) this.run(item.command);
-    else this.open(key === "image" ? "image" : "icon");
+    else this.open(key as KbSheetDialog);
   }
   chooseSlash(item: KbInsertItem) {
     const { view } = this;

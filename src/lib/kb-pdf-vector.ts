@@ -11,9 +11,12 @@ import type {
   TableCell,
 } from "mdast";
 import { parseKbMarkdown } from "@/src/lib/kb-pdf-markdown";
+import { KB_CALLOUTS, readKbCallout } from "@/src/lib/kb-callout";
 import { kbImageId } from "@/src/lib/kb-image";
 import { getPdfMetrics, type PdfThemeMetrics } from "@/src/lib/kb-pdf-theme-metrics";
 import type { KbMarkdownThemeTokens } from "@/src/lib/kb-markdown-themes";
+import { readKbVisual, type KbVisual } from "@/src/lib/kb-visual";
+import { kbInk, kbScene, type KbInk, type KbShape } from "@/src/lib/kb-visual-scene";
 
 export const PDF_MARGIN_MM = 20;
 /** Tamaño carta. */
@@ -40,6 +43,10 @@ type LayoutState = {
   theme: KbMarkdownThemeTokens;
   metrics: PdfThemeMetrics;
   images: KbPdfImages;
+  /** El Markdown de la página que se está dibujando. */
+  source: string;
+  /** Cambios de hoja: cuál se dejó y a qué altura. Los recuadros cierran ahí su marco. */
+  breaks: { page: number; y: number }[];
 };
 
 type TextOpts = {
@@ -75,6 +82,8 @@ function createLayoutState(theme: KbMarkdownThemeTokens, images: KbPdfImages): L
     theme,
     metrics: getPdfMetrics(theme),
     images,
+    source: "",
+    breaks: [],
   };
 }
 
@@ -89,6 +98,7 @@ function setDrawColor(doc: jsPDF, hex: string) {
 }
 
 function addPage(doc: jsPDF, state: LayoutState) {
+  state.breaks.push({ page: doc.getCurrentPageInfo().pageNumber, y: state.y });
   doc.addPage();
   state.y = state.marginTop;
 }
@@ -284,6 +294,147 @@ function drawBlockquote(doc: jsPDF, state: LayoutState, children: RootContent[])
   state.y += metrics.paragraphMbMm * 0.5;
 }
 
+/** Recuadro: su contenido con un marco alrededor. Si pasa de hoja, el marco sigue en la siguiente. */
+function drawCallout(doc: jsPDF, state: LayoutState, { kind, children }: NonNullable<ReturnType<typeof readKbCallout>>) {
+  const { metrics } = state;
+  const pad = 5;
+  const { label, color } = KB_CALLOUTS[kind];
+  const { marginLeft, contentWidth, pageBottom } = state;
+  // El texto se apoya en `y`; el marco empieza una línea más arriba.
+  const rise = metrics.bodyLineHeightMm * 0.72;
+  state.y += metrics.paragraphMbMm * 0.25;
+  ensureSpace(doc, state, metrics.bodyLineHeightMm * 2 + pad * 2);
+  let first = doc.getCurrentPageInfo().pageNumber;
+  const nextTop = state.marginTop - rise - 3;
+  let top = state.y - rise;
+  Object.assign(state, { y: state.y + pad, marginLeft: marginLeft + pad, contentWidth: contentWidth - pad * 2, pageBottom: pageBottom - pad });
+  if (kind !== "NOTE") drawLines(doc, state, label, { style: "bold", marginAfterMm: 0.5 });
+  children.forEach((child, i) => {
+    if (child.type === "definition") return;
+    renderBlock(doc, state, child, child.type === "paragraph" ? { marginAfterMm: i === children.length - 1 ? 0 : metrics.paragraphMbMm * 0.6 } : {});
+  });
+  Object.assign(state, { marginLeft, contentWidth, pageBottom });
+
+  const leftAt = (page: number) => state.breaks.findLast((one) => one.page === page)?.y;
+  // Lo primero no cupo y se fue entero a la hoja siguiente: el recuadro empieza allí.
+  if ((leftAt(first) ?? Infinity) <= top + rise + pad + metrics.paragraphMbMm) {
+    first++;
+    top = nextTop;
+  }
+  const last = doc.getCurrentPageInfo().pageNumber;
+  const bottom = state.y - rise + pad;
+  for (let page = first; page <= last; page++) {
+    doc.setPage(page);
+    // Cada hoja lleva su propio color y grosor.
+    setDrawColor(doc, color);
+    doc.setLineWidth(0.4);
+    const from = page === first ? top : nextTop;
+    const to = page === last ? bottom : Math.min(pageBottom, (leftAt(page) ?? Infinity) - rise + pad);
+    doc.roundedRect(marginLeft, from, contentWidth, to - from, 2, 2, "S");
+  }
+  doc.setPage(last);
+  state.y = bottom + rise + metrics.paragraphMbMm;
+}
+
+/** Un trozo del dibujo, entre dos alturas, en el sitio que toca de la hoja. */
+function drawShapes(doc: jsPDF, shapes: KbShape[], ink: (ink: KbInk) => string, left: number, top: number, scale: number) {
+  const X = (x: number) => left + x * scale;
+  const Y = (y: number) => top + y * scale;
+  /** Prepara los colores y dice cómo se pinta: relleno, trazo o los dos. */
+  const style = (fill?: KbInk, stroke?: KbInk, width = 1.25): "F" | "S" | "FD" => {
+    if (fill !== undefined) {
+      const { r, g, b } = hexToRgb(ink(fill));
+      doc.setFillColor(r, g, b);
+    }
+    if (stroke !== undefined) {
+      setDrawColor(doc, ink(stroke));
+      doc.setLineWidth(width * scale);
+    }
+    return fill === undefined ? "S" : stroke === undefined ? "F" : "FD";
+  };
+  doc.setLineJoin("round");
+  doc.setLineCap("round");
+  for (const shape of shapes) {
+    if (shape.kind === "text") {
+      doc.setFont("helvetica", shape.bold ? "bold" : "normal");
+      // De milímetros a puntos.
+      doc.setFontSize((shape.size * scale) / 0.352778);
+      setTextColor(doc, ink("text"));
+      doc.text(shape.text, X(shape.x), Y(shape.y), { align: shape.anchor === "start" ? "left" : shape.anchor === "end" ? "right" : "center" });
+    } else if (shape.kind === "rect") {
+      const r = Math.min(shape.r, shape.h / 2, shape.w / 2) * scale;
+      doc.roundedRect(X(shape.x), Y(shape.y), shape.w * scale, shape.h * scale, r, r, style(shape.fill, shape.stroke));
+    } else if (shape.kind === "circle") {
+      doc.circle(X(shape.x), Y(shape.y), shape.r * scale, style(shape.fill, shape.stroke, 2));
+    } else {
+      const [[x, y], ...rest] = shape.points;
+      let [px, py] = [x, y];
+      const steps = rest.map(([nx, ny]) => {
+        const step = [(nx - px) * scale, (ny - py) * scale];
+        [px, py] = [nx, ny];
+        return step;
+      });
+      doc.lines(steps, X(x), Y(y), [1, 1], style(shape.fill, shape.stroke, shape.width), Boolean(shape.closed));
+    }
+  }
+  doc.setLineJoin("miter");
+  doc.setLineCap("butt");
+}
+
+function drawVisual(doc: jsPDF, state: LayoutState, visual: KbVisual, opts: TextOpts) {
+  const { metrics } = state;
+  const left = opts.textX ?? state.marginLeft;
+  const room = opts.textWidth ?? state.contentWidth;
+  const MM = 25.4 / 96;
+  const scene = kbScene(visual, room / MM);
+  const scale = Math.min(MM, room / scene.width);
+  const ink = kbInk(state.theme, KB_CALLOUTS.NOTE.color);
+  const page = state.pageBottom - state.marginTop;
+  const title = visual.kind === "chart" ? visual.title : "";
+  const rise = metrics.bodyLineHeightMm * 0.72;
+
+  state.y += metrics.paragraphMbMm * 0.25;
+  // Entero en una hoja si cabe; si no, se corta entre barras o entre pasos.
+  const titleLines = title ? (doc.setFont("helvetica", "bold").setFontSize(metrics.bodyFontPt).splitTextToSize(title, room) as string[]).length : 0;
+  const whole = scene.height * scale + titleLines * metrics.bodyLineHeightMm + 2;
+  if (whole <= page) ensureSpace(doc, state, whole);
+  else ensureSpace(doc, state, 50);
+  if (title) drawLines(doc, state, title, { textX: left, textWidth: room, style: "bold", marginAfterMm: 2 });
+
+  let from = 0;
+  let top = state.y - rise;
+  while (from < scene.height) {
+    const fits = from + (state.pageBottom - top) / scale;
+    const cut = fits >= scene.height ? scene.height : scene.breaks.findLast((at) => at > from && at <= fits);
+    if (cut === undefined && top > state.marginTop) {
+      if (from > 0) state.y = top + rise;
+      addPage(doc, state);
+      top = state.y;
+      continue;
+    }
+    // Una sola pieza más alta que la hoja: no hay por dónde cortar y se encoge.
+    const until = cut ?? scene.breaks.find((at) => at > from) ?? scene.height;
+    const shrunk = cut === undefined ? Math.min(scale, (state.pageBottom - top) / (until - from)) : scale;
+    const cropped = from > 0 || until < scene.height;
+    if (cropped) {
+      doc.saveGraphicsState();
+      doc.rect(left - 1, top - (from ? 0 : 1), room + 2, (until - from) * shrunk + (from ? 0 : 1), null as unknown as string);
+      doc.clip();
+      doc.discardPath();
+    }
+    drawShapes(doc, scene.shapes, ink, left, top - from * shrunk, shrunk);
+    if (cropped) doc.restoreGraphicsState();
+    top += (until - from) * shrunk;
+    from = until;
+    if (from < scene.height) {
+      state.y = top + rise;
+      addPage(doc, state);
+      top = state.y;
+    }
+  }
+  state.y = top + rise + metrics.paragraphMbMm;
+}
+
 function drawHr(doc: jsPDF, state: LayoutState) {
   state.y += state.metrics.hrMarginMm * 0.5;
   ensureSpace(doc, state, 2);
@@ -305,7 +456,7 @@ function drawTable(doc: jsPDF, state: LayoutState, table: Table) {
 
   autoTable(doc, {
     startY: state.y,
-    margin: { left: state.marginLeft, right: state.marginLeft },
+    margin: { top: state.marginTop, bottom: PDF_PAGE_HEIGHT_MM - state.pageBottom, left: state.marginLeft, right: PDF_PAGE_WIDTH_MM - state.marginLeft - state.contentWidth },
     tableWidth: state.contentWidth,
     head: [rows[0]],
     body: rows.slice(1),
@@ -443,12 +594,18 @@ function renderBlock(
     case "paragraph":
       drawParagraph(doc, state, node.children, opts);
       break;
-    case "code":
-      drawCodeBlock(doc, state, node.value);
+    case "code": {
+      const visual = readKbVisual(node.lang, node.value);
+      if (visual) drawVisual(doc, state, visual, opts);
+      else drawCodeBlock(doc, state, node.value);
       break;
-    case "blockquote":
-      drawBlockquote(doc, state, node.children);
+    }
+    case "blockquote": {
+      const callout = readKbCallout(node, state.source);
+      if (callout) drawCallout(doc, state, callout);
+      else drawBlockquote(doc, state, node.children);
       break;
+    }
     case "thematicBreak":
       drawHr(doc, state);
       break;
@@ -509,6 +666,7 @@ export function renderVectorPagesToPdf(
     drawDocumentTitle(doc, state, page.title);
     const body = page.content.trim();
     if (body) {
+      state.source = body;
       renderMarkdownRoot(doc, state, parseKbMarkdown(body));
     } else {
       drawLines(doc, state, "(Sin contenido)", {

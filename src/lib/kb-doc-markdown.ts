@@ -2,8 +2,10 @@ import { Fragment, type Mark, type Node as PMNode } from "prosemirror-model";
 import type { AlignType, BlockContent, Link, List, ListItem, PhrasingContent, RootContent, Table } from "mdast";
 import { gfmToMarkdown } from "mdast-util-gfm";
 import { defaultHandlers, toMarkdown, type Options } from "mdast-util-to-markdown";
+import { readKbCallout } from "./kb-callout.ts";
 import { kbSchema } from "./kb-doc-schema.ts";
 import { parseKbMarkdown } from "./kb-pdf-markdown.ts";
+import { readKbVisual } from "./kb-visual.ts";
 
 /**
  * Markdown ⇄ documento del editor, sin pérdidas: cada bloque recuerda su texto original y solo se vuelve a escribir el que
@@ -84,14 +86,18 @@ function block(node: RootContent, source: string): PMNode {
       if (LONG_DASHES.test(lastLine)) return N.paragraph.createChecked(null, inline(node.children, source));
       return N.heading.createChecked({ level: node.depth }, inline(node.children, source));
     }
-    case "blockquote":
+    case "blockquote": {
+      const callout = readKbCallout(node, source);
+      if (callout) return N.callout.createChecked({ kind: callout.kind }, callout.children.length ? callout.children.map((child) => block(child, source)) : [N.paragraph.create()]);
       return N.blockquote.createChecked(null, node.children.length ? node.children.map((child) => block(child, source)) : [N.paragraph.create()]);
+    }
     case "list": {
       const items = node.children.map((item) => listItem(item, source));
       const spread = node.spread ?? false;
       return node.ordered ? N.ordered_list.createChecked({ start: node.start ?? 1, spread }, items) : N.bullet_list.createChecked({ spread }, items);
     }
     case "code":
+      if (!node.meta && readKbVisual(node.lang, node.value)) return N.visual.create({ lang: node.lang, source: node.value.replace(/\r\n?/g, "\n") });
       return N.code_block.createChecked({ lang: node.lang ?? null, meta: node.meta ?? null }, node.value ? kbSchema.text(node.value.replace(/\r\n?/g, "\n")) : null);
     case "thematicBreak":
       return N.horizontal_rule.create();
@@ -234,6 +240,15 @@ function toMdast(node: PMNode): BlockContent {
       return { type: "heading", depth: node.attrs.level, children: inlineOf(node) };
     case N.blockquote:
       return { type: "blockquote", children: inside() };
+    case N.callout: {
+      // La marca va tal cual, en su propio renglón y pegada al primer párrafo.
+      const [first, ...rest] = inside();
+      const mark = (after: string): PhrasingContent => ({ type: "html", value: `[!${node.attrs.kind}]${after}` });
+      if (first?.type === "paragraph") return { type: "blockquote", children: [{ type: "paragraph", children: [mark("\n"), ...first.children] }, ...rest] };
+      return { type: "blockquote", children: [{ type: "paragraph", children: [mark("")] }, ...(first ? [first] : []), ...rest] };
+    }
+    case N.visual:
+      return { type: "code", lang: node.attrs.lang, value: node.attrs.source };
     case N.bullet_list:
     case N.ordered_list:
       return {
@@ -385,7 +400,7 @@ export function writeKbDoc(doc: PMNode, source: KbSource): string {
       if (isList(node) && markerOf(text) === marker) text = writeKbBlock(node, marker === "-" || marker === ".");
       else if (/^[ \t]/.test(text)) text = node.type === N.raw_block ? text.trimStart() : writeKbBlock(node);
     }
-    if (node.type === N.code_block && original !== null && i < items.length - 1 && items[i + 1].original !== original + 1) {
+    if ((node.type === N.code_block || node.type === N.visual) && original !== null && i < items.length - 1 && items[i + 1].original !== original + 1) {
       // Con otro vecino debajo, el código se cierra si se lo tragaría. Con sangría, tampoco separa de otro código ni de una lista.
       const next = items[i + 1].node;
       if (((isList(next) || next.type === N.code_block) && /^[ \t]/.test(text)) || endsOpen(text)) text = writeKbBlock(node);

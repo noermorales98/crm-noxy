@@ -1,5 +1,7 @@
 import { Schema, type DOMOutputSpec, type Node as PMNode, type NodeSpec } from "prosemirror-model";
 import { tableNodes } from "prosemirror-tables";
+import { isKbCalloutKind, kbCalloutAttrs } from "./kb-callout.ts";
+import { readKbVisual } from "./kb-visual.ts";
 
 /** Lo que el editor de Docs sabe representar. Todo lo demás viaja como `raw_block` o `raw_inline`, con su texto original. */
 
@@ -46,6 +48,14 @@ const nodes: Record<string, NodeSpec> = {
     toDOM: (node) => [`h${node.attrs.level}`, node.attrs.level === 1 ? { class: "kb-h1" } : {}, 0],
   },
   blockquote: { content: "block+", group: "block", defining: true, parseDOM: [{ tag: "blockquote" }], toDOM: () => ["blockquote", 0] },
+  callout: {
+    attrs: { kind: { default: "NOTE" } },
+    content: "block+",
+    group: "block",
+    defining: true,
+    parseDOM: [{ tag: "aside[data-callout]", getAttrs: (dom) => (isKbCalloutKind(dom.dataset.callout ?? "") ? { kind: dom.dataset.callout } : false) }],
+    toDOM: (node) => ["aside", kbCalloutAttrs(node.attrs.kind), 0],
+  },
   bullet_list: {
     attrs: { spread: { default: false } },
     content: "list_item+",
@@ -86,6 +96,26 @@ const nodes: Record<string, NodeSpec> = {
     defining: true,
     parseDOM: [{ tag: "pre", preserveWhitespace: "full", getAttrs: (dom) => ({ lang: dom.getAttribute("data-lang") }) }],
     toDOM: (node) => ["pre", node.attrs.lang ? { "data-lang": node.attrs.lang } : {}, ["code", 0]],
+  },
+  /** Un gráfico o un diagrama que se entiende entero (`kb-visual.ts`). Se cambia en su ventana, no letra a letra. */
+  visual: {
+    attrs: { lang: {}, source: {} },
+    group: "block",
+    atom: true,
+    selectable: true,
+    draggable: true,
+    parseDOM: [
+      {
+        tag: "pre[data-kb-visual]",
+        priority: 60,
+        getAttrs: (dom) => {
+          const [lang, source] = [dom.getAttribute("data-kb-visual"), dom.textContent ?? ""];
+          return readKbVisual(lang, source) ? { lang, source } : false;
+        },
+      },
+    ],
+    toDOM: (node) => ["pre", { "data-kb-visual": node.attrs.lang }, ["code", node.attrs.source]],
+    leafText: (node: PMNode) => node.attrs.source as string,
   },
   horizontal_rule: { group: "block", parseDOM: [{ tag: "hr" }], toDOM: () => ["hr"] },
   raw_block: {

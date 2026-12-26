@@ -123,3 +123,11 @@
 .kb-sheet .kb-prose a :is(strong, em, del) {
   color: inherit;
 }
+.kb-sheet .kb-visual-block {
+  margin: 1.5rem 0;
+  border-radius: var(--kb-radius-md);
+  cursor: default;
+}
+.kb-sheet .kb-visual-block .kb-visual {
+  margin: 0;
+}

@@ -152,3 +152,41 @@ Tabla nueva `KbImage`: organización, página, tipo, tamaño y contenido. Se bor
 2. **Imagen vista por quien no debe.** La ruta pública exige que la imagen sea de una página que ese enlace abre ahora.
 3. **Desplegar sin el SQL.** Solo fallarían las imágenes; el texto seguiría funcionando.
 4. **Base de datos más grande.** Tope de 4 MB por imagen.
+
+# Entrega 3 — Visual
+
+## 15. Idea
+Todo sigue siendo Markdown que se entiende fuera de Noxy. El dibujo se calcula una sola vez, como una lista de formas (líneas, cajas, textos), y la misma lista se pinta en pantalla (SVG) y en el PDF (trazos, no una foto).
+
+| Pieza | Cómo se guarda | Fuera de Noxy |
+| --- | --- | --- |
+| Recuadro | cita con `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` o `[!CAUTION]` | GitHub lo dibuja; en otros sitios se lee como cita |
+| Gráfico | bloque `grafico`: tipo, título y una tabla de dos columnas | se lee como tabla |
+| Diagrama | bloque `mermaid`, solo pasos y flechas | GitHub y Notion lo dibujan |
+
+**Decisión principal:** sin librería de gráficos ni de diagramas. Las conocidas pesan más que el editor entero y ejecutarían texto de terceros en los enlaces públicos.
+**Lo que no se reconoce entero** (otro tipo de diagrama, una tabla de más columnas, un dato que no es número) se queda como código, sin tocar.
+
+## 16. Contratos
+```text
+leerVisual(lenguaje, texto) -> gráfico | diagrama | nada      - nada = sigue siendo código
+escribirGráfico(gráfico) / escribirDiagrama(diagrama) -> texto - leer lo escrito da lo mismo
+escena(visual, ancho) -> { ancho, alto, formas }              - pura; la pintan la pantalla y el PDF
+recuadro(cita, texto original) -> clase + contenido | nada    - `\[!NOTE]` escrito por alguien no es un recuadro
+```
+
+## 17. Tareas de la entrega 3
+| Tarea | Qué | Depende | Riesgo | Hecho cuando |
+| --- | --- | --- | --- | --- |
+| T301 | Leer y escribir las tres piezas | — | 1 | unidad: ida y vuelta, raros intactos, azar |
+| T302 | Calcular los dibujos | T301 | 1 | unidad: nada se sale ni se pisa, 330 y 700 px |
+| T303 | Verlos en la lectura, por enlace, en el PDF y en Notion | T302 | 2 | unidad y navegador |
+| T304 | Ponerlos y cambiarlos en el editor | T301–T303 | 1 | navegador, teclado y 375 px |
+| T305 | Control completo y revisión | todas | 2 | pruebas, tipos, estilo, compilación, revisores |
+
+## 18. Riesgos
+1. **Un diagrama de otra herramienta pierde detalles al editarlo.** Solo se abre para editar si se entendió entero.
+2. **Textos largos se salen.** Se parten por palabras con un ancho calculado con margen; se prueba con textos largos.
+3. **Enlace público.** No se añade ninguna ruta ni permiso; el contenido se pinta como texto, nunca como HTML.
+
+Volver atrás: quitar el commit. Los documentos siguen siendo Markdown y las piezas se verían como cita, tabla en código y código.

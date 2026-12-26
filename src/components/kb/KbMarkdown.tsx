@@ -1,11 +1,14 @@
 "use client";
 
-import { Children, isValidElement, useMemo, type ComponentProps } from "react";
+import { Children, isValidElement, useMemo, type ComponentProps, type ReactElement } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { HugeiconsIcon } from "@hugeicons/react";
 import * as HugeIconsAll from "@hugeicons/core-free-icons";
 import KbMarkdownHr from "@/src/components/kb/KbMarkdownHr";
+import { KbVisualFigure } from "@/src/components/kb/KbVisualFigure";
+import { remarkKbCallouts } from "@/src/lib/kb-callout";
+import { readKbVisual } from "@/src/lib/kb-visual";
 import {
   getMarkdownTheme,
   getHrVariant,
@@ -39,9 +42,8 @@ export function InlineMdIcon({ name, color }: { name: string; color: string }) {
   );
 }
 
-function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accent: string, imageBase?: string) {
+function buildComponents(allowImages: boolean, theme: KbMarkdownThemeTokens, imageBase?: string) {
   let hrIndex = 0;
-  const theme = getMarkdownTheme(themeId);
 
   return {
     h1: (p: ComponentProps<"h1">) => <h1 className="kb-h1" {...p} />,
@@ -55,9 +57,14 @@ function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accen
     // react-markdown ya no dice si el código va en línea; `icon:Nombre` solo se escribe así y en una sola palabra.
     code: ({ children, className, ...p }: ComponentProps<"code">) => {
       const name = !className && typeof children === "string" ? /^icon:([A-Za-z0-9]+)$/.exec(children)?.[1] : undefined;
-      return name ? <InlineMdIcon name={name} color={accent} /> : <code className={className} {...p}>{children}</code>;
+      return name ? <InlineMdIcon name={name} color={theme.accent} /> : <code className={className} {...p}>{children}</code>;
     },
-    pre: (p: ComponentProps<"pre">) => <pre {...p} />,
+    pre: (p: ComponentProps<"pre">) => {
+      const code = isValidElement(p.children) ? (p.children as ReactElement<ComponentProps<"code">>).props : null;
+      const lang = /language-(\S+)/.exec(code?.className ?? "")?.[1];
+      const visual = typeof code?.children === "string" ? readKbVisual(lang, code.children) : null;
+      return visual ? <KbVisualFigure visual={visual} theme={theme} /> : <pre {...p} />;
+    },
     blockquote: (p: ComponentProps<"blockquote">) => <blockquote {...p} />,
     ul: ({ className, ...p }: ComponentProps<"ul">) => (
       <ul className={[className, "kb-list"].filter(Boolean).join(" ")} {...p} />
@@ -123,8 +130,8 @@ export default function KbMarkdown({
   const resolved = themeTokens ?? getMarkdownTheme(theme);
   const rendered = useMemo(() => withoutLongDashLines(content), [content]);
   const components = useMemo(
-    () => buildComponents(allowImages, resolved.id, resolved.accent, imageBase),
-    [allowImages, resolved.id, resolved.accent, imageBase, content]
+    () => buildComponents(allowImages, resolved, imageBase),
+    [allowImages, resolved, imageBase, content]
   );
 
   return (
@@ -133,7 +140,7 @@ export default function KbMarkdown({
         className={kbProseClass(resolved)}
         style={themeCssVars(resolved)}
       >
-        <ReactMarkdown remarkRehypeOptions={{ footnoteLabel: "Notas al pie", footnoteBackLabel: "Volver al texto" }} remarkPlugins={[remarkGfm]} components={components}>
+        <ReactMarkdown remarkRehypeOptions={{ footnoteLabel: "Notas al pie", footnoteBackLabel: "Volver al texto" }} remarkPlugins={[remarkGfm, remarkKbCallouts]} components={components}>
           {rendered}
         </ReactMarkdown>
       </div>

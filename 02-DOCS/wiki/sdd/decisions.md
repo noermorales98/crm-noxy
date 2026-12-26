@@ -305,3 +305,9 @@ Why        — No añade un proveedor ni enlaces públicos permanentes, y la ima
 Options    — (a) hoja con borde sobre fondo gris, como en el boceto; (b) página blanca completa, como Notion.
 Decision   — (b), pedida por la dueña al ver la entrega 2. Columna de 900 px con 708 de texto, algo más ancha que una carta. El PDF sale en tamaño carta, no en A4.
 Note       — sustituye el aspecto de hoja del boceto; lo demás del boceto sigue igual. Los estilos de color tiñen toda la página, no solo una hoja.
+
+## 2026-12-26 — Gráficos y diagramas con dibujo propio  (feature: documentos-editor-visual, task: T302)
+Options    — (a) librerías de gráficos y de diagramas; (b) un dibujo propio, el mismo para la pantalla y el PDF.
+Decision   — (b). Barras, líneas y dona con una serie; diagramas de pasos y flechas, de arriba abajo.
+Why        — Sin peso añadido, sin ejecutar texto de terceros en los enlaces públicos, y el PDF sale nítido.
+Note       — los diagramas se guardan en formato Mermaid y los recuadros como los de GitHub, para que se vean también fuera. Lo que el dibujo propio no entiende se queda como código, sin tocar.

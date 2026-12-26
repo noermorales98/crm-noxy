@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   CheckListIcon, CodeIcon, Delete02Icon, Image01Icon, LeftToRightListBulletIcon, LeftToRightListNumberIcon, Link01Icon, PlusSignIcon,
-  RedoIcon, TableIcon, TextBoldIcon, TextItalicIcon, TextStrikethroughIcon, UndoIcon,
+  RedoIcon, TableIcon, TextBoldIcon, TextItalicIcon, TextStrikethroughIcon, Tick02Icon, UndoIcon,
 } from "@hugeicons/core-free-icons";
 import { toggleMark } from "prosemirror-commands";
 import { redo, undo } from "prosemirror-history";
@@ -12,7 +12,8 @@ import type { Command } from "prosemirror-state";
 import { addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, deleteColumn, deleteRow, deleteTable } from "prosemirror-tables";
 import { INSERT_ICONS, useSheetState } from "@/src/components/kb/KbSheet";
 import { ActionMenu } from "@/src/components/ui";
-import { setBlock, toggleList, type KbBlockKind } from "@/src/lib/kb-doc-commands";
+import { KB_CALLOUTS, type KbCalloutKind } from "@/src/lib/kb-callout";
+import { insertRule, setBlock, setCallout, toggleList, type KbBlockKind } from "@/src/lib/kb-doc-commands";
 import { kbSchema } from "@/src/lib/kb-doc-schema";
 import { KB_INSERTS } from "@/src/lib/kb-doc-slash";
 import type { KbSheetController } from "@/src/lib/kb-sheet";
@@ -99,14 +100,35 @@ export function KbSheetToolbar({ sheet, className = "" }: { sheet: KbSheetContro
         ) : (
           <Tool icon={TableIcon} label="Tabla" onClick={() => sheet.insert("table")} />
         )}
+        <Tool
+          icon={INSERT_ICONS.chart}
+          label={active.visual?.visual.kind === "chart" ? "Editar gráfico" : "Gráfico"}
+          active={active.visual?.visual.kind === "chart"}
+          disabled={!active.visual && !sheet.can(insertRule)}
+          onClick={() => sheet.open("chart")}
+        />
+        {active.visual?.visual.kind === "diagram" && <Tool icon={INSERT_ICONS.diagram} label="Editar diagrama" active onClick={() => sheet.open("diagram")} />}
+        {active.callout && (
+          <ActionMenu
+            portal
+            label={`Clase de recuadro: ${KB_CALLOUTS[active.callout].label}`}
+            triggerLabel="Recuadro"
+            items={[
+              ...(Object.keys(KB_CALLOUTS) as KbCalloutKind[]).map((kind) => ({
+                key: kind, label: KB_CALLOUTS[kind].label, icon: kind === active.callout ? Tick02Icon : INSERT_ICONS.callout, onSelect: () => sheet.run(setCallout(kind)),
+              })),
+              { key: "none", label: "Quitar recuadro", icon: Delete02Icon, onSelect: () => sheet.run(setCallout(null)) },
+            ]}
+          />
+        )}
         <ActionMenu
           portal
           label="Insertar"
           triggerLabel="Insertar"
           menuClassName="w-60"
           items={[
-            ...KB_INSERTS.filter((item) => ["quote", "code", "rule", "icon"].includes(item.key)).map((item) => ({
-              key: item.key, label: item.label, icon: INSERT_ICONS[item.key], disabled: Boolean(item.command) && !sheet.can(item.command!), onSelect: () => sheet.insert(item.key),
+            ...KB_INSERTS.filter((item) => ["callout", "diagram", "quote", "code", "rule", "icon"].includes(item.key)).map((item) => ({
+              key: item.key, label: item.label, icon: INSERT_ICONS[item.key], disabled: item.key === "diagram" ? !sheet.can(insertRule) : Boolean(item.command) && !sheet.can(item.command!), onSelect: () => sheet.insert(item.key),
             })),
             { key: "inline-code", label: "Código en la línea", icon: CodeIcon, onSelect: mark("code") },
           ]}

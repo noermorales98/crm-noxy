@@ -41,6 +41,12 @@ const BLOCKS = [
   "![logo](https://noxy.mx/logo.png \"Logo\") y `icon:Mail01` seguido.",
   "Suelto https://noxy.mx/a_b_c y hola@noxy.mx",
   "Escapes \\*no cursiva\\* y 2 * 3 * 4 &amp; &copy;",
+  "> [!NOTE]\n> **Acuerdo.** Tres videos\n>\n> - con lista",
+  "> [!warning]  \n> En minúsculas\n> y dos renglones",
+  "> [!TIP]\n>\n> - solo lista",
+  "```grafico\ntipo: dona\ntitulo: Reparto\n| A | B |\n|-|-|\n| x \\| y | $1,200 |\n```",
+  "```mermaid\ngraph LR\nA[Uno]-->|sí|B{Dos}\n```",
+  "```mermaid\nsequenceDiagram\nA->>B: hola\n```",
   "1. uno\n1. uno otra vez\n   ```\n   dentro\n   ```",
 ];
 const DOCS = [
@@ -155,7 +161,9 @@ function randomDoc(rand: (max: number) => number): PMNode {
     return rand(2) ? N.bullet_list.create(null, items) : N.ordered_list.create({ start: 1 + rand(3) }, items);
   };
   const block = (): PMNode => {
-    const kind = rand(8);
+    const kind = rand(10);
+    if (kind === 8) return N.callout.create({ kind: ["NOTE", "TIP", "CAUTION"][rand(3)] }, rand(3) ? [para(), ...(rand(2) ? [para()] : []), ...(rand(2) ? [list(0)] : [])] : [list(0)]);
+    if (kind === 9) return N.visual.create({ lang: "mermaid", source: "flowchart TD\n  A --> B" });
     if (kind === 0) return N.heading.create({ level: 1 + rand(4) }, text(true));
     if (kind === 1) return list(2);
     if (kind === 2) return N.blockquote.create(null, [para(), ...(rand(2) ? [list(0)] : [])]);
