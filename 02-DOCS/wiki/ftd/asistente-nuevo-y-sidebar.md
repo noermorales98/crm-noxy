@@ -17,7 +17,7 @@ Petición de Noeli (2026-12-26): «Nuevo» funciona una vez y luego no responde;
 | Qué fallaba | Ahora |
 |---|---|
 | Siete pantallas de Contenido antes de los chats: el primero empezaba a 520 px de 810. | En el asistente la barra enseña solo los chats. Pulsar la pestaña «Contenido» enseña su menú; pulsarla otra vez, o «Asistente», devuelve a los chats sin salir del que está abierto. |
-| Dos buscadores casi iguales, uno encima del otro. | El de chats es una lupa junto a «Nuevo chat» y se abre al tocarla. |
+| Dos buscadores casi iguales, uno encima del otro. | Primero, una lupa junto a «Nuevo chat»; después se quitó: «Buscar» encuentra también los chats. |
 | «Nuevo» no decía qué crea. | «Nuevo chat». |
 | «Recientes» repetía otra lista de historial debajo del historial. | No sale en el asistente. |
 | Líneas arriba y abajo para encajar una lista dentro de otra. | Sin líneas: ya no hay lista dentro de lista. |
@@ -47,8 +47,9 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 
 - [x] Acceso fijo «Asistente» junto a «Buscar», en todas las secciones y también en el riel (elegido por Noeli)
 - [x] «Nuevo chat» en el riel, dentro del asistente (elegido por Noeli); fuera, el icono «Asistente» ya abre uno nuevo
+- [x] Un solo buscador: «Buscar» (⌘K) encuentra los chats propios por nombre, agente o mensajes; en el asistente salen primero (elegido por Noeli)
 
-Pendiente de decidir: un solo buscador; nombres de chat más distintos; un solo indicador de foco.
+Pendiente de decidir: nombres de chat más distintos; un solo indicador de foco.
 
 ## Pruebas
 
@@ -72,4 +73,4 @@ Revisión independiente: cuatro fallos en la barra, corregidos: el menú se cerr
 
 ## Siguiente
 
-Decidir si queda un solo buscador.
+Decidir si los chats nuevos llevan nombres más distintos.
