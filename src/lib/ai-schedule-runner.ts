@@ -2,8 +2,7 @@ import { prisma } from "@/src/lib/db";
 import { completeWithAi } from "@/src/lib/ai-completion";
 import { getAiPrefs } from "@/src/lib/ai-keys";
 import { DEFAULT_MODEL_ID } from "@/src/lib/ai-models";
-import { buildCrmContext } from "@/src/lib/ai-context";
-import { buildModulesContext } from "@/src/lib/ai-context-modules";
+import { buildAssistantContext, viewerOf } from "@/src/lib/assistant-context";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import { alertMessage, isScheduleDue, lateContentLines, overduePaymentLines, staleDealLines, type AiSchedule } from "@/src/lib/ai-schedules";
 import { buildMonthlyReports } from "@/src/lib/client-report-service";
@@ -15,11 +14,14 @@ const SYSTEM = "Eres el asistente del CRM Noxy. Responde en español, directo y 
 /** Texto que produce una programación ahora; vacío si es una alerta sin novedades. */
 export async function produceScheduleText(s: AiSchedule, organizationId: string, now = new Date()): Promise<string> {
   if (s.kind === "prompt") {
-    const [base, modules, prefs] = await Promise.all([buildCrmContext(s.userId, organizationId), buildModulesContext(organizationId).catch(() => ""), getAiPrefs(organizationId)]);
+    const viewer = await viewerOf(s.userId, organizationId);
+    if (!viewer) throw new Error("quien la creó ya no está en el equipo");
+    const [context, prefs] = await Promise.all([buildAssistantContext(s.userId, organizationId, viewer, now), getAiPrefs(organizationId)]);
+    const figures = context.figures.length ? `\n\nCIFRAS EXACTAS (úsalas tal cual):\n${context.figures.map((f) => f.line).join("\n")}` : "";
     return completeWithAi({
       orgId: organizationId,
       modelId: prefs.defaultModelId ?? DEFAULT_MODEL_ID,
-      systemPrompt: `${SYSTEM}\n\n${base}\n\n${modules}`.slice(0, 16000),
+      systemPrompt: `${SYSTEM}${figures}\n\n${context.summary}`.slice(0, 22_000),
       userPrompt: s.prompt,
       maxTokens: 900,
       maxOutputChars: 3500,

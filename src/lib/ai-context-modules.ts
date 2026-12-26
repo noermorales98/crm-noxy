@@ -1,6 +1,10 @@
 import { prisma } from "@/src/lib/db";
-import { searchTerms } from "@/src/lib/ai-search-terms";
+import { recordTerms, searchTerms } from "@/src/lib/ai-search-terms";
+import { visibleContactWhere } from "@/src/lib/visible-contacts";
+import { hasPermission } from "@/src/lib/permissions";
+import { modulePerPage, type Viewer } from "@/src/lib/assistant-datasets";
 import { brandVoiceBlock, matchBrands } from "@/src/lib/ai-brand-match";
+import { formatMoney, formatMoneyMap } from "@/src/lib/money-format";
 import { insightsText, summarizeVideos } from "@/src/lib/video-insights";
 
 // Contexto de los módulos nuevos para el asistente: clientes, contenido, videos, docs y categorías del pipeline.
@@ -18,7 +22,7 @@ export async function buildModulesContext(orgId: string): Promise<string> {
   today.setHours(0, 0, 0, 0);
   const in14 = new Date(today.getTime() + 14 * 86_400_000);
 
-  const [clients, contentClients, pendingByStatus, upcomingItems, lateItems, videoCount, recentVideos, topVideos, docCount, recentDocs, pipelines] = await Promise.all([
+  const [clients, contentClients, pendingByStatus, upcomingItems, lateItems, videoCount, recentVideos, topVideos, docCount, recentDocs, pipelines, projects, duePayments] = await Promise.all([
     prisma.client.findMany({
       where: { organizationId: orgId, isActive: true, listedInClients: true },
       orderBy: { name: "asc" },
@@ -65,14 +69,41 @@ export async function buildModulesContext(orgId: string): Promise<string> {
       select: { id: true, title: true, updatedAt: true },
     }),
     prisma.pipeline.findMany({ where: { organizationId: orgId }, select: { name: true, _count: { select: { deals: true } } } }),
+    prisma.project.findMany({
+      where: { organizationId: orgId },
+      orderBy: { updatedAt: "desc" },
+      take: 20,
+      select: { id: true, name: true, client: { select: { name: true } }, clientCompany: { select: { name: true } }, tasks: { where: { organizationId: orgId }, select: { isCompleted: true, dueDate: true } } },
+    }),
+    prisma.clientPayment.findMany({
+      where: { organizationId: orgId, status: "PENDIENTE", dueDate: { lte: new Date(today.getTime() + 7 * 86_400_000) } },
+      orderBy: { dueDate: "asc" },
+      take: 15,
+      select: { amount: true, currency: true, dueDate: true, client: { select: { id: true, name: true } } },
+    }),
   ]);
 
-  const mrr = clients.reduce((s, c) => s + (c.monthlyFee || 0), 0);
+  const mrr: Record<string, number> = {};
+  for (const c of clients) mrr[c.currency] = (mrr[c.currency] ?? 0) + (c.monthlyFee || 0);
   const L: string[] = [];
 
   L.push("CLIENTES (cartera de la agencia)");
-  L.push(`• Activos: ${clients.length} | Ingreso mensual recurrente aprox.: $${mrr.toLocaleString("es-MX")}`);
+  L.push(`• Activos: ${clients.length}${clients.length === 25 ? " o más (se listan 25)" : ""} | Cuotas mensuales de los listados: ${formatMoneyMap(mrr)}`);
   for (const c of clients) L.push(`  - [id:${c.id}] ${c.name} | $${c.monthlyFee.toLocaleString("es-MX")} ${c.currency}/mes | cobra el día ${c.billingDay}${c.contactName ? ` | contacto: ${c.contactName}` : ""}`);
+
+  if (duePayments.length) {
+    L.push("• Cuotas pendientes, vencidas o que vencen en 7 días:");
+    for (const p of duePayments) L.push(`  - ${p.client.name} [id:${p.client.id}] | ${formatMoney(p.amount, p.currency)} | ${p.dueDate && p.dueDate < today ? "venció" : "vence"} ${p.dueDate ? fmt(p.dueDate) : ""}`);
+  }
+
+  L.push("", "PROYECTOS (avance)");
+  if (!projects.length) L.push("• Sin proyectos");
+  for (const p of projects) {
+    const done = p.tasks.filter((t) => t.isCompleted).length;
+    const late = p.tasks.filter((t) => !t.isCompleted && t.dueDate && t.dueDate < today).length;
+    const who = p.client?.name ?? p.clientCompany?.name;
+    L.push(`  - [id:${p.id}] ${p.name}${who ? ` | cliente: ${who}` : ""} | ${p.tasks.length ? `${done} de ${p.tasks.length} tareas hechas${late ? `, ${late} vencidas` : ""}` : "sin tareas"}`);
+  }
 
   L.push("", "PIPELINE DE VENTAS: categorías (cada categoría es un pipeline)");
   for (const p of pipelines) L.push(`  - ${p.name}: ${p._count.deals} deals`);
@@ -98,7 +129,8 @@ export async function buildModulesContext(orgId: string): Promise<string> {
   for (const d of recentDocs) L.push(`  - [id:${d.id}] ${d.title} | editada ${fmt(d.updatedAt)}`);
 
   L.push("", "BÓVEDA: contiene credenciales cifradas; no tienes acceso a ellas. Si te las piden, indica que se consultan solo desde la Bóveda.");
-  return L.join("\n");
+  // Un nombre con saltos de línea no puede hacerse pasar por el encabezado de otra sección (se recortan por permiso).
+  return L.map((line) => line.replace(/[\r\n]+/g, " ")).join("\n");
 }
 
 /** Si el mensaje nombra una marca o cliente de contenido: su voz completa, sus últimas piezas y sus videos con más vistas. */
@@ -139,25 +171,27 @@ export async function buildBrandContext(orgId: string, message: string): Promise
 }
 
 /** Lo que el mensaje menciona: fragmentos de docs, piezas de contenido y videos que coinciden. Vacío si no hay coincidencias. */
-export async function buildRelevantContext(orgId: string, message: string): Promise<string> {
+export async function buildRelevantContext(orgId: string, userId: string, message: string, viewer: Viewer): Promise<string> {
   const terms = searchTerms(message);
-  if (!terms.length) return "";
+  const can = (module: "crm" | "content" | "kb") => hasPermission(viewer.role, viewer.permissions, module);
+  const records = can("crm") ? await buildRecordMatches(orgId, userId, recordTerms(message)) : "";
+  if (!terms.length) return records;
   const like = (field: string) => terms.map((t) => ({ [field]: { contains: t } }));
 
   const [docs, items, videos] = await Promise.all([
-    prisma.kbPage.findMany({
+    !can("kb") ? [] : prisma.kbPage.findMany({
       where: { organizationId: orgId, isFolder: false, OR: [...like("title"), ...like("content")] },
       orderBy: { updatedAt: "desc" },
       take: 3,
       select: { id: true, title: true, content: true },
     }),
-    prisma.contentItem.findMany({
+    !can("content") ? [] : prisma.contentItem.findMany({
       where: { organizationId: orgId, OR: [...like("title"), ...like("hook"), ...like("caption")] },
       orderBy: { date: "desc" },
       take: 4,
       select: { id: true, date: true, type: true, title: true, hook: true, caption: true, publishStatus: true, client: { select: { name: true } } },
     }),
-    prisma.video.findMany({
+    !can("content") ? [] : prisma.video.findMany({
       where: { organizationId: orgId, OR: [...like("title"), ...like("hook"), ...like("notes")] },
       orderBy: { createdAt: "desc" },
       take: 3,
@@ -182,7 +216,38 @@ export async function buildRelevantContext(orgId: string, message: string): Prom
     L.push("VIDEOS RELACIONADOS:");
     for (const v of videos) L.push(`  - [id:${v.id}] "${v.title}" | ${v.platform}${v.views != null ? ` | ${v.views.toLocaleString("es-MX")} vistas` : ""}${v.hook ? ` | gancho: ${clip(v.hook, 160)}` : ""}${v.notes ? ` | notas: ${clip(v.notes, 200)}` : ""}`);
   }
-  return L.length ? `\n\n=== COINCIDENCIAS EN EL CRM ===\n${L.join("\n")}` : "";
+  return records + (L.length ? `\n\n=== COINCIDENCIAS EN EL CRM ===\n${L.join("\n")}` : "");
+}
+
+/**
+ * Contactos, empresas, deals, proyectos, cotizaciones y tareas que el mensaje nombra. Sin esto solo se veían los últimos
+ * 15 contactos y 20 deals: preguntar por alguien más antiguo daba «no lo encuentro».
+ */
+async function buildRecordMatches(orgId: string, userId: string, terms: string[]): Promise<string> {
+  if (!terms.length) return "";
+  const like = (...fields: string[]) => fields.flatMap((field) => terms.map((t) => ({ [field]: { contains: t } })));
+  const [contacts, companies, deals, projects, quotes, tasks] = await Promise.all([
+    prisma.contact.findMany({ where: { AND: [{ organizationId: orgId }, visibleContactWhere, { OR: like("firstName", "lastName", "email") }] }, orderBy: { updatedAt: "desc" }, take: 6, select: { id: true, firstName: true, lastName: true, email: true, phone: true, company: { select: { name: true } } } }),
+    prisma.company.findMany({ where: { organizationId: orgId, OR: like("name") }, take: 4, select: { id: true, name: true, industry: true, _count: { select: { contacts: true, deals: true } } } }),
+    prisma.deal.findMany({ where: { organizationId: orgId, OR: [...like("title"), ...terms.flatMap((t) => [{ contact: { is: { AND: [visibleContactWhere, { OR: [{ firstName: { contains: t } }, { lastName: { contains: t } }] }] } } }, { company: { is: { name: { contains: t } } } }])] }, orderBy: { updatedAt: "desc" }, take: 6, select: { id: true, title: true, value: true, currency: true, isArchived: true, followUpAt: true, updatedAt: true, stage: { select: { id: true, name: true } } } }),
+    prisma.project.findMany({ where: { organizationId: orgId, OR: like("name") }, orderBy: { updatedAt: "desc" }, take: 4, select: { id: true, name: true, tasks: { where: { organizationId: orgId }, select: { isCompleted: true } } } }),
+    prisma.quote.findMany({ where: { organizationId: orgId, OR: like("folio", "clientName", "clientCompany") }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, folio: true, status: true, clientName: true, total: true, currency: true } }),
+    prisma.task.findMany({ where: { organizationId: orgId, assignedToId: userId, isCompleted: false, OR: like("title") }, take: 5, select: { id: true, title: true, dueDate: true } }),
+  ]);
+  const L: string[] = [];
+  for (const c of contacts) L.push(`  - Contacto [id:${c.id}] ${`${c.firstName} ${c.lastName ?? ""}`.trim()} | ${c.email ?? "sin correo"}${c.phone ? ` | ${c.phone}` : ""}${c.company ? ` | ${c.company.name}` : ""}`);
+  for (const c of companies) L.push(`  - Empresa [id:${c.id}] ${c.name}${c.industry ? ` | ${c.industry}` : ""} | ${c._count.contacts} contactos, ${c._count.deals} deals`);
+  for (const d of deals) L.push(`  - Deal [id:${d.id}] "${d.title}" | ${formatMoney(d.value ?? 0, d.currency)} | ${d.stage.name} [stageId:${d.stage.id}]${d.isArchived ? " | archivado" : ""}${d.followUpAt ? ` | seguimiento ${fmt(d.followUpAt)}` : ""} | último cambio ${fmt(d.updatedAt)}`);
+  for (const p of projects) L.push(`  - Proyecto [id:${p.id}] ${p.name} | ${p.tasks.filter((t) => t.isCompleted).length} de ${p.tasks.length} tareas hechas`);
+  for (const q of quotes) L.push(`  - Cotización [id:${q.id}] ${q.folio} | ${q.status} | ${q.clientName} | ${formatMoney(q.total, q.currency)}`);
+  for (const t of tasks) L.push(`  - Tarea [id:${t.id}] "${t.title}"${t.dueDate ? ` | vence ${fmt(t.dueDate)}` : ""}`);
+  return L.length ? `\n\n=== REGISTROS QUE COINCIDEN CON EL MENSAJE ===\n${L.map((l) => l.replace(/[\r\n]+/g, " ")).join("\n")}` : "";
+}
+
+/** El registro abierto, solo si la persona puede abrir esa pantalla. */
+export async function buildPermittedRecordContext(orgId: string, ref: PageRef, viewer: Viewer): Promise<string> {
+  if (!ref || !hasPermission(viewer.role, viewer.permissions, modulePerPage(ref.page))) return "";
+  return buildPageRecordContext(orgId, ref);
 }
 
 const NO_EMAIL = "SIN CORREO REGISTRADO (pídeselo a la persona; no lo inventes)";

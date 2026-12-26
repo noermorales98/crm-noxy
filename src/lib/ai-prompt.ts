@@ -4,7 +4,7 @@
 // por culpa del resumen general del CRM. Antes iba al final y un recorte a 16 000 caracteres podía cortarlo.
 
 /** Caracteres del resumen del CRM + lo relevante para la pregunta (sin contar el registro abierto ni las instrucciones). */
-export const CONTEXT_BUDGET = 16_000;
+export const CONTEXT_BUDGET = 22_000;
 /** Tope del registro abierto: lo bastante grande para varias notas completas. */
 export const RECORD_BUDGET = 9_000;
 /** El resumen general nunca baja de esto aunque el registro sea largo. */
@@ -29,17 +29,19 @@ export type PromptParts = {
   relevant: string;
   /** «Contexto de página actual»: la etiqueta de la pantalla. */
   pageSection: string;
+  /** Cifras exactas y gráficos (assistant-datasets.ts). Va aparte: el recorte del resumen no puede dejarlas a medias. */
+  figures?: string;
   /** Instrucciones de acciones. */
   actions: string;
 };
 
-export function assembleSystemPrompt({ summary, record, relevant, pageSection, actions }: PromptParts): string {
+export function assembleSystemPrompt({ summary, record, relevant, pageSection, figures = "", actions }: PromptParts): string {
   const rec = clean(record).trim().slice(0, RECORD_BUDGET);
   const rel = clean(relevant).slice(0, RELEVANT_BUDGET);
   const summaryBudget = Math.max(MIN_SUMMARY, CONTEXT_BUDGET - rel.length - (rec ? Math.min(rec.length, RECORD_BUDGET) : 0));
   const sum = clean(summary).slice(0, summaryBudget);
 
-  return [rec ? `${REFERENCE_RULES}\n${rec}` : "", sum, rel.trim(), pageSection.trim(), actions]
+  return [rec ? `${REFERENCE_RULES}\n${rec}` : "", sum, clean(figures).trim(), rel.trim(), pageSection.trim(), actions]
     .filter(Boolean)
     .join("\n\n");
 }

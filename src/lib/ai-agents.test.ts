@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, scopeCrmContext, thinkingPhrases, WAIT_PHRASES, agentForPath, storedAgentId, canStoreAgent } from "./ai-agents.ts";
+import { AGENTS, AGENT_IDS, agentById, agentPromptSection, isAgentId, keepSections, scopeCrmContext, thinkingPhrases, WAIT_PHRASES, agentForPath, storedAgentId, canStoreAgent } from "./ai-agents.ts";
 
 test("hay 6 agentes, cada uno con su id, figura y nombre únicos", () => {
   assert.equal(AGENTS.length, 6);
@@ -143,4 +143,11 @@ test("el agente guardado se lee solo si la base trae la columna", () => {
   assert.equal(canStoreAgent({ agentId: null }), true);
   assert.equal(storedAgentId({ agentId: "ventas" }), "ventas");
   assert.equal(storedAgentId({ agentId: "otro" }), null);
+});
+
+test("keepSections quita lo que la persona no puede abrir, y recortar dos veces no pierde nada más", () => {
+  const some = keepSections(RESUMEN, new Set(["contenido"] as const));
+  assert.match(some, /pieza atrasada/);
+  assert.doesNotMatch(some, /Ana Pérez|Deal secreto|cita con Beto|Q-001|Manual/);
+  assert.equal(keepSections(some, new Set(["contenido"] as const)), some);
 });

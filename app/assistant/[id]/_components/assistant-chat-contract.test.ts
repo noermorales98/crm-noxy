@@ -4,6 +4,8 @@ import test from "node:test";
 
 const inputSource = readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8");
 const bubbleSource = readFileSync(new URL("./MessageBubble.tsx", import.meta.url), "utf8");
+const markdownSource = readFileSync(new URL("../../../../src/components/ai/AssistantMarkdown.tsx", import.meta.url), "utf8");
+const globals = readFileSync(new URL("../../../globals.css", import.meta.url), "utf8");
 const viewSource = readFileSync(new URL("./ChatView.tsx", import.meta.url), "utf8");
 const chatStyles = readFileSync(new URL("../assistant-chat.module.css", import.meta.url), "utf8");
 const newExperienceStyles = readFileSync(
@@ -14,13 +16,17 @@ const newExperienceStyles = readFileSync(
 test("existing chats use the approved simplified composer", () => {
   assert.match(inputSource, /AnimatedSendButton/);
   assert.doesNotMatch(inputSource, /preferredKey|onKeyChange|K\{preferredKey\}/);
-  assert.match(inputSource, /ModelSelector/);
+  // El modelo se elige en «Ajustes del asistente», no en la caja.
+  assert.doesNotMatch(inputSource, /ModelSelector/);
+  assert.match(inputSource, /TemplatePicker/);
   assert.match(inputSource, /Detener generación/);
 });
 
 test("the redesign preserves message capabilities", () => {
-  assert.match(bubbleSource, /ReactMarkdown/);
-  assert.match(bubbleSource, /ActionBlock/);
+  assert.match(bubbleSource, /AssistantMarkdown/);
+  assert.match(markdownSource, /ReactMarkdown/);
+  assert.match(markdownSource, /ActionBlock/);
+  assert.match(markdownSource, /ChartBlock/);
   assert.match(bubbleSource, /openRetry/);
   assert.match(bubbleSource, /handleCopy/);
   assert.match(bubbleSource, /setFullscreen/);
@@ -63,7 +69,15 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
-const CHAT_BG = "#FAFBFC";
+/** Color claro de un token de globals.css. */
+function token(value: string | undefined): string {
+  const name = /^var\((--[\w-]+)\)$/.exec(value ?? "")?.[1];
+  assert.ok(name, `se esperaba un token y hay «${value}»`);
+  const hex = new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(globals)?.[1];
+  assert.ok(hex, `${name} no está en globals.css`);
+  return hex;
+}
+const CHAT_BG = token("var(--color-surface-app)");
 /** Valor de una propiedad en cualquier bloque de la regla con ese selector (puede repetirse o ir agrupado). */
 function ruleProp(selector: string, prop: string): string | undefined {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -75,32 +89,29 @@ function ruleProp(selector: string, prop: string): string | undefined {
   return undefined;
 }
 
-test("portaled and retry controls retain scoped accessibility styles", () => {
-  assert.match(
-    chatStyles,
-    /\.fullscreen(?:Backdrop|Card)\s*\{[^}]*font-family:\s*"Open Sauce Two"/,
-  );
-  assert.match(
-    chatStyles,
-    /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.fullscreenBackdrop/,
-  );
-  assert.match(bubbleSource, /styles\.retryOption/);
-  // El foco visible existe y su color contrasta al menos 3:1 con el fondo (WCAG 1.4.11).
-  const focus = /\.retryOption:focus-visible[^{]*\{[^}]*outline:\s*\d+px solid (#[0-9A-Fa-f]{6})/.exec(chatStyles)?.[1];
-  assert.ok(focus, "falta el contorno de foco de .retryOption");
-  assert.ok(contrast(focus, CHAT_BG) >= 3, `foco con poco contraste: ${contrast(focus, CHAT_BG).toFixed(2)}`);
+test("the chat follows the theme: tokens only, no glass, no text under 12px", () => {
+  assert.doesNotMatch(chatStyles, /#[0-9A-Fa-f]{3,8}\b/);
+  assert.doesNotMatch(chatStyles, /backdrop-filter/);
+  for (const [, size] of chatStyles.matchAll(/font-size:\s*(\d+)px/g)) assert.ok(Number(size) >= 12, `texto de ${size}px`);
 });
 
-test("soft-card metadata keeps readable contrast and accessible targets", () => {
+test("portaled and retry controls retain scoped accessibility styles", () => {
+  assert.match(chatStyles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.fullscreenBackdrop/);
+  assert.match(bubbleSource, /styles\.retryOption/);
+  // El foco visible existe y su color contrasta al menos 3:1 con el fondo (WCAG 1.4.11).
+  const focus = /\.retryOption:focus-visible[^{]*\{[^}]*outline:\s*\d+px solid (var\([^)]+\))/.exec(chatStyles)?.[1];
+  assert.ok(contrast(token(focus), CHAT_BG) >= 3);
+});
+
+test("metadata keeps readable contrast and touch targets", () => {
   // Texto secundario: al menos 4.5:1 sobre el fondo del chat (WCAG 1.4.3).
   for (const selector of [".emptyCopy", ".disclaimer", ".metaLabel", ".metaButton", ".iconButton"]) {
-    const color = ruleProp(selector, "color");
-    assert.match(color ?? "", /^#[0-9A-Fa-f]{6}$/, `${selector} sin color fijo`);
-    assert.ok(contrast(color!, CHAT_BG) >= 4.5, `${selector} con poco contraste: ${contrast(color!, CHAT_BG).toFixed(2)}`);
+    const ratio = contrast(token(ruleProp(selector, "color")), CHAT_BG);
+    assert.ok(ratio >= 4.5, `${selector} con poco contraste: ${ratio.toFixed(2)}`);
   }
-  // Botones con zona táctil de al menos 24 px (WCAG 2.5.8).
+  // 44 px en teléfono; la regla de 1024 px los baja a 40 en ordenador.
   for (const selector of [".metaButton", ".iconButton"]) {
-    assert.ok(parseInt(ruleProp(selector, "min-height") ?? "0", 10) >= 24, `${selector} min-height < 24px`);
-    assert.ok(parseInt(ruleProp(selector, "min-width") ?? "0", 10) >= 24, `${selector} min-width < 24px`);
+    assert.equal(ruleProp(selector, "min-height"), "44px");
+    assert.equal(ruleProp(selector, "min-width"), "44px");
   }
 });
