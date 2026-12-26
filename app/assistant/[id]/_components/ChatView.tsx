@@ -15,6 +15,7 @@ import { storedChatAgent } from "@/src/lib/chat-agent";
 import { AgentFace, AGENT_COLOR } from "@/src/components/ai/AgentFace";
 import { AgentChatBar, AgentGreeting, AgentThinking } from "@/src/components/ai/AgentChatParts";
 import { useSession } from "next-auth/react";
+import { ArrowDown } from "lucide-react";
 import styles from "../assistant-chat.module.css";
 import {
   assistantRequestErrorMessage,
@@ -25,7 +26,7 @@ import {
 } from "@/src/lib/assistant-stream-lifecycle";
 
 function AgentHomeFallback() {
-  return <div className="h-full w-full bg-[#EEF1F7]" aria-hidden="true" />;
+  return <div className="h-full w-full bg-surface-app" aria-hidden="true" />;
 }
 
 const AgentHome = dynamic(
@@ -58,13 +59,6 @@ interface Props {
 }
 
 const CONTEXT_KIND: Record<string, string> = { deal: "Deal", contact: "Contacto", company: "Empresa", appointment: "Cita", quote: "Cotización", client: "Cliente", project: "Proyecto", task: "Tarea", tasks: "Tareas", pipeline: "Pipeline", companies: "Empresas", email: "Correo" };
-
-const SUGGESTIONS = [
-  "¿Cuántos contactos nuevos tengo esta semana?",
-  "Crea una tarea para dar seguimiento a un cliente",
-  "¿Qué ventas están en proceso actualmente?",
-  "Ayúdame a redactar un email de seguimiento",
-];
 
 const MARKER_MAP: Record<string, string> = {
   P: "primaria",
@@ -117,8 +111,11 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
   const [chatTitle, setChatTitle] = useState("");
   const [modelNames, setModelNames] = useState<Record<string, string>>({});
   const nameOfModel = (id: string) => modelNames[id] ?? AI_MODELS.find((m) => m.id === id)?.name ?? prettyModelName(id);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  // El chat sigue a la respuesta solo si ya estabas abajo: leer algo de arriba mientras contesta no te mueve.
+  const followRef = useRef(true);
+  const lastScrollRef = useRef({ top: 0, height: 0 });
+  const [atBottom, setAtBottom] = useState(true);
   const streamingIdRef = useRef<string | null>(null);
   const messagesRef = useRef(messages);
   const activeConversationIdRef = useRef(conversationId);
@@ -206,9 +203,41 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
   }, []);
   useEffect(() => {
     const scrollArea = scrollAreaRef.current;
-    if (!scrollArea) return;
-    scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: "smooth" });
+    if (!scrollArea || !followRef.current) return;
+    scrollArea.scrollTop = scrollArea.scrollHeight;
   }, [messages]);
+  // Un gráfico o una tarjeta crecen después de pintarse el texto: si seguías abajo, el final sigue a la vista.
+  const hasMessages = messages.length > 0;
+  useEffect(() => {
+    const scrollArea = scrollAreaRef.current;
+    const column = scrollArea?.firstElementChild;
+    if (!scrollArea || !column || !hasMessages) return;
+    const observer = new ResizeObserver(() => {
+      if (followRef.current) scrollArea.scrollTop = scrollArea.scrollHeight;
+      else if (scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight >= 80) setAtBottom(false);
+    });
+    observer.observe(column);
+    observer.observe(scrollArea);
+    return () => observer.disconnect();
+  }, [hasMessages]);
+  const onScroll = () => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    // Subir a mano, aunque sea poco, deja de seguir. Si el chat encoge, el navegador también sube, pero eso no cuenta.
+    const last = lastScrollRef.current;
+    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
+    if (!atEnd && el.scrollTop < last.top && el.scrollHeight >= last.height) followRef.current = false;
+    else if (near) followRef.current = true;
+    lastScrollRef.current = { top: el.scrollTop, height: el.scrollHeight };
+    setAtBottom(near || followRef.current);
+  };
+  const goToBottom = () => {
+    followRef.current = true;
+    setAtBottom(true);
+    const el = scrollAreaRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  };
 
   const switchModel = (newModelId: string) => {
     setModel(newModelId);
@@ -243,6 +272,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     onKeyDetected?: (key: string) => void,
     accountId?: string,
     onResponseMeta?: (meta: { model?: string; accountLabel?: string }) => void,
+    { title, retry }: { title?: string; retry?: boolean } = {},
   ) => {
     const operation = streamManager.start();
     const operationConversationId = activeConversationIdRef.current;
@@ -269,7 +299,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       const res = await fetch("/api/assistant/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ conversationId: conversation.id, content: userContent, model: activeModel, preferKey: activeKey, accountId, agent: agentRef.current ?? undefined, title: chatTitle.trim().slice(0, CHAT_TITLE_MAX) || undefined }),
+        body: JSON.stringify({ conversationId: conversation.id, content: userContent, model: activeModel, preferKey: activeKey, accountId, agent: agentRef.current ?? undefined, title: chatTitle.trim().slice(0, CHAT_TITLE_MAX) || title, retry }),
         signal: operation.signal,
       });
 
@@ -322,9 +352,10 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
         reader.releaseLock();
       }
 
+      // Un chat nuevo que se detuvo a medias también queda en el historial: el servidor ya guardó la pregunta. Al salir a
+      // otro chat no se publica (el efecto de arriba descarta la transición).
       if (
-        streamCompleted
-        && operation.isCurrent()
+        (operation.signal.aborted || (streamCompleted && operation.isCurrent()))
         && activeConversationIdRef.current === conversation.id
       ) {
         const completion = conversation.publishAfterStream
@@ -349,7 +380,9 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     }
   };
 
-  const sendMessage = async (content: string) => {
+  const sendMessage = async (content: string, title?: string) => {
+    followRef.current = true;
+    setAtBottom(true);
     const userMsg: Message = {
       id: crypto.randomUUID(),
       role: "user",
@@ -379,7 +412,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       );
     }, undefined, (meta) => {
       setMessages((prev) => prev.map((m) => m.id === assistantId ? { ...m, model: meta.model ?? m.model, accountLabel: meta.accountLabel } : m));
-    });
+    }, { title });
   };
 
   const retryMessage = async (assistantMsgId: string, newModelId: string, accountId?: string) => {
@@ -392,7 +425,8 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
     const userMsg = currentMessages.slice(0, msgIdx).reverse().find((m) => m.role === "user");
     if (!userMsg) return;
 
-    switchModel(newModelId);
+    // «Reintentar» repite con el modelo que contestó; solo elegir otro lo deja como preferido.
+    if (newModelId !== (currentMessages[msgIdx].model ?? model)) switchModel(newModelId);
 
     const newAssistantId = crypto.randomUUID();
     streamingIdRef.current = newAssistantId;
@@ -419,20 +453,20 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
       );
     }, accountId, (meta) => {
       setMessages((prev) => prev.map((m) => m.id === newAssistantId ? { ...m, model: meta.model ?? m.model, accountLabel: meta.accountLabel } : m));
-    });
+    }, { retry: true });
   };
 
   const isEmpty = messages.length === 0;
 
   // Chat nuevo sin agente: la pantalla del equipo. Tocar un agente abre su chat (?agente=…).
   if (isEmpty && emptyExperience === "references" && !activeAgent) {
-    return <AgentHome corner={<ChatSettings />} />;
+    return <AgentHome corner={<ChatSettings />} onSend={sendMessage} busy={streaming} />;
   }
 
   return (
     <div className={styles.experience} style={chatVars}>
       <ChatSettings />
-      <div ref={scrollAreaRef} className={styles.scrollArea}>
+      <div ref={scrollAreaRef} onScroll={onScroll} className={styles.scrollArea}>
         <div className={styles.messageColumn}>
           {activeAgent && <AgentChatBar agent={activeAgent} canRestart={!isEmpty && !streaming} />}
           {isEmpty && activeAgent ? (
@@ -444,19 +478,6 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
                 <h2 className={styles.emptyTitle}>¿En qué puedo ayudarte?</h2>
                 <p className={styles.emptyCopy}>Puedo consultar tu CRM, crear registros, redactar emails y más.</p>
               </div>
-              <div className={styles.suggestionGrid}>
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    type="button"
-                    key={s}
-                    onClick={() => sendMessage(s)}
-                    disabled={streaming}
-                    className={styles.suggestion}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
             </div>
           ) : (
             <>
@@ -466,7 +487,7 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
                 <span className="rounded-full bg-surface-sidebar px-2.5 py-1 font-medium text-text-primary">{contextPage && CONTEXT_KIND[contextPage] ? `${CONTEXT_KIND[contextPage]} · ` : ""}{contextLabel}</span>
               </p>
             )}
-            {messages.map((m) => activeAgent && m.role === "assistant" && !m.content && streaming && m.id === streamingIdRef.current ? (
+            {messages.map((m, i) => activeAgent && m.role === "assistant" && !m.content && streaming && m.id === streamingIdRef.current ? (
               <AgentThinking key={m.id} agent={activeAgent} />
             ) : (
               <MessageBubble
@@ -476,27 +497,33 @@ export default function ChatView({ conversationId, initialMessages, emptyExperie
                 content={m.content}
                 streaming={streaming && m.id === streamingIdRef.current}
                 modelName={m.model ? nameOfModel(m.model) : undefined}
-                currentModelId={m.model}
+                currentModelId={m.model ?? model}
                 keyUsed={m.keyUsed}
                 accountLabel={m.accountLabel}
-                avatar={m.role === "user" ? undefined : activeAgent ? <AgentFace shape={activeAgent.figura} className="size-11" /> : <ChatBlobatar seed={blobSeed} size={44} mood={streaming && m.id === streamingIdRef.current ? "thinking" : "idle"} />}
-                onRetry={m.role === "assistant" ? (newModelId, accountId) => retryMessage(m.id, newModelId, accountId) : undefined}
+                avatar={m.role === "user" ? undefined : activeAgent ? <AgentFace shape={activeAgent.figura} className="size-8" /> : <ChatBlobatar seed={blobSeed} size={32} mood={streaming && m.id === streamingIdRef.current ? "thinking" : "idle"} />}
+                onRetry={m.role === "assistant" && i === messages.length - 1 ? (newModelId, accountId) => retryMessage(m.id, newModelId, accountId) : undefined}
               />
             ))}
             </>
           )}
-          <div ref={bottomRef} />
         </div>
       </div>
-      <ChatInput
-        onSend={sendMessage}
-        onStop={stopStreaming}
-        disabled={streaming}
-        model={model}
-        onModelChange={switchModel}
-        placeholder={activeAgent ? `Pregúntale a ${activeAgent.nombre}…` : undefined}
-        agentName={activeAgent?.nombre}
-      />
+      <div className={styles.composerDock}>
+        {!atBottom && !isEmpty && (
+          <button type="button" onClick={goToBottom} className={styles.toBottom}>
+            <ArrowDown size={14} aria-hidden="true" />
+            Ir al final
+          </button>
+        )}
+        <ChatInput
+          onSend={sendMessage}
+          onStop={stopStreaming}
+          busy={streaming}
+          agent={activeAgent?.id ?? null}
+          placeholder={activeAgent ? `Pregúntale a ${activeAgent.nombre}…` : undefined}
+          agentName={activeAgent?.nombre}
+        />
+      </div>
     </div>
   );
 }

@@ -1,31 +1,35 @@
 "use client";
 
-import { useAiSkills } from "@/src/hooks/useAiSkills";
-import { suggestSkills } from "@/src/lib/ai-skills";
+import { useEffect, useRef } from "react";
+import type { AiSkill } from "@/src/lib/ai-skills";
 
-/** Menú de habilidades: aparece al escribir «/» al inicio del mensaje y completa el comando al elegir una. */
-export default function SkillMenu({ value, onPick }: { value: string; onPick: (command: string) => void }) {
-  const wants = value.startsWith("/") && !/\s/.test(value);
-  const skills = useAiSkills(wants);
+export const SKILL_MENU_ID = "menu-habilidades";
+export const skillOptionId = (id: string) => `${SKILL_MENU_ID}-${id}`;
 
-  const matches = wants ? suggestSkills(value, skills) : [];
+/** Menú de habilidades: aparece al escribir «/» al inicio. Las flechas, Enter y Escape las atiende el cuadro de texto. */
+export default function SkillMenu({ matches, active, onPick }: { matches: AiSkill[]; active: number; onPick: (skill: AiSkill) => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [active]);
   if (!matches.length) return null;
 
   return (
-    <div role="listbox" aria-label="Habilidades" className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-64 overflow-y-auto rounded-2xl border border-black/10 bg-white py-1 text-[#1D1D1F] shadow-[0_8px_32px_rgba(0,0,0,0.12)]">
-      {matches.map((s) => (
-        <button
+    <div ref={list} id={SKILL_MENU_ID} role="listbox" aria-label="Habilidades" className="absolute bottom-full left-0 right-0 z-30 mb-2 max-h-72 overflow-y-auto rounded-surface border border-line bg-surface-elevated p-1 text-text-primary shadow-overlay">
+      {matches.map((s, i) => (
+        <div
           key={s.id}
-          type="button"
+          id={skillOptionId(s.id)}
           role="option"
-          aria-selected="false"
+          aria-selected={i === active}
+          // Sin perder el foco del cuadro: se sigue escribiendo después del comando.
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onPick(s.command)}
-          className="block w-full px-4 py-2 text-left hover:bg-black/5"
+          onClick={() => onPick(s)}
+          className={`flex min-h-11 cursor-pointer flex-col justify-center rounded-control px-3 py-1.5 text-left lg:min-h-10 ${i === active ? "bg-nav-hover" : "hover:bg-nav-hover"}`}
         >
           <span className="text-sm font-semibold">/{s.command}</span>
-          <span className="ml-2 text-xs text-[#6E6E73]">{s.description || s.name}</span>
-        </button>
+          <span className="text-xs text-text-secondary-strong">{s.description || s.name}</span>
+        </div>
       ))}
     </div>
   );

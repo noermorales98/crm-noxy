@@ -22,6 +22,7 @@ export type ContextSection =
   | "tareas"
   | "citas"
   | "clientes"
+  | "proyectos"
   | "pipelines"
   | "contenido"
   | "videos"
@@ -36,6 +37,7 @@ export const SECTION_LABEL: Record<ContextSection, string> = {
   tareas: "tareas",
   citas: "citas",
   clientes: "clientes de la agencia",
+  proyectos: "proyectos",
   pipelines: "categorías de pipeline",
   contenido: "calendario de contenido",
   videos: "videos",
@@ -125,7 +127,7 @@ export const AGENTS: readonly Agent[] = [
     enfoque:
       "Tu tarea son los proyectos, los clientes y las tareas: tareas vencidas o que vencen pronto, avance de cada proyecto y qué está esperando respuesta. Da primero el número o la lista, y luego una línea que lo explique. Puedes proponer crear, editar o completar tareas.",
     ejemplos: ["Resume mis tareas vencidas", "¿Qué proyectos van más atrasados?", "Crea una tarea para dar seguimiento a un cliente"],
-    secciones: ["tareas", "clientes", "citas", "contactos", "empresas", "docs"],
+    secciones: ["proyectos", "tareas", "clientes", "citas", "contactos", "empresas", "docs"],
     frases: ["Revisando tus tareas…", "Viendo qué vence pronto…", "Juntando el avance de los proyectos…"],
     pantallas: ["/projects", "/proyecto", "/tasks", "/clientes", "/boveda"],
   },
@@ -176,12 +178,13 @@ const SECTION_STARTS: { key: ContextSection | "instrucciones" | "boveda"; test: 
   { key: "citas", test: (l) => l === "CITAS PRÓXIMAS" },
   { key: "instrucciones", test: (l) => l === "INSTRUCCIONES" },
   { key: "clientes", test: (l) => l.startsWith("CLIENTES (cartera") },
+  { key: "proyectos", test: (l) => l === "PROYECTOS (avance)" },
   { key: "pipelines", test: (l) => l.startsWith("PIPELINE DE VENTAS:") },
   { key: "contenido", test: (l) => l === "GESTIÓN DE CONTENIDO" },
   { key: "videos", test: (l) => l === "VIDEOS Y VIRALIDAD" },
   { key: "docs", test: (l) => l.startsWith("DOCS (base de conocimiento)") },
   { key: "boveda", test: (l) => l.startsWith("BÓVEDA:") },
-  { key: "cotizaciones", test: (l) => l === "=== COTIZACIONES Y EMPRESAS ===" },
+  { key: "cotizaciones", test: (l) => /^(=== )?COTIZACIONES Y EMPRESAS( ===)?$/.test(l) },
 ];
 const RULE = /^═+$/;
 
@@ -192,12 +195,17 @@ const RULE = /^═+$/;
  */
 export function scopeCrmContext(summary: string, id: unknown): string {
   const a = agentById(id);
-  if (!a) return summary;
-  const allowed = new Set<string>([...a.secciones, "instrucciones", "boveda", "inicio"]);
+  return a ? keepSections(summary, a.secciones) : summary;
+}
+
+/** Deja en el resumen solo las secciones dadas (las de un agente, o las que la persona tiene permiso de abrir). */
+export function keepSections(summary: string, sections: Iterable<ContextSection>): string {
+  const allowed = new Set<string>([...sections, "instrucciones", "boveda", "inicio"]);
   let current = "inicio";
   const out: string[] = [];
   for (const line of summary.split("\n")) {
-    const t = line.trim();
+    // «--- TAREAS ---» es un encabezado que ya pasó por aquí: se puede recortar por permisos y luego por agente.
+    const t = line.trim().replace(/^--- (.+) ---$/, "$1");
     if (RULE.test(t)) continue;
     const start = SECTION_STARTS.find((x) => x.test(t));
     if (start) {

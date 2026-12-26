@@ -1,3 +1,4 @@
+/* Pantallas del asistente. Colores solo con tokens: así siguen al tema de la organización y al modo oscuro. */
 .experience {
   position: relative;
   display: flex;
@@ -7,30 +8,26 @@
   width: 100%;
   height: 100%;
   overflow: clip;
-  background: #FAFBFC;
-  color: #1D1D1F;
-  font-family: "Open Sauce Two", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  background: var(--color-surface-app);
+  color: var(--color-text-primary);
 }
 
-.experience > canvas {
-  position: absolute;
-  z-index: 0;
-  top: 50%;
-  pointer-events: none;
-  opacity: 0.08;
-  transform: translateY(-50%);
+/* ── Pantalla de entrada ── */
+.home {
+  --chat-bubble: var(--color-action-primary);
+  --chat-bubble-text: var(--color-action-primary-foreground);
+  overflow-x: clip;
+  overflow-y: auto;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px));
 }
 
-.experience > canvas:first-of-type {
-  left: 0;
-  transform: translate(-64%, -50%);
+.homeColumn {
+  width: 100%;
+  max-width: 760px;
+  margin: auto;
 }
 
-.experience > canvas:nth-of-type(2) {
-  right: 0;
-  transform: translate(64%, -50%);
-}
-
+/* ── Conversación ── */
 .scrollArea {
   position: relative;
   z-index: 5;
@@ -38,14 +35,13 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 48px 24px 32px;
+  padding: 24px 24px 32px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
 }
 
 .messageColumn {
   width: 100%;
-  max-width: 720px;
+  max-width: 760px;
   margin: 0 auto;
 }
 
@@ -59,24 +55,10 @@
   text-align: center;
 }
 
-.emptyMark {
-  display: grid;
-  width: 64px;
-  height: 64px;
-  place-items: center;
-  border: none;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.04);
-  color: #1D1D1F;
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
 .emptyTitle {
   margin: 0 0 8px;
-  color: #1D1D1F;
-  font-size: 32px;
+  color: var(--color-text-primary);
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -84,51 +66,17 @@
 .emptyCopy {
   max-width: 480px;
   margin: 0;
-  color: #6E6E73;
-  font-size: 17px;
-  line-height: 1.47;
-  font-weight: 400;
+  color: var(--color-text-secondary-strong);
+  font-size: 16px;
+  line-height: 1.5;
   text-wrap: pretty;
-}
-
-.suggestionGrid {
-  display: grid;
-  width: 100%;
-  max-width: 560px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.suggestion {
-  border: 1px solid var(--color-border-subtle, #E3E5EF);
-  border-radius: 12px;
-  background: transparent;
-  padding: 14px 16px;
-  color: #1D1D1F;
-  cursor: pointer;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.4;
-  text-align: left;
-  transition: border-color 150ms ease;
-}
-
-/* Minimalista: sin elevación, sin escala ni cambio de fondo al pasar el cursor. */
-.suggestion:hover:not(:disabled) {
-  border-color: var(--color-control, #C9CEDC);
-}
-
-.suggestion:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
 }
 
 .messageRow {
   display: flex;
   width: 100%;
   min-width: 0;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .userMessage {
@@ -143,28 +91,28 @@
 .messageStack {
   display: flex;
   min-width: 0;
-  max-width: min(82%, 640px);
   flex-direction: column;
 }
 
 .userMessage .messageStack {
+  max-width: min(82%, 640px);
   align-items: flex-end;
 }
 
+/* La respuesta va sobre el fondo, sin tarjeta: las tablas y los gráficos aprovechan todo el ancho. */
 .assistantMessage .messageStack {
-  align-items: flex-start;
+  flex: 1;
+  align-items: stretch;
 }
 
 .userCard {
   max-width: 100%;
-  background: var(--chat-bubble, #007AFF);
-  color: var(--chat-bubble-text, #FFFFFF);
-  border-radius: 20px;
-  border: none;
-  padding: 14px 18px;
+  background: var(--chat-bubble, var(--color-action-primary));
+  color: var(--chat-bubble-text, var(--color-action-primary-foreground));
+  border-radius: 16px;
+  padding: 10px 16px;
   font-size: 15px;
-  font-weight: 400;
-  line-height: 1.47;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -176,13 +124,7 @@
 .assistantCard {
   width: 100%;
   min-width: 0;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.80);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 20px;
-  color: #1D1D1F;
+  color: var(--color-text-primary);
 }
 
 .assistantAvatar {
@@ -191,48 +133,19 @@
   height: 32px;
   flex: 0 0 32px;
   place-items: center;
-  border: none;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.04);
-  color: #1D1D1F;
+  background: var(--color-surface-sidebar);
+  color: var(--color-text-primary);
   font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.01em;
 }
 
 .messageContent {
   min-width: 0;
-  overflow-x: hidden;
-  padding: 16px 20px 14px;
+  padding: 5px 0 0;
   font-size: 15px;
-  font-weight: 400;
   line-height: 1.6;
   overflow-wrap: anywhere;
-}
-
-.prose {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.prose :where(p, ul, ol, blockquote) {
-  max-width: 100%;
-}
-
-.prose :where(pre, table) {
-  display: block;
-  max-width: 100%;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-}
-
-.prose :where(code) {
-  overflow-wrap: normal;
-}
-
-.prose :where(img) {
-  max-width: 100%;
-  height: auto;
 }
 
 .streamingCaret {
@@ -240,7 +153,7 @@
   width: 2px;
   height: 18px;
   margin-left: 3px;
-  background: #1D1D1F;
+  background: var(--color-text-primary);
   opacity: 0.5;
   animation: caretPulse 1.2s ease-in-out infinite;
 }
@@ -250,7 +163,7 @@
   align-items: center;
   gap: 10px;
   min-height: 24px;
-  color: #6E6E73;
+  color: var(--color-text-secondary-strong);
   font-size: 14px;
 }
 
@@ -263,42 +176,31 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #1D1D1F;
+  background: var(--color-text-primary);
   opacity: 0.25;
-  animation: thinkingBounce 1.1s ease-in-out infinite;
+  animation: thinkingPulse 1.1s ease-in-out infinite;
 }
 
 .thinkingDots i:nth-child(2) { animation-delay: 0.15s; }
 .thinkingDots i:nth-child(3) { animation-delay: 0.3s; }
 
 .thinkingText {
-  background: linear-gradient(90deg, #6E6E73 0%, #1D1D1F 50%, #6E6E73 100%);
-  background-size: 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: thinkingFadeIn 400ms ease both, thinkingShimmer 2.4s linear infinite;
+  animation: thinkingFadeIn 300ms ease both;
 }
 
-@keyframes thinkingBounce {
-  0%, 80%, 100% { transform: translateY(0); opacity: 0.25; }
-  40% { transform: translateY(-4px); opacity: 0.9; }
-}
-
-@keyframes thinkingShimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+@keyframes thinkingPulse {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 0.9; }
 }
 
 @keyframes thinkingFadeIn {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-.cardActions {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 12px 10px;
+@keyframes caretPulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
 }
 
 .metaRow {
@@ -306,85 +208,122 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 8px 0 0 0;
-  color: #6E6E73;
-  font-size: 11px;
+  gap: 2px;
+  margin: 4px 0 0 -10px;
 }
 
-.metaLabel,
-.keyLabel {
-  color: #6E6E73;
-  font-weight: 400;
+.metaLabel {
+  padding-left: 10px;
+  color: var(--color-text-secondary-strong);
+  font-size: 12px;
   user-select: none;
 }
 
-.metaButton {
+.metaButton,
+.templatesButton,
+.toBottom {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
-  min-width: 28px;
-  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  gap: 6px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
-  padding: 4px 6px;
-  color: #6E6E73;
+  padding: 0 10px;
+  color: var(--color-text-secondary-strong);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
-  font-weight: 400;
-  transition: background-color 200ms ease, color 150ms ease;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
-.metaButton:hover {
-  color: #1D1D1F;
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  padding: 0;
+  color: var(--color-text-secondary-strong);
+  cursor: pointer;
+}
+
+:is(.metaButton, .iconButton, .templatesButton, .toBottom):hover {
+  background: var(--color-nav-hover);
+  color: var(--color-text-primary);
+}
+
+/* ── Caja de escribir ── */
+.composerDock {
+  position: relative;
+  z-index: 10;
+}
+
+.toBottom {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  border: 1px solid var(--color-control);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  transform: translateX(-50%);
 }
 
 .composerOuter {
   position: relative;
-  z-index: 10;
-  width: min(680px, calc(100% - 48px));
-  margin: 0 auto 24px;
+  width: min(760px, calc(100% - 48px));
+  margin: 0 auto 16px;
+}
+
+.composerInline {
+  width: 100%;
+  margin: 0;
 }
 
 .composerInner {
   display: flex;
-  min-height: 56px;
   flex-direction: column;
-  justify-content: space-between;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(32px) saturate(1.3);
-  -webkit-backdrop-filter: blur(32px) saturate(1.3);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  padding: 14px 16px 12px 18px;
+  border: 1px solid var(--color-control);
+  border-radius: 16px;
+  background: var(--color-surface-elevated);
+  padding: 12px 8px 8px 16px;
+  transition: border-color 150ms ease;
+}
+
+/* Al escribir el borde se oscurece; sin anillo azul (DESIGN.md, campos de texto). */
+.composerInner:focus-within {
+  border-color: var(--color-text-secondary-strong);
 }
 
 .textarea {
   width: 100%;
   min-height: 24px;
-  max-height: 120px;
+  max-height: 160px;
   resize: none;
   overflow-y: auto;
   border: 0;
   outline: 0;
   background: transparent;
-  color: #1D1D1F;
+  padding: 0 8px 0 0;
+  color: var(--color-text-primary);
   font: inherit;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.47;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
 .textarea::placeholder {
-  color: #6E6E73;
+  color: var(--color-text-secondary-strong);
+  opacity: 1;
 }
 
-.textarea:disabled {
-  cursor: not-allowed;
-  opacity: 0.4;
+.textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .composerToolbar {
@@ -393,80 +332,40 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
-.modelControl {
-  min-width: 0;
+.templatesButton {
+  margin-left: -8px;
 }
 
-.modelControl > div > button {
-  max-width: min(240px, calc(100vw - 120px));
-  padding: 6px 10px;
-  color: #6E6E73;
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.modelControl > div > div {
-  right: auto;
-  left: 0;
-  width: min(18rem, calc(100vw - 48px));
-}
-
-.composerActions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: flex-end;
-}
-
-.stopButton,
-.iconButton {
-  display: inline-grid;
-  place-items: center;
-  border: 0;
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.stopButton {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--chat-bubble, #1D1D1F);
-  color: var(--chat-bubble-text, #FFFFFF);
-}
-
-.stopButton:hover {
-  filter: brightness(0.94);
-}
-
-
-.iconButton {
-  min-width: 28px;
-  min-height: 28px;
-  border-radius: 8px;
-  background: transparent;
-  padding: 5px;
-  color: #6E6E73;
-}
-
-.iconButton:hover {
-  color: #1D1D1F;
-}
-
+.composerActions,
 .sendControl {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
 }
 
+.stopButton {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chat-bubble, var(--color-action-primary));
+  color: var(--chat-bubble-text, var(--color-action-primary-foreground));
+  cursor: pointer;
+}
+
+.stopButton:hover {
+  filter: brightness(0.94);
+}
+
 .disclaimer {
-  margin: 10px 0 0;
-  color: #6E6E73;
-  font-size: 11px;
-  font-weight: 400;
+  margin: 8px 0 0;
+  color: var(--color-text-secondary-strong);
+  font-size: 12px;
   line-height: 1.35;
   text-align: center;
 }
@@ -474,32 +373,23 @@
 .retryMenu {
   position: absolute;
   z-index: 50;
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 6px);
   left: 0;
-  width: min(260px, calc(100vw - 48px));
+  width: min(300px, calc(100vw - 48px));
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.80);
-  backdrop-filter: blur(32px) saturate(1.3);
-  -webkit-backdrop-filter: blur(32px) saturate(1.3);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-surface);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-overlay);
 }
 
 .retryOption {
-  min-height: 36px;
-  border-radius: 8px;
-  color: #1D1D1F;
+  min-height: 44px;
+  color: var(--color-text-primary);
   font-size: 14px;
-  font-weight: 400;
 }
 
-.retryMenu p {
-  color: #6E6E73;
-  font-size: 11px;
-  font-weight: 500;
-}
-
+/* ── Respuesta en pantalla completa ── */
 .fullscreenBackdrop {
   position: fixed;
   z-index: 100;
@@ -508,11 +398,8 @@
   align-items: flex-start;
   justify-content: center;
   overflow-y: auto;
-  background: rgba(0, 0, 0, 0.50);
+  background: rgb(11 11 24 / 0.5);
   padding: 32px;
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  font-family: "Open Sauce Two", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
 .fullscreenContainer {
@@ -524,18 +411,13 @@
 .fullscreenCard {
   position: relative;
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.1);
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(32px) saturate(1.3);
-  -webkit-backdrop-filter: blur(32px) saturate(1.3);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-surface-elevated);
   padding: 24px;
-  color: #1D1D1F;
-  box-shadow: 0 16px 64px rgba(0, 0, 0, 0.2);
-  font-size: 15px;
-  font-family: "Open Sauce Two", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-weight: 400;
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-overlay);
+  font-size: 16px;
   line-height: 1.6;
 }
 
@@ -548,8 +430,8 @@
 .fullscreenClose {
   position: absolute;
   z-index: 2;
-  top: 16px;
-  right: 16px;
+  top: 12px;
+  right: 12px;
 }
 
 .fullscreenFooter {
@@ -558,107 +440,85 @@
   padding-top: 16px;
 }
 
-.textarea:focus-visible {
-  outline: none;
-}
-
-.suggestion:focus-visible,
 .stopButton:focus-visible,
 .iconButton:focus-visible,
 .metaButton:focus-visible,
-.sendControl > button:focus-visible,
-.retryOption:focus-visible,
-.modelControl button:focus-visible {
-  outline: 2px solid #007AFF;
+.templatesButton:focus-visible,
+.toBottom:focus-visible,
+.retryOption:focus-visible {
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-@keyframes caretPulse {
-  0%,
-  100% { opacity: 0.3; }
-  50% { opacity: 1; }
+/* 40 px en ordenador. La clase repetida gana a la regla del marco (crm-framed.css), que pide 44 px en todas partes. */
+@media (min-width: 1024px) {
+  .metaButton.metaButton.metaButton,
+  .iconButton.iconButton.iconButton,
+  .templatesButton.templatesButton.templatesButton,
+  .toBottom.toBottom.toBottom,
+  .retryOption.retryOption.retryOption {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .stopButton.stopButton.stopButton,
+  .sendControl.sendControl.sendControl button {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    flex-basis: 40px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .composerOuter:not(.composerInline) {
+    margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 639px) {
-  .experience > canvas {
-    display: none;
-  }
-
   .scrollArea {
-    padding: 24px 16px 16px;
+    padding: 16px 16px 24px;
   }
 
   .messageRow {
     margin-bottom: 20px;
   }
 
+  /* En el teléfono la cara va encima del texto: las tablas y los gráficos usan todo el ancho. */
   .assistantMessage {
-    gap: 10px;
-  }
-
-  .assistantAvatar {
-    width: 28px;
-    height: 28px;
-    flex-basis: 28px;
-    border-radius: 50%;
-    font-size: 12px;
-  }
-
-  .messageStack {
-    max-width: calc(100% - 38px);
+    flex-direction: column;
+    gap: 4px;
   }
 
   .userMessage .messageStack {
     max-width: 88%;
   }
 
-  .userCard,
-  .messageContent {
-    padding: 12px 15px;
-    font-size: 14px;
+  .assistantMessage .messageStack {
+    width: 100%;
   }
 
-  .suggestionGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .composerOuter {
+  .composerOuter:not(.composerInline) {
     width: calc(100% - 32px);
   }
 
-  .composerInner {
-    min-height: 52px;
-    border-radius: 20px;
-    padding: 12px 14px 10px 16px;
-  }
-
-  .composerToolbar {
-    gap: 8px;
-  }
-
-  .modelControl > div > button {
-    max-width: calc(100vw - 112px);
-    padding-inline: 8px;
-  }
-
-  .disclaimer {
-    font-size: 10px;
-  }
-
   .fullscreenBackdrop {
-    padding: 16px;
+    padding: 12px;
   }
 
   .fullscreenCard {
-    border-radius: 20px;
-    padding: 20px;
+    padding: 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .experience *,
   .experience *::before,
-  .experience *::after {
+  .experience *::after,
+  .fullscreenBackdrop,
+  .fullscreenBackdrop * {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
@@ -673,26 +533,5 @@
   .thinkingDots i,
   .thinkingText {
     animation: none;
-  }
-
-  .thinkingText {
-    color: #6E6E73;
-    background: none;
-  }
-
-  .fullscreenBackdrop,
-  .fullscreenBackdrop *,
-  .fullscreenBackdrop *::before,
-  .fullscreenBackdrop *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-}
-
-@media (max-width: 1023px) {
-  .composerOuter {
-    margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   }
 }

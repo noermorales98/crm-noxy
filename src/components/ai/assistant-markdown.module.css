@@ -1,0 +1,78 @@
+/* Texto de las respuestas de la IA. Solo elementos directos del Markdown: las tarjetas y los gráficos traen sus clases. */
+.prose {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+
+.prose > p { margin: 0 0 12px; text-wrap: pretty; }
+
+.prose > :is(h1, h2, h3, h4, h5, h6) {
+  margin: 24px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.prose > :is(h1, h2) { font-size: 18px; }
+
+.prose :is(ul, ol):not([class]) { margin: 0 0 12px; padding-left: 22px; }
+.prose ul:not([class]) { list-style: disc; }
+.prose ol:not([class]) { list-style: decimal; }
+.prose li:not([class]) { margin: 4px 0; padding-left: 2px; }
+.prose li:not([class])::marker { color: var(--color-text-secondary-strong); }
+.prose li:not([class]) > :is(ul, ol) { margin: 4px 0; }
+.prose li:not([class]) > p { margin: 0 0 6px; }
+.prose li:has(> input[type="checkbox"]) { list-style: none; margin-left: -20px; }
+
+.prose strong { font-weight: 600; }
+
+.prose > p a,
+.prose li:not([class]) a,
+.tableScroll a {
+  color: var(--color-action-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.prose > blockquote {
+  margin: 0 0 12px;
+  padding: 2px 0 2px 14px;
+  border-left: 1px solid var(--color-control);
+  color: var(--color-text-secondary-strong);
+}
+
+.prose > hr { margin: 20px 0; border: 0; border-top: 1px solid var(--color-line); }
+
+.prose code:not(pre code) {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  font-size: 0.9em;
+}
+
+.prose pre {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+
+.prose img { max-width: 100%; height: auto; border-radius: 10px; }
+
+/* Una tabla ancha se desplaza sola, sin mover el chat. */
+.tableScroll { margin: 0 0 12px; overflow-x: auto; overscroll-behavior-inline: contain; }
+.tableScroll table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.tableScroll :is(th, td) { min-width: 72px; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--color-line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.tableScroll :is(th, td):last-child { padding-right: 0; }
+.tableScroll th { color: var(--color-text-secondary-strong); font-size: 12px; font-weight: 600; }

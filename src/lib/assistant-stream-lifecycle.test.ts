@@ -176,3 +176,21 @@ test("navigation discards a pending conversation and stale work cannot revive it
   assert.equal(transitions.currentFor("stale-conversation"), null);
   assert.equal(transitions.publish(created, staleScope), null);
 });
+
+test("reintentar sustituye solo la última respuesta a la misma pregunta", async () => {
+  const { retryTarget } = await import("./assistant-stream-lifecycle.ts");
+  const m = (id: string, role: string, content: string) => ({ id, role, content });
+  const chat = [m("1", "user", "a"), m("2", "assistant", "r1"), m("3", "user", "b"), m("4", "assistant", "r2")];
+  assert.deepEqual(retryTarget(chat, " b "), { keep: 2, replaceId: "4" });
+  assert.deepEqual(retryTarget(chat.slice(0, 3), "b"), { keep: 2, replaceId: null }, "la respuesta anterior falló y no se guardó");
+  assert.equal(retryTarget(chat, "a"), null, "una pregunta anterior no borra nada");
+  assert.equal(retryTarget([], "a"), null);
+});
+
+test("un reintento que falla conserva la respuesta anterior", async () => {
+  const { answerToStore } = await import("./assistant-stream-lifecycle.ts");
+  assert.equal(answerToStore("⚠️ Error", true, "4"), null);
+  assert.deepEqual(answerToStore(" nueva ", false, "4"), { content: "nueva", removeId: "4" });
+  assert.deepEqual(answerToStore("⚠️ Error", true, null), { content: "⚠️ Error", removeId: null }, "sin respuesta previa, el aviso queda en el chat");
+  assert.equal(answerToStore("  ", false, null), null);
+});
