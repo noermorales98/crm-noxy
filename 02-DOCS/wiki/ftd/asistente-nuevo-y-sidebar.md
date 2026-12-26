@@ -51,6 +51,7 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 - [x] Nombres automáticos de hasta 30 letras, sin el relleno de la pregunta; si ya existe uno igual llevan la fecha, o la hora si es del mismo día. Los escritos a mano y los chats viejos no cambian (elegido por Noeli)
 - [x] Barra en modo oscuro: lo activo se lee más que el resto y la barra de desplazamiento no compite. Solo en oscuro (elegido por Noeli)
 - [x] El mismo arreglo en todo el CRM: pestañas, iconos y listas, solo en oscuro (elegido por Noeli)
+- [x] Calendario de contenido en oscuro dentro del CRM; el público no cambia (elegido por Noeli)
 
 Pendiente de decidir: un solo indicador de foco.
 
@@ -82,8 +83,10 @@ Modo oscuro: se corrige en el origen (`darkTheme` y `navActiveInk` en `src/lib/c
 
 Vistas en oscuro (tema Plata, 1280 px): Inicio, Tareas, Entregas, Pipeline, Correo, Perfil, Contenido, Clientes de contenido y Calendario. La revisión independiente encontró elegidos con otra tinta, un icono fijo casi invisible y avisos poco legibles en Lima; corregidos después de la revisión y cubiertos por tests. Sin ver: Redes, ficha de deal, Docs, el resto de temas y teléfono.
 
-Encontrado y no tocado: la rejilla del calendario de contenido (`ContentCalendar.tsx`) sigue blanca en oscuro y sus filtros casi no se leen; tiene paleta fija y la comparte el calendario público. En Perfil, la etiqueta sobre la foto sale en blanco.
+Calendario de contenido: rejilla, filtros y ventana de detalle siguen el tema oscuro con variables `--ncc-*` que solo existen con `data-crm-scheme="dark"` (`app/globals.css`). La vista pública no lleva esa marca y usa los colores de reserva; lo vigila `calendar-dark-contract.test.ts`. Visto en oscuro a 1280 px el calendario general y su detalle; en claro, mismos colores. Sin ver: calendario público en el navegador, el de un solo cliente y teléfono. Sin revisión independiente.
+
+Encontrado y no tocado: en Perfil, la etiqueta sobre la foto sale en blanco en oscuro.
 
 ## Siguiente
 
-Decidir si el calendario de contenido pasa a modo oscuro.
+Decidir qué hacer con «Buscar» y «Asistente» en la barra (crítica de impeccable pedida por Noeli).
