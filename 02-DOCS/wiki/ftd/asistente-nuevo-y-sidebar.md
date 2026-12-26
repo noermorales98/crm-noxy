@@ -66,6 +66,10 @@ Volver atrás: `git revert` del commit. No hay migraciones.
 
 Acceso fijo: probado a 1280 px en las cinco secciones (Trabajo, Ventas, Correo, Biblioteca, Contenido), con los dos nombres enteros; desde Ventas abre los chats con un clic y, dentro del asistente, vuelve al mismo chat. También sale en el riel. «⌘K» pasa al aviso del buscador porque no cabía. Sin probar: cuentas sin permiso de asistente o con una sola sección, y modo oscuro.
 
+«Nuevo chat» en el riel: tres respuestas simuladas seguidas y el «+» vació la pantalla las tres veces.
+
+Revisión independiente: cuatro fallos en la barra, corregidos: el menú se cerraba al abrir un destino en otra pestaña y al terminar la primera respuesta; la pestaña alternaba sin verse en el riel; «Asistente» se anunciaba como página actual por duplicado.
+
 ## Siguiente
 
 Decidir si queda un solo buscador.
