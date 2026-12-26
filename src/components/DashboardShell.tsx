@@ -124,7 +124,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 {/* Hoja de contenido: lo que separa el marco claro del trabajo. */}
                 <div
                   data-crm-sheet
-                  className={`flex min-h-0 flex-1 flex-col overflow-hidden border-line bg-surface-app pt-[calc(3.5rem+env(safe-area-inset-top))] lg:border-l lg:border-t lg:pt-0 ${isAssistant ? "pb-[env(safe-area-inset-bottom)]" : ""}`}
+                  className={`flex min-h-0 flex-1 flex-col overflow-hidden border-line bg-surface-app pt-[calc(3.5rem+env(safe-area-inset-top))] lg:border-l lg:border-t lg:pt-0 ${isAssistant ? "pb-[max(0.5rem,calc(env(safe-area-inset-bottom)-0.75rem))] lg:pb-0" : ""}`}
                 >
                   <SettingsMobileNav />
                   {!hideHeader && <PageBar />}

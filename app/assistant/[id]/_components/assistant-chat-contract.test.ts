@@ -25,6 +25,19 @@ test("existing chats use the approved simplified composer", () => {
   assert.match(inputSource, /Detener generación/);
 });
 
+test("en el móvil el hueco de la barra de inicio se cuenta una sola vez, en la carcasa", () => {
+  const shell = readFileSync(new URL("../../../../src/components/DashboardShell.tsx", import.meta.url), "utf8");
+  assert.match(shell, /isAssistant \? "pb-\[max\(0\.5rem,calc\(env\(safe-area-inset-bottom\)-0\.75rem\)\)\] lg:pb-0"/);
+  const rule = /\.composerOuter:not\(\.composerInline\) \{([^}]*margin-bottom[^}]*)\}/.exec(chatStyles)?.[1];
+  assert.match(rule ?? "", /margin-bottom: 0;/);
+  assert.doesNotMatch(rule ?? "", /env\(/);
+});
+
+test("el aviso de IA es corto", () => {
+  assert.match(inputSource, /Revisa toda la información de IA/);
+  assert.doesNotMatch(inputSource, /puede equivocarse/);
+});
+
 test("the redesign preserves message capabilities", () => {
   assert.match(bubbleSource, /AssistantMarkdown/);
   assert.match(markdownSource, /ReactMarkdown/);

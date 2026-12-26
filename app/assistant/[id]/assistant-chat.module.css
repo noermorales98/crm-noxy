@@ -520,7 +520,8 @@
 
 @media (max-width: 1023px) {
   .composerOuter:not(.composerInline) {
-    margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    /* El hueco de la barra de inicio del teléfono ya lo pone DashboardShell; aquí se sumaría dos veces. */
+    margin-bottom: 0;
   }
 }
 

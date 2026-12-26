@@ -24,7 +24,7 @@ interface Props {
   agent?: AgentId | null;
   /** Texto de ejemplo de la caja («Pregúntale a Sunny…» en el chat de un agente). */
   placeholder?: string;
-  /** Nombre del agente del chat, para el aviso y la etiqueta del cuadro; sin agente, «El asistente». */
+  /** Nombre del agente del chat, para la etiqueta del cuadro; sin agente, «El asistente». */
   agentName?: string;
   /** En la pantalla de entrada la caja va arriba, sin margen inferior ni aviso. */
   inline?: boolean;
@@ -163,7 +163,7 @@ export default function ChatInput({ onSend, onStop, busy, agent = null, placehol
       </div>
       {!inline && (
         <p className={styles.disclaimer}>
-          {agentName ?? "El asistente"} puede equivocarse. Verifica la información importante.
+          Revisa toda la información de IA
         </p>
       )}
       {picking && <TemplatePicker viewer={viewer} agent={agent} onTemplate={pickTemplate} onSkill={pickSkill} onClose={() => setPicking(false)} />}
