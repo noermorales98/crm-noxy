@@ -49,6 +49,7 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 - [x] «Nuevo chat» en el riel, dentro del asistente (elegido por Noeli); fuera, el icono «Asistente» ya abre uno nuevo
 - [x] Un solo buscador: «Buscar» (⌘K) encuentra los chats propios por nombre, agente o mensajes; en el asistente salen primero (elegido por Noeli)
 - [x] Nombres automáticos de hasta 30 letras, sin el relleno de la pregunta; si ya existe uno igual llevan la fecha, o la hora si es del mismo día. Los escritos a mano y los chats viejos no cambian (elegido por Noeli)
+- [x] Barra en modo oscuro: lo activo se lee más que el resto y la barra de desplazamiento no compite. Solo dentro de la barra y solo en oscuro (elegido por Noeli)
 
 Pendiente de decidir: un solo indicador de foco.
 
@@ -60,13 +61,13 @@ Pendiente de decidir: un solo indicador de foco.
 - `npm test`: 2368 bien, 0 mal. Pruebas de `app/`: 20 bien, 0 mal. Tipos correctos. Sin avisos de lint nuevos.
 - Un revisor independiente: tres casos, corregidos (cuentas con un solo modo, volver a los chats sin salir del abierto y «Nueva conversación» tras un error).
 
-No ejecutado: `next build`, una respuesta de un modelo real, una cuenta con un solo modo (revisada por código) y el modo oscuro.
+No ejecutado: `next build`, una respuesta de un modelo real, una cuenta con un solo modo (revisada por código).
 
 `rsc risk` da nivel 2 por dos migraciones de commits anteriores sin subir, no por este cambio.
 
 Volver atrás: `git revert` del commit. No hay migraciones.
 
-Acceso fijo: probado a 1280 px en las cinco secciones (Trabajo, Ventas, Correo, Biblioteca, Contenido), con los dos nombres enteros; desde Ventas abre los chats con un clic y, dentro del asistente, vuelve al mismo chat. También sale en el riel. «⌘K» pasa al aviso del buscador porque no cabía. Sin probar: cuentas sin permiso de asistente o con una sola sección, y modo oscuro.
+Acceso fijo: probado a 1280 px en las cinco secciones (Trabajo, Ventas, Correo, Biblioteca, Contenido), con los dos nombres enteros; desde Ventas abre los chats con un clic y, dentro del asistente, vuelve al mismo chat. También sale en el riel. «⌘K» pasa al aviso del buscador porque no cabía. Sin probar: cuentas sin permiso de asistente o con una sola sección.
 
 «Nuevo chat» en el riel: tres respuestas simuladas seguidas y el «+» vació la pantalla las tres veces.
 
@@ -76,6 +77,8 @@ Un solo buscador: con datos reales, «citas» da 4 chats (uno por sus mensajes),
 
 Nombres de chat: reglas probadas con tests, también con las preguntas de los chats reales; la pantalla envía el nombre de la plantilla como sugerido. La revisión independiente encontró nombres mal recortados, corregidos. Sin probar: un chat real de principio a fin, porque crearía un chat de verdad. El título de arriba no enseña la fecha hasta volver a abrir el chat.
 
+Modo oscuro (tema Plata, 1280 px): la tinta del activo pasa de 5.0 a 14.4 y su pastilla de 1.04 a 1.24 sobre la barra. En los 18 temas, por cálculo, el peor caso da 10.4 de tinta y 1.24 de pastilla. Vistos: chats con uno abierto, menú, barra estrecha y puntero encima. En claro los colores no cambian. La regla está en `app/globals.css`. Los mismos tonos se usan en otras pantallas (pestañas, iconos) y ahí no se tocaron.
+
 ## Siguiente
 
-Abrir un chat real y revisar la barra en modo oscuro.
+Decidir si se corrige también el activo en oscuro fuera de la barra.
