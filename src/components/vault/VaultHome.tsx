@@ -70,7 +70,7 @@ export default function VaultHome({ clients, canManage }: { clients: Row[]; canM
             />
           </Enter>
           <div className="flex flex-wrap items-center gap-3">
-            <SearchField value={query} onChange={setQuery} label="Buscar cliente o empresa" placeholder="Buscar cliente o empresa…" />
+            <div className="w-full sm:max-w-sm"><SearchField value={query} onChange={setQuery} label="Buscar cliente o empresa" placeholder="Buscar cliente o empresa…" /></div>
             {canManage && existingButton}
             <p role="status" className="text-sm text-text-secondary">{query.trim() ? `${rows.length} de ${clients.length}` : ""}</p>
           </div>

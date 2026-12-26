@@ -68,7 +68,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
   const endpoint = `/api/clients/${clientId}/vault`;
 
   const load = useCallback(async () => {
-    const result = await vaultRequest<VaultEntry[]>("cargar los accesos", endpoint);
+    const result = await vaultRequest<VaultEntry[]>("cargar la lista de accesos", endpoint);
     if (result.ok) setEntries(result.data);
     setLoadError(result.ok ? "" : result.error);
   }, [endpoint]);
@@ -97,7 +97,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
   }
 
   async function update(entryId: string, values: Partial<VaultFields>): Promise<string | null> {
-    const result = await vaultRequest<VaultEntry>("guardar los cambios", endpoint, "PATCH", { entryId, ...values });
+    const result = await vaultRequest<VaultEntry>("guardar el cambio", endpoint, "PATCH", { entryId, ...values });
     if (!result.ok) return result.error;
     setEntries((current) => current?.map((entry) => (entry.id === entryId ? result.data : entry)) ?? null);
     addToast("Cambios guardados", "success");
@@ -150,7 +150,7 @@ export default function VaultPanel({ clientId }: { clientId: string }) {
       <Section title="Contraseñas" count={credentials.length} addLabel="Agregar contraseña" addRef={addCredentialRef} onAdd={() => setAdding("credential")} adding={adding !== null}>
         {canFilter && (
           <div className="mb-3 flex flex-wrap items-center gap-3">
-            <SearchField value={query} onChange={setQuery} label="Filtrar contraseñas por nombre, usuario o página" placeholder="Filtrar contraseñas…" />
+            <div className="w-full sm:max-w-sm"><SearchField value={query} onChange={setQuery} label="Filtrar contraseñas por nombre, usuario o página" placeholder="Filtrar contraseñas…" /></div>
             <p role="status" className="text-sm text-text-secondary">{query.trim() ? `${visible.length} de ${credentials.length}` : ""}</p>
           </div>
         )}
