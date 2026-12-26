@@ -184,7 +184,7 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
   const showEmpty = rows.length === 0 && model.failed.length === 0 && model.more.length === 0;
 
   return (
-    <div ref={rootRef} onFocus={(e) => (lastFocused.current = e.target as HTMLElement)}>
+    <div ref={rootRef} className="flex h-full flex-col" onFocus={(e) => (lastFocused.current = e.target as HTMLElement)}>
       <TodayHeader headingRef={headingRef} // Con una fuente fallida el total sería incompleto y engañoso: no se muestra.
         count={model.failed.length > 0 ? undefined : todaySummaryLabel(rows, todayMoreTotal(model.more))} />
       <div role="status" aria-live="polite" className="flex min-h-0 flex-wrap items-center gap-3 px-3.5 text-sm text-text-secondary sm:px-5">
@@ -256,10 +256,14 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
         </ul>
       )}
       {showEmpty && (
-        <div className="px-3.5 py-4 sm:px-5">
-          <p className="text-sm font-semibold text-text-primary">Estás al día</p>
+        // Centrado en el alto que deje el widget de al lado; el icono aparece y se traza una sola vez.
+        <div className="flex flex-1 flex-col items-center justify-center px-3.5 py-8 text-center sm:px-5">
+          <span aria-hidden="true" className="crm-pop mb-3 flex size-14 items-center justify-center rounded-full bg-tone-green-soft text-tone-green">
+            <HugeiconsIcon icon={Tick02Icon} size={28} strokeWidth={2} className="crm-tick-in" />
+          </span>
+          <p className="text-base font-semibold text-text-primary">Estás al día</p>
           {model.nextAppointment && (
-            <p className="mt-1 text-sm text-text-secondary">
+            <p className="mt-1 w-full break-words text-sm text-text-secondary">
               Próxima cita:{" "}
               <Link href={model.nextAppointment.href} className="font-semibold text-action-ink hover:underline">
                 {model.nextAppointment.title}

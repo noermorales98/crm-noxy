@@ -121,6 +121,7 @@ El shell autenticado es un **marco en «L»**: la navegación lateral y la barra
 - **Cabecera de página:** título (Headline), una línea de contexto con las cifras clave y como máximo una acción primaria Índigo.
 - **Cifras clave:** una franja dividida, no tarjetas sueltas; cifras con `tabular-nums` y, en Inicio, el icono del widget en gris junto a la etiqueta.
 - **Inicio (2026-12-26, petición de la dueña):** desde `xl`, «Hoy» ocupa dos tercios y el primer widget de la vista el tercio restante; se elige reordenando. Los demás van en filas de tres o de dos, sin huecos. Por debajo de `xl` todo se apila con «Hoy» primero.
+- **«Hoy» sin pendientes (2026-12-26):** «Estás al día» centrado, con una marca verde que aparece y se traza una sola vez (560ms, sin bucle; quieta con movimiento reducido).
 - **Gráficos de Inicio:** solo con datos que el widget ya carga, con el valor escrito y diciendo qué mide la barra. Sin tendencias inventadas para cifras sin historial.
 - **Lista y tablero:** filas de al menos 56px con un divisor entre filas; en menos de 1024px las tablas pasan a filas apiladas. Las columnas del tablero son Lavanda con tarjetas blancas planas.
 - **Lima** se reserva para lo urgente o nuevo (chips «Nuevo hoy», «Atender hoy») con texto Obsidiana; nunca como indicador sobre el marco claro (1.02:1 sobre Lavanda).

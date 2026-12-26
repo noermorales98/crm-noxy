@@ -557,6 +557,16 @@ html[data-crm-scheme="dark"] ::-webkit-scrollbar-thumb:hover {
   }
 }
 
+/* Marca de «Estás al día»: se descubre de izquierda a derecha, como si se trazara, una sola vez. */
+@keyframes crm-tick-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
 @keyframes crm-sheet-up {
   from {
     transform: translateY(24px);
@@ -576,6 +586,10 @@ html[data-crm-scheme="dark"] ::-webkit-scrollbar-thumb:hover {
 
     .crm-pop {
       animation: crm-pop 320ms var(--ease-enter) backwards;
+    }
+
+    .crm-tick-in {
+      animation: crm-tick-in 320ms var(--ease-state) 240ms backwards;
     }
 
     /* Fila destino del sidebar mientras el resaltado viaja hasta ella (useSidebarMotion). */
