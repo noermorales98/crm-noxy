@@ -485,13 +485,14 @@ export const CRM_THEMES: readonly CrmThemeDefinition[] = [
     swatches: [CRISP_INK, "#2F86FF", "#E3EEFF", WHITE],
     tokens: {
       surfaceApp: "#F5F5F5",
-      surfaceSidebar: "#FAFAFA",
+      // También es el fondo de los botones secundarios: con #FAFAFA no se distinguían sobre una tarjeta blanca.
+      surfaceSidebar: "#F0F0F1",
       surfaceElevated: WHITE,
       textPrimary: CRISP_INK,
       textSecondary: "#5C5F66",
       textPlaceholder: "#5C5F66",
       navActive: "#E3EEFF",
-      navHover: "#F1F1F2",
+      navHover: "#E6E6E9",
       borderSubtle: "#E4E4E7",
       // El azul #2F86FF con texto blanco se queda en 3.5:1: va en foco, selección y barras, nunca de fondo de botón.
       actionPrimary: CRISP_INK,
