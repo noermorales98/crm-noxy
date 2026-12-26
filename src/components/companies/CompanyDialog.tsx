@@ -23,16 +23,18 @@ const LABEL = "text-sm font-semibold text-text-primary";
 
 type CompanyDialogProps = {
   company?: CompanyRow | null;
+  /** Nombre ya escrito en el buscador. */
+  prefillName?: string;
   others: CompanyRow[];
   icon: CompanyIconKey;
   onClose: () => void;
   onSaved: (company: CompanyRow, icon: CompanyIconKey) => void;
 };
 
-export default function CompanyDialog({ company = null, others, icon, onClose, onSaved }: CompanyDialogProps) {
+export default function CompanyDialog({ company = null, prefillName = "", others, icon, onClose, onSaved }: CompanyDialogProps) {
   const id = useId();
   const { confirm } = useConfirm();
-  const [initial] = useState<Record<"name" | "website" | "industry" | "icon", string>>(() => ({ name: company?.name ?? "", website: company?.website ?? "", industry: company?.industry ?? "", icon }));
+  const [initial] = useState<Record<"name" | "website" | "industry" | "icon", string>>(() => ({ name: company?.name ?? prefillName, website: company?.website ?? "", industry: company?.industry ?? "", icon }));
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");

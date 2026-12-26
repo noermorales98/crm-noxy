@@ -38,6 +38,8 @@ export const CRM_SEARCH_PAGES: CrmSearchPage[] = [
   { id: "nav-content-home", title: "Contenido", subtitle: "Resumen de piezas y clientes", href: "/contenido", keywords: ["contenido", "resumen", "pendientes", "por subir", "atrasadas", "dashboard"] },
   { id: "nav-content-clients", title: "Clientes de contenido", subtitle: "Contenido", href: "/contenido/clientes", keywords: ["clientes", "marcas", "calendarios", "contenido"] },
   { id: "nav-content", title: "Calendario de contenido", subtitle: "Gestión de contenido", href: "/contenido/general", keywords: ["gestion de contenido", "calendario", "publicaciones", "redes sociales", "piezas"] },
+  { id: "nav-content-social", title: "Redes sociales", subtitle: "Contenido", href: "/contenido/social", keywords: ["redes sociales", "instagram", "facebook", "publicar"] },
+  { id: "nav-content-videos", title: "Rendimiento de videos", subtitle: "Contenido", href: "/contenido/videos", keywords: ["rendimiento", "videos", "estadisticas", "metricas"] },
   { id: "nav-content-reminders", title: "Recordatorios de contenido", subtitle: "Contenido", href: "/contenido/recordatorios", keywords: ["recordatorios", "avisos", "whatsapp", "grabacion", "publicar"] },
   // Cuenta y ajustes
   { id: "nav-profile", title: "Perfil", subtitle: "Tu cuenta", href: "/profile", keywords: ["perfil", "profile", "cuenta", "mi usuario", "contraseña", "foto"] },

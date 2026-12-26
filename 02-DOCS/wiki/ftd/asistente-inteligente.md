@@ -47,7 +47,7 @@ Fuera: la burbuja flotante, los modelos y sus claves, fijar chats entre disposit
 - [x] Plantillas — prueba: `assistant-templates.test.ts`
 - [x] Lista de chats — prueba: `assistant-conversation-list-state.test.ts` y pantalla
 - [x] Reintentar — prueba: `assistant-stream-lifecycle.test.ts`
-- [x] Pantallas a 1280 y 390 px — datos inventados; oscuro solo a 1280
+- [x] Pantallas a 1280 y 390 px, en claro y oscuro, con datos inventados
 
 ## Revisión independiente
 

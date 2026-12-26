@@ -61,7 +61,11 @@ export default function CompaniesPage() {
     queueMicrotask(() => void fetchCompanies());
   }, []);
 
-  useCreateIntent("empresa", () => setDialog("new"));
+  const [prefillName, setPrefillName] = useState("");
+  useCreateIntent("empresa", (prefill) => {
+    setPrefillName(prefill?.name ?? "");
+    setDialog("new");
+  });
 
   const displayed = useMemo(() => {
     const result = companies.filter((c) => matchesText(search, c.name, c.industry, c.website));
@@ -271,11 +275,14 @@ export default function CompaniesPage() {
 
       {dialog && (
         <CompanyDialog
+          key={dialog === "new" ? "new" : dialog.id}
           company={dialog === "new" ? null : dialog}
+          prefillName={prefillName}
           others={companies}
           icon={dialog === "new" ? "building" : iconFor(dialog.id)}
-          onClose={() => setDialog(null)}
+          onClose={() => { setDialog(null); setPrefillName(""); }}
           onSaved={(saved, icon) => {
+            setPrefillName("");
             const editing = dialog !== "new";
             setIcon(saved.id, icon);
             setCompanies((current) => (editing ? current.map((c) => (c.id === saved.id ? { ...c, ...saved } : c)) : [saved, ...current]));
