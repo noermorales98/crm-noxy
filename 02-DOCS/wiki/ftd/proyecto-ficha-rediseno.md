@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: proyecto-rediseno
-status: in-progress
+status: done
 ---
 # Ficha de proyecto rediseñada (/projects/:id)
 

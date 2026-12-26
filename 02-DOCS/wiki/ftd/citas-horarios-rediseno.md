@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: citas-horarios
-status: in-progress
+status: done
 ---
 # Tipos de cita y Disponibilidad: rediseño con menos scroll
 
