@@ -48,8 +48,9 @@ Crítica con impeccable, dos evaluaciones separadas: 24/40. El detector no encon
 - [x] Acceso fijo «Asistente» junto a «Buscar», en todas las secciones y también en el riel (elegido por Noeli)
 - [x] «Nuevo chat» en el riel, dentro del asistente (elegido por Noeli); fuera, el icono «Asistente» ya abre uno nuevo
 - [x] Un solo buscador: «Buscar» (⌘K) encuentra los chats propios por nombre, agente o mensajes; en el asistente salen primero (elegido por Noeli)
+- [x] Nombres automáticos de hasta 30 letras, sin el relleno de la pregunta; si ya existe uno igual llevan la fecha, o la hora si es del mismo día. Los escritos a mano y los chats viejos no cambian (elegido por Noeli)
 
-Pendiente de decidir: nombres de chat más distintos; un solo indicador de foco.
+Pendiente de decidir: un solo indicador de foco.
 
 ## Pruebas
 
@@ -73,6 +74,8 @@ Revisión independiente: cuatro fallos en la barra, corregidos: el menú se cerr
 
 Un solo buscador: con datos reales, «citas» da 4 chats (uno por sus mensajes), «sunny» uno por su agente, y también salen desde Ventas. La revisión independiente no encontró forma de ver chats ajenos; se corrigió que un chat por nombre quedara fuera si otros más recientes lo mencionaban. Límites aceptados: hasta 10 chats por búsqueda; los muy antiguos sin agente guardado no salen por el nombre del agente. `app/api/assistant/conversations/search` queda sin uso.
 
+Nombres de chat: reglas probadas con tests, también con las preguntas de los chats reales; la pantalla envía el nombre de la plantilla como sugerido. La revisión independiente encontró nombres mal recortados, corregidos. Sin probar: un chat real de principio a fin, porque crearía un chat de verdad. El título de arriba no enseña la fecha hasta volver a abrir el chat.
+
 ## Siguiente
 
-Decidir si los chats nuevos llevan nombres más distintos.
+Abrir un chat real y revisar la barra en modo oscuro.
