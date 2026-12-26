@@ -62,4 +62,4 @@ Volver atrás: `git revert -m 1` de la fusión. No hay cambios en la base de dat
 - Una empresa escrita a mano en un contacto, sin ficha, no se encuentra por su nombre: la columna `companyName` aún no está en producción.
 
 ## Next
-Preguntar a Noeli si se junta en `main`.
+Noeli aprobó la fusión en local el 2026-12-25. Falta probarlo con datos reales y publicar.
