@@ -63,6 +63,6 @@ test("incluir la empresa entera solo se permite donde se usa para enviar", () =>
 });
 
 test("guardar con la contraseña en blanco conserva la anterior", () => {
-  assert.match(read("app/api/companies/[id]/smtp/route.ts"), /if \(smtpPass\) \{\s*dataToUpdate\.smtpPass = sealMailSecret/);
-  assert.match(read("app/api/companies/[id]/imap/route.ts"), /if \(imapPass\) \{\s*dataToUpdate\.imapPass = sealMailSecret/);
+  assert.match(read("app/api/companies/[id]/smtp/route.ts"), /if \(change === "replace"\) \{\s*dataToUpdate\.smtpPass = sealMailSecret/);
+  assert.match(read("app/api/companies/[id]/imap/route.ts"), /if \(change === "replace"\) \{\s*dataToUpdate\.imapPass = sealMailSecret/);
 });

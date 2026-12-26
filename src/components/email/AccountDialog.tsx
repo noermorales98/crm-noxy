@@ -6,6 +6,7 @@ import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { Button, ErrorState, Skeleton, useDialog } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
+import { PASSWORD_AGAIN, passwordChange } from "@/src/lib/mail-target";
 import type { MailCompany } from "./types";
 
 type Form = {
@@ -62,6 +63,8 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
   const [companyId, setCompanyId] = useState(initialId ?? "");
   const [form, setForm] = useState<Form>(EMPTY);
   const [saved, setSaved] = useState<Form>(EMPTY);
+  /** Si el servidor ya guarda una contraseña de cada lado; nunca llega cuál es. */
+  const [stored, setStored] = useState({ smtp: false, imap: false });
   /** Se queda dentro del formulario: un aviso que se va solo no deja corregir. */
   const [error, setError] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">(initialId ? "loading" : "idle");
@@ -70,6 +73,11 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
   const connected = Boolean(company?.smtpHost || company?.imapHost);
   const set = (patch: Partial<Form>) => setForm((prev) => ({ ...prev, ...patch }));
   const dirty = (Object.keys(form) as (keyof Form)[]).some((key) => form[key] !== saved[key]);
+  /** Cambió el servidor de una cuenta ya guardada: la contraseña anterior no vale para el nuevo. */
+  const needsPassword = (kind: "smtp" | "imap") => {
+    const target = (from: Form) => ({ host: from[`${kind}Host`], port: from[`${kind}Port`], user: from[`${kind}User`], secure: from[`${kind}Secure`] });
+    return passwordChange(kind, { ...target(saved), hasPassword: stored[kind] }, { ...target({ ...form, [`${kind}Host`]: form[`${kind}Host`].trim(), [`${kind}User`]: form[`${kind}User`].trim() }), password: form[`${kind}Pass`] }) === "ask";
+  };
   const requestClose = async () => {
     if (busy) return;
     if (dirty && !(await confirm({
@@ -94,13 +102,14 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
       if (!smtpRes.ok || !imapRes.ok) throw new Error("load");
       const [smtp, imap] = await Promise.all([smtpRes.json(), imapRes.json()]);
       if (current !== request.current) return;
-      const stored: Form = {
+      const loaded: Form = {
         smtpHost: smtp.smtpHost || "", smtpPort: String(smtp.smtpPort || 465), smtpUser: smtp.smtpUser || "", smtpPass: "",
         smtpFromEmail: smtp.smtpFromEmail || "", smtpSecure: smtp.smtpSecure ?? true,
         imapHost: imap.imapHost || "", imapPort: String(imap.imapPort || 993), imapUser: imap.imapUser || "", imapPass: "", imapSecure: imap.imapSecure ?? true,
       };
-      setForm(stored);
-      setSaved(stored);
+      setForm(loaded);
+      setSaved(loaded);
+      setStored({ smtp: Boolean(smtp.hasPassword), imap: Boolean(imap.hasPassword) });
       setState("ready");
     } catch {
       if (current === request.current) setState("error");
@@ -118,6 +127,13 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
       smtpHostRef.current?.focus();
       return;
     }
+    // Antes de enviar nada: si una mitad se guardara y la otra no, quedaría a medias.
+    const missing = (["smtp", "imap"] as const).find(needsPassword);
+    if (missing) {
+      setError(`${missing === "smtp" ? "Envío" : "Recepción"}: ${PASSWORD_AGAIN}`);
+      dialogRef.current?.querySelector<HTMLInputElement>(`[name="${missing}Pass"]`)?.focus();
+      return;
+    }
     setError("");
     setBusy("save");
     const patch = (path: "smtp" | "imap", body: object) =>
@@ -133,7 +149,9 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
         onClose();
       } else {
         const failed = !smtpRes.ok && !imapRes.ok ? "la cuenta" : smtpRes.ok ? "la recepción (el envío sí se guardó)" : "el envío (la recepción sí se guardó)";
-        setError(`No se pudo guardar ${failed}. Vuelve a intentarlo.`);
+        const bad = smtpRes.ok ? imapRes : smtpRes;
+        const reason = bad.status === 400 ? (await bad.json().catch(() => ({}))).error : null;
+        setError(`No se pudo guardar ${failed}. ${reason || "Vuelve a intentarlo."}`);
       }
     } catch {
       setError("Sin conexión. No se guardó la cuenta.");
@@ -150,7 +168,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
       const res = await fetch(`/api/companies/${companyId}/smtp/test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ testEmail: testTo, smtpHost: form.smtpHost, smtpPort: form.smtpPort, smtpUser: form.smtpUser, smtpPass: form.smtpPass || undefined, smtpFromEmail: form.smtpFromEmail, smtpSecure: form.smtpSecure }),
+        body: JSON.stringify({ testEmail: testTo, smtpHost: form.smtpHost.trim(), smtpPort: form.smtpPort, smtpUser: form.smtpUser.trim(), smtpPass: form.smtpPass || undefined, smtpFromEmail: form.smtpFromEmail, smtpSecure: form.smtpSecure }),
       });
       if (res.ok) addToast(`El envío funciona. Mandamos una prueba a ${testTo}.`, "success");
       else setError((await res.json().catch(() => ({}))).error || "El envío no funciona. Revisa el servidor, el puerto, el usuario y la contraseña.");
@@ -189,7 +207,8 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
     }
   };
 
-  const passwordHint = (saved: boolean) => (saved ? "Déjala en blanco para conservar la guardada." : undefined);
+  const passwordHint = (kind: "smtp" | "imap") =>
+    needsPassword(kind) ? PASSWORD_AGAIN : stored[kind] && !form[`${kind}Pass`] ? "Déjala en blanco para conservar la guardada." : undefined;
 
   return (
     <div data-mail className="fixed inset-0 z-[60] flex items-end justify-center bg-brand-obsidian/45 sm:items-center sm:p-4">
@@ -236,7 +255,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
                   <Field className="sm:col-span-2" label="Servidor" ref={smtpHostRef} placeholder="smtp.gmail.com" value={form.smtpHost} onChange={(e) => set({ smtpHost: e.target.value })} autoComplete="off" />
                   <Field label="Puerto" type="number" placeholder="465" value={form.smtpPort} onChange={(e) => set({ smtpPort: e.target.value })} />
                   <Field className="sm:col-span-3" label="Usuario" placeholder="tu@empresa.com" value={form.smtpUser} onChange={(e) => set({ smtpUser: e.target.value })} autoComplete="off" />
-                  <Field className="sm:col-span-3" label="Contraseña" type="password" value={form.smtpPass} onChange={(e) => set({ smtpPass: e.target.value })} autoComplete="new-password" hint={passwordHint(Boolean(company?.smtpHost))} />
+                  <Field className="sm:col-span-3" label="Contraseña" name="smtpPass" type="password" value={form.smtpPass} onChange={(e) => set({ smtpPass: e.target.value })} autoComplete="new-password" hint={passwordHint("smtp")} />
                   <Field className="sm:col-span-3" label="Dirección que verá quien lo reciba" type="email" placeholder="hola@empresa.com" value={form.smtpFromEmail} onChange={(e) => set({ smtpFromEmail: e.target.value })} />
                   <Check label="Conexión segura (SSL/TLS)" checked={form.smtpSecure} onChange={(smtpSecure) => set({ smtpSecure })} />
                   <div className="sm:col-span-3">
@@ -251,7 +270,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
                   <Field className="sm:col-span-2" label="Servidor" placeholder="imap.gmail.com" value={form.imapHost} onChange={(e) => set({ imapHost: e.target.value })} autoComplete="off" />
                   <Field label="Puerto" type="number" placeholder="993" value={form.imapPort} onChange={(e) => set({ imapPort: e.target.value })} />
                   <Field className="sm:col-span-3" label="Usuario" placeholder="tu@empresa.com" value={form.imapUser} onChange={(e) => set({ imapUser: e.target.value })} autoComplete="off" />
-                  <Field className="sm:col-span-3" label="Contraseña" type="password" value={form.imapPass} onChange={(e) => set({ imapPass: e.target.value })} autoComplete="new-password" hint={passwordHint(Boolean(company?.imapHost))} />
+                  <Field className="sm:col-span-3" label="Contraseña" name="imapPass" type="password" value={form.imapPass} onChange={(e) => set({ imapPass: e.target.value })} autoComplete="new-password" hint={passwordHint("imap")} />
                   <Check label="Conexión segura (SSL/TLS)" checked={form.imapSecure} onChange={(imapSecure) => set({ imapSecure })} />
                 </fieldset>
                 {connected && (

@@ -68,5 +68,6 @@
 | FTD — Marcas, Tareas y Citas: revisión y mejora | `02-DOCS/wiki/ftd/clientes-tareas-citas.md` |
 | FTD — Tipos de cita y Disponibilidad: rediseño con menos scroll | `02-DOCS/wiki/ftd/citas-horarios-rediseno.md` |
 | FTD — Ficha de proyecto rediseñada | `02-DOCS/wiki/ftd/proyecto-ficha-rediseno.md` |
+| FTD — La contraseña de correo solo va a su servidor | `02-DOCS/wiki/ftd/proteger-contrasena-correo.md` |
 | FTD — Docs: los siete avisos graves de la segunda crítica (sugerencias, compartir, avisos) | `02-DOCS/wiki/ftd/kb-siete-graves.md` |
 | FTD — Empresas: las contraseñas de correo no salen al navegador | `02-DOCS/wiki/ftd/empresas-sin-contrasenas.md` |
