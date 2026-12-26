@@ -1,7 +1,9 @@
 ---
 author: Noeli
 branch: boveda-graves
-status: in-progress
+status: done
+merged: 2026-12-25
+merged_by: Noeli
 ---
 # Bóveda: los 55 avisos de la crítica (15/40)
 
@@ -26,4 +28,4 @@ La crítica de `/boveda` dejó 55 avisos, 13 graves. La dueña pidió primero lo
 ## Evidencia
 
 ## Siguiente paso
-Terminar las tareas de arriba.
+Fusionado en main el 2026-12-25 (226aec6f).
