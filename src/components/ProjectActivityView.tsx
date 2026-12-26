@@ -1,220 +1,193 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Button } from "@/src/components/ui";
+import { useId, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  Note01Icon,
-  Flag01Icon,
-  Idea01Icon,
-  StarIcon,
   Alert01Icon,
-  Call02Icon,
   Calendar01Icon,
-  Mail01Icon,
-  FireIcon,
-  Target01Icon,
-  FolderIcon,
-  Task01Icon,
+  Call02Icon,
   CheckmarkCircle01Icon,
+  Delete01Icon,
+  FireIcon,
+  Flag01Icon,
+  FolderIcon,
+  Idea01Icon,
+  Mail01Icon,
+  Note01Icon,
   PencilEdit01Icon,
-  Cancel01Icon,
+  StarIcon,
+  Target01Icon,
+  Task01Icon,
 } from "@hugeicons/core-free-icons";
+import FormError from "@/src/components/vault/FormError";
+import { ActionMenu, Button, Chip, DataList, DateField, EmptyState, ErrorState, LocalDate, Skeleton } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
+import { useLoad } from "@/src/hooks/useLoad";
 import { input as inputCls } from "@/src/lib/crm-ui";
-import DatePicker from "@/src/components/DatePicker";
+import { eventDay, projectSection, type ProjectActivityRow } from "@/src/lib/project-ui";
+import { vaultRequest } from "@/src/lib/vault-ui";
 
-type ActivityType = "NOTE" | "PROJECT_CREATED" | "TASK_CREATED" | "TASK_COMPLETED" | "ASSOCIATIONS_UPDATED";
-
-interface Activity {
-  id: string;
-  type: ActivityType;
-  description: string;
-  createdAt: string;
-  icon: string | null;
-  tags: string[] | null;
-  eventDate: string | null;
-  createdBy: { name: string | null } | null;
-}
-
-const NOTE_ICONS: { key: string; icon: any }[] = [
-  { key: "note", icon: Note01Icon },
-  { key: "flag", icon: Flag01Icon },
-  { key: "idea", icon: Idea01Icon },
-  { key: "star", icon: StarIcon },
-  { key: "alert", icon: Alert01Icon },
-  { key: "call", icon: Call02Icon },
-  { key: "calendar", icon: Calendar01Icon },
-  { key: "mail", icon: Mail01Icon },
-  { key: "fire", icon: FireIcon },
-  { key: "target", icon: Target01Icon },
+/** Tipos de nota (`icon` guardado), con el nombre que ve la persona. */
+const NOTE_KINDS = [
+  { key: "note", label: "Nota", icon: Note01Icon },
+  { key: "call", label: "Llamada", icon: Call02Icon },
+  { key: "mail", label: "Correo", icon: Mail01Icon },
+  { key: "calendar", label: "Reunión", icon: Calendar01Icon },
+  { key: "flag", label: "Hito", icon: Flag01Icon },
+  { key: "idea", label: "Idea", icon: Idea01Icon },
+  { key: "target", label: "Objetivo", icon: Target01Icon },
+  { key: "alert", label: "Aviso", icon: Alert01Icon },
+  { key: "fire", label: "Urgente", icon: FireIcon },
+  { key: "star", label: "Destacado", icon: StarIcon },
 ];
-
-function noteIconFor(key: string | null) {
-  return NOTE_ICONS.find((i) => i.key === key)?.icon ?? Note01Icon;
-}
-
-const TYPE_META: Record<ActivityType, { icon: any; color: string; bg: string }> = {
-  NOTE: { icon: Note01Icon, color: "#9065B0", bg: "#F0E6F9" },
-  PROJECT_CREATED: { icon: FolderIcon, color: "#3545D6", bg: "#EBEDFA" },
-  TASK_CREATED: { icon: Task01Icon, color: "#D9730D", bg: "#FFECD2" },
-  TASK_COMPLETED: { icon: CheckmarkCircle01Icon, color: "#448361", bg: "#E2F6E9" },
-  ASSOCIATIONS_UPDATED: { icon: PencilEdit01Icon, color: "#6B7184", bg: "#F5F6FB" },
-};
-
-function timeAgo(dateStr: string): string {
-  const diff = (Date.now() - new Date(dateStr).getTime()) / 1000;
-  if (diff < 60) return "ahora";
-  if (diff < 3600) return `hace ${Math.floor(diff / 60)}m`;
-  if (diff < 86400) return `hace ${Math.floor(diff / 3600)}h`;
-  if (diff < 86400 * 30) return `hace ${Math.floor(diff / 86400)}d`;
-  return new Date(dateStr).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });
-}
+const EVENT_ICONS = { NOTE: Note01Icon, PROJECT_CREATED: FolderIcon, TASK_CREATED: Task01Icon, TASK_COMPLETED: CheckmarkCircle01Icon, ASSOCIATIONS_UPDATED: PencilEdit01Icon };
+const LABEL = "text-sm font-semibold text-text-primary";
+const PANEL = "rounded-surface border border-line bg-surface-elevated";
+const PAGE = 30;
 
 export default function ProjectActivityView({ projectId }: { projectId: string }) {
+  const id = useId();
   const { addToast } = useToast();
-  const [activity, setActivity] = useState<Activity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { confirm } = useConfirm();
+  const url = `/api/projects/${projectId}/activity`;
+  const { data: activity, error: loadError, loading, retry, reload, setData } = useLoad<ProjectActivityRow[]>("cargar el historial", url);
   const [note, setNote] = useState("");
-  const [tagsInput, setTagsInput] = useState("");
-  const [selectedIcon, setSelectedIcon] = useState("note");
+  const [tags, setTags] = useState("");
+  const [kind, setKind] = useState("note");
   const [eventDate, setEventDate] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [shown, setShown] = useState(PAGE);
 
-  const fetchActivity = async () => {
-    try {
-      const res = await fetch(`/api/projects/${projectId}/activity`);
-      if (res.ok) setActivity(await res.json());
-    } catch { console.error("Error cargando actividad"); }
-    finally { setLoading(false); }
-  };
-
-  useEffect(() => { fetchActivity(); }, [projectId]);
-
-  const handleAddNote = async () => {
-    if (!note.trim()) return;
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    if (!note.trim()) {
+      setError("Escribe la nota.");
+      document.getElementById(`${id}-note`)?.focus();
+      return;
+    }
+    setError("");
     setSaving(true);
-    try {
-      const tags = tagsInput.split(",").map((t) => t.trim()).filter(Boolean);
-      const res = await fetch(`/api/projects/${projectId}/activity`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: note, tags, icon: selectedIcon, eventDate: eventDate || null }),
-      });
-      if (res.ok) {
-        setNote(""); setTagsInput(""); setSelectedIcon("note"); setEventDate("");
-        fetchActivity();
-      } else {
-        addToast("Error al agregar la nota.", "error");
-      }
-    } catch { addToast("Error de conexión.", "error"); }
-    finally { setSaving(false); }
-  };
+    const result = await vaultRequest<ProjectActivityRow>("guardar la nota", url, "POST", {
+      content: note,
+      tags: tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+      icon: kind,
+      eventDate: eventDate || null,
+    });
+    setSaving(false);
+    if (!result.ok) return setError(result.error);
+    setNote("");
+    setTags("");
+    setKind("note");
+    setEventDate("");
+    addToast("Nota guardada.", "success");
+    if (activity) setData((rows) => [result.data, ...rows]);
+    else void reload();
+  }
 
-  const handleDelete = async (id: string) => {
-    try {
-      const res = await fetch(`/api/projects/${projectId}/activity/${id}`, { method: "DELETE" });
-      if (res.ok) setActivity((prev) => prev.filter((a) => a.id !== id));
-      else addToast("Error al borrar la nota.", "error");
-    } catch { addToast("Error de conexión.", "error"); }
-  };
+  async function remove(row: ProjectActivityRow) {
+    const ok = await confirm({ title: "Borrar nota", description: "La nota se borra del historial del proyecto. No se puede deshacer.", confirmText: "Borrar nota", cancelText: "Conservar", variant: "danger" });
+    if (!ok) return;
+    const result = await vaultRequest("borrar la nota", `${url}/${row.id}`, "DELETE");
+    if (!result.ok && result.status !== 404) return addToast(result.error, "error");
+    setData((rows) => rows.filter((item) => item.id !== row.id));
+    addToast("Nota borrada.", "success");
+  }
+
+  const rows = activity ?? [];
+  const hidden = Math.max(0, rows.length - shown);
 
   return (
-    <div className="max-w-3xl mx-auto w-full px-6 py-6">
-      <div className="bg-white border border-border-subtle rounded-lg p-4 mb-6">
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={3}
-          placeholder="Escribe una nota sobre este proyecto..."
-          className={inputCls + " resize-none"}
-        />
-
-        <div className="flex items-center gap-1.5 mt-3">
-          {NOTE_ICONS.map((opt) => (
-            <button
-              key={opt.key}
-              type="button"
-              onClick={() => setSelectedIcon(opt.key)}
-              className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
-                selectedIcon === opt.key ? "bg-action-primary text-action-primary-foreground" : "bg-surface-sidebar text-text-secondary hover:bg-nav-hover"
-              }`}
-            >
-              <HugeiconsIcon icon={opt.icon} size={14} />
-            </button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 mt-3">
-          <input
-            type="text"
-            value={tagsInput}
-            onChange={(e) => setTagsInput(e.target.value)}
-            placeholder="Etiquetas separadas por coma"
-            className={inputCls}
+    <div className={projectSection}>
+      <form onSubmit={submit} noValidate className={`${PANEL} flex flex-col gap-3 p-3.5 sm:p-5`}>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-note`} className={LABEL}>Nueva nota</label>
+          <textarea
+            id={`${id}-note`}
+            rows={2}
+            value={note}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setError("");
+            }}
+            placeholder="Qué pasó, qué se acordó o qué hay que recordar"
+            className={`${inputCls} resize-y`}
           />
-          <DatePicker value={eventDate} onChange={setEventDate} placeholder="Fecha (opcional)" />
         </div>
+        <FormError>{error}</FormError>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <details className="min-w-0 flex-1">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-action-ink hover:underline lg:min-h-9">Más opciones: tipo, fecha y etiquetas</summary>
+            <div className="mt-2 grid gap-3 sm:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={`${id}-kind`} className={LABEL}>Tipo</label>
+                <select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value)} className={inputCls}>
+                  {NOTE_KINDS.map((option) => (
+                    <option key={option.key} value={option.key}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className={LABEL}>Cuándo ocurrió</span>
+                <DateField label="Cuándo ocurrió" value={eventDate} onChange={setEventDate} placeholder="Sin fecha" />
+                {eventDate && <Button variant="link" size="sm" className="self-start" onClick={() => setEventDate("")}>Quitar fecha</Button>}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={`${id}-tags`} className={LABEL}>Etiquetas</label>
+                <input id={`${id}-tags`} value={tags} onChange={(event) => setTags(event.target.value)} placeholder="Separadas por comas" autoComplete="off" className={inputCls} />
+              </div>
+            </div>
+          </details>
+          <Button type="submit" loading={saving}>Guardar nota</Button>
+        </div>
+      </form>
 
-        <div className="flex justify-end mt-3">
-          <Button
-            onClick={handleAddNote}
-            disabled={saving || !note.trim()}
-          >
-            {saving ? "Guardando..." : "Agregar nota"}
-          </Button>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="w-7 h-7 border-4 border-border-subtle border-t-gray-900 rounded-full animate-spin" />
-        </div>
-      ) : activity.length === 0 ? (
-        <p className="text-sm text-text-secondary text-center py-10">Sin actividad todavía</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {activity.map((a) => {
-            const meta = TYPE_META[a.type];
-            const icon = a.type === "NOTE" ? noteIconFor(a.icon) : meta.icon;
-            return (
-              <li key={a.id} className="flex items-start gap-3 group">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: meta.bg }}>
-                  <HugeiconsIcon icon={icon} size={15} color={meta.color} />
-                </div>
-                <div className="flex-1 min-w-0 bg-white border border-border-subtle rounded-lg px-4 py-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm text-text-primary whitespace-pre-wrap">{a.description}</p>
-                    {a.type === "NOTE" && (
-                      <button
-                        onClick={() => handleDelete(a.id)}
-                        className="shrink-0 opacity-0 group-hover:opacity-100 p-1 text-gray-300 hover:text-red-500 rounded-md transition-all"
-                      >
-                        <HugeiconsIcon icon={Cancel01Icon} size={13} />
-                      </button>
-                    )}
+      <section aria-label="Historial" className={PANEL}>
+        {loading ? (
+          <Skeleton shape="rows" count={5} label="Cargando historial" />
+        ) : !activity ? (
+          <ErrorState title={loadError} onRetry={retry} />
+        ) : (
+          <DataList
+            label="Historial"
+            rows={rows.slice(0, shown)}
+            getKey={(row) => row.id}
+            empty={<EmptyState title="Sin historial todavía" body="Tus notas, las tareas y los cambios de vínculos quedarán aquí, del más nuevo al más antiguo." />}
+            renderRow={(row) => {
+              const noteKind = row.type === "NOTE" ? NOTE_KINDS.find((option) => option.key === row.icon) : undefined;
+              return (
+                <>
+                  <span className="flex size-8 shrink-0 items-center justify-center self-start rounded-full bg-nav-active text-[var(--nav-active-ink)]">
+                    <HugeiconsIcon icon={noteKind?.icon ?? EVENT_ICONS[row.type] ?? Note01Icon} size={16} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1 py-1 text-sm">
+                    <p className="whitespace-pre-line break-words text-text-primary">{row.description}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
+                      {noteKind && noteKind.key !== "note" && <Chip>{noteKind.label}</Chip>}
+                      {row.eventDate && <Chip>{`Ocurrió el ${eventDay(row.eventDate)}`}</Chip>}
+                      {row.tags?.map((tag, index) => <Chip key={`${tag}-${index}`}>{tag}</Chip>)}
+                      <span>
+                        {row.eventDate && "Escrita el "}
+                        <LocalDate iso={row.createdAt} withTime />
+                        {row.createdBy?.name && ` · ${row.createdBy.name}`}
+                      </span>
+                    </div>
                   </div>
-                  {a.tags && a.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {a.tags.map((tag) => (
-                        <span key={tag} className="text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-sidebar text-text-secondary">
-                          {tag}
-                        </span>
-                      ))}
+                  {row.type === "NOTE" && (
+                    <div className="shrink-0 self-start">
+                      <ActionMenu portal label={`Más acciones de la nota «${row.description.slice(0, 40)}»`} items={[{ key: "delete", label: "Borrar nota", icon: Delete01Icon, tone: "danger", onSelect: () => void remove(row) }]} />
                     </div>
                   )}
-                  <p className="text-xs text-text-secondary mt-1.5">
-                    {a.createdBy?.name ? `${a.createdBy.name} · ` : ""}{a.eventDate ? formatDate(a.eventDate) : timeAgo(a.createdAt)}
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </>
+              );
+            }}
+          />
+        )}
+      </section>
+      {hidden > 0 && (
+        <Button variant="secondary" className="self-center" onClick={() => setShown((count) => count + PAGE)}>Ver más ({hidden})</Button>
       )}
     </div>
   );

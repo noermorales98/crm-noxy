@@ -1,237 +1,239 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Button } from "@/src/components/ui";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Cancel01Icon, Folder01Icon, Search01Icon, FolderAddIcon } from "@hugeicons/core-free-icons";
-import { useToast } from "@/src/context/ToastContext";
-import PageIcon from "@/src/components/kb/PageIcon";
+import { useDeferredValue, useId, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
+import { Cancel01Icon, LinkSquare01Icon } from "@hugeicons/core-free-icons";
 import KbInlineDocViewer from "@/src/components/KbInlineDocViewer";
+import PageIcon from "@/src/components/kb/PageIcon";
+import FormError from "@/src/components/vault/FormError";
+import SearchField from "@/src/components/vault/SearchField";
+import { ActionMenu, Block, Button, DataList, Dialog, EmptyState, ErrorState, Skeleton } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { useToast } from "@/src/context/ToastContext";
+import { useLoad } from "@/src/hooks/useLoad";
+import { input as inputCls } from "@/src/lib/crm-ui";
+import { projectSection } from "@/src/lib/project-ui";
+import { matchesText, vaultRequest } from "@/src/lib/vault-ui";
 
-interface KbPageRef {
-  id: string;
-  title: string;
-  emoji: string | null;
-  isFolder: boolean;
-}
+type KbPageRef = { id: string; title: string; emoji: string | null; isFolder: boolean };
+type KbRelation = { id: string; page: KbPageRef };
+type LinkPage = (pageId: string) => Promise<string>;
 
-interface KbRelation {
-  id: string;
-  page: KbPageRef;
-}
+/** Páginas que se pintan en el buscador; con más, se pide afinar. */
+const PICKER_LIMIT = 50;
 
-export default function ProjectDocsManager({ projectId, projectName }: { projectId: string; projectName: string }) {
-  const { addToast } = useToast();
-  const [relations, setRelations] = useState<KbRelation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [creatingFolder, setCreatingFolder] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
+/** Elegir una página o carpeta de Docs que ya existe. */
+function PickerDialog({ linkedIds, link, onClose }: { linkedIds: Set<string>; link: LinkPage; onClose: () => void }) {
+  const { data: pages, error: loadError, loading, retry } = useLoad<KbPageRef[]>("cargar la lista de Docs", "/api/kb?all=true");
   const [search, setSearch] = useState("");
-  const [allPages, setAllPages] = useState<KbPageRef[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [viewingPageId, setViewingPageId] = useState<string | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const query = useDeferredValue(search);
+  const found = useMemo(() => (pages ?? []).filter((page) => !linkedIds.has(page.id) && matchesText(query, page.title)), [pages, linkedIds, query]);
 
-  const fetchRelations = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/kb/relations?entityType=PROJECT&entityId=${projectId}`);
-      if (res.ok) setRelations(await res.json());
-    } catch { console.error("Error cargando docs vinculados"); }
-    finally { setLoading(false); }
-  };
-
-  useEffect(() => { fetchRelations(); }, [projectId]);
-
-  const openPicker = async () => {
-    setPickerOpen(true);
-    try {
-      const res = await fetch("/api/kb?all=true");
-      if (res.ok) setAllPages(await res.json());
-    } catch { console.error("Error cargando páginas de Docs"); }
-  };
-
-  const linkedIds = new Set(relations.map((r) => r.page.id));
-  const filteredPages = allPages.filter(
-    (p) => !linkedIds.has(p.id) && p.title.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const linkExisting = async (pageId: string) => {
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/kb/${pageId}/relations`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entityType: "PROJECT", entityId: projectId, entityLabel: projectName }),
-      });
-      if (res.ok) {
-        addToast("Vinculado a Docs.", "success");
-        setPickerOpen(false);
-        setSearch("");
-        fetchRelations();
-      } else {
-        addToast("Error al vincular.", "error");
-      }
-    } catch { addToast("Error de conexión.", "error"); }
-    finally { setSaving(false); }
-  };
-
-  const createFolder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newFolderName.trim()) return;
-    setSaving(true);
-    try {
-      const createRes = await fetch("/api/kb", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: newFolderName.trim(), isFolder: true }),
-      });
-      if (!createRes.ok) { addToast("Error al crear la carpeta.", "error"); return; }
-      const folder = await createRes.json();
-      await linkExisting(folder.id);
-      setCreatingFolder(false);
-      setNewFolderName("");
-    } catch { addToast("Error de conexión.", "error"); }
-    finally { setSaving(false); }
-  };
-
-  const unlink = async (relationId: string, pageId: string) => {
-    try {
-      const res = await fetch(`/api/kb/${pageId}/relations/${relationId}`, { method: "DELETE" });
-      if (res.ok) {
-        setRelations((prev) => prev.filter((r) => r.id !== relationId));
-      } else {
-        addToast("Error al quitar el vínculo.", "error");
-      }
-    } catch { addToast("Error de conexión.", "error"); }
-  };
-
-  if (viewingPageId) {
-    return <KbInlineDocViewer initialPageId={viewingPageId} onClose={() => setViewingPageId(null)} />;
+  async function choose(pageId: string) {
+    setError("");
+    setLinking(pageId);
+    const failure = await link(pageId);
+    setLinking(null);
+    if (failure) return setError(failure);
+    onClose();
   }
 
   return (
-    <div className="bg-white border border-border-subtle rounded-lg p-6 flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <HugeiconsIcon icon={Folder01Icon} size={20} color="#0891b2" />
-          <h3 className="font-bold text-text-primary">Docs / Carpetas</h3>
-        </div>
-        <span className="bg-gray-100 text-text-secondary text-xs font-bold px-2.5 py-1 rounded-full">{relations.length}</span>
-      </div>
-
-      <div className="flex-1 min-h-[140px]">
+    <Dialog title="Vincular página o carpeta" busy={Boolean(linking)} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <SearchField value={search} onChange={setSearch} label="Buscar en Docs" placeholder="Buscar en Docs" />
+        <FormError>{error}</FormError>
         {loading ? (
-          <div className="flex items-center justify-center py-8 text-sm text-text-secondary">Cargando...</div>
-        ) : relations.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-6 text-center h-full">
-            <div className="text-gray-300 mb-2">
-              <HugeiconsIcon icon={Folder01Icon} size={24} />
-            </div>
-            <p className="text-sm text-text-secondary">Sin documentos vinculados</p>
-          </div>
+          <Skeleton shape="rows" count={4} label="Cargando Docs" />
+        ) : !pages ? (
+          <ErrorState title={loadError} onRetry={retry} />
+        ) : found.length === 0 ? (
+          <EmptyState
+            title={query.trim() ? "Sin resultados" : "No queda nada por vincular"}
+            body={query.trim() ? `Nada en Docs coincide con «${query.trim()}».` : "Todo lo que hay en Docs ya está en este proyecto, o Docs está vacío."}
+          />
         ) : (
-          <ul className="divide-y divide-gray-50">
-            {relations.map((r) => (
-              <li key={r.id} className="py-2.5 flex items-center justify-between gap-2 group">
-                <button onClick={() => setViewingPageId(r.page.id)} className="flex items-center gap-2 min-w-0 text-sm font-medium text-text-primary hover:text-action-ink transition-colors">
-                  <PageIcon emoji={r.page.emoji} isFolder={r.page.isFolder} size={15} />
-                  <span className="truncate">{r.page.title}</span>
-                </button>
-                <button
-                  onClick={() => unlink(r.id, r.page.id)}
-                  className="shrink-0 opacity-0 group-hover:opacity-100 p-1 text-gray-300 hover:text-red-500 rounded-md transition-all"
-                  title="Quitar vínculo"
-                >
-                  <HugeiconsIcon icon={Cancel01Icon} size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul aria-label="Páginas de Docs" className="-mx-2">
+              {found.slice(0, PICKER_LIMIT).map((page) => (
+                <li key={page.id}>
+                  <button
+                    type="button"
+                    disabled={Boolean(linking)}
+                    onClick={() => void choose(page.id)}
+                    className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-control px-2 text-left text-sm text-text-primary hover:bg-nav-hover disabled:opacity-50"
+                  >
+                    <PageIcon emoji={page.emoji} isFolder={page.isFolder} size={16} />
+                    <span className="min-w-0 truncate">{page.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {found.length > PICKER_LIMIT && <p className="text-xs text-text-secondary">Salen {PICKER_LIMIT} de {found.length}. Escribe parte del nombre para encontrar el resto.</p>}
+          </>
         )}
       </div>
+    </Dialog>
+  );
+}
 
-      <div className="pt-4 border-t border-border-subtle mt-4 flex gap-2">
-        <button
-          onClick={openPicker}
-          className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary border border-border-subtle hover:bg-nav-hover rounded-lg py-2 transition-colors"
-        >
-          <HugeiconsIcon icon={Add01Icon} size={13} />
-          Vincular existente
-        </button>
-        <button
-          onClick={() => setCreatingFolder(true)}
-          className="flex-1 flex items-center justify-center gap-1.5 text-xs font-semibold text-text-secondary hover:text-text-primary border border-border-subtle hover:bg-nav-hover rounded-lg py-2 transition-colors"
-        >
-          <HugeiconsIcon icon={FolderAddIcon} size={13} />
-          Crear carpeta
-        </button>
+/** Crear una carpeta en Docs y vincularla. Si se crea pero no se vincula, solo se reintenta el vínculo. */
+function FolderDialog({ link, onClose }: { link: LinkPage; onClose: () => void }) {
+  const id = useId();
+  const { confirm } = useConfirm();
+  const [name, setName] = useState("");
+  const [created, setCreated] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function close() {
+    const question = created
+      ? { title: "¿Cerrar sin vincular?", description: "La carpeta ya existe en Docs, pero no está en este proyecto.", confirmText: "Cerrar", cancelText: "Seguir aquí", variant: "warning" as const }
+      : { title: "¿Descartar lo escrito?", description: "La carpeta no se ha creado.", confirmText: "Descartar", cancelText: "Seguir editando", variant: "warning" as const };
+    if ((created || name.trim()) && !(await confirm(question))) return;
+    onClose();
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    if (!name.trim()) return setError("Escribe el nombre de la carpeta.");
+    setError("");
+    setSaving(true);
+    let pageId = created;
+    if (!pageId) {
+      const folder = await vaultRequest<{ id: string }>("crear la carpeta", "/api/kb", "POST", { title: name.trim(), isFolder: true });
+      if (!folder.ok) {
+        setSaving(false);
+        return setError(folder.error);
+      }
+      pageId = folder.data.id;
+      setCreated(pageId);
+    }
+    const failure = await link(pageId);
+    setSaving(false);
+    if (failure) return setError(`La carpeta ya está en Docs, pero falta vincularla. ${failure}`);
+    onClose();
+  }
+
+  return (
+    <Dialog
+      title="Nueva carpeta del proyecto"
+      busy={saving}
+      onClose={() => void close()}
+      footer={
+        <>
+          <Button variant="ghost" disabled={saving} onClick={() => void close()}>Cancelar</Button>
+          <Button type="submit" form={`${id}-form`} loading={saving}>{created ? "Reintentar vínculo" : "Crear carpeta"}</Button>
+        </>
+      }
+    >
+      <form id={`${id}-form`} onSubmit={submit} noValidate className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-name`} className="text-sm font-semibold text-text-primary">Nombre</label>
+          <input id={`${id}-name`} value={name} maxLength={190} disabled={Boolean(created)} onChange={(event) => setName(event.target.value)} autoComplete="off" className={inputCls} />
+        </div>
+        <FormError>{error}</FormError>
+      </form>
+    </Dialog>
+  );
+}
+
+export default function ProjectDocsManager({ projectId, projectName }: { projectId: string; projectName: string }) {
+  const router = useRouter();
+  const { addToast } = useToast();
+  const { data: relations, error, loading, retry, reload, setData } = useLoad<KbRelation[]>("cargar los docs del proyecto", `/api/kb/relations?entityType=PROJECT&entityId=${encodeURIComponent(projectId)}`);
+  const [dialog, setDialog] = useState<"pick" | "folder" | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const linkedIds = useMemo(() => new Set((relations ?? []).map((relation) => relation.page.id)), [relations]);
+
+  /** Vincula y devuelve el texto del fallo, o vacío si salió bien. */
+  async function link(pageId: string, done = "Vinculado al proyecto.") {
+    const result = await vaultRequest("vincular el documento", `/api/kb/${pageId}/relations`, "POST", { entityType: "PROJECT", entityId: projectId, entityLabel: projectName });
+    if (!result.ok) return result.error;
+    addToast(done, "success");
+    void reload();
+    router.refresh();
+    return "";
+  }
+
+  async function unlink(relation: KbRelation) {
+    const result = await vaultRequest("quitar el documento", `/api/kb/${relation.page.id}/relations/${relation.id}`, "DELETE");
+    if (!result.ok && result.status !== 404) return addToast(result.error, "error");
+    setData((rows) => rows.filter((row) => row.id !== relation.id));
+    // Se descartó cualquier lectura en camino (p. ej. la de un doc recién vinculado): se pide otra.
+    void reload();
+    router.refresh();
+    addToast("Quitado del proyecto. Sigue en Docs.", "success", {
+      label: "Deshacer",
+      onClick: () => void link(relation.page.id, "Vinculado otra vez.").then((failure) => failure && addToast(failure, "error")),
+    });
+  }
+
+  /** Vuelve a la lista con el foco en el doc que se abrió. */
+  const closeDoc = () => {
+    const opened = viewing;
+    flushSync(() => setViewing(null));
+    document.getElementById(`doc-${opened}`)?.focus();
+  };
+
+  if (viewing) {
+    return (
+      <div className={projectSection}>
+        <KbInlineDocViewer initialPageId={viewing} onClose={closeDoc} />
       </div>
+    );
+  }
 
-      {/* Picker modal */}
-      {pickerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4" onClick={() => setPickerOpen(false)}>
-          <div className="bg-white rounded-lg w-full max-w-md max-h-[70vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border-subtle">
-              <h4 className="text-sm font-bold text-text-primary">Vincular página o carpeta</h4>
-              <button onClick={() => setPickerOpen(false)} className="text-text-secondary hover:text-text-primary">
-                <HugeiconsIcon icon={Cancel01Icon} size={18} />
-              </button>
-            </div>
-            <div className="p-3 border-b border-border-subtle flex items-center gap-2">
-              <HugeiconsIcon icon={Search01Icon} size={14} color="#9ca3af" />
-              <input
-                autoFocus
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar en Docs..."
-                className="flex-1 text-sm outline-none"
-              />
-            </div>
-            <div className="flex-1 overflow-y-auto p-2">
-              {filteredPages.length === 0 ? (
-                <p className="text-sm text-text-secondary text-center py-8">Sin resultados</p>
-              ) : (
-                filteredPages.map((p) => (
-                  <button
-                    key={p.id}
-                    disabled={saving}
-                    onClick={() => linkExisting(p.id)}
-                    className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-surface-sidebar text-left transition-colors disabled:opacity-50"
-                  >
-                    <PageIcon emoji={p.emoji} isFolder={p.isFolder} size={15} />
-                    <span className="text-sm text-text-primary truncate">{p.title}</span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
+  return (
+    <div className={projectSection}>
+      {relations && error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">
+          <span>Esta lista puede no estar al día. {error}</span>
+          <Button size="sm" variant="outline" onClick={() => void reload()}>Reintentar</Button>
         </div>
       )}
-
-      {/* Create folder modal */}
-      {creatingFolder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4" onClick={() => setCreatingFolder(false)}>
-          <form onSubmit={createFolder} className="bg-white rounded-lg w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
-            <h4 className="text-sm font-bold text-text-primary mb-3">Crear carpeta para este proyecto</h4>
-            <input
-              autoFocus
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder="Nombre de la carpeta"
-              className="w-full px-3 py-2.5 rounded-lg border border-border-subtle bg-surface-sidebar focus:bg-white focus:outline-none text-sm mb-4"
-            />
-            <div className="flex gap-2 justify-end">
-              <button type="button" onClick={() => setCreatingFolder(false)} className="px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-nav-hover rounded-lg transition-colors">
-                Cancelar
-              </button>
-              <Button type="submit" disabled={saving || !newFolderName.trim()}>
-                {saving ? "Creando..." : "Crear y vincular"}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Block
+        title="Docs del proyecto"
+        action={[
+          { label: "Vincular", context: "una página de Docs", onClick: () => setDialog("pick") },
+          { label: "Nueva carpeta", onClick: () => setDialog("folder") },
+        ]}
+      >
+        {loading ? (
+          <Skeleton shape="rows" count={4} label="Cargando docs" />
+        ) : !relations ? (
+          <ErrorState title={error} onRetry={retry} />
+        ) : (
+          <DataList
+            label="Docs del proyecto"
+            rows={relations}
+            getKey={(relation) => relation.id}
+            empty={<EmptyState title="Sin docs vinculados" body="Reúne aquí los guiones, propuestas y carpetas de este proyecto." action={<Button onClick={() => setDialog("pick")}>Vincular de Docs</Button>} />}
+            renderRow={(relation) => (
+              <>
+                <button type="button" id={`doc-${relation.page.id}`} onClick={() => setViewing(relation.page.id)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium text-text-primary hover:underline">
+                  <PageIcon emoji={relation.page.emoji} isFolder={relation.page.isFolder} size={16} />
+                  <span className="truncate">{relation.page.title}</span>
+                </button>
+                <ActionMenu
+                  portal
+                  label={`Más acciones de «${relation.page.title}»`}
+                  items={[
+                    { key: "open", label: "Abrir en Docs", icon: LinkSquare01Icon, onSelect: () => router.push(`/kb/${relation.page.id}`) },
+                    { key: "unlink", label: "Quitar del proyecto", icon: Cancel01Icon, onSelect: () => void unlink(relation) },
+                  ]}
+                />
+              </>
+            )}
+          />
+        )}
+      </Block>
+      {dialog === "pick" && <PickerDialog linkedIds={linkedIds} link={link} onClose={() => setDialog(null)} />}
+      {dialog === "folder" && <FolderDialog link={link} onClose={() => setDialog(null)} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import ProjectTasksView from "@/src/components/ProjectTasksView";
+import { requireProject } from "@/src/lib/project-info";
 
 export default async function ProjectTasksPage(props: { params: Promise<{ id: string }> }) {
-  const { id } = await props.params;
-  return <ProjectTasksView projectId={id} />;
+  const { project } = await requireProject((await props.params).id);
+  return <ProjectTasksView projectId={project.id} />;
 }
