@@ -47,7 +47,7 @@ export default function AskAiButton({ context, className, compact = false, label
         aria-haspopup="menu"
         aria-expanded={menu}
         aria-label="Preguntar a la IA"
-        className={className ?? "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3 text-sm font-semibold text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9"}
+        className={className ?? "crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-3 text-sm font-semibold text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:min-h-10"}
         title="Preguntarle a la IA sobre esto"
       >
         <HugeiconsIcon icon={AiMagicIcon} size={16} aria-hidden="true" />

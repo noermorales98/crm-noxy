@@ -132,7 +132,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
         title={label}
         className={cn(
           "flex min-h-0! min-w-0! items-center justify-center rounded-full text-text-secondary outline-none transition-colors",
-          triggerLabel ? "h-11 gap-1.5 border border-line bg-surface-elevated px-3.5 text-sm font-semibold text-text-primary lg:h-10" : "size-11 lg:size-9",
+          triggerLabel ? "h-11 gap-1.5 border border-line bg-surface-elevated px-3.5 text-sm font-semibold text-text-primary lg:h-10" : "size-11 lg:size-10",
           "hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus",
           open && "bg-nav-hover text-text-primary",
         )}
@@ -174,7 +174,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
                 disabled={item.disabled}
                 onClick={() => choose(item)}
                 className={cn(
-                  "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-9",
+                  "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-10",
                   item.tone === "danger"
                     ? "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
                     : "text-text-primary hover:bg-nav-hover focus-visible:bg-nav-hover",
@@ -213,7 +213,7 @@ export function ActionMenu({ label, items, portal = false, triggerLabel, header,
                 disabled={item.disabled}
                 onClick={() => choose(item)}
                 className={cn(
-                  "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-9",
+                  "flex h-11 min-h-0! w-full min-w-0! items-center gap-2.5 rounded-control px-2.5 text-left text-sm outline-none transition-colors disabled:opacity-40 lg:h-10",
                   item.tone === "danger"
                     ? "text-danger hover:bg-danger-soft focus-visible:bg-danger-soft"
                     : "text-text-primary hover:bg-nav-hover focus-visible:bg-nav-hover",

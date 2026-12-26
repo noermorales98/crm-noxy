@@ -56,7 +56,7 @@ function IsotipoColorField({
           <button
             type="button"
             onClick={() => { setDraft(null); onChange(NOXY_ISOTIPO_DEFAULT_COLOR); }}
-            className="crm-press min-h-11 rounded-control px-3 text-xs font-medium text-text-secondary hover:bg-nav-hover lg:min-h-9"
+            className="crm-press min-h-11 rounded-control px-3 text-xs font-medium text-text-secondary hover:bg-nav-hover lg:min-h-10"
           >
             Restablecer
           </button>
@@ -382,7 +382,7 @@ function ConfiguracionContent() {
                         <button
                           type="button"
                           onClick={() => setClearStripeSecret(true)}
-                          className="shrink-0 min-h-11 px-3 text-sm font-medium text-danger hover:bg-danger-soft rounded-control transition-colors lg:min-h-9"
+                          className="shrink-0 min-h-11 px-3 text-sm font-medium text-danger hover:bg-danger-soft rounded-control transition-colors lg:min-h-10"
                         >
                           Quitar
                         </button>
@@ -414,7 +414,7 @@ function ConfiguracionContent() {
                         <button
                           type="button"
                           onClick={() => setClearStripeWebhook(true)}
-                          className="shrink-0 min-h-11 px-3 text-sm font-medium text-danger hover:bg-danger-soft rounded-control transition-colors lg:min-h-9"
+                          className="shrink-0 min-h-11 px-3 text-sm font-medium text-danger hover:bg-danger-soft rounded-control transition-colors lg:min-h-10"
                         >
                           Quitar
                         </button>

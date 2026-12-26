@@ -218,7 +218,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone, initial }:
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="composer-title" className="flex max-h-full w-full flex-col overflow-hidden rounded-t-surface bg-surface-elevated sm:max-w-xl sm:rounded-surface">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 id="composer-title" className="text-base font-semibold text-text-primary">Nueva publicación</h2>
-          <button type="button" aria-label="Cerrar" onClick={onClose} className="flex size-9 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
+          <button type="button" aria-label="Cerrar" onClick={onClose} className="flex size-11 lg:size-10 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
             <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </button>
         </div>
@@ -318,7 +318,7 @@ export function SocialComposer({ clientId, accounts, onClose, onDone, initial }:
               <>
                 <div className="mb-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Texto por red">
                   {chosen.map((a) => (
-                    <button key={a.id} type="button" role="tab" aria-selected={a.id === activeTab} onClick={() => setTab(a.id)} className={`flex min-h-9 items-center gap-1.5 rounded-control border px-2 text-sm ${a.id === activeTab ? "border-transparent bg-nav-active text-action-ink" : "border-line text-text-secondary-strong"}`}>
+                    <button key={a.id} type="button" role="tab" aria-selected={a.id === activeTab} onClick={() => setTab(a.id)} className={`flex min-h-11 lg:min-h-10 items-center gap-1.5 rounded-control border px-2 text-sm ${a.id === activeTab ? "border-transparent bg-nav-active text-action-ink" : "border-line text-text-secondary-strong"}`}>
                       <NetworkIcon network={a.network} size={18} />{a.name}
                     </button>
                   ))}

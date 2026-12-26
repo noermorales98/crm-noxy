@@ -58,7 +58,7 @@ export default function SettingsSidebar({ variant = "docked", onNavigate }: { va
         <Link
           href="/"
           onClick={onNavigate}
-          className="flex min-h-11 items-center gap-2 rounded-control px-2 text-sm text-text-secondary-strong outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex min-h-11 lg:min-h-10 items-center gap-2 rounded-control px-2 text-sm text-text-secondary-strong outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
         >
           <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
           Volver al CRM

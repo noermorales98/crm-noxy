@@ -40,7 +40,7 @@ function Section({ title, count, addLabel, addRef, onAdd, adding, children }: {
           type="button"
           onClick={onAdd}
           disabled={adding}
-          className="flex min-h-11 items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-action-ink hover:bg-nav-hover disabled:opacity-50 lg:min-h-9"
+          className="flex min-h-11 items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-action-ink hover:bg-nav-hover disabled:opacity-50 lg:min-h-10"
         >
           <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
           {addLabel}

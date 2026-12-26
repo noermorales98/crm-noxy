@@ -153,7 +153,7 @@ export default function ProfilePage() {
   };
   const strength = passwordStrength(newPassword);
 
-  const inputCls = inputClsBase + " py-3 placeholder:text-text-secondary/60";
+  const inputCls = inputClsBase + " placeholder:text-text-secondary/60";
 
   return (
     <main className="crm-mobile-bottom-clearance flex-1 min-h-0 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 bg-surface-app">
@@ -291,7 +291,7 @@ export default function ProfilePage() {
                           placeholder="Tu contraseña actual"
                           className={inputCls + " pr-12"}
                         />
-                        <button type="button" onClick={() => setShowCurrent(p => !p)} aria-label={showCurrent ? "Ocultar contraseña" : "Mostrar contraseña"} className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary hover:text-text-primary transition-colors">
+                        <button type="button" onClick={() => setShowCurrent(p => !p)} aria-label={showCurrent ? "Ocultar contraseña" : "Mostrar contraseña"} className="absolute right-0 top-1/2 flex size-11 lg:size-10 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary hover:text-text-primary transition-colors">
                           {showCurrent ? <HugeiconsIcon icon={ViewOffIcon} size={18} /> : <HugeiconsIcon icon={ViewIcon} size={18} />}
                         </button>
                       </div>
@@ -309,7 +309,7 @@ export default function ProfilePage() {
                           placeholder="Mínimo 8 caracteres"
                           className={inputCls + " pr-12"}
                         />
-                        <button type="button" onClick={() => setShowNew(p => !p)} aria-label={showNew ? "Ocultar contraseña" : "Mostrar contraseña"} className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary hover:text-text-primary transition-colors">
+                        <button type="button" onClick={() => setShowNew(p => !p)} aria-label={showNew ? "Ocultar contraseña" : "Mostrar contraseña"} className="absolute right-0 top-1/2 flex size-11 lg:size-10 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary hover:text-text-primary transition-colors">
                           {showNew ? <HugeiconsIcon icon={ViewOffIcon} size={18} /> : <HugeiconsIcon icon={ViewIcon} size={18} />}
                         </button>
                       </div>
@@ -336,7 +336,7 @@ export default function ProfilePage() {
                           placeholder="Repite la nueva contraseña"
                           className={inputCls + " pr-12"}
                         />
-                        <button type="button" onClick={() => setShowConfirm(p => !p)} aria-label={showConfirm ? "Ocultar contraseña" : "Mostrar contraseña"} className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary hover:text-text-primary transition-colors">
+                        <button type="button" onClick={() => setShowConfirm(p => !p)} aria-label={showConfirm ? "Ocultar contraseña" : "Mostrar contraseña"} className="absolute right-0 top-1/2 flex size-11 lg:size-10 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary hover:text-text-primary transition-colors">
                           {showConfirm ? <HugeiconsIcon icon={ViewOffIcon} size={18} /> : <HugeiconsIcon icon={ViewIcon} size={18} />}
                         </button>
                       </div>

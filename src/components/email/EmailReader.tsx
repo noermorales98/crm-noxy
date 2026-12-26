@@ -210,7 +210,7 @@ export function EmailReader({ email, onClose, onReply, onFollowUp, onEditDraft, 
                 <a
                   href={`/api/emails/${email.id}/attachments/${att.id}`}
                   download={att.filename}
-                  className="flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface-elevated px-3 py-2 text-xs text-text-primary transition-colors hover:bg-nav-hover lg:min-h-9"
+                  className="flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface-elevated px-3 py-2 text-xs text-text-primary transition-colors hover:bg-nav-hover lg:min-h-10"
                 >
                   <HugeiconsIcon icon={FileAttachmentIcon} size={14} aria-hidden="true" className="text-text-secondary" />
                   <span className="max-w-[200px] truncate">{att.filename}</span>

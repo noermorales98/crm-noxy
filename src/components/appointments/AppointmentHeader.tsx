@@ -234,7 +234,7 @@ export default function AppointmentHeader({ appointmentId, title, appointmentAct
           href="/appointments"
           aria-label="Volver a Citas agendadas"
           title="Citas agendadas"
-          className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus max-lg:hidden lg:size-9"
+          className="flex size-11 shrink-0 items-center justify-center rounded-control border border-line text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus max-lg:hidden lg:size-10"
         >
           <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
         </Link>

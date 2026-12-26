@@ -121,7 +121,7 @@ export function NotionSettings() {
             <div className="flex items-center gap-2">
               {view.configured ? <Chip tone="done">{view.source === "env" ? "Variables de entorno" : "Conectado"}</Chip> : <Chip>Sin configurar</Chip>}
               {view.source === "db" && (
-                <button type="button" onClick={remove} aria-label="Quitar Notion" title="Quitar" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9">
+                <button type="button" onClick={remove} aria-label="Quitar Notion" title="Quitar" className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-10">
                   <HugeiconsIcon icon={Delete01Icon} size={16} />
                 </button>
               )}
@@ -144,7 +144,7 @@ export function NotionSettings() {
                         type="button"
                         disabled={!ready || progress !== null}
                         onClick={() => syncAll(row.kind)}
-                        className="crm-press inline-flex min-h-11 items-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-9"
+                        className="crm-press inline-flex min-h-11 items-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-10"
                       >
                         {progress?.kind === row.kind ? progress.text : "Sincronizar todo"}
                       </button>
@@ -165,7 +165,7 @@ export function NotionSettings() {
           <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="notion-dialog-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-md overflow-hidden rounded-surface border border-line bg-surface-elevated shadow-md">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <h3 id="notion-dialog-title" className="text-base font-semibold text-text-primary">Configurar Notion</h3>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover lg:size-9">
+              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover lg:size-10">
                 <HugeiconsIcon icon={Cancel01Icon} size={18} />
               </button>
             </div>

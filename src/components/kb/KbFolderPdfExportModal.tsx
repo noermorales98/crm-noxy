@@ -10,7 +10,7 @@ import { fetchPagesForExport, renderPagesToPdf } from "@/src/lib/kb-pdf-export";
 import { useToast } from "@/src/context/ToastContext";
 import { Button, CheckRow } from "@/src/components/ui";
 
-const MOVE = "flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary-strong outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-30 lg:size-9";
+const MOVE = "flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary-strong outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-30 lg:size-10";
 
 /** Un PDF con las páginas elegidas, en el orden que se ve aquí. Se monta al abrir. */
 export default function KbFolderPdfExportModal({ onClose, folderTitle, tree }: { onClose: () => void; folderTitle: string; tree: KbTreeNodeDto[] }) {

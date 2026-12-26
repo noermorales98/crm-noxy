@@ -133,7 +133,7 @@ function ContactsContent() {
         type="button"
         onClick={() => setDialog(c)}
         aria-label={`Editar a ${fullName(c)}`}
-        className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-9"
+        className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-10"
       >
         <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
       </button>
@@ -176,7 +176,7 @@ function ContactsContent() {
           {[showCompany ? contactCompany(c) : null, c.email].filter(Boolean).join(" · ") || "Sin correo"}
         </p>
         {c.phone && (
-          <a href={`tel:${c.phone}`} className="inline-flex min-h-11 items-center text-xs font-medium tabular-nums text-action-ink">
+          <a href={`tel:${c.phone}`} className="inline-flex min-h-11 lg:min-h-10 items-center text-xs font-medium tabular-nums text-action-ink">
             {c.phone}
           </a>
         )}

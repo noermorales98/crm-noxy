@@ -98,7 +98,7 @@ export default function KbSuggestionsReviewSidebar({ pageId, onClose, accentColo
           <h2 className="text-base font-semibold">
             Sugerencias {suggestions && suggestions.length > 0 && <span className="font-normal tabular-nums text-text-secondary">{suggestions.length}</span>}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar sugerencias" className="flex size-11 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:size-9">
+          <button type="button" onClick={onClose} aria-label="Cerrar sugerencias" className="flex size-11 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus lg:size-10">
             <HugeiconsIcon icon={Cancel01Icon} size={16} />
           </button>
         </div>

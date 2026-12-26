@@ -8,9 +8,9 @@ import { input as inputCls } from "@/src/lib/crm-ui";
 import { KIND_LABEL, KINDS, type AiSchedule, type AiScheduleKind } from "@/src/lib/ai-schedules";
 
 const btn =
-  "crm-press inline-flex min-h-11 items-center justify-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-9";
+  "crm-press inline-flex min-h-11 items-center justify-center rounded-control border border-line bg-surface-elevated px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50 lg:min-h-10";
 const iconBtn =
-  "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40 lg:size-9";
+  "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40 lg:size-10";
 const DAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 function when(s: AiSchedule): string {
@@ -110,7 +110,7 @@ export function AiSchedulesPanel() {
           <input className={inputCls} placeholder="Nombre (opcional)" aria-label="Nombre" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </div>
         {form.kind === "prompt" ? (
-          <textarea className={`${inputCls} min-h-20`} placeholder="Qué quieres que haga la IA (ej. Dame el resumen de la semana: ventas, tareas y contenido)" aria-label="Pedido" value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
+          <textarea className={`${inputCls} min-h-20 lg:min-h-20`} placeholder="Qué quieres que haga la IA (ej. Dame el resumen de la semana: ventas, tareas y contenido)" aria-label="Pedido" value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
         ) : form.kind === "client_reports" ? (
           <p className="text-sm text-text-secondary">Crea en Docs un informe del mes anterior por cada cliente activo (cobros, contenido y videos). Conviene programarlo «cada mes» el día 1 o 2.</p>
         ) : (

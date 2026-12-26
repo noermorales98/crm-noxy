@@ -97,7 +97,7 @@ export default function CompanyField({ id, text, linked, companies, load, onRetr
               setOpen(false);
               inputRef.current?.focus();
             }}
-            className="absolute right-0 top-0 flex size-11 items-center justify-center rounded-control text-text-secondary hover:text-text-primary"
+            className="absolute right-0 top-0 flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary hover:text-text-primary"
           >
             <HugeiconsIcon icon={Cancel01Icon} size={16} aria-hidden="true" />
           </button>
@@ -135,7 +135,7 @@ export default function CompanyField({ id, text, linked, companies, load, onRetr
       </p>
       {linked?.hideContacts && <p className="rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">Esta empresa tiene sus contactos ocultos: este contacto no saldrá en la lista. Puedes mostrarlos desde Empresas.</p>}
       {text.trim() && !linked && load === "ready" && (
-        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm text-text-primary lg:min-h-9">
+        <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-sm text-text-primary lg:min-h-10">
           <input type="checkbox" checked={create} onChange={(event) => onCreateChange(event.target.checked)} className="size-4 accent-action-ink" />
           Crear también la ficha en Empresas
         </label>

@@ -114,22 +114,22 @@ export function VideoSheet({ rows, selectedIds, onToggle, onToggleAll, onEdit, o
         <label className="relative min-w-0 flex-1 sm:max-w-72">
           <span className="sr-only">Buscar publicaciones</span>
           <HugeiconsIcon icon={Search01Icon} size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por título, gancho o formato" className="h-9 w-full rounded-control border border-line bg-surface-elevated pl-8 pr-3 text-sm outline-none placeholder:text-text-secondary focus:border-action-primary" />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por título, gancho o formato" className="h-11 lg:h-10 w-full rounded-control border border-line bg-surface-elevated pl-8 pr-3 text-sm outline-none placeholder:text-text-secondary focus:border-action-primary" />
         </label>
         {kinds.length > 1 && <>
           <label className="sr-only" htmlFor="sheet-kind">Tipo de publicación</label>
-          <select id="sheet-kind" value={kind} onChange={e => setKind(e.target.value)} className="h-9 rounded-control border border-line bg-surface-elevated px-2.5 text-sm text-text-primary">
+          <select id="sheet-kind" value={kind} onChange={e => setKind(e.target.value)} className="h-11 lg:h-10 rounded-control border border-line bg-surface-elevated px-2.5 text-sm text-text-primary">
             <option value="">Todos los tipos</option>
             {kinds.map(k => <option key={k} value={k}>{k}</option>)}
           </select>
         </>}
         <label className="sr-only" htmlFor="sheet-platform">Plataforma</label>
-        <select id="sheet-platform" value={platform} onChange={e => setPlatform(e.target.value)} className="h-9 rounded-control border border-line bg-surface-elevated px-2.5 text-sm text-text-primary">
+        <select id="sheet-platform" value={platform} onChange={e => setPlatform(e.target.value)} className="h-11 lg:h-10 rounded-control border border-line bg-surface-elevated px-2.5 text-sm text-text-primary">
           <option value="">Todas las plataformas</option>
           {platforms.map(p => <option key={p} value={p}>{p}</option>)}
         </select>
         <span className="ml-auto text-xs tabular-nums text-text-secondary">{visible.length === rows.length ? `${rows.length} filas` : `${visible.length} de ${rows.length} filas`}</span>
-        <button type="button" onClick={download} disabled={!visible.length} className="crm-press inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50">
+        <button type="button" onClick={download} disabled={!visible.length} className="crm-press inline-flex h-11 lg:h-10 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50">
           <HugeiconsIcon icon={Download04Icon} size={14} />Descargar CSV
         </button>
       </div>

@@ -204,7 +204,7 @@ export function MailNav({ onNavigate }: { onNavigate?: () => void }) {
                       onClick={() => emailCtx.onOpenConfig(company)}
                       aria-label={`Configurar la cuenta de correo de ${company.name}`}
                       title="Configurar la cuenta de correo"
-                      className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors duration-150 hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-9"
+                      className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors duration-150 hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none lg:size-10"
                     >
                       <HugeiconsIcon icon={Settings01Icon} size={14} aria-hidden="true" />
                     </button>

@@ -121,7 +121,7 @@ export function QuoteDealDialog({
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="quote-deal-title" onClick={(event) => event.stopPropagation()} className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-surface border border-line bg-surface-elevated shadow-md">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h3 id="quote-deal-title" className="text-base font-semibold text-text-primary">Conectar {quote.folio} con un deal</h3>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-9 min-h-0! min-w-0! items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
             <HugeiconsIcon icon={Cancel01Icon} size={18} />
           </button>
         </div>

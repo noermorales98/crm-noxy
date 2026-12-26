@@ -132,7 +132,7 @@ export function CompanyIconPicker({ value, onChange }: { value: CompanyIconKey; 
           title={COMPANY_ICON_LABELS[key]}
           onClick={() => onChange(key)}
           className={cn(
-            "flex size-11 items-center justify-center rounded-full border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus",
+            "flex size-11 lg:size-10 items-center justify-center rounded-full border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus",
             value === key ? "border-[var(--nav-active-ink)] bg-nav-active text-[var(--nav-active-ink)]" : "border-line text-text-secondary-strong hover:bg-nav-hover",
           )}
         >

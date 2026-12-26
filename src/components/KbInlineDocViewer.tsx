@@ -48,7 +48,7 @@ export default function KbInlineDocViewer({ initialPageId, onClose }: { initialP
           ))}
         </nav>
         {page && (
-          <Link href={`/kb/${page.id}`} className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-action-ink hover:underline">
+          <Link href={`/kb/${page.id}`} className="inline-flex min-h-11 lg:min-h-10 shrink-0 items-center px-2 text-sm font-semibold text-action-ink hover:underline">
             Abrir en Docs
           </Link>
         )}

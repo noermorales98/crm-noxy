@@ -295,11 +295,11 @@ export function AiFloatingBubble() {
                 onClick={close}
                 aria-label={`Abrir a ${agent.nombre} en pantalla completa`}
                 title="Pantalla completa"
-                className="grid size-11 place-items-center rounded-full text-text-secondary-strong transition-colors hover:bg-nav-hover hover:text-text-primary"
+                className="grid size-11 lg:size-10 place-items-center rounded-full text-text-secondary-strong transition-colors hover:bg-nav-hover hover:text-text-primary"
               >
                 <HugeiconsIcon icon={ArrowUpRight01Icon} size={18} aria-hidden />
               </Link>
-              <button type="button" onClick={close} aria-label="Cerrar" className="grid size-11 place-items-center rounded-full text-text-secondary-strong transition-colors hover:bg-nav-hover hover:text-text-primary">
+              <button type="button" onClick={close} aria-label="Cerrar" className="grid size-11 lg:size-10 place-items-center rounded-full text-text-secondary-strong transition-colors hover:bg-nav-hover hover:text-text-primary">
                 <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden />
               </button>
             </div>
@@ -315,7 +315,7 @@ export function AiFloatingBubble() {
                     title={`${a.nombre} · ${a.tarea}`}
                     disabled={streaming && !on}
                     onClick={() => setPicked({ at: pathname, id: a.id })}
-                    className={`agent-hover grid size-11 shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 ${on ? "bg-nav-active" : "hover:bg-nav-hover"}`}
+                    className={`agent-hover grid size-11 lg:size-10 shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-50 ${on ? "bg-nav-active" : "hover:bg-nav-hover"}`}
                   >
                     <AgentFace shape={a.figura} className="size-8" happy={on} />
                   </button>
@@ -375,7 +375,7 @@ export function AiFloatingBubble() {
                 <strong className="block">¡Hola! Soy {helloAgent.nombre}.</strong>
                 {helloAgent.descripcion} Tócame cuando necesites algo.
               </p>
-              <button type="button" onClick={closeHello} aria-label={`Cerrar el saludo de ${helloAgent.nombre}`} className="-mt-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
+              <button type="button" onClick={closeHello} aria-label={`Cerrar el saludo de ${helloAgent.nombre}`} className="-mt-1 -mr-1 grid size-11 lg:size-10 shrink-0 place-items-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
                 <HugeiconsIcon icon={Cancel01Icon} size={15} aria-hidden />
               </button>
             </div>

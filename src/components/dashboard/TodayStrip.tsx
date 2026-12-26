@@ -196,7 +196,7 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
               <li key={row.key} data-key={row.key} className="flex items-center gap-3 border-b border-line px-3.5 last:border-b-0 sm:px-5">
                 <Link
                   href={row.href}
-                  className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-control py-2 hover:underline sm:flex-row sm:items-center sm:gap-3"
+                  className="flex min-h-11 lg:min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-control py-2 hover:underline sm:flex-row sm:items-center sm:gap-3"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs text-text-secondary">
@@ -273,7 +273,7 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
         <ul className="flex flex-wrap gap-x-4 px-3.5 sm:px-5">
           {model.more.map((m) => (
             <li key={m.source}>
-              <Link href={m.href} className="inline-flex min-h-11 items-center rounded-control text-sm font-semibold text-action-ink hover:underline">
+              <Link href={m.href} className="inline-flex min-h-11 lg:min-h-10 items-center rounded-control text-sm font-semibold text-action-ink hover:underline">
                 {m.label}
               </Link>
             </li>

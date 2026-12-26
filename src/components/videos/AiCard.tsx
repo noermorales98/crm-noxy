@@ -22,7 +22,7 @@ export function AiCard({ ai, fallback, busy, error, onGenerate, onAskAssistant, 
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onAskAssistant} disabled={disabled} className="crm-press inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50"><HugeiconsIcon icon={AiChat02Icon} size={14} />Seguir en el asistente</button>
+          <button type="button" onClick={onAskAssistant} disabled={disabled} className="crm-press inline-flex h-11 lg:h-10 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50"><HugeiconsIcon icon={AiChat02Icon} size={14} />Seguir en el asistente</button>
           <Button type="button" size="sm" onClick={onGenerate} disabled={busy || disabled}><HugeiconsIcon icon={AiMagicIcon} size={14} />{busy ? "Escribiendo…" : ai ? "Volver a escribir" : "Escribir con IA"}</Button>
         </div>
       </header>

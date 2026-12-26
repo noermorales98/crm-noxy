@@ -24,7 +24,7 @@ export function Block({ title, action, children, className }: BlockProps) {
             <Link
               key={item.label}
               href={item.href}
-              className="-mr-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-action-ink hover:underline"
+              className="-mr-2 inline-flex min-h-11 lg:min-h-10 items-center rounded-control px-2 text-sm font-semibold text-action-ink hover:underline"
             >
               {item.label}
               {item.context && <span className="sr-only"> {item.context}</span>}
@@ -34,7 +34,7 @@ export function Block({ title, action, children, className }: BlockProps) {
               key={item.label}
               type="button"
               onClick={item.onClick}
-              className="-mr-2 inline-flex min-h-11 items-center rounded-control px-2 text-sm font-semibold text-action-ink hover:underline"
+              className="-mr-2 inline-flex min-h-11 lg:min-h-10 items-center rounded-control px-2 text-sm font-semibold text-action-ink hover:underline"
             >
               {item.label}
               {item.context && <span className="sr-only"> {item.context}</span>}
