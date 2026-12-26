@@ -72,7 +72,7 @@ export default function KbPublicPageNav({
     <div className="contents" onClickCapture={ask}>
       {/* Mobile navbar — fixed at viewport top */}
       <nav
-        className="fixed inset-x-0 top-0 z-50 border-b border-line bg-surface-elevated md:hidden"
+        className="fixed inset-x-0 top-0 z-40 border-b border-line bg-surface-elevated md:hidden"
         aria-label="Navegación entre documentos"
       >
         <div className="crm-safe-top">

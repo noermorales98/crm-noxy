@@ -154,7 +154,8 @@ function SuggestionModal({
   submitLabel?: string;
   initial?: { type: KbSuggestionType; suggestedText?: string | null; comment?: string | null };
   onClose: () => void;
-  onSubmit: (data: SuggestionData) => Promise<void>;
+  /** Devuelve por qué no se envió. Se enseña aquí dentro: un aviso flotante quedaría tapado por la ventana. */
+  onSubmit: (data: SuggestionData) => Promise<string | null>;
 }) {
   const [mode, setMode] = useState<"comment" | "replace" | "delete">(initial?.type === "REPLACE" ? "replace" : initial?.type === "DELETE" ? "delete" : "comment");
   const [suggestedText, setSuggestedText] = useState(initial?.suggestedText ?? selectedText);
@@ -169,8 +170,9 @@ function SuggestionModal({
     const proposed = mode === "replace" ? suggestedText : mode === "delete" ? "" : undefined;
     const check = anchorSuggestion(content, { type, selectedText, suggestedText: proposed ?? null, startOffset });
     if (!check.ok) return setProblem(check.reason);
+    setProblem(null);
     setSubmitting(true);
-    await onSubmit({ type, suggestedText: proposed, comment: comment || undefined });
+    setProblem(await onSubmit({ type, suggestedText: proposed, comment: comment || undefined }));
     setSubmitting(false);
   };
 
@@ -532,8 +534,8 @@ export default function KbPublicViewer({
     setSelectionModal({ text, startOffset });
   };
 
-  const submitSuggestion = async (data: SuggestionData) => {
-    if (!selectionModal || !guestName) return;
+  const submitSuggestion = async (data: SuggestionData): Promise<string | null> => {
+    if (!selectionModal || !guestName) return null;
     const result = await kbRequest<Suggestion>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, "No se envió", {
       method: "POST",
       body: {
@@ -548,24 +550,26 @@ export default function KbPublicViewer({
       },
     });
     // La ventana sigue abierta con lo escrito: se puede volver a enviar.
-    if (!result.ok) return addToast(sendProblem(result), "error");
+    if (!result.ok) return sendProblem(result);
     setSelectionModal(null);
     window.getSelection()?.removeAllRanges();
     setSuggestions((prev) => [...prev, result.data]);
     setActiveSuggestionId(result.data.id);
     addToast("Enviado al equipo", "success");
+    return null;
   };
 
-  const submitEditSuggestion = async (data: SuggestionData) => {
-    if (!editModal || !guestName) return;
+  const submitEditSuggestion = async (data: SuggestionData): Promise<string | null> => {
+    if (!editModal || !guestName) return null;
     const result = await kbRequest<Suggestion>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions/${editModal.id}`, "No se guardó", {
       method: "PATCH",
       body: { authorName: guestName, type: data.type, suggestedText: data.suggestedText, comment: data.comment },
     });
-    if (!result.ok) return addToast(sendProblem(result), "error");
+    if (!result.ok) return sendProblem(result);
     setSuggestions((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
     setEditModal(null);
     setActiveSuggestionId(result.data.id);
+    return null;
   };
 
   const deleteSuggestion = async (suggestionId: string) => {
