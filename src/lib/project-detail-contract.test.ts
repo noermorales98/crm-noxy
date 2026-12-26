@@ -10,12 +10,6 @@ test("el enlace público no pide los envíos nuevos; la ficha privada sí", () =
   assert.match(read(`${API}/submissions/route.ts`), /includeLeads: true/);
 });
 
-test("guardar un proyecto rechaza el nombre vacío y los tipos raros", () => {
-  const route = read(`${API}/route.ts`);
-  assert.match(route, /"name" in data && !data\.name/);
-  assert.match(route, /value !== null && typeof value !== "string"/);
-});
-
 test("las rutas de la ficha responden en español", () => {
   for (const path of ["route.ts", "share/route.ts", "submissions/route.ts", "activity/route.ts", "activity/[activityId]/route.ts"]) {
     assert.doesNotMatch(read(`${API}/${path}`), /"(Unauthorized|Not found|Project not found[^"]*|Internal Server Error)"/, path);

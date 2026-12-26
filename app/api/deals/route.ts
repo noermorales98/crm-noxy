@@ -71,7 +71,7 @@ export async function POST(req: Request) {
     if (!organizationId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
 
     const body = await req.json();
-    const { title, stageId, value, contactId, companyId, source, followUpAt, probability, notes } = body;
+    const { title, stageId, value, currency, contactId, companyId, source, followUpAt, probability, notes } = body;
 
     if (!title || !stageId) {
       return NextResponse.json({ error: "title y stageId son requeridos" }, { status: 400 });
@@ -90,6 +90,7 @@ export async function POST(req: Request) {
       data: {
         title,
         value: value ? parseFloat(value) : 0,
+        currency: currency === "MXN" ? "MXN" : "USD",
         stageId,
         pipelineId: stage.pipelineId,
         organizationId,

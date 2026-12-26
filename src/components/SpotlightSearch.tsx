@@ -221,8 +221,10 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
       if (view.name === "search") setSearched(query);
       return show({ name: "notice", prefill: prefill ?? {} });
     }
-    if (command === "cotizacion" || command === "proyecto") return go(page);
-    if (command === "correo" || command === "deal" || command === "pieza" || pathname === page) requestCreate(command, page, router.push, prefill);
+    if (command === "cotizacion") return go(page);
+    // En la pantalla que ya enseña esa lista, la ventana la abre ella: así lo nuevo aparece al guardar.
+    const host = command === "proyecto" ? "/projects" : page;
+    if (command === "pieza" || pathname === host) requestCreate(command, host, router.push, prefill);
     else onCreate({ kind: command, prefill });
     onClose();
   };

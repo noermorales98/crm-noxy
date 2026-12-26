@@ -110,6 +110,8 @@ const ORDERS: { id: CommandId; verb: RegExp }[] = [
   { id: "tarea", verb: /^(?:tarea|pendiente)$/ },
   { id: "contacto", verb: /^contacto$/ },
   { id: "empresa", verb: /^empresa$/ },
+  { id: "deal", verb: /^deal$/ },
+  { id: "proyecto", verb: /^proyecto$/ },
   { id: "aviso", verb: /^(?:aviso|avisar|avisa|notificar)$/ },
   { id: "correo", verb: /^(?:correo|email|mail|escribir|escribe)$/ },
 ];
