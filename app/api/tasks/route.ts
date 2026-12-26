@@ -3,6 +3,23 @@ import { prisma } from "@/src/lib/db";
 import { assertOrgRefs } from "@/src/lib/org-refs";
 import { auth } from "@/auth";
 
+/** Lo que la lista pinta de cada tarea; crear y editar devuelven lo mismo para no tener que volver a pedirla. */
+const TASK_INCLUDE = {
+  assignedTo: { select: { name: true, email: true } },
+  deal: { select: { id: true, title: true } },
+  contact: { select: { id: true, firstName: true, lastName: true } },
+  project: { select: { id: true, name: true, icon: true } },
+  company: { select: { id: true, name: true } },
+  form: { select: { id: true, name: true } },
+  appointment: { select: { id: true, startTime: true, guestName: true, title: true, appointmentType: { select: { name: true } } } },
+} as const;
+
+const LINKS = ["projectId", "companyId", "formId", "appointmentId"] as const;
+
+const GONE_LINK = "Algo de lo que vinculaste ya no existe. Elige otra opción.";
+
+const validDate = (value: unknown) => !value || (typeof value === "string" && !Number.isNaN(new Date(value).getTime()));
+
 export async function GET(req: Request) {
   try {
     const session = await auth();
@@ -19,15 +36,7 @@ export async function GET(req: Request) {
         organizationId: currentOrganizationId,
         ...(projectId ? { projectId } : {}),
       },
-      include: {
-        assignedTo: { select: { name: true, email: true } },
-        deal: { select: { title: true } },
-        contact: { select: { firstName: true, lastName: true } },
-        project: { select: { id: true, name: true, icon: true } },
-        company: { select: { id: true, name: true } },
-        form: { select: { id: true, name: true } },
-        appointment: { select: { id: true, startTime: true, guestName: true, title: true, appointmentType: { select: { name: true } } } },
-      },
+      include: TASK_INCLUDE,
       orderBy: [
         { isCompleted: "asc" },
         { dueDate: "asc" },
@@ -52,23 +61,24 @@ export async function POST(req: Request) {
 
     const user = await prisma.user.findUnique({ where: { email: session.user.email } });
     if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+      return NextResponse.json({ error: "No encontramos tu usuario. Vuelve a entrar." }, { status: 404 });
     }
 
     const body = await req.json();
     const { title, description, dueDate, dealId, contactId, projectId, companyId, formId, appointmentId } = body;
 
-    if (!title) {
-      return NextResponse.json({ error: "Title is required" }, { status: 400 });
+    if (typeof title !== "string" || !title.trim()) {
+      return NextResponse.json({ error: "Escribe qué hay que hacer." }, { status: 400 });
     }
+    if (!validDate(dueDate)) return NextResponse.json({ error: "La fecha no es válida." }, { status: 400 });
 
     const refError = await assertOrgRefs(prisma as never, currentOrganizationId, { dealId, contactId, projectId, companyId, formId, appointmentId });
-    if (refError) return NextResponse.json({ error: refError }, { status: 400 });
+    if (refError) return NextResponse.json({ error: GONE_LINK }, { status: 400 });
 
     const task = await prisma.task.create({
       data: {
-        title,
-        description,
+        title: title.trim(),
+        description: description || null,
         dueDate: dueDate ? new Date(dueDate) : null,
         dealId: dealId || null,
         contactId: contactId || null,
@@ -79,9 +89,7 @@ export async function POST(req: Request) {
         organizationId: currentOrganizationId,
         assignedToId: user.id
       },
-      include: {
-        assignedTo: { select: { name: true, email: true } },
-      }
+      include: TASK_INCLUDE,
     });
 
     if (task.projectId) {
@@ -113,28 +121,36 @@ export async function PATCH(req: Request) {
     const body = await req.json();
     const { id, isCompleted, title, description, dueDate } = body;
 
-    const editsFields = title !== undefined || description !== undefined || dueDate !== undefined;
+    const editsFields = title !== undefined || description !== undefined || dueDate !== undefined || LINKS.some((key) => body[key] !== undefined);
     if (!id || (isCompleted === undefined && !editsFields)) {
-      return NextResponse.json({ error: "Task ID and something to change are required" }, { status: 400 });
+      return NextResponse.json({ error: "No se envió ningún cambio." }, { status: 400 });
     }
     if (title !== undefined && !String(title).trim()) {
-      return NextResponse.json({ error: "El título no puede estar vacío" }, { status: 400 });
+      return NextResponse.json({ error: "Escribe qué hay que hacer." }, { status: 400 });
     }
+    if (!validDate(dueDate)) return NextResponse.json({ error: "La fecha no es válida." }, { status: 400 });
 
     const existingTask = await prisma.task.findUnique({ where: { id } });
     
     if (!existingTask || existingTask.organizationId !== currentOrganizationId) {
-      return NextResponse.json({ error: "Task not found" }, { status: 404 });
+      return NextResponse.json({ error: "Esta tarea ya no existe." }, { status: 404 });
     }
+
+    // Vínculos: un id vincula, null o "" desvincula y lo que no se envía se conserva. Deben ser de la organización.
+    const links = Object.fromEntries(LINKS.filter((key) => body[key] !== undefined).map((key) => [key, body[key] || null]));
+    const refError = await assertOrgRefs(prisma as never, currentOrganizationId, links);
+    if (refError) return NextResponse.json({ error: GONE_LINK }, { status: 400 });
 
     const updatedTask = await prisma.task.update({
       where: { id },
       data: {
         ...(isCompleted !== undefined ? { isCompleted } : {}),
         ...(title !== undefined ? { title: String(title).trim() } : {}),
-        ...(description !== undefined ? { description: String(description) || null } : {}),
+        ...(description !== undefined ? { description: description ? String(description) : null } : {}),
         ...(dueDate !== undefined ? { dueDate: dueDate ? new Date(dueDate) : null } : {}),
-      }
+        ...links,
+      },
+      include: TASK_INCLUDE,
     });
 
     if (isCompleted && !existingTask.isCompleted && existingTask.projectId) {

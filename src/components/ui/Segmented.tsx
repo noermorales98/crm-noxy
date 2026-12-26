@@ -3,7 +3,12 @@
 import { useEffect, useRef } from "react";
 import { cn } from "./cn";
 
-type SegmentedOption = { value: string; label: string };
+type SegmentedOption = {
+  value: string;
+  label: string;
+  /** Lo que se oye si el texto visible lleva signos («42+»). */
+  ariaLabel?: string;
+};
 
 type SegmentedProps = {
   options: SegmentedOption[];
@@ -38,6 +43,7 @@ export function Segmented({ options, value, onChange, label }: SegmentedProps) {
             key={option.value}
             type="button"
             aria-pressed={selected}
+            aria-label={option.ariaLabel}
             onClick={() => onChange(option.value)}
             className={cn(
               "crm-press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm sm:px-4 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9",

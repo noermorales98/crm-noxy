@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
 import { hasEmail } from "@/src/lib/appointment-cancel-email";
@@ -15,8 +15,15 @@ export function useAppointmentStatus(onChanged: () => void) {
   const { addToast } = useToast();
   const { confirm, confirmDetailed } = useConfirm();
 
+  /** Citas con un cambio en camino: un segundo toque no manda otro. */
+  const pending = useRef(new Set<string>());
+  const again = useRef<(id: string, status: string, done: string) => Promise<boolean>>(null);
+
+  /** `undoTo`: estado anterior; si se da, el aviso ofrece «Deshacer». No se da al cancelar ni al reactivar: tocan Google Calendar. */
   const setStatus = useCallback(
-    async (id: string, status: string, done: string, extra: Record<string, unknown> = {}) => {
+    async (id: string, status: string, done: string, extra: Record<string, unknown> = {}, undoTo?: string) => {
+      if (pending.current.has(id)) return false;
+      pending.current.add(id);
       try {
         const res = await fetch(`/api/appointments/${id}`, {
           method: "PATCH",
@@ -32,16 +39,26 @@ export function useAppointmentStatus(onChanged: () => void) {
           extra.notifyGuest && data?.guestNotified === false ? "No se pudo enviar el aviso por correo." : "",
           data?.googleRemoved === false ? "No se pudo quitar el evento de Google Calendar: bórralo allí a mano." : "",
         ].filter(Boolean);
-        addToast(problems.length ? `${done} ${problems.join(" ")}` : done, problems.length ? "warning" : "success");
+        addToast(
+          problems.length ? `${done} ${problems.join(" ")}` : done,
+          problems.length ? "warning" : "success",
+          undoTo ? { label: "Deshacer", onClick: () => void again.current?.(id, undoTo, "Cambio deshecho.") } : undefined,
+        );
       } catch {
         addToast("Sin conexión. Revisa tu internet y vuelve a intentarlo.", "error");
         return false;
+      } finally {
+        pending.current.delete(id);
       }
       onChanged();
       return true;
     },
     [addToast, onChanged],
   );
+
+  useEffect(() => {
+    again.current = setStatus;
+  }, [setStatus]);
 
   const cancel = useCallback(
     async (appt: StatusTarget) => {
@@ -72,7 +89,8 @@ export function useAppointmentStatus(onChanged: () => void) {
       if (!ok) return false;
       try {
         const res = await fetch(`/api/appointments/${appt.id}`, { method: "DELETE" });
-        if (!res.ok) {
+        // Si otra persona ya la eliminó, el resultado es el que se quería.
+        if (!res.ok && res.status !== 404) {
           addToast("No se pudo eliminar la cita. Inténtalo de nuevo.", "error");
           return false;
         }

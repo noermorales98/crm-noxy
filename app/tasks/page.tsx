@@ -1,98 +1,88 @@
 "use client";
 
-import { useAiPageContext } from "@/src/components/ai/AskAiButton";
-
-import { Suspense, useState, useEffect, useMemo, useRef } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Tick01Icon, Delete01Icon, FolderKanbanIcon, Cancel01Icon, Building04Icon, BrowserIcon, Calendar01Icon, UserIcon, Add01Icon } from "@hugeicons/core-free-icons";
-import { useToast } from "@/src/context/ToastContext";
+import { Add01Icon, BrowserIcon, Building04Icon, Calendar01Icon, Delete01Icon, FolderKanbanIcon, PencilEdit01Icon, PipelineIcon, Tick01Icon, UserIcon } from "@hugeicons/core-free-icons";
+import { useAiPageContext } from "@/src/components/ai/AskAiButton";
+import SearchField from "@/src/components/vault/SearchField";
+import TaskDialog from "@/src/components/tasks/TaskDialog";
+import type { TaskRow } from "@/src/components/tasks/task-row";
+import { ActionMenu, Button, buttonClass, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, type ActionMenuItem } from "@/src/components/ui";
+import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
-import { input as inputCls } from "@/src/lib/crm-ui";
-import DatePicker from "@/src/components/DatePicker";
-import { ActionMenu, Button, Chip, DataList, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
-import { ShortLabel } from "@/src/components/ui/ShortLabel";
+import { useToast } from "@/src/context/ToastContext";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { useNow, useRefreshOnReturn } from "@/src/hooks/useNow";
 import { resolveTaskFocus } from "@/src/lib/task-focus";
-import { taskDueChip } from "@/src/lib/task-due";
+import { dueForDay, dueText, groupTasksByDue, isOverdue, searchTasks, sortCompleted, tomorrowOf } from "@/src/lib/task-list";
+import { plural, vaultRequest } from "@/src/lib/vault-ui";
 
-type TaskRow = {
-  id: string;
-  title: string;
-  description?: string | null;
-  isCompleted: boolean;
-  dueDate?: string | null;
-  createdAt: string;
-  project?: { id: string; name: string } | null;
-  company?: { name: string } | null;
-  form?: { name: string } | null;
-  appointment?: { startTime: string } | null;
-  contact?: { firstName: string; lastName?: string | null } | null;
-};
+/** Completadas que se pintan de una vez; el resto se pide con «Ver más». */
+const COMPLETED_PAGE = 50;
+
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
+const byText = (field: (task: TaskRow) => string, asc: boolean) => (a: TaskRow, b: TaskRow) => (asc ? 1 : -1) * field(a).localeCompare(field(b), "es", { sensitivity: "base" });
 
 function TasksContent() {
   useAiPageContext({ page: "tasks", label: "Lista de tareas" });
+  const router = useRouter();
   const searchParams = useSearchParams();
   const filterProjectId = searchParams.get("projectId");
   const focusTaskParam = searchParams.get("task");
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const focusHandled = useRef(false);
 
-  const [tasks, setTasks] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [activeTab, setActiveTab] = useState<"pending" | "completed">("pending");
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  useCreateIntent("tarea", () => setIsModalOpen(true));
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [dueDate, setDueDate] = useState("");
-  const [projectId, setProjectId] = useState("");
-  const [companyId, setCompanyId] = useState("");
-  const [formId, setFormId] = useState("");
-  const [appointmentId, setAppointmentId] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [dropdownData, setDropdownData] = useState({ projects: [], companies: [], forms: [], appointments: [] });
+  const [search, setSearch] = useState("");
+  const [completedShown, setCompletedShown] = useState(COMPLETED_PAGE);
+  /** `null`: cerrado. `{}`: tarea nueva. Con `task`: editar esa. */
+  const [dialog, setDialog] = useState<{ task?: TaskRow } | null>(null);
+  useCreateIntent("tarea", () => setDialog({}));
 
+  const now = useNow();
   const { addToast } = useToast();
   const { confirm } = useConfirm();
   const { setConfig, resetState, sortField, sortOrder } = useHeader();
 
-  const taskDialogRef = useRef<HTMLDivElement>(null);
-  useDialog(taskDialogRef, isModalOpen, () => setIsModalOpen(false));
-
   useEffect(() => {
     resetState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Tareas con un cambio en camino: un segundo toque no manda otro, y una recarga no las pisa. */
+  const saving = useRef(new Set<string>());
+  /** Cuántos cambios se han guardado: delata una lista leída antes del último. */
+  const writes = useRef(0);
+  const latestRequest = useRef(0);
+  const fetchTasks = useCallback(async () => {
+    const request = ++latestRequest.current;
+    let result;
+    let seen;
+    do {
+      // Si algo se guardó mientras la lista venía de camino, esa lista ya es vieja: se pide otra vez.
+      seen = writes.current;
+      result = await vaultRequest<TaskRow[]>("cargar la lista de tareas", "/api/tasks");
+      if (request !== latestRequest.current) return;
+    } while (result.ok && seen !== writes.current);
+    if (result.ok) {
+      const rows = result.data;
+      setTasks((current) => rows.map((row) => (saving.current.has(row.id) ? (current.find((task) => task.id === row.id) ?? row) : row)));
+      setLoadError("");
+    } else setLoadError(result.error);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    fetchTasks();
-    fetchDropdownData();
-  }, []);
-
-  const fetchDropdownData = async () => {
-    try {
-      const [projs, comps, frms, appts] = await Promise.all([
-        fetch("/api/projects").then(r => r.json()),
-        fetch("/api/companies").then(r => r.json()),
-        fetch("/api/forms").then(r => r.json()),
-        fetch("/api/appointments").then(r => r.json()),
-      ]);
-      setDropdownData({ projects: projs, companies: comps, forms: frms, appointments: appts });
-    } catch { console.error("Error loading dropdown data"); }
-  };
-
-  const fetchTasks = async () => {
-    setLoadError(false);
-    try {
-      const res = await fetch("/api/tasks");
-      if (res.ok) setTasks(await res.json());
-      else setLoadError(true);
-    } catch { console.error("Error loading tasks"); setLoadError(true); }
-    finally { setLoading(false); }
-  };
+    void fetchTasks();
+  }, [fetchTasks]);
+  useRefreshOnReturn(() => void fetchTasks());
 
   // `/tasks?task=<id>`: al cargar, abre la pestaña de esa tarea (una sola vez); id desconocido o fuera del filtro de proyecto se ignora.
   useEffect(() => {
@@ -101,6 +91,7 @@ function TasksContent() {
     const tab = resolveTaskFocus(tasks, focusTaskParam, filterProjectId);
     if (!tab) return;
     setActiveTab(tab);
+    if (tab === "completed") setCompletedShown(tasks.length);
     setFocusTaskId(focusTaskParam);
   }, [loading, loadError, tasks, focusTaskParam, filterProjectId]);
 
@@ -121,13 +112,9 @@ function TasksContent() {
     window.setTimeout(() => row.classList.remove(...classes), 3000);
   }, [focusTaskId]);
 
-  const pendingTasks = useMemo(() => tasks.filter(t => !t.isCompleted), [tasks]);
-  const completedTasks = useMemo(() => tasks.filter(t => t.isCompleted), [tasks]);
-
   useEffect(() => {
     setConfig({
       title: "Tareas",
-      titleBadge: !loading && pendingTasks.length > 0 ? `${pendingTasks.length} pendientes` : undefined,
       sortOptions: [
         { label: "Fecha límite", value: "dueDate" },
         { label: "Título", value: "title" },
@@ -137,83 +124,177 @@ function TasksContent() {
       pageHeader: true,
     });
     return () => setConfig({});
-  }, [loading, pendingTasks.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const displayed = useMemo(() => {
-    let result = activeTab === "completed" ? completedTasks : pendingTasks;
+  // El filtro de proyecto manda sobre todo: también sobre los números de las pestañas.
+  const inScope = useMemo(() => (filterProjectId ? tasks.filter((task) => task.project?.id === filterProjectId) : tasks), [tasks, filterProjectId]);
+  const pending = useMemo(() => inScope.filter((task) => !task.isCompleted), [inScope]);
+  const completed = useMemo(() => inScope.filter((task) => task.isCompleted), [inScope]);
+  const severalPeople = useMemo(() => new Set(tasks.map((task) => task.assignedTo?.email).filter(Boolean)).size > 1, [tasks]);
 
-    if (filterProjectId) {
-      result = result.filter((t) => t.project?.id === filterProjectId);
+  const dueGroups = useMemo(() => groupTasksByDue(pending, now, zone()), [pending, now]);
+  const countOf = (key: string) => dueGroups.find((group) => group.key === key)?.items.length ?? 0;
+  const urgent = [countOf("overdue") && plural(countOf("overdue"), "vencida", "vencidas"), countOf("today") && `${countOf("today")} para hoy`].filter(Boolean).join(" · ");
+  const subtitle = loading ? "Cargando tareas…" : loadError && tasks.length === 0 ? undefined : urgent || (pending.length ? "Nada vencido ni para hoy" : "Todo al día");
+
+  const found = useMemo(() => searchTasks(activeTab === "completed" ? completed : pending, search), [activeTab, completed, pending, search]);
+  const groups = useMemo((): { key: string; label: string | null; items: TaskRow[] }[] => {
+    const asc = sortOrder === "asc";
+    if (sortField === "title") return [{ key: "all", label: null, items: [...found].sort(byText((task) => task.title, asc)) }];
+    if (sortField === "createdAt") return [{ key: "all", label: null, items: [...found].sort(byText((task) => task.createdAt, asc)) }];
+    if (sortField === "project") return [{ key: "all", label: null, items: [...found].sort(byText((task) => task.project?.name ?? "", asc)) }];
+    if (activeTab === "completed" && !sortField) return [{ key: "all", label: null, items: sortCompleted(found) }];
+    const byDue = groupTasksByDue(found, now, zone());
+    // En «Completadas» no hay urgencia que separar: una sola lista por fecha límite.
+    if (activeTab === "completed") {
+      const dated = byDue.filter((group) => group.key !== "none").flatMap((group) => group.items);
+      return [{ key: "all", label: null, items: [...(asc ? dated : dated.reverse()), ...byDue.filter((group) => group.key === "none").flatMap((group) => group.items)] }];
     }
+    if (!sortField || asc) return byDue;
+    return [...byDue.filter((group) => group.key !== "none").reverse().map((group) => ({ ...group, items: [...group.items].reverse() })), ...byDue.filter((group) => group.key === "none")];
+  }, [found, activeTab, sortField, sortOrder, now]);
 
-    // Por defecto, por fecha límite: lo vencido y lo más cercano arriba; sin fecha, al final.
-    if (!sortField || sortField === "dueDate") {
-      const asc = !sortField || sortOrder === "asc";
-      const due = (t: any) => (t.dueDate ? new Date(t.dueDate).getTime() : Number.POSITIVE_INFINITY);
-      result = [...result].sort((a, b) => {
-        const da = due(a), db = due(b);
-        if (da === db) return 0;
-        if (da === Number.POSITIVE_INFINITY) return 1;
-        if (db === Number.POSITIVE_INFINITY) return -1;
-        return asc ? da - db : db - da;
-      });
-    } else if (sortField) {
-      result = [...result].sort((a, b) => {
-        let aVal = "", bVal = "";
-        if (sortField === "title") { aVal = a.title?.toLowerCase() || ""; bVal = b.title?.toLowerCase() || ""; }
-        else if (sortField === "createdAt") { aVal = a.createdAt || ""; bVal = b.createdAt || ""; }
-        else if (sortField === "project") { aVal = a.project?.name?.toLowerCase() || ""; bVal = b.project?.name?.toLowerCase() || ""; }
-        if (aVal < bVal) return sortOrder === "asc" ? -1 : 1;
-        if (aVal > bVal) return sortOrder === "asc" ? 1 : -1;
-        return 0;
-      });
-    }
+  const replace = (id: string, change: Partial<TaskRow>) => setTasks((current) => current.map((task) => (task.id === id ? { ...task, ...change } : task)));
 
-    return result;
-  }, [tasks, activeTab, sortField, sortOrder, pendingTasks, completedTasks, filterProjectId]);
-
-  // Optimista: la tarea cambia al tocar. Si el servidor falla, vuelve a su sitio y se avisa;
-  // al completarla, el aviso ofrece «Deshacer».
-  const toggleTask = async (id: string, currentStatus: boolean, isUndo = false) => {
-    const next = !currentStatus;
-    setTasks(prev => prev.map(t => t.id === id ? { ...t, isCompleted: next } : t));
-    const res = await fetch("/api/tasks", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, isCompleted: next }) }).catch(() => null);
-    if (!res?.ok) {
-      setTasks(prev => prev.map(t => t.id === id ? { ...t, isCompleted: currentStatus } : t));
-      addToast("No se pudo actualizar la tarea. Revisa la conexión e inténtalo de nuevo.", "error");
+  /** Cambio optimista: la fila cambia al tocar; si el servidor falla, vuelve a su sitio y se avisa. */
+  async function change(task: TaskRow, next: Partial<Pick<TaskRow, "isCompleted" | "dueDate">>, done: string, undo?: Partial<Pick<TaskRow, "isCompleted" | "dueDate">>) {
+    if (saving.current.has(task.id)) return;
+    saving.current.add(task.id);
+    const before = { isCompleted: task.isCompleted, dueDate: task.dueDate, updatedAt: task.updatedAt };
+    replace(task.id, { ...next, updatedAt: new Date().toISOString() });
+    const result = await vaultRequest<TaskRow>("actualizar la tarea", "/api/tasks", "PATCH", { id: task.id, ...next });
+    saving.current.delete(task.id);
+    writes.current += 1;
+    if (!result.ok) {
+      replace(task.id, before);
+      addToast(result.error, "error");
+      if (result.status === 404) void fetchTasks();
       return;
     }
-    if (next && !isUndo) addToast("Tarea completada", "success", { label: "Deshacer", onClick: () => toggleTask(id, true, true) });
+    replace(task.id, result.data);
+    addToast(done, "success", undo ? { label: "Deshacer", onClick: () => void change(result.data, undo, "Cambio deshecho.") } : undefined);
+  }
+
+  const toggle = (task: TaskRow) =>
+    task.isCompleted ? change(task, { isCompleted: false }, "Tarea pendiente otra vez.", { isCompleted: true }) : change(task, { isCompleted: true }, "Tarea completada.", { isCompleted: false });
+
+  const postpone = (task: TaskRow) => change(task, { dueDate: dueForDay(task.dueDate, tomorrowOf(new Date(), zone())) }, "Tarea movida a mañana.", { dueDate: task.dueDate ?? null });
+
+  async function remove(task: TaskRow) {
+    const ok = await confirm({ title: "Eliminar tarea", description: `Se elimina «${task.title}». No se puede deshacer.`, confirmText: "Eliminar", cancelText: "Conservar", variant: "danger" });
+    if (!ok) return;
+    const result = await vaultRequest<unknown>("eliminar la tarea", `/api/tasks/${task.id}`, "DELETE");
+    // Si otra persona ya la borró, el resultado es el que se quería.
+    if (!result.ok && result.status !== 404) return addToast(result.error, "error");
+    writes.current += 1;
+    setTasks((current) => current.filter((row) => row.id !== task.id));
+    addToast("Tarea eliminada.", "success");
+  }
+
+  function onSaved(saved: TaskRow) {
+    const isNew = !dialog?.task;
+    writes.current += 1;
+    setTasks((current) => (current.some((task) => task.id === saved.id) ? current.map((task) => (task.id === saved.id ? { ...task, ...saved } : task)) : [saved, ...current]));
+    setDialog(null);
+    // Con el filtro de proyecto puesto, una tarea de otro proyecto no saldría en la lista: se dice.
+    const outside = Boolean(filterProjectId) && saved.project?.id !== filterProjectId;
+    const done = isNew ? "Tarea creada." : "Cambios guardados.";
+    addToast(outside ? `${done} No es de este proyecto.` : done, "success", outside ? { label: "Ver todas", onClick: () => router.push("/tasks") } : undefined);
+    if (isNew) {
+      setActiveTab("pending");
+      setSearch("");
+    }
+  }
+
+  const menuFor = (task: TaskRow): ActionMenuItem[] => [
+    { key: "edit", label: "Editar", icon: PencilEdit01Icon, onSelect: () => setDialog({ task }) },
+    ...(task.isCompleted ? [] : [{ key: "tomorrow", label: "Mover a mañana", icon: Calendar01Icon, onSelect: () => void postpone(task) }]),
+    { key: "delete", label: "Eliminar", icon: Delete01Icon, tone: "danger", onSelect: () => void remove(task) },
+  ];
+
+  const renderRow = (task: TaskRow) => {
+    const overdue = !!task.dueDate && !task.isCompleted && isOverdue(task.dueDate, now, zone());
+    const note = splitReminderNote(task.description);
+    const links = [
+      task.contact && { icon: UserIcon, text: `${task.contact.firstName} ${task.contact.lastName ?? ""}`.trim(), href: `/contacts/${task.contact.id}` },
+      task.deal && { icon: PipelineIcon, text: task.deal.title, href: `/pipeline/${task.deal.id}` },
+      task.appointment && { icon: Calendar01Icon, text: `Cita del ${shortDate(task.appointment.startTime)}`, href: `/appointments/${task.appointment.id}` },
+      task.form && { icon: BrowserIcon, text: task.form.name, href: `/forms/${task.form.id}` },
+      task.company && { icon: Building04Icon, text: task.company.name, href: null },
+      severalPeople && task.assignedTo && { icon: UserIcon, text: `Asignada a ${task.assignedTo.name || task.assignedTo.email}`, href: null },
+    ].filter((link) => !!link);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => void toggle(task)}
+          aria-label={task.isCompleted ? `Marcar «${task.title}» como pendiente` : `Completar «${task.title}»`}
+          className="crm-press group/check -ml-2 flex size-11 shrink-0 items-center justify-center self-start rounded-full"
+        >
+          <span
+            className={`flex size-6 items-center justify-center rounded-full border-2 ${
+              task.isCompleted ? "border-success bg-success text-surface-elevated" : "border-text-secondary bg-surface-elevated group-hover/check:border-action-ink"
+            }`}
+          >
+            {task.isCompleted && <HugeiconsIcon icon={Tick01Icon} size={12} aria-hidden="true" />}
+          </span>
+        </button>
+        <div id={`task-${task.id}`} tabIndex={-1} className="min-w-0 flex-1 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-focus">
+          <button
+            type="button"
+            onClick={() => setDialog({ task })}
+            className={`flex min-h-11 w-full items-center py-1 text-left font-semibold hover:underline lg:min-h-9 ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}
+          >
+            <span className="min-w-0 break-words">{task.title}</span>
+          </button>
+          {(task.project || note.fromReminders || task.dueDate) && (
+            <div className="flex min-w-0 flex-wrap items-center gap-2 pb-1">
+              {task.dueDate && !task.isCompleted && <Chip tone={overdue ? "late" : "neutral"}>{`${overdue ? "Vencida · " : ""}${dueText(task.dueDate, now, zone())}`}</Chip>}
+              {task.project && !filterProjectId && (
+                <Link href={`/projects/${task.project.id}`} className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 text-xs font-medium text-text-secondary-strong hover:underline lg:min-h-6">
+                  <HugeiconsIcon icon={FolderKanbanIcon} size={14} className="shrink-0" aria-hidden="true" />
+                  <span className="truncate">{task.project.name}</span>
+                </Link>
+              )}
+              {note.fromReminders && <span className="text-xs text-text-secondary">{note.fromReminders}</span>}
+            </div>
+          )}
+          {note.rest && <p className="line-clamp-3 whitespace-pre-line break-words pb-1 text-sm text-text-secondary">{note.rest}</p>}
+          {links.length > 0 && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 pb-1 text-xs text-text-secondary">
+              {links.map((link) => {
+                const content = (
+                  <>
+                    <HugeiconsIcon icon={link.icon} size={14} className="shrink-0" aria-hidden="true" />
+                    <span className="truncate">{link.text}</span>
+                  </>
+                );
+                const cls = "inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 lg:min-h-6";
+                return link.href ? <Link key={link.text} href={link.href} className={`${cls} hover:text-text-primary hover:underline`}>{content}</Link> : <span key={link.text} className={cls}>{content}</span>;
+              })}
+            </div>
+          )}
+        </div>
+        <div className="shrink-0 self-start">
+          <ActionMenu portal label={`Más acciones de «${task.title}»`} items={menuFor(task)} />
+        </div>
+      </>
+    );
   };
 
-  const handleDelete = async (task: any) => {
-    const isConfirmed = await confirm({ title: "Eliminar tarea", description: `¿Eliminar la tarea '${task.title}'?`, confirmText: "Eliminar", cancelText: "Cancelar", variant: "danger" });
-    if (!isConfirmed) return;
-    try {
-      const res = await fetch(`/api/tasks/${task.id}`, { method: "DELETE" });
-      if (res.ok) { setTasks(prev => prev.filter(t => t.id !== task.id)); addToast("Tarea eliminada.", "success"); }
-      else { const err = await res.json(); addToast(err.error || "Error al eliminar.", "error"); }
-    } catch { addToast("Error de conexión.", "error"); }
-  };
+  const newTask = <Button onClick={() => setDialog({})}>Crear tarea</Button>;
+  const empty = search.trim() ? (
+    <EmptyState title="Sin resultados" body={`Ninguna tarea ${activeTab === "pending" ? "pendiente" : "completada"} coincide con «${search.trim()}».`} action={<Button variant="secondary" onClick={() => setSearch("")}>Borrar búsqueda</Button>} />
+  ) : activeTab === "pending" ? (
+    <EmptyState title="Sin tareas pendientes" body={filterProjectId ? "Este proyecto no tiene tareas por hacer." : "Todo al día. Apunta aquí lo siguiente que haya que hacer."} action={newTask} />
+  ) : (
+    <EmptyState title="Sin tareas completadas" body="Las que completes quedan aquí, por si quieres recuperarlas." />
+  );
 
-  const handleCreateTask = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const res = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, dueDate: dueDate || null, projectId: projectId || null, companyId: companyId || null, formId: formId || null, appointmentId: appointmentId || null }),
-      });
-      if (res.ok) {
-        setIsModalOpen(false);
-        setTitle(""); setDescription(""); setDueDate(""); setProjectId(""); setCompanyId(""); setFormId(""); setAppointmentId("");
-        fetchTasks();
-        addToast("Tarea creada.", "success");
-      }
-    } catch { console.error("Error creating task"); }
-    finally { setSaving(false); }
-  };
+  const limit = activeTab === "completed" ? completedShown : Number.POSITIVE_INFINITY;
+  const hidden = Math.max(0, found.length - limit);
+  const projectName = inScope.find((task) => task.project)?.project?.name;
 
   return (
     <>
@@ -221,22 +302,15 @@ function TasksContent() {
         <Enter index={0}>
           <PageHeader
             subtitleOnMobile
-          title="Tareas"
-            subtitle={loading ? "Cargando tareas…" : `${pendingTasks.length} pendientes · ${completedTasks.length} completadas`}
+            title="Tareas"
+            subtitle={subtitle}
             actions={
               <>
-                <Link
-                  href="/projects"
-                  aria-label="Proyectos"
-                  className="crm-press inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-surface-elevated px-4 text-sm font-semibold text-text-primary hover:bg-surface-sidebar lg:min-h-10"
-                >
-                  <HugeiconsIcon icon={FolderKanbanIcon} size={16} />
+                <Link href="/projects" className={buttonClass({ variant: "outline", className: "max-sm:hidden" })}>
+                  <HugeiconsIcon icon={FolderKanbanIcon} size={16} aria-hidden="true" />
                   Proyectos
                 </Link>
-                <Button
-                  type="button"
-                  onClick={() => setIsModalOpen(true)}
-                >
+                <Button onClick={() => setDialog({})}>
                   <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
                   <ShortLabel verb="Nueva" noun="tarea" />
                 </Button>
@@ -247,23 +321,24 @@ function TasksContent() {
 
         <Enter index={1}>
           <FilterBar
+            search={<SearchField value={search} onChange={setSearch} label="Buscar tareas" placeholder="Buscar por título, proyecto o contacto" />}
             segments={
               <Segmented
                 label="Estado de las tareas"
                 value={activeTab}
-                onChange={(v) => setActiveTab(v as "pending" | "completed")}
+                onChange={(value) => setActiveTab(value as "pending" | "completed")}
                 options={[
-                  { value: "pending", label: `Pendientes · ${pendingTasks.length}` },
-                  { value: "completed", label: `Completadas · ${completedTasks.length}` },
+                  { value: "pending", label: loading ? "Pendientes" : `Pendientes · ${pending.length}` },
+                  { value: "completed", label: loading ? "Completadas" : `Completadas · ${completed.length}` },
                 ]}
               />
             }
             actions={
               filterProjectId ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Chip>{`Proyecto: ${(dropdownData.projects.find((p: { id: string }) => p.id === filterProjectId) as { name?: string } | undefined)?.name ?? "seleccionado"}`}</Chip>
-                  <Link href="/tasks" className="inline-flex min-h-11 items-center text-sm font-semibold text-action-ink hover:underline lg:min-h-8">
-                    Quitar filtro
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-text-secondary-strong">
+                  <span className="min-w-0 break-words">{projectName ? `Solo el proyecto «${projectName}»` : "Solo un proyecto"}</span>
+                  <Link href="/tasks" className="inline-flex min-h-11 items-center font-semibold text-action-ink hover:underline lg:min-h-8">
+                    Ver todas
                   </Link>
                 </div>
               ) : undefined
@@ -278,156 +353,50 @@ function TasksContent() {
             </div>
           ) : loadError && tasks.length === 0 ? (
             <div className="rounded-surface border border-line bg-surface-elevated">
-              <ErrorState title="No se pudieron cargar las tareas" onRetry={() => { setLoading(true); fetchTasks(); }} />
-            </div>
-          ) : (
-            <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
-              <DataList
-                label={activeTab === "pending" ? "Tareas pendientes" : "Tareas completadas"}
-                rows={displayed as TaskRow[]}
-                getKey={(task) => task.id}
-                empty={
-                  activeTab === "pending" ? (
-                    <EmptyState title="Sin tareas pendientes" body="Todo al día. Crea una nueva tarea cuando la necesites." />
-                  ) : (
-                    <EmptyState title="Sin tareas completadas" body="Completa algunas tareas para verlas aquí." />
-                  )
-                }
-                renderRow={(task) => {
-                  const due = task.dueDate ? taskDueChip(new Date(task.dueDate), new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone) : null;
-                  const overdue = !!due && !task.isCompleted && due.overdue;
-                  return (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => toggleTask(task.id, task.isCompleted)}
-                        aria-label={task.isCompleted ? `Marcar «${task.title}» como pendiente` : `Completar «${task.title}»`}
-                        className="crm-press -ml-2 flex size-11 shrink-0 items-center justify-center self-start rounded-full"
-                      >
-                        <span
-                          className={`flex size-6 items-center justify-center rounded-full border-2 ${
-                            task.isCompleted ? "border-success bg-success text-white" : "border-line bg-surface-elevated hover:border-action-ink"
-                          }`}
-                        >
-                          {task.isCompleted && <HugeiconsIcon icon={Tick01Icon} size={12} />}
-                        </span>
-                      </button>
-                      <div id={`task-${task.id}`} tabIndex={-1} className="min-w-0 flex-1 py-2 outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`min-w-0 font-semibold ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}
-                          >
-                            {task.title}
-                          </span>
-                          {task.project && <Chip>{task.project.name}</Chip>}
-                          {splitReminderNote(task.description).fromReminders && (
-                            <Chip tone="neutral">{splitReminderNote(task.description).fromReminders}</Chip>
-                          )}
-                          {task.dueDate && !task.isCompleted && (
-                            <Chip tone={overdue ? "late" : "neutral"}>
-                              {`${overdue ? "Vencida · " : ""}${due?.label ?? ""}`}
-                            </Chip>
-                          )}
-                        </div>
-                        {splitReminderNote(task.description).rest && (
-                          <p className={`mt-1 text-sm ${task.isCompleted ? "text-text-secondary line-through" : "text-text-secondary"}`}>{splitReminderNote(task.description).rest}</p>
-                        )}
-                        {(task.company || task.form || task.appointment || task.contact) && (
-                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
-                            {task.company && (
-                              <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={Building04Icon} size={14} />{task.company.name}</span>
-                            )}
-                            {task.form && (
-                              <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={BrowserIcon} size={14} />{task.form.name}</span>
-                            )}
-                            {task.appointment && (
-                              <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={Calendar01Icon} size={14} />{new Date(task.appointment.startTime).toLocaleDateString("es-MX", { day: "2-digit", month: "short" })}</span>
-                            )}
-                            {task.contact && (
-                              <span className="inline-flex items-center gap-1"><HugeiconsIcon icon={UserIcon} size={14} />{task.contact.firstName} {task.contact.lastName}</span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2 self-start">
-                        <span className="hidden text-xs tabular-nums text-text-secondary lg:inline">{new Date(task.createdAt).toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" })}</span>
-                        <ActionMenu
-                          portal
-                          label={`Más acciones de «${task.title}»`}
-                          items={[{ key: "delete", label: "Eliminar tarea", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(task) }]}
-                        />
-                      </div>
-                    </>
-                  );
+              <ErrorState
+                title={loadError}
+                onRetry={() => {
+                  setLoading(true);
+                  void fetchTasks();
                 }}
               />
-            </section>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-5">
+              {loadError && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-warning-soft px-3 py-2 text-sm text-warning">
+                  <span>Esta lista puede no estar al día. {loadError}</span>
+                  <Button size="sm" variant="outline" onClick={() => void fetchTasks()}>Reintentar</Button>
+                </div>
+              )}
+              {found.length === 0 ? (
+                <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">{empty}</section>
+              ) : (
+                groups.map((group) => (
+                  <section key={group.key} aria-label={group.label ?? (activeTab === "pending" ? "Tareas pendientes" : "Tareas completadas")}>
+                    {group.label && (
+                      <h2 className="mb-2 flex items-baseline gap-2 px-1 text-sm font-semibold text-text-primary">
+                        {group.label}
+                        <span className="text-xs font-normal tabular-nums text-text-secondary">{group.items.length}</span>
+                      </h2>
+                    )}
+                    <div className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
+                      <DataList label={group.label ?? "Tareas"} rows={group.items.slice(0, limit)} getKey={(task) => task.id} empty={empty} renderRow={renderRow} />
+                    </div>
+                  </section>
+                ))
+              )}
+              {hidden > 0 && (
+                <div className="flex justify-center">
+                  <Button variant="secondary" onClick={() => setCompletedShown((shown) => shown + COMPLETED_PAGE)}>Ver más ({hidden})</Button>
+                </div>
+              )}
+            </div>
           )}
         </Enter>
       </main>
 
-      {/* New Task Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-obsidian/35 p-4">
-          <div ref={taskDialogRef} role="dialog" aria-modal="true" aria-labelledby="task-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-line">
-              <div className="flex items-center gap-2.5">
-                <h3 id="task-modal-title" className="text-base font-semibold text-text-primary">Nueva tarea</h3>
-              </div>
-              <button type="button" onClick={() => setIsModalOpen(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9">
-                <HugeiconsIcon icon={Cancel01Icon} size={20} />
-              </button>
-            </div>
-            <form onSubmit={handleCreateTask} className="p-6 flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-semibold text-text-primary">¿Qué necesita hacerse?</label>
-                <input type="text" value={title} onChange={e => setTitle(e.target.value)} className={inputCls} placeholder="Ej. Llamar a Juan sobre el contrato" required />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-semibold text-text-primary">Notas adicionales</label>
-                <textarea rows={3} value={description} onChange={e => setDescription(e.target.value)} className={inputCls + " resize-none"} placeholder="Detalles opcionales..." />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-semibold text-text-primary">Proyecto</label>
-                  <select value={projectId} onChange={e => setProjectId(e.target.value)} className={inputCls}>
-                    <option value="">Sin proyecto</option>
-                    {dropdownData.projects.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                </div>
-                <DatePicker label="Fecha de vencimiento" value={dueDate} onChange={setDueDate} placeholder="Sin fecha" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-semibold text-text-primary">Empresa</label>
-                  <select value={companyId} onChange={e => setCompanyId(e.target.value)} className={inputCls}>
-                    <option value="">Ninguna</option>
-                    {dropdownData.companies.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-semibold text-text-primary">Formulario</label>
-                  <select value={formId} onChange={e => setFormId(e.target.value)} className={inputCls}>
-                    <option value="">Ninguno</option>
-                    {dropdownData.forms.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-semibold text-text-primary">Cita vinculada</label>
-                <select value={appointmentId} onChange={e => setAppointmentId(e.target.value)} className={inputCls}>
-                  <option value="">Ninguna</option>
-                  {dropdownData.appointments.map((a: any) => <option key={a.id} value={a.id}>{new Date(a.startTime).toLocaleString("es-MX", { day: "2-digit", month: "short", hour: "numeric", minute: "2-digit" })} · {a.guestName}</option>)}
-                </select>
-              </div>
-              <div className="flex gap-3 pt-2 border-t border-line mt-2">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="inline-flex min-h-11 items-center justify-center lg:min-h-10 flex-1 py-2.5 font-semibold text-text-secondary bg-surface-sidebar hover:bg-nav-active rounded-lg text-sm transition-colors">Cancelar</button>
-                <Button type="submit" disabled={saving} className="flex-1">{saving ? "Guardando..." : "Crear tarea"}</Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {dialog && <TaskDialog task={dialog.task ?? null} projectId={filterProjectId} onClose={() => setDialog(null)} onSaved={onSaved} />}
     </>
   );
 }
