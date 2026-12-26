@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const page = read("app/emails/page.tsx");
+const composer = read("src/components/email/useComposer.tsx");
 
 test("Correo: la carpeta y el correo abierto salen de la dirección", () => {
   assert.match(page, /searchParams\.get\("box"\)/);
@@ -22,15 +23,15 @@ test("Correo: abrir, cambiar y eliminar siguen marcando vista su notificación",
 });
 
 test("Correo: enviar, previsualizar y guardar usan el mismo HTML, y la hora lleva zona", () => {
-  assert.equal(page.match(/composeHtml\(composeData\.bodyHtml, quoteHtml\)/g)?.length, 2);
-  assert.match(page, /bodyHtml: composeHtml\(fields\.bodyHtml, quoteHtml\)/);
-  assert.match(page, /scheduledAt: localInputToIso\(composeData\.scheduledAt\)/);
-  assert.match(page, /attachments: await attachmentPayload\(files\)/);
+  assert.equal(composer.match(/composeHtml\(composeData\.bodyHtml, quoteHtml\)/g)?.length, 2);
+  assert.match(composer, /bodyHtml: composeHtml\(fields\.bodyHtml, quoteHtml\)/);
+  assert.match(composer, /scheduledAt: localInputToIso\(composeData\.scheduledAt\)/);
+  assert.match(composer, /attachments: await attachmentPayload\(files\)/);
 });
 
 test("Correo: enviar detiene antes el guardado automático y borra ese borrador", () => {
-  assert.match(page, /const draftId = await saver\.pause\(\);[\s\S]*?"\/api\/emails\/send"[\s\S]*?draftId: draftId \|\| undefined/);
-  assert.match(page, /if \(!sent\) saver\.resume\(\)/);
+  assert.match(composer, /const draftId = await saver\.pause\(\);[\s\S]*?"\/api\/emails\/send"[\s\S]*?draftId: draftId \|\| undefined/);
+  assert.match(composer, /if \(!sent\) saver\.resume\(\)/);
 });
 
 test("Correo: el contexto de la persona pide permiso de Ventas y la IA pide el de Correo para leer el original", () => {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { readProjectFields, type ProjectFields } from "@/src/lib/project-form";
 import { assertOrgRefs } from "@/src/lib/org-refs";
 
 export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
@@ -89,28 +90,23 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     // Direct update of the project's own scalar association fields
     // (name/description/icon/companyId/contactId/clientId/emailAccountCompanyId).
     if (fields && typeof fields === "object") {
-      const allowedKeys = ["name", "description", "icon", "companyId", "contactId", "clientId", "emailAccountCompanyId"] as const;
-      const data: Record<string, string | null> = {};
-      for (const key of allowedKeys) {
-        if (!(key in fields)) continue;
-        const value = fields[key];
-        if (value !== null && typeof value !== "string") return NextResponse.json({ error: "Uno de los datos no es válido." }, { status: 400 });
-        data[key] = value?.trim() || null;
-      }
-      if ("name" in data && !data.name) return NextResponse.json({ error: "Escribe el nombre del proyecto." }, { status: 400 });
-      if (data.name && data.name.length > 190) return NextResponse.json({ error: "El nombre es demasiado largo." }, { status: 400 });
+      const read = readProjectFields(fields);
+      if (!read.ok) return NextResponse.json({ error: read.error }, { status: 400 });
+      const { name, ...links } = read.data;
+      // El nombre es obligatorio en la base: si no viene, no se toca.
+      const data: ProjectFields & { name?: string } = name ? { name, ...links } : links;
       const refError = await assertOrgRefs(prisma as never, currentOrganizationId, { companyId: data.companyId, contactId: data.contactId, clientId: data.clientId, emailAccountCompanyId: data.emailAccountCompanyId });
       if (refError) return NextResponse.json({ error: refError }, { status: 400 });
       await prisma.project.update({ where: { id }, data });
 
-      const associationLabels: Record<string, string> = {
+      const associationLabels: Partial<Record<keyof ProjectFields, string>> = {
         companyId: "Empresa asociada",
         contactId: "Contacto asociado",
         clientId: "Cliente recurrente",
         emailAccountCompanyId: "Cuenta de correo",
       };
       const changes: string[] = [];
-      for (const key of Object.keys(associationLabels)) {
+      for (const key of Object.keys(associationLabels) as (keyof ProjectFields)[]) {
         if (key in data && data[key] !== (project as any)[key]) {
           if (!data[key]) {
             changes.push(`${associationLabels[key]} quitado`);

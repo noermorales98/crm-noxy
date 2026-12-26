@@ -6,14 +6,13 @@ import { useState, useEffect, useCallback, useMemo, useRef, useTransition } from
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useHeader } from "@/src/context/HeaderContext";
-import DatePicker from "@/src/components/DatePicker";
+import DealDialog from "@/src/components/pipeline/DealDialog";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
   User02Icon,
   CalendarCheckIn01Icon,
   MessageIcon,
-  Cancel01Icon,
   Building02Icon,
   TransactionHistoryIcon,
   LeftToRightListBulletIcon,
@@ -33,7 +32,6 @@ import {
   PageHeader,
   Segmented,
   Skeleton,
-  useDialog,
 } from "@/src/components/ui";
 import { visiblePipelines } from "@/src/lib/pipeline-categories";
 import { addStageFor, buildBoardColumns, dealsForColumn, dropStageFor, type BoardColumn as BoardColumnDef } from "@/src/lib/pipeline-board";
@@ -41,7 +39,7 @@ import { readCache, writeCache } from "@/src/lib/client-cache";
 import { LostReasonDialog } from "@/src/components/pipeline/LostReasonDialog";
 import { useToast } from "@/src/context/ToastContext";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
-import { useCreateIntent } from "@/src/hooks/useCreateIntent";
+import { useCreateIntent, type CreatePrefill } from "@/src/hooks/useCreateIntent";
 
 const DEALS_CACHE_KEY = "pipeline:deals";
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -433,179 +431,6 @@ function DealList({
   );
 }
 
-const SOURCE_OPTIONS = [
-  { value: "WHATSAPP", label: "WhatsApp" },
-  { value: "REFERIDO", label: "Referido" },
-  { value: "LINKEDIN", label: "LinkedIn" },
-  { value: "VISITA", label: "Visita" },
-  { value: "EMAIL_FRIO", label: "Email frío" },
-  { value: "FORMULARIO", label: "Formulario" },
-  { value: "INSTAGRAM", label: "Instagram" },
-  { value: "TIKTOK", label: "TikTok" },
-  { value: "FACEBOOK", label: "Facebook" },
-  { value: "OTRO", label: "Otro" },
-];
-
-function NewDealModal({
-  pipelines,
-  defaultStageId,
-  onSuccess,
-  onClose,
-}: {
-  pipelines: any[];
-  defaultStageId?: string;
-  onSuccess: (deal: any) => void;
-  onClose: () => void;
-}) {
-  const allStages = pipelines.flatMap((p) => p.stages.map((s: any) => ({ ...s, pipelineName: p.name })));
-  const [title, setTitle] = useState("");
-  const [value, setValue] = useState("");
-  const [currency, setCurrency] = useState("USD");
-  const [stageId, setStageId] = useState(defaultStageId || allStages[0]?.id || "");
-  const [source, setSource] = useState("");
-  const [followUpAt, setFollowUpAt] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const dialogRef = useRef<HTMLDivElement>(null);
-  useDialog(dialogRef, true, onClose);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title.trim()) { setError("El título es requerido."); return; }
-    if (!stageId) { setError("Selecciona una etapa."); return; }
-    setSaving(true);
-    setError("");
-    try {
-      const res = await fetch("/api/deals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          value: value ? parseFloat(value) : 0,
-          currency,
-          stageId,
-          source: source || null,
-          followUpAt: followUpAt || null,
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setError(data.error || "Error al crear el deal.");
-        return;
-      }
-      onSuccess(await res.json());
-    } catch {
-      setError("Error de conexión.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  const currencyButton = (code: string) =>
-    `min-h-11 px-3 text-sm font-semibold transition-colors ${
-      currency === code ? "bg-action-primary text-action-primary-foreground" : "text-text-secondary hover:bg-surface-elevated"
-    }`;
-
-  return (
-    /* Sin overflow-hidden para que el DatePicker portal no quede tapado */
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-brand-obsidian/35 p-4">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="new-deal-title"
-        className="w-full max-w-md rounded-surface bg-surface-elevated shadow-overlay"
-      >
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
-          <h2 id="new-deal-title" className="text-base font-semibold text-text-primary">Nuevo deal</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-10"
-          >
-            <HugeiconsIcon icon={Cancel01Icon} size={20} />
-          </button>
-        </div>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
-          {error && (
-            <div role="alert" className="rounded-control bg-danger-soft px-4 py-2.5 text-sm text-danger">
-              {error}
-            </div>
-          )}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="deal-title" className="text-sm font-semibold text-text-primary">Título *</label>
-            <input
-              id="deal-title"
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className={inputCls}
-              placeholder="Ej. Proyecto de branding para Acme"
-            />
-          </div>
-
-          {/* Valor + moneda */}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="deal-value" className="text-sm font-semibold text-text-primary">Valor</label>
-            <div className="flex gap-2">
-              <div className="flex shrink-0 overflow-hidden rounded-control border border-line bg-surface-sidebar" role="group" aria-label="Moneda">
-                <button type="button" aria-pressed={currency === "USD"} onClick={() => setCurrency("USD")} className={currencyButton("USD")}>
-                  USD
-                </button>
-                <button type="button" aria-pressed={currency === "MXN"} onClick={() => setCurrency("MXN")} className={currencyButton("MXN")}>
-                  MXN
-                </button>
-              </div>
-              <input
-                id="deal-value"
-                type="number"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                className={`${inputCls} flex-1`}
-                placeholder="0"
-                min="0"
-                step="0.01"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="deal-stage" className="text-sm font-semibold text-text-primary">Etapa</label>
-              <select id="deal-stage" value={stageId} onChange={(e) => setStageId(e.target.value)} className={inputCls}>
-                {allStages.map((s: any) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="deal-source" className="text-sm font-semibold text-text-primary">Fuente</label>
-              <select id="deal-source" value={source} onChange={(e) => setSource(e.target.value)} className={inputCls}>
-                <option value="">Sin fuente</option>
-                {SOURCE_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <DatePicker label="Seguimiento" value={followUpAt} onChange={setFollowUpAt} placeholder="Sin fecha" />
-
-          <div className="mt-2 flex gap-3 border-t border-line pt-4">
-            <button type="button" onClick={onClose} className={`${secondaryAction} flex-1`}>
-              Cancelar
-            </button>
-            <button type="submit" disabled={saving} className={`${primaryAction} flex-1`}>
-              {saving ? "Creando..." : "Crear deal"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function PipelinePage() {
@@ -621,6 +446,7 @@ export default function PipelinePage() {
   const [pendingLoss, setPendingLoss] = useState<{ dealId: string; stageId: string; title: string } | null>(null);
   const [savingLoss, setSavingLoss] = useState(false);
   const [defaultStageId, setDefaultStageId] = useState<string | undefined>();
+  const [dealPrefill, setDealPrefill] = useState<CreatePrefill>();
   // Categoría (pipeline) elegida: «all» = todo el pipeline junto. Se recuerda entre visitas.
   const [selectedPipeline, setSelectedPipeline] = useState("all");
   const [addingCategory, setAddingCategory] = useState(false);
@@ -876,11 +702,12 @@ export default function PipelinePage() {
     }
   };
 
-  const openNewDeal = (stageId?: string) => {
+  const openNewDeal = (stageId?: string, prefill?: CreatePrefill) => {
     setDefaultStageId(stageId);
+    setDealPrefill(prefill);
     setShowDealModal(true);
   };
-  useCreateIntent("deal", () => openNewDeal(), !loading && pipelines.length > 0);
+  useCreateIntent("deal", (prefill) => openNewDeal(undefined, prefill), !loading);
 
   // Un solo tablero: las columnas de todos los pipelines (o del elegido) juntas.
   const boardColumns = useMemo(() => buildBoardColumns(shownPipelines), [shownPipelines]);
@@ -1067,10 +894,11 @@ export default function PipelinePage() {
       {pendingLoss && <LostReasonDialog dealTitle={pendingLoss.title} saving={savingLoss} onConfirm={confirmLoss} onCancel={() => setPendingLoss(null)} />}
 
       {showDealModal && (
-        <NewDealModal
-          pipelines={pipelines.map((p) => ({ id: p.id, name: p.name, stages: p.stages }))}
+        <DealDialog
+          pipelines={pipelines}
+          prefill={dealPrefill}
           defaultStageId={defaultStageId}
-          onSuccess={() => { setShowDealModal(false); fetchPipelines(); }}
+          onSaved={() => { setShowDealModal(false); fetchPipelines(); }}
           onClose={() => setShowDealModal(false)}
         />
       )}

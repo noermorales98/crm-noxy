@@ -128,7 +128,7 @@ test("contrato: el aviso se revisa antes, el foco cae en «Editar» y solo el bo
   assert.equal(form.match(/void send\(\)/g)?.length, 1);
   assert.match(form, /<Button loading=\{sending\} onClick=\{\(event\) => deliberateSend\(shownAt\.current, performance\.now\(\), event\.detail\) && void send\(\)\}>/);
   // En el correo, Intro dentro de un campo no envía.
-  const mail = readFileSync(new URL("../../app/emails/page.tsx", import.meta.url), "utf8");
+  const mail = readFileSync(new URL("../components/email/useComposer.tsx", import.meta.url), "utf8");
   assert.match(mail, /e\.key === "Enter" && e\.target instanceof HTMLInputElement\) e\.preventDefault\(\)/);
   // El buscador no llama a ninguna ruta de envío de correo: solo abre el redactor.
   const spotlight = readFileSync(new URL("../components/SpotlightSearch.tsx", import.meta.url), "utf8");

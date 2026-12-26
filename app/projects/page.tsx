@@ -5,7 +5,10 @@ import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, FolderIcon, ZapIcon, AnalyticsUpIcon, GitBranchIcon, Megaphone01Icon } from "@hugeicons/core-free-icons";
 import DeleteProjectButton from "@/src/components/DeleteProjectButton";
+import ProjectDialog from "@/src/components/ProjectDialog";
+import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 import { useHeader } from "@/src/context/HeaderContext";
+import { useToast } from "@/src/context/ToastContext";
 import { DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 
@@ -35,6 +38,7 @@ const primaryAction =
 
 export default function ProjectsPage() {
   const { setConfig, resetState, sortField, sortOrder } = useHeader();
+  const { addToast } = useToast();
   const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -66,6 +70,9 @@ export default function ProjectsPage() {
       })
       .catch(() => setLoadError(true))
       .then(() => setIsLoading(false));
+
+  const [creating, setCreating] = useState<{ name?: string } | null>(null);
+  useCreateIntent("proyecto", (prefill) => setCreating({ name: prefill?.title }));
 
   const fetchProjects = () => {
     setIsLoading(true);
@@ -172,7 +179,7 @@ export default function ProjectsPage() {
                   action={
                     <Link href="/projects/create" className={primaryAction}>
                       <HugeiconsIcon icon={Add01Icon} size={16} />
-                      Crear el primer proyecto
+                      Crear la primera entrega
                     </Link>
                   }
                 />
@@ -181,6 +188,17 @@ export default function ProjectsPage() {
           </section>
         )}
       </Enter>
+      {creating && (
+        <ProjectDialog
+          name={creating.name}
+          onClose={() => setCreating(null)}
+          onCreated={() => {
+            setCreating(null);
+            addToast("Entrega creada.", "success");
+            void fetchProjects();
+          }}
+        />
+      )}
     </main>
   );
 }

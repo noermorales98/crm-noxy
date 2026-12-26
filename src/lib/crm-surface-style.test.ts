@@ -62,16 +62,16 @@ test("shared public panels retain their default outline outside the CRM shell", 
 // Ronda 2 del rediseño (marco claro): sin cristal. El fondo del compositor es sólido (sin backdrop-blur)
 // y el panel usa la superficie elevada del tema.
 test("email composer uses a solid backdrop (no glass) and a rounded clipped panel", () => {
-  const emails = readFileSync(new URL("app/emails/page.tsx", projectRoot), "utf8");
+  const emails = readFileSync(new URL("src/components/email/useComposer.tsx", projectRoot), "utf8");
 
-  assert.match(emails, /Compose Modal[\s\S]*?bg-brand-obsidian\/45/);
-  assert.doesNotMatch(emails, /Compose Modal[\s\S]{0,240}backdrop-blur/);
-  assert.match(emails, /Compose Modal[\s\S]*?bg-surface-elevated rounded-surface overflow-hidden/);
+  assert.match(emails, /const modal = [\s\S]*?bg-brand-obsidian\/45/);
+  assert.doesNotMatch(emails, /const modal = [\s\S]{0,240}backdrop-blur/);
+  assert.match(emails, /const modal = [\s\S]*?bg-surface-elevated rounded-surface overflow-hidden/);
 });
 
 test("floating menus use the structural overlay elevation without changing popup shadows", () => {
   const menuRule = crmStyleRules().find((candidate) => candidate.selector.split(",").some((selector) => selector.trim() === ".crm-floating-menu"));
-  const emails = readFileSync(new URL("app/emails/page.tsx", projectRoot), "utf8");
+  const emails = readFileSync(new URL("src/components/email/useComposer.tsx", projectRoot), "utf8");
   const crmUi = readFileSync(new URL("src/lib/crm-ui.ts", projectRoot), "utf8");
 
   assert.ok(menuRule, "floating menus need a dedicated elevation class");

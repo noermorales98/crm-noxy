@@ -14,7 +14,7 @@ Fuera: vista previa del resultado al lado de la lista, que la IA haga cosas por 
 
 ## Decisiones
 - Una sola caja para buscar, abrir, crear y preguntar (opciones: una caja / pestañas «Buscar» y «Hacer»).
-- Las ventanas de crear son las que ya existían, abiertas encima de la pantalla actual con lo escrito dentro. Correo, deal y pieza llevan a su pantalla; cotización y proyecto, a la suya sin rellenar.
+- Las ventanas de crear son las que ya existían, abiertas encima de la pantalla actual con lo escrito dentro. Correo, deal y proyecto también, desde `ventanas-crear-y-nueva-entrega.md`. Pieza y cotización llevan a su pantalla.
 - Ningún envío sale del buscador con un Intro. El correo se abre en su redactor. El aviso pasa por «Revisa antes de enviar», con el foco en «Editar».
 - El aviso llega a todo el equipo. La campana es compartida: la tabla no guarda destinatario ni quién leyó. Avisar a una persona exigiría cambiar la base de datos.
 - El aviso reutiliza el tipo `NEW_FORM_LEAD` y se reconoce por `entityId = "aviso:<persona>"`, sin migración.

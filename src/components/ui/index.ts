@@ -26,3 +26,4 @@ export { TimeField } from "./TimeField";
 export { DealIconBadge, DealIconPicker, resolveDealIcon } from "./DealIcon";
 export { iconButtonClass, dialogLayerClass, type IconButtonVariant } from "./icon-button-class";
 export { LocalDate } from "./LocalDate";
+export { SearchSelect, type SearchOption } from "./SearchSelect";
