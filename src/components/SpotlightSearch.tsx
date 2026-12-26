@@ -459,7 +459,7 @@ export default function SpotlightSearch({ onClose, onCreate }: { onClose: () => 
               autoCapitalize="none"
               spellCheck={false}
               enterKeyHint={view.name === "ask" ? "send" : "go"}
-              className="min-h-11 min-w-0 flex-1 border-none bg-transparent text-base text-text-primary outline-none placeholder:text-text-secondary-strong"
+              className="min-h-11 min-w-0 flex-1 border-none bg-transparent lg:min-h-10 text-base text-text-primary outline-none placeholder:text-text-secondary-strong"
             />
             {query && (
               <button

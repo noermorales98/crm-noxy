@@ -213,7 +213,7 @@ Los componentes son familiares, sobrios y consistentes; cada estado responde con
 
 Todo botón de acción usa `<Button>` de `src/components/ui` (`variant` primary o secondary, `size` md o sm, `loading`). Los enlaces con aspecto de botón usan `buttonClass()` del mismo sitio; `btnPrimary` de `src/lib/crm-ui.ts` deriva de ella. No se dibujan botones con clases sueltas.
 
-- **Shape:** esquinas modernas y contenidas (10px); altura mínima de 40px en escritorio y 44px en móvil.
+- **Shape:** esquinas modernas y contenidas (10px); altura mínima de 40px en escritorio y 44px en móvil. Vale para todo lo que comparte fila: botones, enlaces con aspecto de botón, iconos, listas y campos. La regla global está en `crm-framed.css` y pisa las utilidades: mide siempre dentro de `.noxy-product-frame`. Excepción: acciones `xs` (32px) en filas densas.
 - **Primary:** usa `action-primary` con su `action-primary-foreground` accesible, peso 600 y padding horizontal de 16px.
 - **Hover / Focus:** el hover usa la variante secundaria del tema; el foco exterior mantiene 2px con offset de 2px y transición funcional de 180ms.
 - **Secondary / Ghost:** Lavanda u origen transparente con Obsidiana; nunca simulan una acción primaria.
@@ -294,3 +294,4 @@ Todo botón de acción usa `<Button>` de `src/components/ui` (`variant` primary 
 | 2026-12-16 | Sidebar inteligente: pestaña activa en píldora con nombre, «Nuevo» según pantalla/modo con menú, máx. 2 avisos en la lista y bloque «Hoy» con una sugerencia a la vez; 256px. | Petición de la dueña (I1 + I3 + I4 + I5 + I9), sin saturar y con animaciones. |
 | 2026-12-16 | Pestañas de modo del sidebar: solo icono, con la forma de las filas de la lista (36px, esquina de control, fondo nav-active). Sustituye a la píldora con nombre. | Petición de la dueña. |
 | 2026-12-16 | Sidebar B3: buscador arriba con fondo del sidebar; modos solo icono en una franja gris con ficha blanca en el activo; marca + cuenta en una tarjeta abajo cuyo menú trae marcas, Ajustes, perfil y salir. Sin bloque «Hoy». | Elegida por la dueña entre las propuestas a tamaño real. |
+| 2026-12-25 | Un solo alto de control: 40px en escritorio y 44px en móvil, también en iconos y campos. | Petición de la dueña: había botones con distinto alto en la misma fila. |

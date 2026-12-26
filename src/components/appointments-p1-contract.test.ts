@@ -52,7 +52,7 @@ test("F9: eliminar una cita también quita su evento de Google", () => {
 test("F19/F20: cerrar, volver y llamar/escribir miden 44 px en móvil", () => {
   assert.match(code("../components/ManualAppointmentDialog.tsx"), /<Dialog\b/, "usa la ventana común");
   assert.match(code("../components/ui/Dialog.tsx"), /aria-label="Cerrar"\s+className="flex size-11 /);
-  assert.match(code("../components/appointments/AppointmentHeader.tsx"), /aria-label="Volver a Citas agendadas"[\s\S]{0,80}className="flex size-11 [^"]*lg:size-9/);
+  assert.match(code("../components/appointments/AppointmentHeader.tsx"), /aria-label="Volver a Citas agendadas"[\s\S]{0,80}className="flex size-11 [^"]*lg:size-10/);
   assert.match(page, /href=\{`tel:\$\{appt\.guestPhone\}`\} className="inline-flex min-h-11 [^"]*lg:min-h-0"/);
   assert.match(page, /href=\{`mailto:\$\{appt\.guestEmail\}`\} className="inline-flex min-h-11 [^"]*lg:min-h-0"/);
 });

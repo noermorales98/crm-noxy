@@ -35,10 +35,10 @@ export function SocialCalendar({ year, month, posts, truncated, loading, todayKe
         <h2 className="mr-2 whitespace-nowrap text-base font-semibold text-text-primary first-letter:uppercase">
           {MONTHS[month]} {year}
         </h2>
-        <button type="button" aria-label="Mes anterior" onClick={() => onMonth(-1)} className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover lg:size-9">
+        <button type="button" aria-label="Mes anterior" onClick={() => onMonth(-1)} className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover lg:size-10">
           <HugeiconsIcon icon={ArrowLeft01Icon} size={18} aria-hidden="true" />
         </button>
-        <button type="button" aria-label="Mes siguiente" onClick={() => onMonth(1)} className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover lg:size-9">
+        <button type="button" aria-label="Mes siguiente" onClick={() => onMonth(1)} className="flex size-11 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover lg:size-10">
           <HugeiconsIcon icon={ArrowRight01Icon} size={18} aria-hidden="true" />
         </button>
         <span className="ml-auto text-xs text-text-secondary max-sm:hidden">Publicado y programado</span>

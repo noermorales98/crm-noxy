@@ -59,7 +59,7 @@ export function Dialog({ title, onClose, children, footer, busy = false, initial
             onClick={close}
             disabled={busy}
             aria-label="Cerrar"
-            className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary disabled:opacity-40"
+            className="flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary disabled:opacity-40"
           >
             <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </button>

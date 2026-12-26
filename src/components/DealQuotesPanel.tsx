@@ -95,10 +95,10 @@ export function DealQuotesPanel({ dealId, initialQuotes, onQuotesChange }: { dea
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
         <p className="text-sm font-semibold text-text-primary">Cotizaciones</p>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={openPicker} className="crm-press inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-nav-hover lg:min-h-9">
+          <button type="button" onClick={openPicker} className="crm-press inline-flex min-h-11 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-nav-hover lg:min-h-10">
             <HugeiconsIcon icon={Link01Icon} size={14} /> Vincular existente
           </button>
-          <Link href={`/cotizaciones/nueva?dealId=${dealId}`} className="crm-press inline-flex min-h-11 items-center gap-1.5 rounded-control bg-action-primary px-3 text-xs font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-9">
+          <Link href={`/cotizaciones/nueva?dealId=${dealId}`} className="crm-press inline-flex min-h-11 items-center gap-1.5 rounded-control bg-action-primary px-3 text-xs font-semibold text-action-primary-foreground hover:bg-action-secondary lg:min-h-10">
             <HugeiconsIcon icon={Add01Icon} size={14} /> Nueva cotización
           </Link>
         </div>
@@ -116,7 +116,7 @@ export function DealQuotesPanel({ dealId, initialQuotes, onQuotesChange }: { dea
               </Link>
               <Chip tone={STATUS_TONE[quote.status] ?? "neutral"}>{STATUS_LABEL[quote.status] ?? quote.status}</Chip>
               <span className="w-28 shrink-0 text-right text-sm font-semibold tabular-nums text-text-primary">{formatMoney(quote.total, quote.currency)}</span>
-              <button type="button" disabled={busy === quote.id} onClick={() => unlink(quote)} aria-label={`Desvincular ${quote.folio}`} title="Desvincular" className="flex size-9 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary disabled:opacity-50">
+              <button type="button" disabled={busy === quote.id} onClick={() => unlink(quote)} aria-label={`Desvincular ${quote.folio}`} title="Desvincular" className="flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary disabled:opacity-50">
                 <HugeiconsIcon icon={Cancel01Icon} size={15} />
               </button>
             </li>
@@ -141,7 +141,7 @@ export function DealQuotesPanel({ dealId, initialQuotes, onQuotesChange }: { dea
           <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="link-quote-title" onClick={(event) => event.stopPropagation()} className="flex max-h-[80vh] w-full max-w-md flex-col overflow-hidden rounded-surface border border-line bg-surface-elevated shadow-md">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <h3 id="link-quote-title" className="text-base font-semibold text-text-primary">Vincular cotización</h3>
-              <button type="button" onClick={() => setPickerOpen(false)} aria-label="Cerrar" className="flex size-9 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
+              <button type="button" onClick={() => setPickerOpen(false)} aria-label="Cerrar" className="flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
                 <HugeiconsIcon icon={Cancel01Icon} size={18} />
               </button>
             </div>

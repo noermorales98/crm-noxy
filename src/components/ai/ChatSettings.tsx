@@ -71,7 +71,7 @@ export default function ChatSettings() {
         aria-label="Ajustes del asistente"
         aria-haspopup="dialog"
         title="Ajustes del asistente"
-        className="absolute right-3 top-3 z-20 flex size-9 items-center justify-center rounded-full text-[#6E6E73] opacity-60 outline-none transition hover:bg-black/5 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#1D1D1F]/40"
+        className="absolute right-3 top-3 z-20 flex size-11 lg:size-10 items-center justify-center rounded-full text-[#6E6E73] opacity-60 outline-none transition hover:bg-black/5 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#1D1D1F]/40"
       >
         <HugeiconsIcon icon={Settings01Icon} size={18} aria-hidden="true" />
       </button>

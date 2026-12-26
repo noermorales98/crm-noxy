@@ -35,7 +35,7 @@ export function AvatarPicker({ value, onPick, disabled = false }: { value: strin
           type="button"
           disabled={disabled}
           onClick={() => onPick(null)}
-          className="min-h-11 justify-self-start rounded-lg px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover lg:min-h-9"
+          className="min-h-11 justify-self-start rounded-lg px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover lg:min-h-10"
         >
           Quitar avatar
         </button>

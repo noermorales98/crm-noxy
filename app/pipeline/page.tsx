@@ -211,7 +211,7 @@ function KanbanColumn({
             onClick={() => onAddDeal(column)}
             aria-label={`Agregar deal en ${column.name}`}
             title="Agregar deal"
-            className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary lg:size-9"
+            className="flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary lg:size-10"
           >
             <HugeiconsIcon icon={Add01Icon} size={14} />
           </button>
@@ -219,7 +219,7 @@ function KanbanColumn({
           <button
             type="button"
             onClick={() => onAddDeal(column)}
-            className="flex min-h-11 w-full items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary lg:min-h-9"
+            className="flex min-h-11 w-full items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary lg:min-h-10"
           >
             <HugeiconsIcon icon={Add01Icon} size={14} />
             Agregar deal
@@ -411,7 +411,7 @@ function DealList({
                 onClick={() => onAddDeal(column)}
                 aria-label={`Agregar deal en ${column.name}`}
                 title="Agregar deal"
-                className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
+                className="flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
               </button>
@@ -522,7 +522,7 @@ function NewDealModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9"
+            className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-10"
           >
             <HugeiconsIcon icon={Cancel01Icon} size={20} />
           </button>
@@ -1000,14 +1000,14 @@ export default function PipelinePage() {
                       onKeyDown={(e) => { if (e.key === "Escape") { setAddingCategory(false); setCategoryError(null); } }}
                       placeholder="Nombre de la categoría"
                       maxLength={60}
-                      className={`${inputCls} min-h-11 w-52 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 lg:min-h-9`}
+                      className={`${inputCls} min-h-11 w-52 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1 lg:min-h-10`}
                     />
                     <button type="submit" disabled={creatingCategory || !categoryName.trim()} className={primaryAction}>
                       {creatingCategory ? "Creando…" : "Crear"}
                     </button>
                   </form>
                 ) : (
-                  <button type="button" onClick={() => setAddingCategory(true)} title="Nueva categoría" className="crm-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary max-sm:min-w-11 max-sm:border max-sm:border-line max-sm:bg-surface-elevated max-sm:px-0 lg:min-h-9">
+                  <button type="button" onClick={() => setAddingCategory(true)} title="Nueva categoría" className="crm-press inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary max-sm:min-w-11 max-sm:border max-sm:border-line max-sm:bg-surface-elevated max-sm:px-0 lg:min-h-10">
                     <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
                     <span className="max-sm:sr-only">Nueva categoría</span>
                   </button>
@@ -1025,7 +1025,7 @@ export default function PipelinePage() {
                       aria-label={option.label}
                       title={option.label}
                       onClick={() => chooseMobileView(option.value)}
-                      className={`crm-press flex size-11 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${mobileView === option.value ? "bg-nav-active text-[var(--nav-active-ink)]" : "text-text-secondary hover:bg-nav-hover hover:text-text-primary"}`}
+                      className={`crm-press flex size-11 lg:size-10 items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${mobileView === option.value ? "bg-nav-active text-[var(--nav-active-ink)]" : "text-text-secondary hover:bg-nav-hover hover:text-text-primary"}`}
                     >
                       <HugeiconsIcon icon={option.icon} size={18} aria-hidden="true" />
                     </button>

@@ -91,7 +91,7 @@ function NewClientModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9"
+            className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-10"
           >
             <HugeiconsIcon icon={Cancel01Icon} size={20} />
           </button>
@@ -375,7 +375,7 @@ function clientColumns(handlers: { onMarkPaid: (clientId: string, paymentId: str
                 onClick={() => handlers.onDelete?.(client.id)}
                 aria-label={`Eliminar cliente ${client.name}`}
                 title="Eliminar cliente"
-                className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger lg:size-9"
+                className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger lg:size-10"
               >
                 <HugeiconsIcon icon={Delete02Icon} size={16} />
               </button>

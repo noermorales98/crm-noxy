@@ -193,7 +193,7 @@ function QuoteDetailContent() {
             title="Cotización no encontrada"
             body="Puede que se haya eliminado o que el folio no exista."
             action={
-              <Link href="/cotizaciones" className="inline-flex min-h-11 items-center text-sm font-semibold text-action-ink hover:underline">
+              <Link href="/cotizaciones" className="inline-flex min-h-11 lg:min-h-10 items-center text-sm font-semibold text-action-ink hover:underline">
                 Volver al listado
               </Link>
             }
@@ -271,7 +271,7 @@ function QuoteDetailContent() {
             {canEdit && (
               <Link
                 href={`/cotizaciones/nueva?edit=${quote.id}`}
-                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-9 text-text-primary rounded-lg hover:bg-nav-hover transition-colors"
+                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-10 text-text-primary rounded-lg hover:bg-nav-hover transition-colors"
               >
                 <HugeiconsIcon icon={PencilEdit01Icon} size={15} />
                 Editar
@@ -280,7 +280,7 @@ function QuoteDetailContent() {
             {canSend && (
               <button
                 onClick={() => setSendOpen(true)}
-                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-9 text-text-primary rounded-lg hover:bg-nav-hover transition-colors disabled:opacity-50"
+                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-10 text-text-primary rounded-lg hover:bg-nav-hover transition-colors disabled:opacity-50"
               >
                 <HugeiconsIcon icon={SentIcon} size={15} />
                 {quote.status === "BORRADOR" ? "Enviar al cliente" : "Reenviar"}
@@ -289,7 +289,7 @@ function QuoteDetailContent() {
             <QuotePdfButton quote={quote} sender={pdfSender} />
             <button
               onClick={handleCopyLink}
-              className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-9 text-text-primary rounded-lg hover:bg-nav-hover transition-colors"
+              className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-10 text-text-primary rounded-lg hover:bg-nav-hover transition-colors"
             >
               <HugeiconsIcon icon={Link01Icon} size={15} />
               Copiar link público
@@ -300,7 +300,7 @@ function QuoteDetailContent() {
                   <button
                     onClick={handleStripe}
                     disabled={actionLoading === "stripe"}
-                    className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-9 text-text-primary rounded-lg hover:bg-nav-hover transition-colors disabled:opacity-50"
+                    className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-10 text-text-primary rounded-lg hover:bg-nav-hover transition-colors disabled:opacity-50"
                   >
                     <HugeiconsIcon icon={DollarCircleIcon} size={15} />
                     {actionLoading === "stripe" ? "Generando…" : "Generar links Stripe"}
@@ -312,7 +312,7 @@ function QuoteDetailContent() {
                 href={quote.stripePaymentLinkUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-9 text-violet-700 rounded-lg hover:bg-violet-50 transition-colors"
+                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-10 text-violet-700 rounded-lg hover:bg-violet-50 transition-colors"
               >
                 <HugeiconsIcon icon={DollarCircleIcon} size={15} color="#7c3aed" />
                 Link de Stripe
@@ -322,7 +322,7 @@ function QuoteDetailContent() {
                 <button
                   onClick={handleStripe}
                   disabled={actionLoading === "stripe"}
-                  className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-9 text-text-primary rounded-lg hover:bg-nav-hover transition-colors disabled:opacity-50"
+                  className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium lg:min-h-10 text-text-primary rounded-lg hover:bg-nav-hover transition-colors disabled:opacity-50"
                 >
                   <HugeiconsIcon icon={DollarCircleIcon} size={15} />
                   {actionLoading === "stripe" ? "Generando…" : "Generar link Stripe"}
@@ -333,7 +333,7 @@ function QuoteDetailContent() {
               <button
                 onClick={handleMarkPaid}
                 disabled={actionLoading === "pago"}
-                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-semibold text-white bg-green-700 rounded-control hover:bg-green-800 transition-colors disabled:opacity-50 lg:min-h-9"
+                className="crm-press flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-semibold text-white bg-green-700 rounded-control hover:bg-green-800 transition-colors disabled:opacity-50 lg:min-h-10"
               >
                 <HugeiconsIcon icon={CheckmarkCircle01Icon} size={15} color="white" />
                 Registrar pago
@@ -342,7 +342,7 @@ function QuoteDetailContent() {
             <button
               onClick={handleDelete}
               disabled={actionLoading === "delete"}
-              className="crm-press ml-auto flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium text-danger rounded-control hover:bg-danger-soft transition-colors disabled:opacity-50 lg:min-h-9"
+              className="crm-press ml-auto flex min-h-11 items-center gap-2 px-3.5 py-2 text-sm font-medium text-danger rounded-control hover:bg-danger-soft transition-colors disabled:opacity-50 lg:min-h-10"
             >
               <HugeiconsIcon icon={Delete01Icon} size={15} color="#ef4444" />
               Eliminar
@@ -489,7 +489,7 @@ function QuoteDetailContent() {
                   Lead: {quote.deal.title}
                 </Link>
               ) : (
-                <button type="button" onClick={() => setDealOpen(true)} className="crm-press mt-3 inline-flex min-h-11 items-center rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-nav-hover lg:min-h-9">
+                <button type="button" onClick={() => setDealOpen(true)} className="crm-press mt-3 inline-flex min-h-11 items-center rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-nav-hover lg:min-h-10">
                   Conectar con un deal
                 </button>
               )}

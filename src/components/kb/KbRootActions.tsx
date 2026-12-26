@@ -31,7 +31,7 @@ export function KbRootActions({ onNavigate }: { onNavigate?: () => void }) {
     void create(isFolder);
   };
   const item =
-    "flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-sm text-text-primary outline-none transition-colors duration-150 hover:bg-nav-hover focus-visible:bg-nav-hover lg:min-h-9";
+    "flex min-h-11 w-full items-center gap-2.5 rounded-control px-2.5 text-left text-sm text-text-primary outline-none transition-colors duration-150 hover:bg-nav-hover focus-visible:bg-nav-hover lg:min-h-10";
   return (
     <div
       ref={rootRef}

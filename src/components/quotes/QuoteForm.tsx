@@ -409,7 +409,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
                   disabled={items.length === 1}
                   aria-label={`Quitar concepto ${i + 1}`}
                   title="Quitar concepto"
-                  className="flex size-11 items-center justify-center self-end rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-30 disabled:hover:bg-transparent md:self-start lg:size-9 lg:mt-1"
+                  className="flex size-11 items-center justify-center self-end rounded-control text-text-secondary transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-30 disabled:hover:bg-transparent md:self-start lg:size-10 lg:mt-1"
                 >
                   <HugeiconsIcon icon={Delete01Icon} size={15} aria-hidden="true" />
                 </button>
@@ -419,7 +419,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
           <button
             type="button"
             onClick={() => setItems((prev) => [...prev, { ...emptyItem }])}
-            className="mt-2 flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold text-action-ink hover:bg-nav-hover lg:min-h-9"
+            className="mt-2 flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold text-action-ink hover:bg-nav-hover lg:min-h-10"
           >
             <HugeiconsIcon icon={Add01Icon} size={14} aria-hidden="true" />
             Agregar concepto

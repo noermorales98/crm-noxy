@@ -93,7 +93,7 @@ export default function OrgSwitcherMenu({ collapsed = false, onNavigate, tipProp
         {...(collapsed ? tipProps : {})}
         className={
           collapsed
-            ? "flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none"
+            ? "flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control text-text-secondary-strong outline-none transition-colors duration-150 hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none"
             : "group flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-control px-2 outline-none transition-colors duration-150 hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus motion-reduce:transition-none"
         }
       >

@@ -105,7 +105,7 @@ function SortMenu() {
                 setSort(option.value);
                 setOpen(false);
               }}
-              className={`flex min-h-11 w-full items-center justify-between px-4 text-left text-sm transition-colors hover:bg-nav-hover lg:min-h-9 ${
+              className={`flex min-h-11 w-full items-center justify-between px-4 text-left text-sm transition-colors hover:bg-nav-hover lg:min-h-10 ${
                 sortField === option.value ? "font-semibold text-text-primary" : "text-text-secondary-strong"
               }`}
             >
@@ -122,7 +122,7 @@ function SortMenu() {
                   setSort("");
                   setOpen(false);
                 }}
-                className="min-h-11 w-full px-4 text-left text-sm text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-9"
+                className="min-h-11 w-full px-4 text-left text-sm text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary lg:min-h-10"
               >
                 Quitar orden
               </button>
@@ -167,7 +167,7 @@ function FilterMenu() {
               <select
                 value={activeFilters[group.key] || ""}
                 onChange={(event) => setFilter(group.key, event.target.value)}
-                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated px-3 text-sm lg:min-h-9"
+                className="min-h-11 w-full rounded-control border border-line bg-surface-elevated px-3 text-sm lg:min-h-10"
               >
                 <option value="">Todos</option>
                 {group.options.map((option) => (
@@ -182,7 +182,7 @@ function FilterMenu() {
             <button
               type="button"
               onClick={() => groups.forEach((group) => setFilter(group.key, ""))}
-              className="min-h-11 text-left text-sm text-danger hover:underline lg:min-h-9"
+              className="min-h-11 text-left text-sm text-danger hover:underline lg:min-h-10"
             >
               Limpiar filtros
             </button>
@@ -249,7 +249,7 @@ function ActionButton({ action, segment = false }: { action: HeaderAction; segme
                   item.onClick();
                   setOpen(false);
                 }}
-                className={`flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left text-sm hover:bg-nav-hover hover:text-text-primary lg:min-h-9 ${item.checked ? "font-semibold text-text-primary" : "text-text-secondary-strong"}`}
+                className={`flex min-h-11 w-full items-center justify-between gap-2 px-4 text-left text-sm hover:bg-nav-hover hover:text-text-primary lg:min-h-10 ${item.checked ? "font-semibold text-text-primary" : "text-text-secondary-strong"}`}
               >
                 <span className="min-w-0 truncate">{item.label}</span>
                 {item.checked && <HugeiconsIcon icon={Tick02Icon} size={16} aria-hidden="true" className="shrink-0" />}

@@ -119,7 +119,7 @@ export default function ProjectActivityView({ projectId }: { projectId: string }
         <FormError>{error}</FormError>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <details className="min-w-0 flex-1">
-            <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-action-ink hover:underline lg:min-h-9">Más opciones: tipo, fecha y etiquetas</summary>
+            <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-action-ink hover:underline lg:min-h-10">Más opciones: tipo, fecha y etiquetas</summary>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={`${id}-kind`} className={LABEL}>Tipo</label>

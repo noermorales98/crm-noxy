@@ -57,7 +57,7 @@ export default function TaskItem({ task, now, hideProject = false, compact = fal
         type="button"
         onClick={() => void onToggle(task)}
         aria-label={task.isCompleted ? `Marcar «${task.title}» como pendiente` : `Completar «${task.title}»`}
-        className="crm-press group/check -ml-2 flex size-11 shrink-0 items-center justify-center self-start rounded-full"
+        className="crm-press group/check -ml-2 flex size-11 lg:size-10 shrink-0 items-center justify-center self-start rounded-full"
       >
         <span
           className={`flex size-6 items-center justify-center rounded-full border-2 ${
@@ -71,7 +71,7 @@ export default function TaskItem({ task, now, hideProject = false, compact = fal
         <button
           type="button"
           onClick={() => onEdit(task)}
-          className={`flex min-h-11 w-full items-center py-1 text-left font-semibold hover:underline lg:min-h-9 ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}
+          className={`flex min-h-11 w-full items-center py-1 text-left font-semibold hover:underline lg:min-h-10 ${task.isCompleted ? "text-text-secondary line-through" : "text-text-primary"}`}
         >
           <span className="min-w-0 break-words">{task.title}</span>
         </button>

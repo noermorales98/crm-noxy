@@ -36,7 +36,7 @@ export type VaultFields = { label: string; username: string; password: string; u
 
 /** Botón de solo icono de una fila: 44 px en táctil y 36 px en escritorio. */
 export const rowIconButton =
-  "flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9";
+  "flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-10";
 
 /** Sigue a «No se …»: dice qué dato guardado no se pudo descifrar. */
 export function unreadableText(entry: VaultEntry): string {

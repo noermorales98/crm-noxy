@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: claude/buscador-rapido-26404a
-status: in-progress
+status: done
 ---
 # Buscador (⌘K): de buscar a hacer
 
@@ -29,5 +29,37 @@ Fuera: vista previa del resultado al lado de la lista, que la IA haga cosas por 
 - [x] Acciones, órdenes escritas («tarea llamar a Juan») y navegación — prueba: `spotlight.test.ts`
 - [x] Aviso al equipo con revisión previa — prueba: `team-notice.test.ts`
 - [x] Pantalla nueva en escritorio y teléfono — prueba: vista a 1280 y 390 px con datos inventados
-- [ ] Revisión independiente
-- [ ] Tipos, pruebas y compilación después del último cambio
+- [x] Revisión independiente en dos pasadas: 1 fallo bloqueante y 5 importantes, corregidos
+- [x] Tipos, pruebas y compilación con `main` dentro
+
+## Lo que encontró la revisión
+- Un doble toque en «Revisar aviso» enviaba sin revisar: en el teléfono los dos botones ocupan el mismo sitio. Ahora se ignora el segundo toque durante 600 ms.
+- Editar un aviso tras un corte decía «enviado» sin guardar el texto nuevo. Ahora dice que el anterior sí salió.
+- ⌘K encima de una ventana abierta mezclaba datos o borraba lo escrito. Ahora no se abre sobre otra ventana.
+- «Recientes» podía guardar una ficha de la cuenta anterior al cambiar de cuenta.
+- «Ver sus contactos» y abrir una tarea no hacían nada si ya estabas en esa pantalla.
+- La campana cortaba el detalle del aviso; ahora se lee entero.
+
+## Evidence
+Última pasada, con `main` (dcab326a) dentro (2026-12-25):
+- Pruebas: 2315 bien, 0 mal. Tipos y compilación limpios. Estilo: 0 errores, 5 avisos anteriores.
+- `rsc risk --base main`: nivel 1, un revisor. Contra `origin/main` da 2 por migraciones de otra rama ya fusionada en local.
+- En pantalla con datos inventados, antes de traer `main` (1280 y 390 px): inicio, resultados, acciones, aviso, IA, sin resultados, sin conexión, fallo del servidor, fallo parcial, persona sin permisos y tema oscuro. En el teléfono, controles de 44 px, texto mínimo de 12 px y sin desbordes.
+- Un doble clic real en «Revisar aviso» a 390 px: 0 envíos.
+- `npm audit`: 47 avisos en dependencias. Esta rama no cambia dependencias.
+
+No ejecutado:
+- Búsqueda y avisos contra una base real: las pruebas usan una base simulada y la vista usa respuestas inventadas. No se mandó ningún correo ni aviso.
+- La velocidad con muchos datos: ahora son hasta 12 consultas a la vez (antes 9).
+- Las pantallas de Tareas, Contactos, Empresas, Citas y Correo con datos ya rellenos: revisadas por código, no vistas.
+- Un teléfono real con su teclado abierto.
+- La sesión de `/api/notifications/team` (401 y 400) no tiene prueba propia; revisada por código.
+
+Volver atrás: `git revert -m 1` de la fusión. No hay cambios en la base de datos ni dependencias nuevas.
+
+## Límites conocidos
+- Quien marca un aviso como leído lo marca para todo el equipo, como ya pasaba con los demás avisos.
+- Una empresa escrita a mano en un contacto, sin ficha, no se encuentra por su nombre: la columna `companyName` aún no está en producción.
+
+## Next
+Preguntar a Noeli si se junta en `main`.

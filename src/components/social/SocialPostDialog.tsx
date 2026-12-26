@@ -59,7 +59,7 @@ export function SocialPostDialog({ dayKey, clientId, posts, onClose, onChanged }
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="day-title" className="flex max-h-full w-full flex-col overflow-hidden rounded-t-surface bg-surface-elevated sm:max-w-md sm:rounded-surface">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 id="day-title" className="text-base font-semibold capitalize text-text-primary">{day}</h2>
-          <button type="button" aria-label="Cerrar" onClick={onClose} className="flex size-9 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
+          <button type="button" aria-label="Cerrar" onClick={onClose} className="flex size-11 lg:size-10 items-center justify-center rounded-full text-text-secondary-strong hover:bg-nav-hover">
             <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </button>
         </div>
@@ -114,13 +114,13 @@ export function SocialPostDialog({ dayKey, clientId, posts, onClose, onChanged }
                           </a>
                         )}
                         {reconnect && (
-                          <a href={`/api/social/connect/meta?clientId=${encodeURIComponent(clientId)}`} className="crm-btn-ghost inline-flex min-h-9! items-center gap-1.5 px-2.5!">
+                          <a href={`/api/social/connect/meta?clientId=${encodeURIComponent(clientId)}`} className="crm-btn-ghost inline-flex min-h-11! lg:min-h-10! items-center gap-1.5 px-2.5!">
                             <HugeiconsIcon icon={RefreshIcon} size={15} aria-hidden="true" />
                             Reconectar
                           </a>
                         )}
                         {canRetry && !reconnect && (
-                          <button type="button" disabled={busy === t.id} onClick={() => void retry(p, t)} className="crm-btn-ghost min-h-9! gap-1.5 px-2.5! disabled:opacity-50">
+                          <button type="button" disabled={busy === t.id} onClick={() => void retry(p, t)} className="crm-btn-ghost min-h-11! lg:min-h-10! gap-1.5 px-2.5! disabled:opacity-50">
                             <HugeiconsIcon icon={RefreshIcon} size={15} aria-hidden="true" />
                             {t.outcomeUnknown ? "Reintentar igual" : "Reintentar"}
                           </button>
@@ -163,11 +163,11 @@ export function SocialPostDialog({ dayKey, clientId, posts, onClose, onChanged }
                       </div>
                     )}
                     <div className="mt-3 flex flex-wrap justify-end gap-2">
-                      <button type="button" onClick={() => { setDeleting(null); setFailures([]); }} className="crm-btn-ghost min-h-9! px-3!">Cancelar</button>
+                      <button type="button" onClick={() => { setDeleting(null); setFailures([]); }} className="crm-btn-ghost min-h-11! lg:min-h-10! px-3!">Cancelar</button>
                       {failures.length > 0 && (
-                        <button type="button" disabled={busy === p.id} onClick={() => void remove(p, true)} className="crm-btn-ghost min-h-9! px-3! disabled:opacity-50">Borrar solo del CRM</button>
+                        <button type="button" disabled={busy === p.id} onClick={() => void remove(p, true)} className="crm-btn-ghost min-h-11! lg:min-h-10! px-3! disabled:opacity-50">Borrar solo del CRM</button>
                       )}
-                      <button type="button" disabled={busy === p.id} onClick={() => void remove(p, failures.length === 0 && !alsoNetwork)} className="inline-flex min-h-9 items-center justify-center rounded-control bg-danger px-3 text-sm font-semibold text-white disabled:opacity-50">
+                      <button type="button" disabled={busy === p.id} onClick={() => void remove(p, failures.length === 0 && !alsoNetwork)} className="inline-flex min-h-11 lg:min-h-10 items-center justify-center rounded-control bg-danger px-3 text-sm font-semibold text-white disabled:opacity-50">
                         {busy === p.id ? "Borrando…" : failures.length > 0 ? "Reintentar" : "Borrar"}
                       </button>
                     </div>

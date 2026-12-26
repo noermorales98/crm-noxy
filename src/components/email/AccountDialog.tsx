@@ -48,7 +48,7 @@ function Field({ label, hint, className = "", ...input }: { label: string; hint?
 
 function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary sm:col-span-3 lg:min-h-9">
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-text-primary sm:col-span-3 lg:min-h-10">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-4 min-h-0! min-w-0!" />
       {label}
     </label>
@@ -221,7 +221,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line py-2 pl-5 pr-2">
           <h2 id="account-title" className="min-w-0 truncate text-base font-semibold text-text-primary">{initialId ? `Cuenta de ${company?.name ?? "correo"}` : "Conectar una cuenta"}</h2>
-          <button type="button" onClick={() => void requestClose()} aria-label="Cerrar" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9">
+          <button type="button" onClick={() => void requestClose()} aria-label="Cerrar" className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-10">
             <HugeiconsIcon icon={Cancel01Icon} size={18} aria-hidden="true" />
           </button>
         </div>
@@ -284,7 +284,7 @@ export function AccountDialog({ companyId: initialId, companies, onClose, onSave
                       type="button"
                       onClick={() => void remove()}
                       disabled={busy !== null}
-                      className="min-h-11 rounded-control px-3 text-xs font-semibold text-danger transition-colors hover:bg-danger-soft disabled:opacity-50 lg:min-h-9"
+                      className="min-h-11 rounded-control px-3 text-xs font-semibold text-danger transition-colors hover:bg-danger-soft disabled:opacity-50 lg:min-h-10"
                     >
                       {busy === "remove" ? "Quitando…" : "Quitar cuenta y borrar sus correos"}
                     </button>

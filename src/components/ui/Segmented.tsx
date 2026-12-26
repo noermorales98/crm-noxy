@@ -46,7 +46,7 @@ export function Segmented({ options, value, onChange, label }: SegmentedProps) {
             aria-label={option.ariaLabel}
             onClick={() => onChange(option.value)}
             className={cn(
-              "crm-press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm sm:px-4 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-9",
+              "crm-press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-sm sm:px-4 outline-none focus-visible:ring-2 focus-visible:ring-focus lg:min-h-10",
               selected
                 ? "border-line bg-nav-active font-semibold text-[var(--nav-active-ink)]"
                 : "border-transparent font-medium text-text-secondary-strong hover:bg-nav-hover hover:text-text-primary max-sm:border-line max-sm:bg-surface-elevated",

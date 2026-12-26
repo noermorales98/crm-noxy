@@ -138,7 +138,7 @@ export function QuoteSendDialog({
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h3 id="quote-send-title" className="text-base font-semibold text-text-primary">Borrador del correo · {quote.folio}</h3>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-9 min-h-0! min-w-0! items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-11 lg:size-10 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover">
             <HugeiconsIcon icon={Cancel01Icon} size={18} />
           </button>
         </div>
@@ -188,7 +188,7 @@ export function QuoteSendDialog({
                         type="button"
                         onClick={() => fileRef.current?.click()}
                         disabled={files.length >= draft.limits.maxFiles}
-                        className="crm-press min-h-11 rounded-control border border-line px-3.5 py-2 text-sm font-medium text-text-primary hover:bg-nav-hover disabled:opacity-50 lg:min-h-9"
+                        className="crm-press min-h-11 rounded-control border border-line px-3.5 py-2 text-sm font-medium text-text-primary hover:bg-nav-hover disabled:opacity-50 lg:min-h-10"
                       >
                         Adjuntar archivos
                       </button>
@@ -235,14 +235,14 @@ export function QuoteSendDialog({
         </div>
 
         <div className="flex justify-end gap-2 border-t border-line px-5 py-3">
-          <button type="button" onClick={onClose} className="crm-press min-h-11 rounded-control px-4 py-2 text-sm font-medium text-text-primary hover:bg-nav-hover lg:min-h-9">
+          <button type="button" onClick={onClose} className="crm-press min-h-11 rounded-control px-4 py-2 text-sm font-medium text-text-primary hover:bg-nav-hover lg:min-h-10">
             Cancelar
           </button>
           <button
             type="button"
             onClick={submit}
             disabled={!draft || busy}
-            className="crm-press flex min-h-11 items-center gap-2 rounded-control bg-brand-obsidian px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 lg:min-h-9"
+            className="crm-press flex min-h-11 items-center gap-2 rounded-control bg-brand-obsidian px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 lg:min-h-10"
           >
             <HugeiconsIcon icon={SentIcon} size={15} />
             {busy ? "Enviando…" : "Enviar"}

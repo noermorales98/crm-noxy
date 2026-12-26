@@ -243,7 +243,7 @@ export default function ClientDetail({ client, deals, quotes, appointments, summ
               <p className="whitespace-pre-wrap px-4 py-3 text-sm text-text-secondary">{client.notes}</p>
             </section>
           )}
-          <Link href="/pipeline/clientes" className="inline-flex h-9 items-center justify-center rounded-control border border-line text-sm font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary">
+          <Link href="/pipeline/clientes" className="inline-flex h-11 lg:h-10 items-center justify-center rounded-control border border-line text-sm font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary">
             Editar o registrar pagos en Clientes
           </Link>
         </>

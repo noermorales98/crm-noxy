@@ -28,7 +28,7 @@ function Tool({ icon, label, text, hint, onClick }: { icon: IconSvgElement; labe
       // El texto elegido no pierde la selección al tocar el botón.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-control text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:h-9 lg:w-auto lg:min-w-9 lg:px-2"
+      className="flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-control text-sm font-medium text-text-secondary-strong outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:h-10 lg:w-auto lg:min-w-10 lg:px-2"
     >
       <HugeiconsIcon icon={icon} size={17} aria-hidden="true" />
       {text && <span aria-hidden="true" className="max-xl:hidden">{text}</span>}

@@ -61,7 +61,7 @@ function Panel({ onClose, title, description, children, footer, placement = "cen
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-9"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-text-secondary outline-none hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus lg:size-10"
           >
             <HugeiconsIcon icon={Cancel01Icon} size={16} />
           </button>

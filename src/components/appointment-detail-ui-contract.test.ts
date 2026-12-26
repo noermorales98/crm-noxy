@@ -173,7 +173,7 @@ test("Crítica 27/40: enlaces con subrayado visible, índice fijo, deshacer el a
 // Crítica del 2026-12-21 (29/40): los tres P2.
 test("Crítica 29/40: una sola barra en móvil, «Quitar» en tareas agregadas y subrayado de la fuente ≥3:1", () => {
   assert.match(page, /useMobileDetailHeader\(\{ title, backHref: "\/appointments", backLabel: "Citas agendadas" \}\)/, "también mientras carga o si la cita no existe");
-  assert.match(header, /lg:size-9/);
+  assert.match(header, /lg:size-10/);
   assert.match(header, /max-lg:hidden/, "volver no se repite bajo la barra superior");
   const bar = code("./MobileTopBar.tsx");
   assert.match(bar, /aria-label=\{`Volver a \$\{detail\.backLabel\}`\}/);

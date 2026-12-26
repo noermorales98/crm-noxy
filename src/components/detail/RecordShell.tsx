@@ -25,7 +25,7 @@ type RecordShellProps = {
 };
 
 const QUICK =
-  "inline-flex size-9 min-h-0! min-w-0! shrink-0 items-center justify-center rounded-full border border-transparent text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus";
+  "inline-flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-full border border-transparent text-text-secondary outline-none transition-colors hover:bg-nav-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus";
 
 /** Estructura común de una ficha de CRM: volver, identidad, cifras y dos columnas (contenido y propiedades). */
 export function RecordShell({ backHref, crumb, title, subtitle, leading, badges, quickActions = [], stats, main, side }: RecordShellProps) {

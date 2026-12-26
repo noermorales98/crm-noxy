@@ -121,7 +121,7 @@ export function McpIntegrations() {
                 onClick={() => remove(row)}
                 aria-label={`Eliminar ${row.name}`}
                 title="Eliminar"
-                className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-9"
+                className="flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-danger-soft hover:text-danger lg:size-10"
               >
                 <HugeiconsIcon icon={Delete01Icon} size={16} />
               </button>
@@ -142,7 +142,7 @@ export function McpIntegrations() {
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <h3 id="mcp-dialog-title" className="text-base font-semibold text-text-primary">Agregar conexión MCP</h3>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover lg:size-9">
+              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover lg:size-10">
                 <HugeiconsIcon icon={Cancel01Icon} size={18} />
               </button>
             </div>

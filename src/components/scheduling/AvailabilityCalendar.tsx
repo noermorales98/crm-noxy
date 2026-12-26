@@ -58,7 +58,7 @@ export function AvailabilityCalendar({ schedules, special, today, onPick }: Prop
         </button>
       </div>
       {schedules.length > 1 && (
-        <select aria-label="Horario que muestra el calendario" value={schedule.id} onChange={(event) => setChosen(event.target.value)} className="mb-2 min-h-11 w-full rounded-control border border-line bg-surface-elevated px-3 text-sm text-text-primary lg:min-h-9">
+        <select aria-label="Horario que muestra el calendario" value={schedule.id} onChange={(event) => setChosen(event.target.value)} className="mb-2 min-h-11 w-full rounded-control border border-line bg-surface-elevated px-3 text-sm text-text-primary lg:min-h-10">
           {schedules.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       )}

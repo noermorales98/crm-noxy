@@ -33,7 +33,11 @@
 .noxy-product-frame > .hidden > aside { border-right: 1px solid var(--color-border-subtle); }
 .noxy-product-frame header > .relative.flex.h-14 { height: 48px; }
 .noxy-product-frame :is(button, input, select, summary, a[role="button"]) { min-width: 44px; min-height: 44px; }
-/* Detalle de cita: en escritorio cada botón toma el alto de su diseño (28–40 px) y no el mínimo táctil de 44 px.
+/* En escritorio, un solo alto: 40 px, el de `<Button>`. Con 44 aquí, los botones quedaban más altos que los enlaces con aspecto de botón. */
+@media (min-width:1024px) {
+  .noxy-product-frame :is(button, input, select, summary, a[role="button"]) { min-width: 40px; min-height: 40px; }
+}
+/* Detalle de cita: en escritorio cada botón toma el alto de su diseño y no el mínimo de la regla de arriba.
    `revert-layer` devuelve el valor de las utilidades de Tailwind (en capas), que la regla de arriba (sin capa) pisaba. */
 @media (min-width:1024px) {
   .noxy-product-frame [data-appt-detail] :is(button, input, select, summary, a[role="button"]) { min-width: revert-layer; min-height: revert-layer; }

@@ -169,7 +169,7 @@ export function WidgetPicker({ activeWidgetIds, activeTabIds, data, onAddWidget,
                         <button
                           onClick={() => addWidget(w)}
                           aria-label={`Agregar ${w.label}`}
-                          className="flex size-11 shrink-0 items-center justify-center border-l border-line text-text-secondary hover:bg-nav-hover hover:text-text-primary"
+                          className="flex size-11 lg:size-10 shrink-0 items-center justify-center border-l border-line text-text-secondary hover:bg-nav-hover hover:text-text-primary"
                         >
                           <HugeiconsIcon icon={Add01Icon} size={16} />
                         </button>

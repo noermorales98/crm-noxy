@@ -115,7 +115,7 @@ export function AppointmentTypeDialog({ type, duplicate = false, schedules, comp
             />
           </Field>
           <Field label="Color">
-            <input type="color" value={form.color} onChange={(event) => set({ color: event.target.value })} className="h-11 w-14 cursor-pointer rounded-control border border-line bg-surface-elevated p-1" />
+            <input type="color" value={form.color} onChange={(event) => set({ color: event.target.value })} className="h-11 lg:h-10 w-14 cursor-pointer rounded-control border border-line bg-surface-elevated p-1" />
           </Field>
         </div>
 

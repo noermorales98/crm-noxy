@@ -95,8 +95,8 @@ function LogoPicker({ label, value, onChange, fallback }: { label: string; value
           {value ? <img src={value} alt="" className="max-h-full max-w-full object-contain" /> : <span className="text-xs text-text-secondary">{fallback}</span>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => input.current?.click()} className="crm-press inline-flex h-9 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar"><HugeiconsIcon icon={Upload01Icon} size={14} />{value ? "Cambiar" : "Subir logo"}</button>
-          {value && <button type="button" onClick={() => onChange(null)} className="inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold text-danger hover:bg-danger-soft"><HugeiconsIcon icon={Delete02Icon} size={14} />Quitar</button>}
+          <button type="button" onClick={() => input.current?.click()} className="crm-press inline-flex h-11 lg:h-10 items-center gap-1.5 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar"><HugeiconsIcon icon={Upload01Icon} size={14} />{value ? "Cambiar" : "Subir logo"}</button>
+          {value && <button type="button" onClick={() => onChange(null)} className="inline-flex h-11 lg:h-10 items-center gap-1.5 rounded-control px-2.5 text-xs font-semibold text-danger hover:bg-danger-soft"><HugeiconsIcon icon={Delete02Icon} size={14} />Quitar</button>}
         </div>
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async e => {
           const file = e.target.files?.[0];
@@ -136,9 +136,9 @@ function ClientLink({ onPick }: { onPick: (logo: string) => void }) {
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Enlace de la imagen del logo</span>
           <HugeiconsIcon icon={Link01Icon} size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void use(); } }} placeholder="https://… enlace directo a la imagen" className="h-9 w-full rounded-control border border-line bg-surface-elevated pl-8 pr-3 text-sm text-text-primary outline-none focus:border-action-primary" />
+          <input value={url} onChange={e => setUrl(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void use(); } }} placeholder="https://… enlace directo a la imagen" className="h-11 lg:h-10 w-full rounded-control border border-line bg-surface-elevated pl-8 pr-3 text-sm text-text-primary outline-none focus:border-action-primary" />
         </label>
-        <button type="button" onClick={() => void use()} disabled={busy || !url.trim()} className="crm-press h-9 shrink-0 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50">{busy ? "Cargando…" : "Usar enlace"}</button>
+        <button type="button" onClick={() => void use()} disabled={busy || !url.trim()} className="crm-press h-11 lg:h-10 shrink-0 rounded-control border border-line px-3 text-xs font-semibold text-text-primary hover:bg-surface-sidebar disabled:opacity-50">{busy ? "Cargando…" : "Usar enlace"}</button>
       </div>
       {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
     </div>
@@ -279,7 +279,7 @@ export function ReportDialog({ onClose, clientId, clientName, periodLabel, curre
             <h2 id="report-title" className="truncate text-base font-semibold text-text-primary">Reporte PDF · {clientName}</h2>
             <p className="text-xs text-text-secondary first-letter:uppercase">{periodLabel} · {current.length} videos</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-9 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="flex size-11 lg:size-10 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar"><HugeiconsIcon icon={Cancel01Icon} size={18} /></button>
         </header>
 
         <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-1">
@@ -335,7 +335,7 @@ export function ReportDialog({ onClose, clientId, clientName, periodLabel, curre
                       );
                     })}
                     <button type="button" aria-expanded={customColors} onClick={() => setCustomColors(v => !v)}
-                      className={`h-9 rounded-full px-3 text-xs font-semibold transition-colors ${branding.paletteId === "custom" || customColors ? "bg-nav-active text-text-primary" : "text-text-secondary hover:bg-surface-app"}`}>
+                      className={`h-11 lg:h-10 rounded-full px-3 text-xs font-semibold transition-colors ${branding.paletteId === "custom" || customColors ? "bg-nav-active text-text-primary" : "text-text-secondary hover:bg-surface-app"}`}>
                       Personalizar
                     </button>
                   </div>
