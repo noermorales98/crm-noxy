@@ -6,8 +6,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 import { cn, iconButtonClass, StatCell, statGridClass, statSpanClass } from "@/src/components/ui";
 import { statLayout } from "@/src/lib/stat-layout";
-import { WIDGET_MAP, widgetSpanClass, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
-import { moveInGroup, reorderInGroup, splitWidgets, widgetSpans, type WidgetGroup } from "@/src/lib/dashboard-layout";
+import { WIDGET_MAP, widgetSpanClass, WIDGET_GRID, type WidgetDefinition } from "@/src/lib/dashboardWidgets";
+import { companionWidget, moveInGroup, reorderInGroup, splitWidgets, widgetSpans, type WidgetGroup } from "@/src/lib/dashboard-layout";
 import type { DashboardData } from "@/src/lib/dashboardData";
 import { DRAG_INSTRUCTIONS, endMessage, moveMessage, startMessage, updateMessage } from "@/src/lib/dashboard-drag-messages";
 
@@ -81,6 +81,7 @@ export default function DashboardGridEdit({ widgetIds, data, onReorder, onRemove
           onRemove={onRemove}
           onMove={(index, delta) => onReorder(moveInGroup(widgetIds, WIDGET_MAP, "others", index, delta))}
           empty="Aún no tienes widgets: añádelos desde el panel"
+          hint={companionWidget(widgetIds, WIDGET_MAP) ? "El primero se muestra junto a «Hoy»." : undefined}
         />
       </div>
     </DragDropContext>
@@ -95,6 +96,7 @@ function EditGroup({
   onRemove,
   onMove,
   empty,
+  hint,
 }: {
   group: WidgetGroup;
   title: string;
@@ -104,6 +106,7 @@ function EditGroup({
   /** Alternativa a arrastrar (táctil, teclado): mueve un puesto antes o después dentro del grupo. */
   onMove: (index: number, delta: -1 | 1) => void;
   empty: string;
+  hint?: string;
 }) {
   const headingId = `dashboard-edit-${group}`;
   const statsLayout = statLayout(ids.length);
@@ -121,6 +124,7 @@ function EditGroup({
       <h2 id={headingId} className="text-sm font-semibold text-text-primary">
         {title}
       </h2>
+      {hint && <p className="text-xs text-text-secondary">{hint}</p>}
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
@@ -132,7 +136,7 @@ function EditGroup({
             <div
               ref={provided.innerRef}
               {...provided.droppableProps}
-              className={group === "stats" ? statGridClass(statsLayout.lgCols) : "grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"}
+              className={group === "stats" ? statGridClass(statsLayout.lgCols) : WIDGET_GRID}
             >
               {ids.map((id, index) => {
                 const w = WIDGET_MAP[id];
@@ -150,7 +154,7 @@ function EditGroup({
                           <EditControls w={w} index={index} ids={ids} move={move} onRemove={onRemove} handleProps={dragProvided.dragHandleProps} className="relative z-20 px-2 pt-2" />
                           <div inert className="pointer-events-none opacity-90">
                             <dl>
-                              <StatCell item={w.stat?.(data) ?? { label: w.label, value: "—" }} plain />
+                              <StatCell item={{ ...(w.stat?.(data) ?? { label: w.label, value: "—" }), icon: w.icon }} plain />
                             </dl>
                           </div>
                         </div>

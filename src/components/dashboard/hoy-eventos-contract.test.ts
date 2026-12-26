@@ -25,6 +25,6 @@ test("F3 la carga de «Hoy» consulta Google Calendar con tiempo límite y sin r
 });
 
 test("F2 la tarjeta de Google Calendar se titula «Agenda de Google» para no chocar con «Próximas citas»", () => {
-  assert.match(widgets, /<WidgetCard title="Agenda de Google" href="\/appointments">/);
-  assert.doesNotMatch(widgets, /<WidgetCard title="Agenda" /);
+  assert.match(widgets, /<WidgetCard icon=\{\w+\} title="Agenda de Google" href="\/appointments">/);
+  assert.doesNotMatch(widgets, /title="Agenda" /);
 });

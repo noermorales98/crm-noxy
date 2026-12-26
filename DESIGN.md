@@ -119,7 +119,9 @@ El shell autenticado es un **marco en «L»**: la navegación lateral y la barra
 - **Encabezado de página en móvil (<640px):** una sola fila con título, número y acciones. El subtítulo se oculta salvo que dé información que no está en otro sitio (pendientes, avisos, datos de la ficha, saludo: `subtitleOnMobile`). El botón principal se acorta al verbo con «+» (`<ShortLabel>`: «+ Agregar», «+ Nueva»); el lector de pantalla sigue oyendo la acción completa.
 - **Pipeline en móvil y tableta:** por defecto, una lista de deals agrupada por etapa (una fila por deal, de 56px); el tablero queda a un toque con el selector «Lista / Tablero», que se recuerda. En escritorio siempre se ve el tablero.
 - **Cabecera de página:** título (Headline), una línea de contexto con las cifras clave y como máximo una acción primaria Índigo.
-- **Cifras clave:** una franja dividida, no tarjetas sueltas; cifras con `tabular-nums`.
+- **Cifras clave:** una franja dividida, no tarjetas sueltas; cifras con `tabular-nums` y, en Inicio, el icono del widget en gris junto a la etiqueta.
+- **Inicio (2026-12-26, petición de la dueña):** desde `xl`, «Hoy» ocupa dos tercios y el primer widget de la vista el tercio restante; se elige reordenando. Los demás van en filas de tres o de dos, sin huecos. Por debajo de `xl` todo se apila con «Hoy» primero.
+- **Gráficos de Inicio:** solo con datos que el widget ya carga, con el valor escrito y diciendo qué mide la barra. Sin tendencias inventadas para cifras sin historial.
 - **Lista y tablero:** filas de al menos 56px con un divisor entre filas; en menos de 1024px las tablas pasan a filas apiladas. Las columnas del tablero son Lavanda con tarjetas blancas planas.
 - **Lima** se reserva para lo urgente o nuevo (chips «Nuevo hoy», «Atender hoy») con texto Obsidiana; nunca como indicador sobre el marco claro (1.02:1 sobre Lavanda).
 
@@ -153,10 +155,11 @@ La paleta Noxy combina un núcleo frío y luminoso con Obsidiana para estructura
 
 ### Personal Themes
 
-La interfaz privada ofrece dieciocho combinaciones claras con identificadores estables (la fuente es `src/lib/crm-themes.ts`):
+La interfaz privada ofrece diecinueve combinaciones claras con identificadores estables (la fuente es `src/lib/crm-themes.ts`):
 
 - **Identidad Noxy:** `noxy-indigo` (Noxy Índigo, por defecto), `noxy-obsidian`, `noxy-discord`, `noxy-memory`, `noxy-lime`, `noxy-lavender`, `noxy-jasmine`, `noxy-silver`, `noxy-soft-indigo` y `noxy-monochrome`.
 - **Gama ampliada:** `noxy-ocean`, `noxy-forest`, `noxy-sky`, `noxy-sand`, `noxy-sunset`, `noxy-coral`, `noxy-rose` y `noxy-slate`.
+- **Neutra con azul vivo:** `noxy-crisp` (Nítido, 2026-12-26): fondo gris neutro, acción casi negra `#1F1F1F` y azul `#2F86FF` en foco, selección y barras. Ese azul con texto blanco se queda en 3.5:1, así que nunca es fondo de botón. En oscuro su matiz sale del azul del foco.
 
 Cada tema claro tiene una versión oscura que se calcula a partir de su color y no se escribe a mano. La preferencia pertenece al usuario y se sincroniza entre dispositivos. Un tema nuevo cumple las mismas reglas que todos: solo redefine roles semánticos, pasa los contrastes AA y no repite el gris secundario en el botón principal.
 

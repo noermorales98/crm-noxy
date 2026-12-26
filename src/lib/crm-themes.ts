@@ -18,7 +18,8 @@ export type CrmThemeId =
   | "noxy-sunset"
   | "noxy-coral"
   | "noxy-rose"
-  | "noxy-slate";
+  | "noxy-slate"
+  | "noxy-crisp";
 
 export type CrmThemeTokens = {
   surfaceApp: string;
@@ -47,6 +48,8 @@ export type CrmThemeDefinition = {
 };
 
 const OBSIDIAN = "#0B0B18";
+/** Acción casi negra de Nítido; su color de identidad es el azul del foco, no el del botón. */
+const CRISP_INK = "#1F1F1F";
 const INDIGO = "#3545D6";
 const DISCORD = "#5363EE";
 const MEMORY = "#7F96F9";
@@ -474,6 +477,30 @@ export const CRM_THEMES: readonly CrmThemeDefinition[] = [
       highlight: LIME,
     },
   },
+  {
+    id: "noxy-crisp",
+    label: "Nítido",
+    description: "Gris neutro, botones casi negros y un azul vivo.",
+    isDark: false,
+    swatches: [CRISP_INK, "#2F86FF", "#E3EEFF", WHITE],
+    tokens: {
+      surfaceApp: "#F5F5F5",
+      surfaceSidebar: "#FAFAFA",
+      surfaceElevated: WHITE,
+      textPrimary: CRISP_INK,
+      textSecondary: "#5C5F66",
+      textPlaceholder: "#5C5F66",
+      navActive: "#E3EEFF",
+      navHover: "#F1F1F2",
+      borderSubtle: "#E4E4E7",
+      // El azul #2F86FF con texto blanco se queda en 3.5:1: va en foco, selección y barras, nunca de fondo de botón.
+      actionPrimary: CRISP_INK,
+      actionPrimaryForeground: WHITE,
+      actionSecondary: "#3A3A3A",
+      focus: "#2F86FF",
+      highlight: "#FFD8B5",
+    },
+  },
 ] as const;
 
 const CRM_THEME_IDS = new Set<string>(CRM_THEMES.map(({ id }) => id));
@@ -611,7 +638,8 @@ function lightenUntil(color: string, surfaces: string[], min: number): string {
 }
 
 export function darkTheme(theme: CrmThemeDefinition): CrmThemeDefinition {
-  const tint = theme.tokens.actionPrimary === OBSIDIAN || theme.tokens.actionPrimary === SECONDARY_TEXT ? "#8A90A6" : theme.tokens.actionPrimary;
+  // Nítido tiene la acción casi negra: en oscuro su matiz sale del azul del foco, o el tema perdería su color.
+  const tint = theme.tokens.actionPrimary === CRISP_INK ? theme.tokens.focus : theme.tokens.actionPrimary === OBSIDIAN || theme.tokens.actionPrimary === SECONDARY_TEXT ? "#8A90A6" : theme.tokens.actionPrimary;
   // Casi negro: el matiz del tema solo se insinúa en las superficies (1-5 %), no las vuelve azul marino.
   const surfaceApp = mixHex(DARK_BASE, tint, 0.012);
   const surfaceSidebar = mixHex(DARK_BASE, tint, 0.022);

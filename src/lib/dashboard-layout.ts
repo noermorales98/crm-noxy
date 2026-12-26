@@ -61,9 +61,10 @@ export function moveId(ids: string[], index: number, delta: -1 | 1): string[] {
 
 export type SpanSize = "sm" | "md" | "lg";
 
-/** Cuántas columnas ocupa cada tamaño: en 2 columnas (móvil) y en 4 (desde xl). */
+/** Cuántas columnas ocupa cada tamaño en la rejilla de 2 columnas (móvil y tableta). */
 const BASE_SPAN: Record<SpanSize, number> = { sm: 1, md: 2, lg: 2 };
-const XL_SPAN: Record<SpanSize, number> = { sm: 1, md: 2, lg: 4 };
+/** Columnas de la rejilla desde xl: 6 permite filas de tres (2+2+2), de dos (3+3) y de una (6). */
+const XL_COLS = 6;
 
 /** Coloca las tarjetas fila a fila; la que precede a un hueco (o cierra la última fila) se estira para llenarlo. */
 function fillRows(spans: number[], cols: number): number[] {
@@ -83,7 +84,39 @@ function fillRows(spans: number[], cols: number): number[] {
   return out;
 }
 
-/** Reparto de columnas de la rejilla de widgets, sin huecos (F24): `base` para 2 columnas y `xl` para 4. */
+/** Reparte `count` tarjetas seguidas en filas de tres o de dos, sin dejar una suelta: 4 = 2+2, 5 = 3+2, 7 = 3+2+2. */
+function balancedRow(count: number): number[] {
+  if (count === 0) return [];
+  if (count === 1) return [XL_COLS];
+  if (count === 2 || count === 4) return Array<number>(count).fill(XL_COLS / 2);
+  return [...Array<number>(3).fill(XL_COLS / 3), ...balancedRow(count - 3)];
+}
+
+/** Desde xl: una tarjeta grande ocupa su fila y las demás se reparten en filas equilibradas. */
+function xlSpans(sizes: SpanSize[]): number[] {
+  const out: number[] = [];
+  let run = 0;
+  for (const size of sizes) {
+    if (size !== "lg") {
+      run++;
+      continue;
+    }
+    out.push(...balancedRow(run), XL_COLS);
+    run = 0;
+  }
+  return [...out, ...balancedRow(run)];
+}
+
+/** Reparto de columnas de la rejilla de widgets, sin huecos (F24): `base` para 2 columnas y `xl` para 6. */
 export function widgetSpans(sizes: SpanSize[]): { base: number[]; xl: number[] } {
-  return { base: fillRows(sizes.map((z) => BASE_SPAN[z]), 2), xl: fillRows(sizes.map((z) => XL_SPAN[z]), 4) };
+  return { base: fillRows(sizes.map((z) => BASE_SPAN[z]), 2), xl: xlSpans(sizes) };
+}
+
+/**
+ * Widget que acompaña a «Hoy» en su misma fila: el primero de la vista que no sea una cifra, así cada persona lo elige con
+ * solo reordenar. Uno de ancho completo no cabe en un tercio: entonces «Hoy» va solo.
+ */
+export function companionWidget(ids: string[], map: Record<string, { kind?: "stat"; size: SpanSize }>): string | null {
+  const first = splitWidgets(ids, map).others[0];
+  return first && map[first].size !== "lg" ? first : null;
 }

@@ -38,7 +38,7 @@ test("F24 la rejilla de widgets reparte columnas con widgetSpans, en lectura y e
     assert.match(src, /widgetSpans\(/);
     assert.match(src, /widgetSpanClass\(/);
   }
-  assert.match(widgets, /xl:col-span-4/, "clases literales para que Tailwind las vea");
+  assert.match(widgets, /xl:col-span-6/, "clases literales para que Tailwind las vea");
 });
 
 test("F26 un widget o pestaña cuya lectura falló dice «No se pudo cargar», no «No hay…» ni un 0", () => {

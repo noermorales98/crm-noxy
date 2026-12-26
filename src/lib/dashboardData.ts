@@ -44,6 +44,8 @@ export interface ClientPaymentStats {
   /** Mensualidades activas, una cifra por moneda (no se suman monedas distintas). */
   mrr: Money;
   pendingCount: number;
+  /** Clientes recurrentes activos: el total del que sale `pendingCount`. */
+  activeCount: number;
 }
 
 export interface ClientPaymentRow {
@@ -544,7 +546,7 @@ export const DATA_FETCHERS: {
     const clients = await getActiveClientsWithCurrentPayment(organizationId, now.getMonth() + 1, now.getFullYear());
     const mrr = sumMoney(clients.map((c) => ({ currency: c.currency, amount: c.monthlyFee })));
     const pendingCount = clients.filter((c) => c.currentPayment?.status !== "RECIBIDO").length;
-    return { clientPaymentStats: { mrr, pendingCount } };
+    return { clientPaymentStats: { mrr, pendingCount, activeCount: clients.length } };
   },
   clientPaymentsList: async (organizationId, now) => {
     const clients = await getActiveClientsWithCurrentPayment(organizationId, now.getMonth() + 1, now.getFullYear());

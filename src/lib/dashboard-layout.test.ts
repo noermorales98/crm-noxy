@@ -118,20 +118,45 @@ test("moveId no modifica la lista original", () => {
   assert.deepEqual(ids, ["a", "b"]);
 });
 
-// F24: cada fila de la rejilla de widgets queda llena; la tarjeta que precede a un hueco se estira.
-import { widgetSpans } from "./dashboard-layout.ts";
-test("F24 una sola tarjeta pequeña ocupa toda la fila (2 columnas y 4 desde xl)", () => {
-  assert.deepEqual(widgetSpans(["sm"]), { base: [2], xl: [4] });
+// F24: cada fila de la rejilla de widgets queda llena, en 2 columnas y en 6 desde xl.
+import { companionWidget, widgetSpans, type SpanSize } from "./dashboard-layout.ts";
+const md = (n: number) => Array<SpanSize>(n).fill("md");
+test("F24 de una a siete tarjetas: filas de tres o de dos, nunca una suelta al final", () => {
+  assert.deepEqual(widgetSpans(md(1)).xl, [6]);
+  assert.deepEqual(widgetSpans(md(2)).xl, [3, 3]);
+  assert.deepEqual(widgetSpans(md(3)).xl, [2, 2, 2]);
+  assert.deepEqual(widgetSpans(md(4)).xl, [3, 3, 3, 3]);
+  assert.deepEqual(widgetSpans(md(5)).xl, [2, 2, 2, 3, 3]);
+  assert.deepEqual(widgetSpans(md(7)).xl, [2, 2, 2, 3, 3, 3, 3]);
 });
-test("F24 tres pequeñas: la última se estira en la fila incompleta", () => {
-  assert.deepEqual(widgetSpans(["sm", "sm", "sm"]), { base: [1, 1, 2], xl: [1, 1, 2] });
+test("F24 cada fila suma 6 columnas con cualquier mezcla y conserva un ancho por tarjeta", () => {
+  const sizes: SpanSize[] = ["sm", "md", "lg"];
+  for (let n = 0; n < 3 ** 6; n++) {
+    const mix = Array.from({ length: 6 }, (_, i) => sizes[Math.floor(n / 3 ** i) % 3]);
+    const { xl } = widgetSpans(mix);
+    assert.equal(xl.length, mix.length);
+    let used = 0;
+    xl.forEach((s, i) => {
+      if (mix[i] === "lg") assert.equal(s, 6);
+      used += s;
+      assert.ok(used <= 6, `${mix}: fila desbordada`);
+      if (used === 6) used = 0;
+    });
+    assert.equal(used, 0, `${mix}: hueco al final`);
+  }
 });
-test("F24 una mediana que no cabe estira a la anterior para no dejar hueco", () => {
-  assert.deepEqual(widgetSpans(["sm", "md", "sm"]), { base: [2, 2, 2], xl: [1, 2, 1] });
-});
-test("F24 una grande de ancho completo cierra la fila anterior", () => {
-  assert.deepEqual(widgetSpans(["md", "sm", "lg", "sm"]), { base: [2, 2, 2, 2], xl: [2, 2, 4, 4] });
+test("F24 en 2 columnas la que precede a un hueco se estira", () => {
+  assert.deepEqual(widgetSpans(["sm", "sm", "sm"]).base, [1, 1, 2]);
+  assert.deepEqual(widgetSpans(["sm", "md", "sm"]).base, [2, 2, 2]);
 });
 test("F24 sin tarjetas no hay reparto", () => {
   assert.deepEqual(widgetSpans([]), { base: [], xl: [] });
+});
+
+test("junto a «Hoy» va el primer widget que no es cifra; uno de ancho completo no cabe y va debajo", () => {
+  const sized = { a: { kind: "stat" as const, size: "sm" as const }, b: { size: "md" as const }, c: { size: "lg" as const } };
+  assert.equal(companionWidget(["a", "b", "c"], sized), "b");
+  assert.equal(companionWidget(["c", "a", "b"], sized), null);
+  assert.equal(companionWidget(["a"], sized), null);
+  assert.equal(companionWidget(["fantasma", "b"], sized), "b");
 });

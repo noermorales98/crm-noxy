@@ -19,9 +19,9 @@ const TOKEN_KEYS: Array<keyof CrmThemeTokens> = [
   "highlight",
 ];
 
-test("ships eighteen unique light themes including the requested Obsidian palette", () => {
-  assert.equal(CRM_THEMES.length, 18);
-  assert.equal(new Set(CRM_THEMES.map(({ id }) => id)).size, 18);
+test("ships nineteen unique light themes including the requested Obsidian palette", () => {
+  assert.equal(CRM_THEMES.length, 19);
+  assert.equal(new Set(CRM_THEMES.map(({ id }) => id)).size, 19);
   assert.ok(CRM_THEMES.every(({ isDark }) => isDark === false));
 
   const obsidian = resolveCrmTheme("noxy-obsidian");
@@ -162,4 +162,11 @@ test("el botón flotante (fondo texto-primario, icono fondo-de-la-app) se lee en
       assert.ok(ratio >= 4.5, `${t.id}${t.isDark ? " (oscuro)" : ""}: icono/botón ${ratio.toFixed(2)} < 4.5`);
     }
   }
+});
+
+test("Nítido conserva su azul en modo oscuro aunque su botón claro sea casi negro", () => {
+  const crisp = resolveCrmTheme("noxy-crisp");
+  assert.equal(crisp.tokens.actionPrimary, "#1F1F1F");
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(darkTheme(crisp).tokens.actionPrimary.slice(i, i + 2), 16));
+  assert.ok(b > g && g > r && b - r > 80, "la acción oscura no es azul");
 });

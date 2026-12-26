@@ -49,5 +49,5 @@ test("F17 · entrar en edición no abre solo el panel: se abre con «Agregar…�
 });
 
 test("F30 · «Hoy» se oculta mientras se edita, para que lo editable no baje de pantalla", () => {
-  assert.match(customizer, /\{!editMode && \(\s*<Enter index=\{2\}>\s*<TodayStrip model=\{today\} \/>/);
+  assert.match(customizer, /\{!editMode && \(\s*<Enter index=\{2\}>[\s\S]{0,400}<TodayStrip model=\{today\} \/>/);
 });

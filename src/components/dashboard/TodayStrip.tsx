@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef, useTransition, type RefObje
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { Calendar01Icon, Call02Icon, Flag01Icon, MegaphoneIcon, Task01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useToast } from "@/src/context/ToastContext";
 import { Button, buttonClass, cn } from "@/src/components/ui";
 import { initialState, NOT_SAVED, reduce, visibleRows, type UndoInfo } from "@/src/lib/today-actions";
@@ -36,6 +36,14 @@ const TYPE_LABEL: Record<TodayRow["source"], string> = {
   appointment: "Cita",
 };
 
+/** Icono y tono por tipo de fila: ayudan a distinguirlas de un vistazo; el tipo sigue escrito. */
+const TYPE_ICON: Record<TodayRow["source"], { icon: typeof Task01Icon; className: string }> = {
+  task: { icon: Task01Icon, className: "bg-tone-blue-soft text-tone-blue" },
+  followUp: { icon: Call02Icon, className: "bg-tone-violet-soft text-tone-violet" },
+  content: { icon: MegaphoneIcon, className: "bg-tone-orange-soft text-tone-orange" },
+  appointment: { icon: Calendar01Icon, className: "bg-tone-green-soft text-tone-green" },
+};
+
 function typeLabel(row: TodayRow): string {
   return row.source === "task" && row.overdue ? "Tarea vencida" : TYPE_LABEL[row.source];
 }
@@ -48,8 +56,9 @@ function isParked(active: Element | null, heading: HTMLElement | null): boolean 
 
 function TodayHeader({ headingRef, count }: { headingRef: RefObject<HTMLHeadingElement | null>; count?: string }) {
   return (
-    <header className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-3.5 sm:px-5">
+    <header className="flex min-h-12 items-center justify-between gap-3 border-b border-line px-3.5 sm:min-h-14 sm:px-5">
       <h2 ref={headingRef} id="today-heading" tabIndex={-1} className="text-base font-semibold text-text-primary outline-none">
+        <HugeiconsIcon icon={Flag01Icon} size={18} aria-hidden="true" className="mr-2 inline-block align-[-3px] text-text-secondary" />
         Hoy
       </h2>
       {count ? <span className="text-xs font-medium tabular-nums text-text-secondary">{count}</span> : null}
@@ -71,7 +80,7 @@ function RetryButton() {
 export function TodayStrip({ model }: { model: TodayModel | null }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
-    <section aria-labelledby="today-heading" className="min-w-0 rounded-surface border border-line bg-surface-elevated">
+    <section aria-labelledby="today-heading" className="h-full min-w-0 rounded-surface border border-line bg-surface-elevated">
       {model ? (
         <TodayBody model={model} headingRef={headingRef} />
       ) : (
@@ -194,6 +203,9 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
             const pending = state.pending.includes(row.key);
             return (
               <li key={row.key} data-key={row.key} className="flex items-center gap-3 border-b border-line px-3.5 last:border-b-0 sm:px-5">
+                <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-control", TYPE_ICON[row.source].className)}>
+                  <HugeiconsIcon icon={TYPE_ICON[row.source].icon} size={16} />
+                </span>
                 <Link
                   href={row.href}
                   className="flex min-h-11 lg:min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-control py-2 hover:underline sm:flex-row sm:items-center sm:gap-3"
@@ -202,7 +214,7 @@ function TodayBody({ model, headingRef }: { model: TodayModel; headingRef: RefOb
                     <span className="block text-xs text-text-secondary">
                       {typeLabel(row)}
                     </span>{" "}
-                    <span className="block text-sm font-semibold text-text-primary max-sm:line-clamp-2 sm:truncate">{row.title}</span>
+                    <span className="block text-sm font-semibold text-text-primary max-sm:line-clamp-2 sm:truncate xl:line-clamp-2 xl:whitespace-normal">{row.title}</span>
                   </span>{" "}
                   <span className={cn("shrink-0 text-xs", row.overdue ? "font-semibold text-danger" : "text-text-secondary")}>
                     {row.when}

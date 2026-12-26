@@ -1,10 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import type { BlockIcon } from "./Block";
 import { Chip } from "./Chip";
 import { cn } from "./cn";
 import { statLayout } from "@/src/lib/stat-layout";
 
 export type StatItem = {
+  /** Decorativo, junto a la etiqueta. */
+  icon?: BlockIcon;
   label: string;
   value: ReactNode;
   delta?: string;
@@ -53,7 +57,7 @@ export function statSpanClass(baseSpan: number, lgSpan: number): string {
 
 /** Una celda de la franja. Sin `className` de reparto: quien la coloca (lectura o edición) decide su ancho. */
 export function StatCell({ item, className, plain }: { item: StatItem; className?: string; plain?: boolean }) {
-  const { label, value, delta, tone, flag, alert, href } = item;
+  const { icon, label, value, delta, tone, flag, alert, href } = item;
   return (
     <div
       className={cn(
@@ -63,8 +67,9 @@ export function StatCell({ item, className, plain }: { item: StatItem; className
       )}
     >
       {/* Con enlace, el enlace ya se llama «etiqueta: valor»: el dt se oculta para que no se lea dos veces. */}
-      <dt aria-hidden={href ? true : undefined} className="text-xs font-semibold text-text-secondary">
-        {label}
+      <dt aria-hidden={href ? true : undefined} className="flex items-start gap-1.5 text-xs font-semibold text-text-secondary">
+        {icon && <HugeiconsIcon icon={icon} size={16} aria-hidden="true" className="shrink-0" />}
+        <span className="min-w-0">{label}</span>
       </dt>
       <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xl font-semibold leading-tight tracking-[-0.02em] tabular-nums text-text-primary">
         <span className={cn("min-w-0 break-words", alert && "text-danger")}>

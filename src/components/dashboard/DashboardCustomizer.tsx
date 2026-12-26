@@ -9,11 +9,11 @@ import { userAvatarSrc } from "@/src/lib/user-sexo";
 import { userAvatarById } from "@/src/lib/user-avatar";
 import { UserAvatar } from "@/src/components/ui/UserAvatar";
 import { greetingFor } from "@/src/lib/dashboard-greeting";
-import { restoreAt } from "@/src/lib/dashboard-layout";
+import { companionWidget, restoreAt } from "@/src/lib/dashboard-layout";
 import { WIDGET_MAP } from "@/src/lib/dashboardWidgets";
 import { TAB_MAP } from "@/src/lib/dashboardTabs";
 import { Button, cn, Enter, PageHeader } from "@/src/components/ui";
-import { DashboardGrid } from "@/src/components/dashboard/DashboardGrid";
+import { DashboardGrid, DashboardWidget } from "@/src/components/dashboard/DashboardGrid";
 import { TodayStrip } from "@/src/components/dashboard/TodayStrip";
 import { WidgetPicker } from "@/src/components/dashboard/WidgetPicker";
 import { DashboardViewSwitcher } from "@/src/components/dashboard/DashboardViewSwitcher";
@@ -447,6 +447,7 @@ export function DashboardCustomizer({
   }, [editMode]);
 
   const activeView = viewsState ? pickActiveView(viewsState.views, viewsState.activeId) : null;
+  const companion = editMode ? null : companionWidget(widgets, WIDGET_MAP);
   const notice = failureNotice(failedSave, viewsState?.views ?? [], viewsState?.activeId ?? "");
 
   return (
@@ -587,7 +588,18 @@ export function DashboardCustomizer({
       {/* Mientras se edita, «Hoy» se oculta: empujaba lo editable a más de 500 px (F30). */}
       {!editMode && (
         <Enter index={2}>
-          <TodayStrip model={today} />
+          {/* Desde xl, «Hoy» ocupa dos tercios y el primer widget de la vista el resto; antes van apilados, con «Hoy» primero. */}
+          <div className={companion ? "grid gap-3 sm:gap-4 xl:grid-cols-3" : undefined}>
+            <div className="min-w-0 xl:col-span-2">
+              <TodayStrip model={today} />
+            </div>
+            {/* Junto a «Hoy», las listas se quedan en cuatro filas (dos si llevan gráfico) para no dejarlo a medias; «Ver todo» lleva al resto. */}
+            {companion && (
+              <div className="min-w-0 xl:[&_ul>li:nth-child(n+5)]:hidden xl:[&_[data-chart]~ul>li:nth-child(n+3)]:hidden">
+                <DashboardWidget id={companion} data={data} failedKeys={failedKeys} />
+              </div>
+            )}
+          </div>
         </Enter>
       )}
       <Enter index={3}>
@@ -598,6 +610,7 @@ export function DashboardCustomizer({
           onReorder={handleReorderWidgets}
           onRemove={handleRemoveWidget}
           failedKeys={failedKeys}
+          companionId={companion}
         />
       </Enter>
       <Enter index={4}>

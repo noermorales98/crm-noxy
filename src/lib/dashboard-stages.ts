@@ -16,15 +16,28 @@ export function pickStageRows<T extends { count: number }>(stages: T[], min: num
   return stages.filter((s) => s.count > 0 || fill.has(s));
 }
 
+type StageMoney = { count: number; value: Record<string, number> };
+
+/** La única moneda con dinero en las etapas, o undefined si hay varias o ninguna (una moneda en 0 no cuenta). */
+function onlyCurrency(stages: StageMoney[]): string | undefined {
+  const currencies = new Set(stages.flatMap((s) => Object.keys(s.value).filter((c) => s.value[c] !== 0)));
+  return currencies.size === 1 ? [...currencies][0] : undefined;
+}
+
+/** Qué mide la barra, dicho en pantalla: sin esto, un importe junto a una barra de conteo parece un error (crítica F5). */
+export function stageBarLabel(stages: StageMoney[]): string {
+  const only = onlyCurrency(stages);
+  return only ? `Barras: importe en ${only}` : "Barras: número de deals";
+}
+
 /**
  * Ancho (0–100) de la barra de cada etapa. Por valor si todo el dinero está en una sola moneda; si hay varias, por número
  * de deals, porque comparar importes de monedas distintas sería el mismo error que sumarlos.
  */
-export function stageBarWidths(stages: { count: number; value: Record<string, number> }[]): number[] {
-  const currencies = new Set(stages.flatMap((s) => Object.keys(s.value).filter((c) => s.value[c] !== 0)));
-  // Con una sola moneda se mide su importe (aunque una etapa traiga además una moneda en 0); si no, el número de deals.
-  const [only] = currencies.size === 1 ? [...currencies] : [undefined];
-  const measure = (s: { count: number; value: Record<string, number> }) => Math.max(0, only ? (s.value[only] ?? 0) : s.count);
+export function stageBarWidths(stages: StageMoney[]): number[] {
+  // Con una sola moneda se mide su importe; si no, el número de deals.
+  const only = onlyCurrency(stages);
+  const measure = (s: StageMoney) => Math.max(0, only ? (s.value[only] ?? 0) : s.count);
   const max = Math.max(0, ...stages.map(measure));
   // Un valor real nunca se redondea a una barra vacía: mínimo 2%.
   return stages.map((s) => {

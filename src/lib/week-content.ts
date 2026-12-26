@@ -49,6 +49,9 @@ export function gateByPermission<T>(canSee: boolean, value: T, empty: T): T {
   return canSee ? value : empty;
 }
 
+/** Tope de piezas que se leen de una semana. */
+export const WEEK_LIMIT = 100;
+
 export type WeekItemRow = {
   id: string;
   title: string;
@@ -81,7 +84,7 @@ export async function loadWeekContent(input: {
   const items = await input.findMany({
     where: { organizationId: input.organizationId, date: { gte: start, lt: end } },
     orderBy: [{ date: "asc" }, { time: "asc" }],
-    take: 100,
+    take: WEEK_LIMIT,
   });
   return {
     today: zonedDateKey(input.now, input.timeZone),
@@ -119,6 +122,34 @@ export function summarizeClientWeek(pieces: { date: string; publishStatus: strin
   }
   const worst: WeekWorst = overdue > 0 ? "overdue" : pending > 0 ? "pending" : published > 0 ? "published" : "none";
   return { published, overdue, pending, worst };
+}
+
+export type WeekDayCount = { key: string; label: string; isToday: boolean; published: number; pending: number; overdue: number };
+const DAY_LETTERS = ["L", "M", "X", "J", "V", "S", "D"];
+const DAY_NAMES = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+
+/** Piezas de la semana de `todayKey` por día (lunes a domingo) y estado, con las mismas reglas que `summarizeClientWeek`. */
+export function weekDayCounts(clients: WeekContentResult["clients"], todayKey: string): WeekDayCount[] {
+  if (!todayKey) return [];
+  const monday = shiftDateKey(todayKey, -((utcDayFromKey(todayKey).getUTCDay() + 6) % 7));
+  const items = clients.flatMap((client) => client.items);
+  // Al llegar al tope faltan los últimos días: sin gráfico es mejor que uno con días vacíos que no lo están.
+  if (items.length >= WEEK_LIMIT) return [];
+  return DAY_LETTERS.map((label, i) => {
+    const key = shiftDateKey(monday, i);
+    const { published, pending, overdue } = summarizeClientWeek(items.filter((item) => item.date.slice(0, 10) === key), todayKey);
+    return { key, label, isToday: key === todayKey, published, pending, overdue };
+  });
+}
+
+/** Frase para lector de pantalla: «Piezas por día: lunes 2 (1 publicada, 1 atrasada); …». */
+export function weekDaysSummary(days: WeekDayCount[]): string {
+  const parts = days.flatMap((d, i) => {
+    const total = d.published + d.pending + d.overdue;
+    if (total === 0) return [];
+    return [`${DAY_NAMES[i]} ${total} (${weekSummaryParts({ ...d, worst: "none" }).map((p) => p.text).join(", ")})`];
+  });
+  return `Piezas por día: ${parts.join("; ")}`;
 }
 
 /** Texto del resumen en partes; solo lo atrasado va en tono de peligro. */

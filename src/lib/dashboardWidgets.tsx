@@ -23,12 +23,13 @@ import {
   File01Icon,
 } from "@hugeicons/core-free-icons";
 import { KpiWidget } from "@/src/components/dashboard/KpiWidget";
+import { SplitBar, WeekColumns } from "@/src/components/dashboard/MiniCharts";
 import { WidgetCard } from "@/src/components/dashboard/WidgetCard";
 import { DetailTrigger, type RowDetail } from "@/src/components/dashboard/DetailDialog";
 import { DataList, EmptyState, type StatItem } from "@/src/components/ui";
-import { pickStageRows, stageBarWidths } from "@/src/lib/dashboard-stages";
+import { pickStageRows, stageBarLabel, stageBarWidths } from "@/src/lib/dashboard-stages";
 import { formatMoney, formatMoneyMap } from "@/src/lib/money-format";
-import { summarizeClientWeek, weekSummaryParts } from "@/src/lib/week-content";
+import { summarizeClientWeek, weekDayCounts, weekDaysSummary, weekSummaryParts } from "@/src/lib/week-content";
 import { contentTypeLabel } from "@/src/lib/content-client-colors";
 import { publishStatusColor, publishStatusLabel } from "@/src/lib/content-publish";
 import type { ContentPieceRow, DashboardData, DataKey, LostDealRow, QuoteRow } from "@/src/lib/dashboardData";
@@ -351,7 +352,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const contacts = d.latestContacts ?? [];
       return (
-        <WidgetCard title="Últimos contactos" href="/contacts">
+        <WidgetCard icon={UserMultipleIcon} title="Últimos contactos" href="/contacts">
           <DataList rows={contacts} getKey={(c) => c.id} renderRow={(c) => <ListRow title={`${c.firstName} ${c.lastName ?? ""}`} subtitle={c.email ?? "Sin email"} right={shortDate(new Date(c.createdAt))} detail={{ title: fullName(c), subtitle: c.email ?? undefined, fields: [{ label: "Correo", value: c.email }, { label: "Teléfono", value: c.phone }, { label: "Origen", value: c.source }, { label: "Registrado", value: longDate(new Date(c.createdAt)) }], href: `/contacts/${c.id}`, hrefLabel: "Abrir contacto" }} />} empty={<EmptyState title="No hay contactos registrados" />} />
         </WidgetCard>
       );
@@ -367,7 +368,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const appts = d.upcomingAppointments ?? [];
       return (
-        <WidgetCard title="Próximas citas" href="/appointments">
+        <WidgetCard icon={Calendar01Icon} title="Próximas citas" href="/appointments">
           <DataList rows={appts} getKey={(a) => a.id} renderRow={(a) => <ListRow dotColor={a.appointmentType?.color ?? DOT.neutral} title={a.guestName} subtitle={a.title?.trim() || a.appointmentType?.name || "Cita"} right={shortDate(new Date(a.startTime))} detail={{ title: a.title?.trim() || a.appointmentType?.name || "Cita", subtitle: a.guestName, fields: [{ label: "Cuándo", value: `${longDateTime(new Date(a.startTime))} – ${format(new Date(a.endTime), "h:mm a", { locale: es })}` }, { label: "Tipo de cita", value: a.appointmentType?.name }, { label: "Correo", value: a.guestEmail }, { label: "Teléfono", value: a.guestPhone }, { label: "Estado", value: appointmentStatusLabel(a.status) }, { label: "Notas", value: a.notes }], href: `/appointments/${a.id}`, hrefLabel: "Abrir cita" }} />} empty={<EmptyState title="No hay citas próximas" />} />
         </WidgetCard>
       );
@@ -383,7 +384,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const tasks = d.pendingTasks ?? [];
       return (
-        <WidgetCard title="Tareas pendientes" href="/tasks">
+        <WidgetCard icon={Task01Icon} title="Tareas pendientes" href="/tasks">
           <DataList rows={tasks} getKey={(t) => t.id} renderRow={(t) => <ListRow
                 dotColor={DOT.orange}
                 title={t.title}
@@ -406,16 +407,18 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const stages = pickStageRows(d.dealsByStage ?? []);
       const widths = stageBarWidths(stages);
       return (
-        <WidgetCard title="Deals por etapa" href="/pipeline">
+        <WidgetCard icon={BarChartIcon} title="Deals por etapa" href="/pipeline">
           {stages.length > 0 ? (
-            <div className="px-5 py-4 flex flex-col gap-3">
+            <div className="flex flex-col gap-3 px-3.5 py-3 sm:px-5 sm:py-4">
+              <p className="text-xs text-text-secondary">{stageBarLabel(stages)}</p>
               {stages.map((s, i) => (
                 <div key={s.stageId}>
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-medium text-text-primary">{s.name} ({s.count})</span>
-                    <span className="text-xs text-text-secondary tabular-nums">{formatMoneyMap(s.value)}</span>
+                  <div className="mb-1 flex items-baseline gap-2 text-xs">
+                    <span className="min-w-0 truncate font-medium text-text-primary">{s.name}</span>
+                    <span className="font-semibold tabular-nums text-text-primary">{s.count}<span className="sr-only"> deals</span></span>
+                    <span className="ml-auto text-right tabular-nums text-text-secondary">{formatMoneyMap(s.value)}</span>
                   </div>
-                  <div className="h-1.5 rounded-full bg-surface-sidebar overflow-hidden">
+                  <div className="h-2 rounded-full bg-line overflow-hidden">
                     <div className="h-full rounded-full" style={{ width: `${widths[i]}%`, backgroundColor: s.color }} />
                   </div>
                 </div>
@@ -438,7 +441,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const campaigns = d.latestCampaigns ?? [];
       return (
-        <WidgetCard title="Últimas campañas" href="/campaigns">
+        <WidgetCard icon={MailsIcon} title="Últimas campañas" href="/campaigns">
           <DataList rows={campaigns} getKey={(c) => c.id} renderRow={(c) => <ListRow title={c.subject} subtitle={campaignStatusLabel(c.status)} right={shortDate(new Date(c.createdAt))} detail={{ title: c.subject, fields: [{ label: "Estado", value: campaignStatusLabel(c.status) }, { label: "Creada", value: longDate(new Date(c.createdAt)) }], href: "/campaigns", hrefLabel: "Abrir campañas" }} />} empty={<EmptyState title="No hay campañas creadas" />} />
         </WidgetCard>
       );
@@ -454,7 +457,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const projects = d.recentProjects ?? [];
       return (
-        <WidgetCard title="Proyectos recientes" href="/projects">
+        <WidgetCard icon={FolderKanbanIcon} title="Proyectos recientes" href="/projects">
           <DataList rows={projects} getKey={(p) => p.id} renderRow={(p) => <ListRow title={p.name} subtitle={p.description ?? undefined} right={shortDate(new Date(p.createdAt))} detail={{ title: p.name, fields: [{ label: "Descripción", value: p.description }, { label: "Creado", value: longDate(new Date(p.createdAt)) }], href: `/projects/${p.id}`, hrefLabel: "Abrir proyecto" }} />} empty={<EmptyState title="No hay proyectos creados" />} />
         </WidgetCard>
       );
@@ -470,7 +473,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const payments = d.recentPayments ?? [];
       return (
-        <WidgetCard title="Pagos recientes" href="/pipeline">
+        <WidgetCard icon={Money02Icon} title="Pagos recientes" href="/pipeline">
           <DataList rows={payments} getKey={(p) => p.id} renderRow={(p) => <ListRow
                 dotColor={p.status === "RECIBIDO" ? DOT.green : p.status === "CANCELADO" ? DOT.neutral : DOT.orange}
                 title={p.label}
@@ -492,7 +495,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const deals = d.followUpDeals ?? [];
       return (
-        <WidgetCard title="Seguimientos vencidos" href="/pipeline">
+        <WidgetCard icon={CalendarCheckIn01Icon} title="Seguimientos vencidos" href="/pipeline">
           <DataList rows={deals} getKey={(f) => f.id} renderRow={(f) => <ListRow
                 dotColor={DOT.red}
                 title={f.title}
@@ -514,7 +517,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const activity = d.recentActivity ?? [];
       return (
-        <WidgetCard title="Actividad reciente" href="/pipeline">
+        <WidgetCard icon={Activity01Icon} title="Actividad reciente" href="/pipeline">
           <DataList rows={activity} getKey={(a) => a.id} renderRow={(a) => <ListRow
                 title={a.description}
                 subtitle={`${a.deal?.title ?? ""}${a.createdBy?.name ? ` · ${a.createdBy.name}` : ""}`}
@@ -571,11 +574,21 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     category: "Pagos",
     icon: Money02Icon,
     size: "md",
-    dataKeys: ["clientPaymentsList"],
+    dataKeys: ["clientPaymentsList", "clientPaymentStats"],
     render: (d) => {
       const rows = d.clientPaymentsList ?? [];
+      // La lista trae solo los primeros clientes: la barra usa los totales de todos, los mismos que la cifra «Clientes con pago pendiente».
+      const pending = d.clientPaymentStats?.pendingCount ?? 0;
+      const paid = Math.max(0, (d.clientPaymentStats?.activeCount ?? 0) - pending);
       return (
-        <WidgetCard title="Pagos de clientes" href="/pipeline/clientes">
+        <WidgetCard icon={Money02Icon} title="Pagos de clientes" href="/pipeline/clientes">
+          <SplitBar
+            summary={`Mensualidades de este mes: ${paid} pagadas y ${pending} pendientes`}
+            parts={[
+              { label: "pagadas", value: paid, className: "bg-dot-green" },
+              { label: "pendientes", value: pending, className: "bg-dot-amber" },
+            ]}
+          />
           <DataList rows={rows} getKey={(c) => c.id} renderRow={(c) => <ListRow
                 dotColor={c.isPaid ? DOT.green : DOT.amber}
                 title={c.name}
@@ -598,7 +611,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       const cal = d.googleCalendar;
       const events = cal?.events ?? [];
       return (
-        <WidgetCard title="Agenda de Google" href="/appointments">
+        <WidgetCard icon={Calendar01Icon} title="Agenda de Google" href="/appointments">
           {!cal?.connected ? (
             <EmptyState title="Conecta tu Google Calendar en Ajustes para ver tus próximos eventos" />
           ) : cal?.unavailable ? (
@@ -705,7 +718,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "md",
     dataKeys: ["contentUpcoming"],
     render: (d) => (
-      <WidgetCard title="Próximas piezas" href="/contenido/general">
+      <WidgetCard icon={Calendar01Icon} title="Próximas piezas" href="/contenido/general">
         <ContentPieceRows items={d.contentUpcoming ?? []} empty="No hay piezas en los próximos 7 días" />
       </WidgetCard>
     ),
@@ -717,8 +730,11 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     icon: Calendar01Icon,
     size: "md",
     dataKeys: ["weekContent"],
-    render: (d) => (
-      <WidgetCard title="Publicaciones de la semana" href="/contenido/general">
+    render: (d) => {
+      const days = weekDayCounts(d.weekContent?.clients ?? [], d.weekContent?.today ?? "");
+      return (
+      <WidgetCard icon={Calendar01Icon} title="Publicaciones de la semana" href="/contenido/general">
+        <WeekColumns days={days} summary={weekDaysSummary(days)} />
         <DataList
           rows={d.weekContent?.clients ?? []}
           getKey={(client) => client.clientId}
@@ -745,7 +761,8 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
           }}
         />
       </WidgetCard>
-    ),
+      );
+    },
   },
   {
     id: "content_in_editing",
@@ -755,7 +772,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "md",
     dataKeys: ["contentInEditing"],
     render: (d) => (
-      <WidgetCard title="En edición" href="/contenido/general">
+      <WidgetCard icon={MegaphoneIcon} title="En edición" href="/contenido/general">
         <ContentPieceRows items={d.contentInEditing ?? []} empty="No hay piezas en edición" />
       </WidgetCard>
     ),
@@ -822,7 +839,14 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
       ];
       const pending = sales?.inProgress.count ?? 0;
       return (
-        <WidgetCard title={`Cierre de ${monthName}`} href="/pipeline/historial">
+        <WidgetCard icon={Analytics01Icon} title={`Cierre de ${monthName}`} href="/pipeline/historial">
+          <SplitBar
+            summary={`Cierres del mes: ${sales?.won.count ?? 0} ganadas y ${sales?.lost.count ?? 0} perdidas`}
+            parts={[
+              { label: "ganadas", value: sales?.won.count ?? 0, className: "bg-dot-green" },
+              { label: "perdidas", value: sales?.lost.count ?? 0, className: "bg-dot-red" },
+            ]}
+          />
           <dl className="flex flex-col divide-y divide-line">
             {rows.map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-3 px-4 py-2.5 sm:px-5">
@@ -850,7 +874,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     render: (d) => {
       const deals = d.monthSales?.inProgress.deals ?? [];
       return (
-        <WidgetCard title="Ventas a mitad de proceso" href="/pipeline/historial">
+        <WidgetCard icon={Clock01Icon} title="Ventas a mitad de proceso" href="/pipeline/historial">
           <DataList
             rows={deals}
             getKey={(deal) => deal.id}
@@ -877,7 +901,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "md",
     dataKeys: ["lostDealsRecent"],
     render: (d) => (
-      <WidgetCard title="Perdidos recientes" href="/pipeline/historial">
+      <WidgetCard icon={Cancel01Icon} title="Perdidos recientes" href="/pipeline/historial">
         <DataList
           rows={d.lostDealsRecent ?? []}
           getKey={(deal) => deal.id}
@@ -930,7 +954,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "md",
     dataKeys: ["unlinkedPaidQuotes"],
     render: (d) => (
-      <WidgetCard title="Pagadas sin deal" href="/cotizaciones">
+      <WidgetCard icon={File01Icon} title="Pagadas sin deal" href="/cotizaciones">
         <DataList
           rows={d.unlinkedPaidQuotes?.rows ?? []}
           getKey={(q) => q.id}
@@ -948,7 +972,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "md",
     dataKeys: ["partialQuotes"],
     render: (d) => (
-      <WidgetCard title="Saldos por cobrar" href="/cotizaciones">
+      <WidgetCard icon={Money02Icon} title="Saldos por cobrar" href="/cotizaciones">
         <DataList
           rows={d.partialQuotes ?? []}
           getKey={(q) => q.id}
@@ -974,7 +998,7 @@ export const WIDGET_REGISTRY: WidgetDefinition[] = [
     size: "md",
     dataKeys: ["openQuotesList"],
     render: (d) => (
-      <WidgetCard title="Cotizaciones abiertas" href="/cotizaciones">
+      <WidgetCard icon={Invoice01Icon} title="Cotizaciones abiertas" href="/cotizaciones">
         <DataList
           rows={d.openQuotesList ?? []}
           getKey={(q) => q.id}
@@ -1015,11 +1039,13 @@ export const DEFAULT_WIDGETS: string[] = [
 
 // Literales completos para que Tailwind los vea.
 const BASE_COL: Record<number, string> = { 1: "col-span-1", 2: "col-span-2" };
-const XL_COL: Record<number, string> = { 1: "xl:col-span-1", 2: "xl:col-span-2", 3: "xl:col-span-3", 4: "xl:col-span-4" };
+const XL_COL: Record<number, string> = { 2: "xl:col-span-2", 3: "xl:col-span-3", 6: "xl:col-span-6" };
+/** Rejilla de widgets: 2 columnas, y 6 desde xl. La comparten la lectura y la edición. */
+export const WIDGET_GRID = "grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-6";
 
-/** Clases de columna de una tarjeta según `widgetSpans`: la fila llena en 2 columnas y en 4 desde xl (F24). */
+/** Clases de columna de una tarjeta según `widgetSpans`: la fila llena en 2 columnas y en 6 desde xl (F24). */
 export function widgetSpanClass(base: number, xl: number): string {
-  return `${BASE_COL[base] ?? "col-span-1"} ${XL_COL[xl] ?? "xl:col-span-1"}`;
+  return `${BASE_COL[base] ?? "col-span-1"} ${XL_COL[xl] ?? "xl:col-span-6"}`;
 }
 
 export function widgetSizeClass(size: WidgetSize) {
@@ -1029,6 +1055,6 @@ export function widgetSizeClass(size: WidgetSize) {
     case "md":
       return "col-span-2";
     case "lg":
-      return "col-span-2 xl:col-span-4";
+      return "col-span-2 xl:col-span-6";
   }
 }

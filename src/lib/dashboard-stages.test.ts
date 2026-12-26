@@ -70,3 +70,10 @@ test("un importe pequeño pero real nunca se redondea a una barra vacía", () =>
 test("un valor negativo no da un ancho negativo", () => {
   assert.deepEqual(stageBarWidths([{ count: 1, value: { USD: -5 } }, { count: 1, value: { USD: 10 } }]), [0, 100]);
 });
+
+import { stageBarLabel } from "./dashboard-stages.ts";
+test("F5 la barra dice qué mide: el importe con una sola moneda, el número de deals con varias o ninguna", () => {
+  assert.equal(stageBarLabel([{ count: 1, value: { MXN: 100, USD: 0 } }]), "Barras: importe en MXN");
+  assert.equal(stageBarLabel([{ count: 1, value: { MXN: 100 } }, { count: 1, value: { USD: 5 } }]), "Barras: número de deals");
+  assert.equal(stageBarLabel([{ count: 2, value: {} }]), "Barras: número de deals");
+});

@@ -1,6 +1,6 @@
 export { PageHeader } from "./PageHeader";
 export { StatStrip, StatCell, statGridClass, statSpanClass, type StatItem } from "./StatStrip";
-export { Block } from "./Block";
+export { Block, type BlockIcon } from "./Block";
 export { DataList } from "./DataList";
 export { DataTable, type DataColumn } from "./DataTable";
 export { FilterBar } from "./FilterBar";
