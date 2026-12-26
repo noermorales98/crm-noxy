@@ -9,6 +9,7 @@ import { weeklyComparison, weeklyText } from "@/src/lib/video-analytics";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
+import { withCompanyName } from "@/src/lib/contact-company";
 import { visibleContactWhere } from "@/src/lib/visible-contacts";
 import { canonicalAction, definedRecord, gateWrite } from "./approval.ts";
 import { loadSalesMetrics } from "@/src/lib/mcp/sales-metrics";
@@ -247,11 +248,12 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
       if (companyId && !(await owns("company", companyId))) return err("Empresa inválida");
       const data: any = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
       if (companyId !== undefined) data.companyId = companyId;
-      const contact = await prisma.contact.update({
+      // Con una ficha nueva, el nombre escrito a mano deja de valer: nunca se guardan los dos.
+      const { data: contact } = await withCompanyName((omit) => prisma.contact.update({
         where: { id },
-        data,
+        data: companyId && !omit.companyName ? { ...data, companyName: null } : data,
         include: { company: { select: { id: true, name: true } } },
-      });
+      }));
       return json(contact);
     }
   );
@@ -1149,14 +1151,14 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
       },
     },
     async ({ dealId, items, taxRate, validUntil, notes, terms }) => {
-      const deal = await prisma.deal.findFirst({
+      const { data: deal } = await withCompanyName((omit) => prisma.deal.findFirst({
         where: { id: dealId, organizationId: org },
         select: {
           id: true, title: true, value: true, currency: true,
-          contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
+          contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, companyName: !omit.companyName } },
           company: { select: { name: true } },
         },
-      });
+      }));
       if (!deal) return err("Lead no encontrado");
       const prefill = dealToQuotePrefill(deal);
       const settings = await prisma.quoteSettings.findUnique({

@@ -12,7 +12,7 @@ export {
 } from "@/src/lib/db-errors";
 
 // Bump key when Prisma schema changes so dev HMR doesn't keep a stale client.
-const PRISMA_CLIENT_KEY = "prisma_v17";
+const PRISMA_CLIENT_KEY = "prisma_v18";
 
 const globalForPrisma = globalThis as unknown as Record<string, PrismaClient | undefined>;
 
@@ -36,9 +36,12 @@ function databaseUrl(): string | undefined {
 
 export const prisma =
   globalForPrisma[PRISMA_CLIENT_KEY] ??
-  new PrismaClient({
+  (new PrismaClient({
     datasources: { db: { url: databaseUrl() } },
-  });
+    // `companyName` llega con prisma/sql/contact-company-name.up.sql. Omitida aquí, las demás consultas de contactos
+    // siguen funcionando aunque la base aún no la tenga; quien la necesita la pide con `withCompanyName`.
+    omit: { contact: { companyName: true } },
+  }) as unknown as PrismaClient);
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma[PRISMA_CLIENT_KEY] = prisma;

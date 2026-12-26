@@ -1,44 +1,39 @@
 "use client";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useHeader } from "@/src/context/HeaderContext";
 import { useAi } from "@/src/hooks/useAi";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Delete01Icon, PencilEdit01Icon, Cancel01Icon, Search01Icon, Add01Icon } from "@hugeicons/core-free-icons";
+import { Delete01Icon, PencilEdit01Icon, Search01Icon, Add01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls } from "@/src/lib/crm-ui";
+import ContactDialog, { fullName, type ContactRow } from "@/src/components/contacts/ContactDialog";
+import { contactCompany, groupByCompany, matchesWords } from "@/src/lib/contact-company";
+import { plural, vaultRequest } from "@/src/lib/vault-ui";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
-import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton, useDialog } from "@/src/components/ui";
+import { ActionMenu, Button, Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { useCreateIntent } from "@/src/hooks/useCreateIntent";
 
-type ContactRow = {
-  id: string;
-  firstName: string;
-  lastName?: string | null;
-  email?: string | null;
-  phone?: string | null;
-  companyId?: string | null;
-  company?: { name: string } | null;
-};
+const PAGE = 100;
 
 function ContactsContent() {
+  const router = useRouter();
   const { addToast } = useToast();
   const { confirm } = useConfirm();
   const { setConfig, resetState, sortField, sortOrder } = useHeader();
 
-  const [contacts, setContacts] = useState<any[]>([]);
-  const [companies, setCompanies] = useState<any[]>([]);
+  const [contacts, setContacts] = useState<ContactRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "company">("list");
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [formData, setFormData] = useState({ firstName: "", lastName: "", email: "", phone: "", companyId: "" });
-
-  const contactDialogRef = useRef<HTMLDivElement>(null);
-  useDialog(contactDialogRef, showModal, () => setShowModal(false));
+  const [limit, setLimit] = useState(PAGE);
+  // Ventana abierta: `null` cerrada, `"new"` alta, o el contacto que se edita.
+  const [dialog, setDialog] = useState<ContactRow | "new" | null>(null);
+  /** Viene de Empresas con `?empresa=`: solo los contactos de esa ficha. */
+  const [companyFilter, setCompanyFilter] = useState("");
 
   useEffect(() => {
     resetState();
@@ -50,7 +45,7 @@ function ContactsContent() {
       titleBadge: loading ? undefined : contacts.length,
       sortOptions: [
         { label: "Nombre", value: "name" },
-        { label: "Email", value: "email" },
+        { label: "Correo", value: "email" },
         { label: "Empresa", value: "company" },
       ],
       pageHeader: true,
@@ -58,114 +53,93 @@ function ContactsContent() {
     return () => setConfig({});
   }, [loading, contacts.length]);
 
-  useEffect(() => { fetchContacts(); fetchCompanies(); }, []);
-
   const { setPageContext } = useAi();
   useEffect(() => {
     setPageContext({ page: "contacts", label: "Lista de contactos", data: { count: contacts.length } });
     return () => setPageContext(null);
   }, [contacts.length]);
 
-  const fetchContacts = async () => {
-    setLoadError(false);
-    try {
-      const res = await fetch("/api/contacts");
-      if (res.ok) setContacts(await res.json());
-      else setLoadError(true);
-    } catch { console.error("Error loading contacts"); setLoadError(true); }
-    finally { setLoading(false); }
-  };
+  async function fetchContacts() {
+    const result = await vaultRequest<ContactRow[]>("cargar los contactos", "/api/contacts");
+    if (result.ok) setContacts(result.data);
+    setLoadError(result.ok ? "" : result.error);
+    setLoading(false);
+  }
 
-  const openCreateModal = () => {
-    setEditingId(null);
-    setFormData({ firstName: "", lastName: "", email: "", phone: "", companyId: "" });
-    setShowModal(true);
-  };
-  useCreateIntent("contacto", openCreateModal);
+  useEffect(() => {
+    queueMicrotask(() => setCompanyFilter(new URLSearchParams(window.location.search).get("empresa") ?? ""));
+    queueMicrotask(() => void fetchContacts());
+  }, []);
 
-  const fetchCompanies = async () => {
-    try {
-      const res = await fetch("/api/companies");
-      if (res.ok) setCompanies(await res.json());
-    } catch { console.error("Error loading companies"); }
-  };
+  useCreateIntent("contacto", () => setDialog("new"));
 
   const [search, setSearch] = useState("");
   const displayed = useMemo(() => {
-    // Búsqueda sin acentos ni mayúsculas por nombre, correo, teléfono o empresa.
-    const norm = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const q = norm(search.trim());
-    const result = q
-      ? contacts.filter((c) => norm(`${c.firstName} ${c.lastName ?? ""} ${c.email ?? ""} ${c.phone ?? ""} ${c.company?.name ?? ""}`).includes(q))
-      : [...contacts];
+    // Sin acentos ni mayúsculas, y por palabras: «ana acme» encuentra a Ana, de Acme.
+    const result = contacts.filter((c) => (!companyFilter || c.company?.id === companyFilter) && matchesWords(search, fullName(c), c.email, c.phone, contactCompany(c)));
     if (sortField) {
       result.sort((a, b) => {
-        let aVal = "", bVal = "";
-        if (sortField === "name") { aVal = `${a.firstName} ${a.lastName}`.toLowerCase(); bVal = `${b.firstName} ${b.lastName}`.toLowerCase(); }
-        else if (sortField === "email") { aVal = a.email?.toLowerCase() || ""; bVal = b.email?.toLowerCase() || ""; }
-        else if (sortField === "company") { aVal = a.company?.name?.toLowerCase() || ""; bVal = b.company?.name?.toLowerCase() || ""; }
-        if (aVal < bVal) return sortOrder === "asc" ? -1 : 1;
-        if (aVal > bVal) return sortOrder === "asc" ? 1 : -1;
-        return 0;
+        const key = (c: ContactRow) => (sortField === "email" ? c.email : sortField === "company" ? contactCompany(c) : fullName(c)) || "";
+        const [aVal, bVal] = [key(a), key(b)];
+        // Los que no tienen el dato van al final, en cualquier orden.
+        if (!aVal || !bVal) return aVal ? -1 : bVal ? 1 : 0;
+        return aVal.localeCompare(bVal, "es") * (sortOrder === "asc" ? 1 : -1);
       });
     }
     return result;
-  }, [contacts, sortField, sortOrder, search]);
+  }, [contacts, sortField, sortOrder, search, companyFilter]);
 
-  const openEditModal = (contact: any) => {
-    setEditingId(contact.id);
-    setFormData({ firstName: contact.firstName, lastName: contact.lastName || "", email: contact.email || "", phone: contact.phone || "", companyId: contact.companyId || "" });
-    setShowModal(true);
-  };
-
-  const handleDelete = async (contact: any) => {
-    const isConfirmed = await confirm({ title: "Eliminar contacto", description: `¿Eliminar a '${contact.firstName} ${contact.lastName || ""}'? Esta acción no se puede deshacer.`, confirmText: "Eliminar", cancelText: "Cancelar", variant: "danger" });
+  const handleDelete = async (contact: ContactRow) => {
+    const isConfirmed = await confirm({
+      title: `¿Eliminar a ${fullName(contact)}?`,
+      description: "Se borra también su historial de campañas. Sus deals, citas, tareas y cotizaciones se quedan, pero sin este contacto. No se puede deshacer.",
+      confirmText: "Eliminar",
+      cancelText: "Cancelar",
+      variant: "danger",
+    });
     if (!isConfirmed) return;
-    try {
-      const res = await fetch(`/api/contacts/${contact.id}`, { method: "DELETE" });
-      if (res.ok) { setContacts(contacts.filter(c => c.id !== contact.id)); addToast("Contacto eliminado.", "success"); }
-      else { const err = await res.json(); addToast(err.error || "Error al eliminar.", "error"); }
-    } catch { addToast("Error de conexión.", "error"); }
+    const result = await vaultRequest(`eliminar a ${fullName(contact)}`, `/api/contacts/${contact.id}`, "DELETE");
+    if (!result.ok) return addToast(result.error, "error");
+    setContacts((current) => current.filter((c) => c.id !== contact.id));
+    addToast("Contacto eliminado.", "success");
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    try {
-      const isEditing = !!editingId;
-      const payload = { ...formData, companyId: formData.companyId === "" ? null : formData.companyId, ...(isEditing ? { id: editingId } : {}) };
-      const res = await fetch("/api/contacts", { method: isEditing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      if (res.ok) {
-        const saved = await res.json();
-        if (isEditing) setContacts(contacts.map(c => c.id === editingId ? saved : c));
-        else setContacts([saved, ...contacts]);
-        setShowModal(false); setEditingId(null); setFormData({ firstName: "", lastName: "", email: "", phone: "", companyId: "" });
-        addToast(isEditing ? "Contacto actualizado." : "Contacto creado.", "success");
-      } else { const err = await res.json(); addToast(`Error: ${err.error}`, "error"); }
-    } catch { console.error("Error saving contact"); }
+  const clearFilters = () => {
+    setSearch("");
+    setCompanyFilter("");
+    window.history.replaceState(window.history.state, "", window.location.pathname);
   };
 
-  const grouped = useMemo(() => {
-    return displayed.reduce((acc, c) => {
-      const key = c.company?.name || "Sin Empresa";
-      if (!acc[key]) acc[key] = [];
-      acc[key].push(c);
-      return acc;
-    }, {} as Record<string, any[]>);
-  }, [displayed]);
+  const handleSaved = (saved: ContactRow, hidden: boolean) => {
+    const editing = dialog !== "new";
+    if (hidden) {
+      setContacts((current) => current.filter((c) => c.id !== saved.id));
+      setDialog(null);
+      return addToast("Contacto guardado. No sale en la lista porque su empresa tiene los contactos ocultos.", "success");
+    }
+    setContacts((current) => (editing ? current.map((c) => (c.id === saved.id ? { ...c, ...saved } : c)) : [saved, ...current]));
+    setDialog(null);
+    // Con el filtro de una empresa puesto, uno de otra quedaría guardado pero invisible.
+    if (companyFilter && saved.company?.id !== companyFilter) clearFilters();
+    if (editing) addToast("Contacto actualizado.", "success");
+    else addToast("Contacto creado.", "success", { label: "Abrir", onClick: () => router.push(`/contacts/${saved.id}`) });
+  };
+
+  const grouped = useMemo(() => groupByCompany(displayed), [displayed]);
 
   const rowActions = (c: ContactRow) => (
     <div className="flex items-center justify-end gap-1">
       <button
         type="button"
-        onClick={() => openEditModal(c)}
-        aria-label={`Editar a ${c.firstName} ${c.lastName || ""}`.trim()}
+        onClick={() => setDialog(c)}
+        aria-label={`Editar a ${fullName(c)}`}
         className="crm-press flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-action-ink lg:size-9"
       >
         <HugeiconsIcon icon={PencilEdit01Icon} size={16} />
       </button>
       <ActionMenu
         portal
-        label={`Más acciones de ${c.firstName} ${c.lastName || ""}`.trim()}
+        label={`Más acciones de ${fullName(c)}`}
         items={[{ key: "delete", label: "Eliminar contacto", icon: Delete01Icon, tone: "danger", onSelect: () => handleDelete(c) }]}
       />
     </div>
@@ -174,7 +148,7 @@ function ContactsContent() {
   const person = (c: ContactRow) => (
     <Link href={`/contacts/${c.id}`} className="flex min-w-0 items-center gap-3 hover:underline">
       <ContactAvatar />
-      <span className="truncate font-semibold text-text-primary" title={`${c.firstName} ${c.lastName || ""}`}>
+      <span className="truncate font-semibold text-text-primary" title={fullName(c)}>
         {c.firstName} {c.lastName}
       </span>
     </Link>
@@ -182,24 +156,24 @@ function ContactsContent() {
 
   const columns = [
     { key: "name", header: "Nombre", render: person },
-    { key: "email", header: "Email", render: (c: ContactRow) => <span className="text-text-secondary">{c.email || "Sin email"}</span> },
-    { key: "phone", header: "Teléfono", render: (c: ContactRow) => <span className="tabular-nums text-text-secondary">{c.phone || "Sin teléfono"}</span> },
+    { key: "email", header: "Correo", render: (c: ContactRow) => (c.email ? <a href={`mailto:${c.email}`} className="text-text-secondary hover:text-text-primary hover:underline">{c.email}</a> : <span className="text-text-secondary">Sin correo</span>) },
+    { key: "phone", header: "Teléfono", render: (c: ContactRow) => (c.phone ? <a href={`tel:${c.phone}`} className="tabular-nums text-text-secondary hover:text-text-primary hover:underline">{c.phone}</a> : <span className="text-text-secondary">Sin teléfono</span>) },
     {
       key: "company",
       header: "Empresa",
-      render: (c: ContactRow) => (c.company ? <Chip>{c.company.name}</Chip> : <span className="text-text-secondary">Sin empresa</span>),
+      render: (c: ContactRow) => (contactCompany(c) ? <span className="block max-w-56 truncate text-text-primary" title={contactCompany(c)!}>{contactCompany(c)}</span> : <span className="text-text-secondary">Sin empresa</span>),
     },
     { key: "actions", header: "Acciones", align: "right" as const, render: rowActions },
   ];
 
-  const mobileRowFor = (showCompany: boolean) => {
-  const renderMobileRow = (c: ContactRow) => (
+  const mobileRowFor = (showCompany: boolean) => function MobileContactRow(c: ContactRow) {
+    return (
     <>
       <ContactAvatar />
       <div className="min-w-0 flex-1">
         <Link href={`/contacts/${c.id}`} className="block truncate font-semibold text-text-primary hover:underline">{c.firstName} {c.lastName}</Link>
         <p className="truncate text-xs text-text-secondary">
-          {[showCompany ? c.company?.name : null, c.email].filter(Boolean).join(" · ") || "Sin email"}
+          {[showCompany ? contactCompany(c) : null, c.email].filter(Boolean).join(" · ") || "Sin correo"}
         </p>
         {c.phone && (
           <a href={`tel:${c.phone}`} className="inline-flex min-h-11 items-center text-xs font-medium tabular-nums text-action-ink">
@@ -209,21 +183,17 @@ function ContactsContent() {
       </div>
       {rowActions(c)}
     </>
-  );
-  return renderMobileRow;
+    );
   };
   const mobileRow = mobileRowFor(true);
 
-  const emptyContacts = (
-    <EmptyState
-      title="No hay contactos"
-      body="Agrega tu primer contacto para comenzar."
-      action={
-        <Button type="button" onClick={openCreateModal}>
-          Agregar contacto
-        </Button>
-      }
-    />
+  const filtering = Boolean(search.trim() || companyFilter);
+  const filterName = companyFilter ? (contacts.find((c) => c.company?.id === companyFilter)?.company?.name ?? "esta empresa") : "";
+
+  const emptyContacts = filtering ? (
+    <EmptyState title="Ningún contacto coincide" body="Prueba con otro nombre, correo, teléfono o empresa." action={<Button variant="outline" onClick={clearFilters}>Ver todos</Button>} />
+  ) : (
+    <EmptyState title="Aún no hay contactos" body="Guarda aquí a las personas con las que trabajas." action={<Button onClick={() => setDialog("new")}>Agregar contacto</Button>} />
   );
 
   return (
@@ -231,11 +201,11 @@ function ContactsContent() {
       <Enter index={0}>
         <PageHeader
           title="Contactos"
-          subtitle={loading ? "Cargando contactos…" : `${contacts.length} ${contacts.length === 1 ? "contacto" : "contactos"} · Gestiona tus contactos`}
+          subtitle={loading ? "Cargando contactos…" : filtering ? `${displayed.length} de ${plural(contacts.length, "contacto", "contactos")}` : "Las personas con las que trabajas y su empresa."}
           actions={
             <Button
               type="button"
-              onClick={openCreateModal}
+              onClick={() => setDialog("new")}
             >
               <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
               <ShortLabel verb="Agregar" noun="contacto" />
@@ -253,8 +223,11 @@ function ContactsContent() {
                 type="search"
                 aria-label="Buscar contactos"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por nombre, correo o empresa"
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setLimit(PAGE);
+                }}
+                placeholder="Nombre, correo o empresa"
                 className={`${inputCls} pl-9`}
               />
             </div>
@@ -270,6 +243,7 @@ function ContactsContent() {
               ]}
             />
           }
+          actions={companyFilter ? <Button variant="outline" size="sm" onClick={clearFilters}>Solo {filterName} · Ver todos</Button> : undefined}
         />
       </Enter>
 
@@ -280,26 +254,32 @@ function ContactsContent() {
           </div>
         ) : loadError ? (
           <div className="rounded-surface border border-line bg-surface-elevated">
-            <ErrorState title="No se pudieron cargar los contactos" onRetry={() => { setLoading(true); fetchContacts(); }} />
+            <ErrorState title={loadError} onRetry={() => { setLoading(true); fetchContacts(); }} />
           </div>
         ) : viewMode === "list" ? (
           <section className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
-            <DataTable label="Contactos" columns={columns} rows={displayed} getKey={(c: ContactRow) => c.id} mobileRow={mobileRow} empty={emptyContacts} />
+            <DataTable label="Contactos" columns={columns} rows={displayed.slice(0, limit)} getKey={(c: ContactRow) => c.id} mobileRow={mobileRow} empty={emptyContacts} />
+            {displayed.length > limit && (
+              <div className="flex flex-wrap items-center justify-center gap-3 border-t border-line p-3 text-sm text-text-secondary">
+                <span>{limit} de {displayed.length}</span>
+                <Button variant="outline" size="sm" onClick={() => setLimit((current) => current + PAGE)}>Mostrar más</Button>
+              </div>
+            )}
           </section>
-        ) : Object.keys(grouped).length === 0 ? (
+        ) : grouped.length === 0 ? (
           <div className="rounded-surface border border-line bg-surface-elevated">{emptyContacts}</div>
         ) : (
           <div className="flex flex-col gap-4">
-            {Object.entries(grouped).map(([companyName, compContacts]) => {
-              const items = compContacts as ContactRow[];
+            {grouped.map(({ key, name, items }) => {
+              const title = name ?? "Sin empresa";
               return (
-                <section key={companyName} className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
+                <section key={key} aria-label={title} className="overflow-hidden rounded-surface border border-line bg-surface-elevated">
                   <header className="flex min-h-14 items-center gap-2 border-b border-line px-4 sm:px-5">
-                    <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-text-primary">{companyName}</h2>
-                    <Chip>{`${items.length}`}</Chip>
+                    <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-text-primary">{title}</h2>
+                    <Chip>{plural(items.length, "contacto", "contactos")}</Chip>
                   </header>
                   <DataTable
-                    label={`Contactos de ${companyName}`}
+                    label={`Contactos de ${title}`}
                     columns={columns.filter((col) => col.key !== "company")}
                     rows={items}
                     getKey={(c: ContactRow) => c.id}
@@ -313,49 +293,7 @@ function ContactsContent() {
         )}
       </Enter>
 
-          {showModal && (
-            <div className="fixed inset-0 bg-brand-obsidian/35 flex items-center justify-center z-50 p-4">
-              <div ref={contactDialogRef} role="dialog" aria-modal="true" aria-labelledby="contact-modal-title" className="w-full max-w-md overflow-hidden rounded-surface bg-surface-elevated shadow-overlay">
-                <div className="flex items-center justify-between border-b border-line px-6 py-4">
-                  <h2 id="contact-modal-title" className="text-base font-semibold text-text-primary">{editingId ? "Editar contacto" : "Agregar contacto"}</h2>
-                  <button type="button" onClick={() => setShowModal(false)} aria-label="Cerrar" className="flex size-11 items-center justify-center rounded-control text-text-secondary hover:bg-surface-sidebar hover:text-text-primary lg:size-9">
-                    <HugeiconsIcon icon={Cancel01Icon} size={20} />
-                  </button>
-                </div>
-                <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-sm font-semibold text-text-primary">Nombre *</label>
-                      <input required type="text" value={formData.firstName} onChange={e => setFormData({ ...formData, firstName: e.target.value })} className={inputCls} />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-sm font-semibold text-text-primary">Apellido</label>
-                      <input type="text" value={formData.lastName} onChange={e => setFormData({ ...formData, lastName: e.target.value })} className={inputCls} />
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-sm font-semibold text-text-primary">Email</label>
-                    <input type="email" value={formData.email} onChange={e => setFormData({ ...formData, email: e.target.value })} className={inputCls} placeholder="nombre@empresa.com" />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-sm font-semibold text-text-primary">Teléfono</label>
-                    <input type="tel" value={formData.phone} onChange={e => setFormData({ ...formData, phone: e.target.value })} className={inputCls} placeholder="+52 55 1234 5678" />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-sm font-semibold text-text-primary">Empresa</label>
-                    <select value={formData.companyId} onChange={e => setFormData({ ...formData, companyId: e.target.value })} className={inputCls}>
-                      <option value="">Sin empresa</option>
-                      {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-2">
-                    <button type="button" onClick={() => setShowModal(false)} className="crm-press inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-text-secondary hover:bg-surface-sidebar lg:min-h-10">Cancelar</button>
-                    <Button type="submit">{editingId ? "Guardar cambios" : "Crear contacto"}</Button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
+      {dialog && <ContactDialog contact={dialog === "new" ? null : dialog} others={contacts} onClose={() => setDialog(null)} onSaved={handleSaved} />}
     </main>
   );
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
+import { withCompanyName } from "@/src/lib/contact-company";
 import { OMIT_MAIL_SECRETS } from "@/src/lib/company-safe";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -10,11 +11,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const organizationId = (session as any).currentOrganizationId;
     const { id } = await params;
 
-    const deal = await prisma.deal.findFirst({
+    const { data: deal } = await withCompanyName((omit) => prisma.deal.findFirst({
       where: { id, organizationId },
       include: {
         stage: { include: { pipeline: { include: { stages: { orderBy: { order: "asc" } } } } } },
-        contact: true,
+        contact: { omit },
         company: { omit: OMIT_MAIL_SECRETS },
         activities: {
           orderBy: { createdAt: "desc" },
@@ -35,7 +36,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
           include: { appointmentType: { select: { id: true, name: true, duration: true, color: true } } },
         },
       },
-    });
+    }));
 
     if (!deal) return NextResponse.json({ error: "Deal no encontrado" }, { status: 404 });
 

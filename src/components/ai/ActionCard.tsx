@@ -869,7 +869,10 @@ export function ActionCard({ action }: { action: ActionCardData }) {
         setFormData((prev) => {
           // Un borrador necesita empresa: si solo hay una, es esa.
           if (!prev.companyId) return action.type === "draft_email" && list.length === 1 ? { ...prev, companyId: list[0].id } : prev;
-          return list.some((c) => c.id === prev.companyId) ? prev : { ...prev, companyId: "" };
+          if (list.some((c) => c.id === prev.companyId)) return prev;
+          // Una empresa inventada se ignora. Al editar un contacto, "" significa «quitar su empresa»: ahí se borra la clave.
+          const { companyId: _unknown, ...rest } = prev;
+          return action.type === "edit_contact" ? (rest as typeof prev) : { ...prev, companyId: "" };
         });
       })
       .catch(() => {});

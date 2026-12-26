@@ -7,7 +7,7 @@ export type LeadForQuote = {
   title: string;
   value: number | null;
   currency: string;
-  contact: { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null } | null;
+  contact: { id: string; firstName: string; lastName: string | null; email: string | null; phone: string | null; companyName?: string | null } | null;
   company: { name: string } | null;
 };
 
@@ -29,7 +29,7 @@ export function dealToQuotePrefill(deal: LeadForQuote): QuotePrefill {
     dealId: deal.id,
     contactId: deal.contact?.id ?? "",
     clientName: contactName || deal.company?.name || deal.title,
-    clientCompany: deal.company?.name ?? "",
+    clientCompany: deal.company?.name ?? deal.contact?.companyName ?? "",
     clientEmail: deal.contact?.email ?? "",
     clientPhone: deal.contact?.phone ?? "",
     currency: deal.currency || "MXN",

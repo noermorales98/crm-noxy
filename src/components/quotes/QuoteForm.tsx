@@ -1,5 +1,6 @@
 "use client";
 
+import { contactCompany } from "@/src/lib/contact-company";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useToast } from "@/src/context/ToastContext";
@@ -159,7 +160,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
     const contact = contacts.find((c) => c.id === id);
     if (contact) {
       setClientName(`${contact.firstName}${contact.lastName ? " " + contact.lastName : ""}`);
-      setClientCompany(contact.company?.name || "");
+      setClientCompany(contactCompany(contact) || "");
       setClientEmail(contact.email || "");
       setClientPhone(contact.phone || "");
     }
@@ -314,7 +315,7 @@ export default function QuoteForm({ mode, quoteId }: QuoteFormProps) {
             <option value="">+ Cliente nuevo (sin contacto en el CRM)</option>
             {contacts.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.firstName} {c.lastName || ""}{c.company?.name ? ` · ${c.company.name}` : ""}
+                {c.firstName} {c.lastName || ""}{contactCompany(c) ? ` · ${contactCompany(c)}` : ""}
               </option>
             ))}
           </select>
