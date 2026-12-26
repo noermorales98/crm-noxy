@@ -79,6 +79,8 @@
 | FTD — Docs: los siete avisos graves de la segunda crítica (sugerencias, compartir, avisos) | `02-DOCS/wiki/ftd/kb-siete-graves.md` |
 | FTD — Empresas: las contraseñas de correo no salen al navegador | `02-DOCS/wiki/ftd/empresas-sin-contrasenas.md` |
 | FTD — Citas: las notas privadas no llegan a la IA | `02-DOCS/wiki/ftd/notas-privadas-fuera-de-la-ia.md` |
+| FTD — Ajustes: encender o apagar la sincronización del proyecto | `02-DOCS/wiki/ftd/ajuste-sincronizacion-proyecto.md` |
 | Spec — Documentos con editor visual (aprobada) | `02-DOCS/wiki/sdd/specs/documentos-editor-visual.md` |
 | Plan — Documentos con editor visual (entrega 1, tareas T101–T109) | `02-DOCS/wiki/sdd/plans/documentos-editor-visual.md` |
 | Verificación — Documentos, entrega 1 | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-1-2026-12-26.md` |
+| Verificación — Documentos, entrega 1 (r2) | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-1-2026-12-26-r2.md` |

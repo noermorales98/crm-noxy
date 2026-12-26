@@ -5,6 +5,7 @@ import { GranolaSettings } from "@/src/components/settings/GranolaSettings";
 import { AgentKeys } from "@/src/components/settings/AgentKeys";
 import { McpIntegrations } from "@/src/components/settings/McpIntegrations";
 import { NotionSettings } from "@/src/components/settings/NotionSettings";
+import { ProjectSyncSettings } from "@/src/components/settings/ProjectSyncSettings";
 import { SettingsScreen } from "@/src/components/settings/SettingsScreen";
 import { Block, Enter, PageHeader } from "@/src/components/ui";
 
@@ -140,6 +141,7 @@ export default function SettingsIntegrationsPage() {
         <NotionSettings />
         <McpIntegrations />
         <AgentKeys />
+        <ProjectSyncSettings />
       </div>
     </SettingsScreen>
   );
