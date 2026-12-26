@@ -54,7 +54,6 @@ export type KbMoveParams = {
   id: string;
   fromParentId: string | null;
   toParentId: string | null;
-  fromIndex: number;
   toIndex: number;
 };
 
@@ -304,11 +303,14 @@ export function KbProvider({ children }: { children: ReactNode }) {
   );
 
   const movePage = useCallback(
-    async ({ id, fromParentId, toParentId, fromIndex, toIndex }: KbMoveParams): Promise<boolean> => {
+    async ({ id, fromParentId, toParentId, toIndex }: KbMoveParams): Promise<boolean> => {
       const readList = (parentId: string | null) =>
         parentId === null ? rootPagesRef.current : cacheRef.current[parentId] ?? [];
 
       const applyLocal = () => {
+        // Por identidad y no por posición: entre soltar y mover (una pregunta, un reintento) la lista pudo cambiar.
+        const fromIndex = readList(fromParentId).findIndex((page) => page.id === id);
+        if (fromIndex < 0) return;
         if (fromParentId === toParentId) {
           const reordered = reorderList(readList(fromParentId), fromIndex, toIndex);
           if (fromParentId === null) {

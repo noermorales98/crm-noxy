@@ -1,72 +1,35 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
+import { DragDropContext, Droppable, Draggable, type DragUpdate, type DropResult, type ResponderProvided } from "@hello-pangea/dnd";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowDown01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { KbItemMenu } from "@/src/components/kb/KbItemMenu";
 import PageIcon from "@/src/components/kb/PageIcon";
-import { useKbContext, type KbNode } from "@/src/context/KbContext";
-import { fromDroppableId, toDroppableId } from "@/src/lib/kb-tree-dnd";
+import { useKbContext } from "@/src/context/KbContext";
+import { kbTreeDrop, kbTreeRows, type KbTreeRow } from "@/src/lib/kb-tree-dnd";
 import { useKbActions } from "@/src/hooks/useKbActions";
 import { useToast } from "@/src/context/ToastContext";
 import { rowClass } from "@/src/components/sidebar-parts";
 
 const ICON_SIZE = 16;
 
-function KbCollapsedDropSlot({
-  parentId,
-  depth,
-  isDragging,
-  draggingId,
-}: {
-  parentId: string;
-  depth: number;
-  isDragging: boolean;
-  draggingId: string | null;
-}) {
-  const dropDisabled = !isDragging || parentId === draggingId;
+const DRAG_INSTRUCTIONS =
+  "Pulsa espacio para coger la página. Con las flechas la mueves arriba o abajo; cuando se anuncie «dentro de» una carpeta, espacio la suelta en ella. Escape cancela.";
 
-  return (
-    <Droppable droppableId={toDroppableId(parentId)} isDropDisabled={dropDisabled}>
-      {(provided, snapshot) => (
-        <div
-          ref={provided.innerRef}
-          {...provided.droppableProps}
-          style={{ paddingLeft: `${28 + depth * 16}px` }}
-          className={`mx-1 flex items-center rounded text-xs text-text-secondary transition-all ${
-            dropDisabled
-              ? "pointer-events-none h-0 overflow-hidden"
-              : snapshot.isDraggingOver
-                ? "mb-0.5 h-7 bg-nav-active"
-                : "mb-0.5 min-h-7 border border-dashed border-border-subtle bg-nav-hover/50"
-          }`}
-        >
-          {!dropDisabled && <span className="px-2">Soltar en carpeta</span>}
-          {provided.placeholder}
-        </div>
-      )}
-    </Droppable>
-  );
-}
+const nameOf = (title: string) => `«${title || "Sin título"}»`;
 
-function KbTreeNode({
-  page,
-  index,
-  depth,
-  parentId,
-  draggingId,
-  onNavigate,
-}: {
-  page: KbNode;
-  index: number;
-  depth: number;
-  parentId: string | null;
-  draggingId: string | null;
+function KbTreeRowItem({ row, position, movingTo, onNavigate }: {
+  row: KbTreeRow;
+  position: number;
+  /** Solo en la fila que se arrastra, si va a cambiar de carpeta: tapa la de debajo, así que lo dice ella. */
+  movingTo: string | null;
   onNavigate?: () => void;
 }) {
+  const { page, depth, parentId } = row;
   const pathname = usePathname();
   const kb = useKbContext();
   const rowRef = useRef<HTMLDivElement>(null);
@@ -75,7 +38,6 @@ function KbTreeNode({
   const children = kb.getChildren(page.id);
   const loaded = children !== null;
   const hasChildren = page._count.children > 0 || (loaded && (children?.length ?? 0) > 0);
-  const isDragging = draggingId !== null;
 
   useEffect(() => {
     kb.registerActiveNode(page.id, isActive ? rowRef.current : null);
@@ -96,19 +58,23 @@ function KbTreeNode({
   const rowPad = 6 + depth * 16;
 
   return (
-    <>
-      <Draggable draggableId={page.id} index={index}>
-        {(provided, snapshot) => (
+    <Draggable draggableId={page.id} index={position}>
+      {(provided, snapshot) => {
+        const under = Boolean(snapshot.combineTargetFor);
+        return (
           <div
             ref={provided.innerRef}
             {...provided.draggableProps}
+            // Sobre otra fila la librería la vuelve translúcida y los dos nombres se mezclan.
+            style={snapshot.isDragging ? { ...provided.draggableProps.style, opacity: 1 } : provided.draggableProps.style}
             className={snapshot.isDragging ? "relative z-50" : undefined}
           >
             <div
               ref={rowRef}
               {...provided.dragHandleProps}
               // Misma fila que el resto de la barra (caja de 44 px, pastilla de 36 px, texto y activo iguales); solo cambia la sangría por nivel.
-              className={`${rowClass(isActive)} group cursor-pointer ${snapshot.isDragging ? "rounded-control bg-surface-elevated shadow-md ring-1 ring-border-subtle" : ""}`}
+              // Soltar aquí: sobre una carpeta se ilumina entera (entra); sobre una página, una línea debajo (queda a su lado).
+              className={`${rowClass(isActive)} group cursor-pointer ${snapshot.isDragging ? "rounded-control bg-surface-elevated shadow-md ring-1 ring-border-subtle" : ""} ${under ? (page.isFolder ? "bg-nav-active! ring-2 ring-inset ring-focus" : "shadow-[inset_0_-2px_0_var(--color-focus)]") : ""}`}
               style={{ paddingLeft: `${rowPad}px`, paddingRight: "8px", gap: "2px" }}
             >
               {hasChildren ? (
@@ -136,7 +102,7 @@ function KbTreeNode({
                     size={ICON_SIZE}
                   />
                 </span>
-                <span className="truncate">{page.title || "Sin título"}</span>
+                <span className="truncate">{movingTo ? `A ${movingTo}` : page.title || "Sin título"}</span>
               </Link>
 
               {/* Con ratón aparece al pasar o al enfocar; en táctil siempre está a la vista. */}
@@ -144,87 +110,17 @@ function KbTreeNode({
                 <KbItemMenu withCreate onNavigate={onNavigate} page={{ id: page.id, title: page.title, parentId, isFolder: page.isFolder, childCount: page._count.children }} />
               </div>
             </div>
+            {expanded && !snapshot.isDragging && !(loaded && children.length > 0) && (
+              loaded ? (
+                <p className="py-2 text-xs italic text-text-secondary" style={{ paddingLeft: `${50 + depth * 16}px` }}>Vacío</p>
+              ) : (
+                <div className="mx-3 h-9 animate-pulse rounded-control bg-nav-hover" style={{ marginLeft: `${22 + depth * 16}px` }} />
+              )
+            )}
           </div>
-        )}
-      </Draggable>
-
-      {!expanded && page.isFolder && (
-        <KbCollapsedDropSlot
-          parentId={page.id}
-          depth={depth}
-          isDragging={isDragging}
-          draggingId={draggingId}
-        />
-      )}
-
-      {expanded && (
-        <KbDroppableList
-          parentId={page.id}
-          items={loaded ? (children ?? []) : []}
-          depth={depth + 1}
-          draggingId={draggingId}
-          isLoading={!loaded}
-          onNavigate={onNavigate}
-        />
-      )}
-    </>
-  );
-}
-
-function KbDroppableList({
-  parentId,
-  items,
-  depth,
-  draggingId,
-  isLoading,
-  onNavigate,
-}: {
-  parentId: string | null;
-  items: KbNode[];
-  depth: number;
-  draggingId: string | null;
-  isLoading?: boolean;
-  onNavigate?: () => void;
-}) {
-  const droppableId = toDroppableId(parentId);
-  const emptyPad = 34 + depth * 16;
-
-  return (
-    <Droppable droppableId={droppableId}>
-      {(provided, snapshot) => (
-        <div
-          ref={provided.innerRef}
-          {...provided.droppableProps}
-          className={`min-h-[2px] transition-colors ${
-            snapshot.isDraggingOver ? "rounded-lg bg-nav-hover/60" : ""
-          }`}
-        >
-          {isLoading ? (
-            <div
-              className="mx-3 h-9 rounded-control bg-nav-hover animate-pulse"
-              style={{ marginLeft: `${6 + depth * 16}px` }}
-            />
-          ) : items.length === 0 && !snapshot.isDraggingOver ? (
-            <p className="py-2 text-xs italic text-text-secondary" style={{ paddingLeft: `${emptyPad}px` }}>
-              Vacío
-            </p>
-          ) : (
-            items.map((page, index) => (
-              <KbTreeNode
-                key={page.id}
-                page={page}
-                index={index}
-                depth={depth}
-                parentId={parentId}
-                draggingId={draggingId}
-                onNavigate={onNavigate}
-              />
-            ))
-          )}
-          {provided.placeholder}
-        </div>
-      )}
-    </Droppable>
+        );
+      }}
+    </Draggable>
   );
 }
 
@@ -233,47 +129,49 @@ export default function KbSidebarTree({ onNavigate }: { onNavigate?: () => void 
   const { create, allowExposure } = useKbActions({ onNavigate });
   const { addToast } = useToast();
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [movingTo, setMovingTo] = useState<string | null>(null);
 
-  const onDragEnd = useCallback(
-    (result: DropResult) => {
-      const { destination, source, draggableId } = result;
+  const { rootPages, getChildren, isExpanded } = kb;
+  const rows = useMemo(() => kbTreeRows(rootPages, getChildren, isExpanded, draggingId), [rootPages, getChildren, isExpanded, draggingId]);
 
-      const clearDrag = () => setDraggingId(null);
+  const dropOf = ({ draggableId, destination, combine }: Pick<DragUpdate, "draggableId" | "destination" | "combine">) =>
+    combine ? kbTreeDrop(rows, draggableId, { onto: combine.draggableId }, getChildren) : destination ? kbTreeDrop(rows, draggableId, { at: destination.index }, getChildren) : null;
 
-      if (!destination) {
-        clearDrag();
-        return;
+  // Los anuncios de la librería vienen en inglés.
+  const placeOf = (update: Pick<DragUpdate, "draggableId" | "destination" | "combine">) => {
+    const drop = dropOf(update);
+    if (!drop) return "Se queda donde está";
+    const parent = rows.find((row) => row.page.id === drop.parentId);
+    return `${parent ? `Dentro de ${nameOf(parent.page.title)}` : "En el inicio de Docs"}, posición ${drop.index + 1}`;
+  };
+
+  const onDragUpdate = (update: DragUpdate, provided: ResponderProvided) => {
+    provided.announce(placeOf(update));
+    const drop = dropOf(update);
+    const from = rows.find((row) => row.page.id === update.draggableId)?.parentId;
+    const parent = rows.find((row) => row.page.id === drop?.parentId);
+    setMovingTo(!drop || drop.parentId === from ? null : parent ? nameOf(parent.page.title) : "Inicio de Docs");
+  };
+
+  const onDragEnd = (result: DropResult, provided: ResponderProvided) => {
+    const source = rows.find((row) => row.page.id === result.draggableId);
+    const drop = result.reason === "DROP" ? dropOf(result) : null;
+    provided.announce(drop ? placeOf(result) : "Sin cambios");
+    setDraggingId(null);
+    setMovingTo(null);
+    if (!source || !drop) return;
+    const params = { id: result.draggableId, fromParentId: source.parentId, toParentId: drop.parentId, toIndex: drop.index };
+    const attempt = async () => {
+      if (params.fromParentId !== params.toParentId) {
+        const allowed = await allowExposure(params.id, params.toParentId);
+        if (allowed === "failed") addToast("No se movió: no se pudo comprobar quién la verá", "error", { label: "Reintentar", onClick: () => void attempt() });
+        if (allowed !== "yes") return;
       }
-      if (source.droppableId === destination.droppableId && source.index === destination.index) {
-        clearDrag();
-        return;
-      }
-
-      // Defer tree updates until @hello-pangea/dnd finishes its drag lifecycle.
-      requestAnimationFrame(() => {
-        clearDrag();
-        requestAnimationFrame(() => {
-          const params = {
-            id: draggableId,
-            fromParentId: fromDroppableId(source.droppableId),
-            toParentId: fromDroppableId(destination.droppableId),
-            fromIndex: source.index,
-            toIndex: destination.index,
-          };
-          const attempt = async () => {
-            if (params.fromParentId !== params.toParentId) {
-              const allowed = await allowExposure(params.id, params.toParentId);
-              if (allowed === "failed") addToast("No se movió: no se pudo comprobar quién la verá", "error", { label: "Reintentar", onClick: () => void attempt() });
-              if (allowed !== "yes") return;
-            }
-            if (!(await kb.movePage(params))) addToast("No se movió. Todo sigue donde estaba", "error", { label: "Reintentar", onClick: () => void attempt() });
-          };
-          void attempt();
-        });
-      });
-    },
-    [kb, addToast, allowExposure]
-  );
+      if (!(await kb.movePage(params))) addToast("No se movió. Todo sigue donde estaba", "error", { label: "Reintentar", onClick: () => void attempt() });
+    };
+    // La librería termina su arrastre antes de que cambie el árbol.
+    requestAnimationFrame(() => requestAnimationFrame(() => void attempt()));
+  };
 
   return (
     <div data-kb className="flex flex-col">
@@ -298,16 +196,23 @@ export default function KbSidebarTree({ onNavigate }: { onNavigate?: () => void 
           </div>
         ) : (
           <DragDropContext
-            onDragStart={(start) => setDraggingId(start.draggableId)}
+            dragHandleUsageInstructions={DRAG_INSTRUCTIONS}
+            // Lo de dentro de una carpeta se recoge antes de medir las filas: viaja con ella y no puede ser su destino.
+            onBeforeCapture={(start) => flushSync(() => setDraggingId(start.draggableId))}
+            onDragStart={(start, provided) => provided.announce(`Has cogido ${nameOf(rows.find((row) => row.page.id === start.draggableId)?.page.title ?? "")}`)}
+            onDragUpdate={onDragUpdate}
             onDragEnd={onDragEnd}
           >
-            <KbDroppableList
-              parentId={null}
-              items={kb.rootPages}
-              depth={0}
-              draggingId={draggingId}
-              onNavigate={onNavigate}
-            />
+            <Droppable droppableId="kb-tree" isCombineEnabled>
+              {(provided) => (
+                <div ref={provided.innerRef} {...provided.droppableProps}>
+                  {rows.map((row, position) => (
+                    <KbTreeRowItem key={row.page.id} row={row} position={position} movingTo={row.page.id === draggingId ? movingTo : null} onNavigate={onNavigate} />
+                  ))}
+                  {provided.placeholder}
+                </div>
+              )}
+            </Droppable>
           </DragDropContext>
         )}
       </div>
