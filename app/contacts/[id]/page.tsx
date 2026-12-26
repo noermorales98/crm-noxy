@@ -4,6 +4,7 @@ import { prisma } from "@/src/lib/db";
 import { visibleContactWhere } from "@/src/lib/visible-contacts";
 import { summarizeContact } from "@/src/lib/record-summary";
 import ContactDetail from "@/src/components/detail/ContactDetail";
+import { withCompanyName } from "@/src/lib/contact-company";
 import { AiPageContext } from "@/src/components/ai/AskAiButton";
 
 export default async function ContactDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -12,7 +13,8 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
   if (!session?.user || !session.currentOrganizationId) redirect("/login");
   const organizationId = session.currentOrganizationId;
 
-  const contact = await prisma.contact.findFirst({
+  const { data: contact } = await withCompanyName((omit) => prisma.contact.findFirst({
+    omit,
     where: { id, organizationId, AND: [visibleContactWhere] },
     include: {
       company: { select: { id: true, name: true } },
@@ -36,7 +38,7 @@ export default async function ContactDetailPage({ params }: { params: Promise<{ 
         select: { id: true, status: true, sentAt: true, createdAt: true, campaign: { select: { subject: true } } },
       },
     },
-  });
+  }));
   if (!contact) notFound();
 
   const summary = summarizeContact({

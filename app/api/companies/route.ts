@@ -50,10 +50,11 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { name, website, industry } = body;
+    const { website, industry } = body;
+    const name = typeof body.name === "string" ? body.name.trim() : "";
 
     if (!name) {
-      return NextResponse.json({ error: "Company name is required" }, { status: 400 });
+      return NextResponse.json({ error: "Escribe el nombre de la empresa." }, { status: 400 });
     }
 
     const company = await prisma.company.create({
@@ -64,6 +65,7 @@ export async function POST(req: Request) {
         organizationId: currentOrganizationId,
       },
       omit: OMIT_MAIL_SECRETS,
+      include: { _count: { select: { contacts: true } } },
     });
 
     return NextResponse.json(company, { status: 201 });
@@ -86,11 +88,12 @@ export async function PUT(req: Request) {
     }
 
     const body = await req.json();
-    const { id, name, website, industry, hideContacts } = body;
-    const hideOnly = typeof hideContacts === "boolean" && (typeof name !== "string" || !name.trim());
+    const { id, website, industry, hideContacts } = body;
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const hideOnly = typeof hideContacts === "boolean" && !name;
 
     if (!id || (!name && !hideOnly)) {
-      return NextResponse.json({ error: "Company ID and name are required" }, { status: 400 });
+      return NextResponse.json({ error: "Escribe el nombre de la empresa." }, { status: 400 });
     }
 
     // Verify company belongs to the user's current organization
@@ -100,7 +103,7 @@ export async function PUT(req: Request) {
     });
 
     if (!existingCompany || existingCompany.organizationId !== currentOrganizationId) {
-      return NextResponse.json({ error: "Company not found or unauthorized" }, { status: 404 });
+      return NextResponse.json({ error: "Esa empresa ya no existe." }, { status: 404 });
     }
 
     const company = await prisma.company.update({

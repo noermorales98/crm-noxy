@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
+import { contactCompany, withCompanyName } from "@/src/lib/contact-company";
 import { auth } from "@/auth";
 import { hasPermission } from "@/src/lib/permissions";
 import { addressesIn } from "@/src/lib/email-compose";
@@ -22,13 +23,14 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     const address = addressesIn(email.type === "RECEIVED" ? email.fromAddress : email.toAddress)[0] ?? null;
     if (!address) return NextResponse.json({ address: null, canCreate: false, contact: null, deal: null, appointment: null });
 
-    const [contacts, own] = await Promise.all([
-      prisma.contact.findMany({
+    const [{ data: contacts }, own] = await Promise.all([
+      withCompanyName((omit) => prisma.contact.findMany({
         where: { organizationId, email: address },
         orderBy: { updatedAt: "desc" },
         take: 5,
-        select: { id: true, firstName: true, lastName: true, company: { select: { name: true } } },
-      }),
+        omit,
+        include: { company: { select: { name: true } } },
+      })),
       prisma.company.count({ where: { organizationId, OR: [{ smtpFromEmail: address }, { smtpUser: address }, { imapUser: address }] } }),
     ]);
     const contactIds = contacts.map((c) => c.id);
@@ -50,7 +52,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
     return NextResponse.json({
       address,
       canCreate: !contact && own === 0 && !isAutomatedSender(address),
-      contact: contact && { id: contact.id, name: [contact.firstName, contact.lastName].filter(Boolean).join(" "), company: contact.company?.name ?? null },
+      contact: contact && { id: contact.id, name: [contact.firstName, contact.lastName].filter(Boolean).join(" "), company: contactCompany(contact) },
       deal: deal && { id: deal.id, title: deal.title, stage: deal.stage.name },
       appointment,
     });

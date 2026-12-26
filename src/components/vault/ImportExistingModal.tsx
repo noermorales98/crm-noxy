@@ -1,5 +1,6 @@
 "use client";
 
+import { contactCompany } from "@/src/lib/contact-company";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Building02Icon, User02Icon } from "@hugeicons/core-free-icons";
@@ -66,11 +67,11 @@ export default function ImportExistingModal({
           .filter((company) => matchesText(search, company.name))
           .map((company) => ({ id: company.id, name: company.name, body: { name: company.name, companyId: company.id } }))
       : data.contacts
-          .filter((contact) => matchesText(search, fullName(contact), contact.email, contact.company?.name))
+          .filter((contact) => matchesText(search, fullName(contact), contact.email, contactCompany(contact)))
           .map((contact) => ({
             id: contact.id,
             name: fullName(contact),
-            detail: contact.company?.name || contact.email,
+            detail: contactCompany(contact) || contact.email,
             body: { name: fullName(contact), contactId: contact.id, companyId: contact.company?.id || null, contactName: fullName(contact), email: contact.email || null, phone: contact.phone || null },
           }));
 

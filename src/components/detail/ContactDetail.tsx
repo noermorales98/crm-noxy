@@ -5,10 +5,15 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CallIcon, Mail01Icon, Message01Icon, Unlink01Icon, WhatsappIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Block, Chip, DataList, DealIconBadge, EmptyState, type ChipTone } from "@/src/components/ui";
+import { Block, Button, Chip, DataList, DealIconBadge, EmptyState, type ChipTone } from "@/src/components/ui";
 import { PropertiesCard, RecordShell } from "@/src/components/detail/RecordShell";
 import { formatByCurrency, type Money } from "@/src/lib/deal-sales";
 import { formatMoney } from "@/src/lib/quote-format";
+import ContactDialog from "@/src/components/contacts/ContactDialog";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { useToast } from "@/src/context/ToastContext";
+import { contactCompany } from "@/src/lib/contact-company";
+import { vaultRequest } from "@/src/lib/vault-ui";
 import { ManualAppointmentDialog } from "@/src/components/ManualAppointmentDialog";
 import { LinkDealDialog } from "@/src/components/LinkDealDialog";
 import { LinkAppointmentDialog } from "@/src/components/LinkAppointmentDialog";
@@ -23,6 +28,7 @@ type Contact = {
   createdAt: string;
   updatedAt: string;
   company: { id: string; name: string } | null;
+  companyName?: string | null;
   sourceForm: { id: string; name: string } | null;
   deals: { id: string; title: string; value: number | null; currency: string; isArchived: boolean; updatedAt: string; stage: { name: string; isWon: boolean; isLost: boolean } }[];
   quotes: { id: string; folio: string; status: string; total: number; currency: string; issuedAt: string }[];
@@ -47,19 +53,19 @@ const ROW_LINK = "flex min-w-0 flex-1 items-center gap-3 text-left";
 
 export default function ContactDetail({ contact, summary }: { contact: Contact; summary: Summary }) {
   const router = useRouter();
+  const { confirm } = useConfirm();
+  const { addToast } = useToast();
+  const [editing, setEditing] = useState(false);
   const [showAppointment, setShowAppointment] = useState(false);
   const [showLinkDeal, setShowLinkDeal] = useState(false);
   const [showLinkAppointment, setShowLinkAppointment] = useState(false);
   const name = [contact.firstName, contact.lastName].filter(Boolean).join(" ");
   const phone = contact.phone?.replace(/[\s\-().]/g, "") ?? "";
   const unlinkAppointment = async (appointmentId: string) => {
-    if (!confirm("¿Desvincular esta cita del contacto? La cita no se borra ni se cancela.")) return;
-    const res = await fetch(`/api/appointments/${appointmentId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contactId: null }),
-    });
-    if (res.ok) router.refresh();
+    if (!(await confirm({ title: "¿Desvincular esta cita?", description: "La cita no se borra ni se cancela: solo deja de salir en este contacto.", confirmText: "Desvincular", cancelText: "Cancelar", variant: "warning" }))) return;
+    const result = await vaultRequest("desvincular la cita", `/api/appointments/${appointmentId}`, "PATCH", { contactId: null });
+    if (result.ok) router.refresh();
+    else addToast(result.error, "error");
   };
   const quickActions = [
     ...(phone ? [
@@ -77,8 +83,13 @@ export default function ContactDetail({ contact, summary }: { contact: Contact; 
       crumb="Contactos"
       title={name}
       leading={<DealIconBadge icon="user" />}
-      subtitle={[contact.company?.name, contact.email].filter(Boolean).join(" · ") || "Contacto sin empresa ni correo"}
-      badges={summary.wonLeads > 0 ? <Chip tone="done">Cliente: {summary.wonLeads} {summary.wonLeads === 1 ? "venta" : "ventas"}</Chip> : undefined}
+      subtitle={[contactCompany(contact), contact.email].filter(Boolean).join(" · ") || "Contacto sin empresa ni correo"}
+      badges={
+        <>
+          {summary.wonLeads > 0 && <Chip tone="done">Cliente: {summary.wonLeads} {summary.wonLeads === 1 ? "venta" : "ventas"}</Chip>}
+          <Button variant="outline" onClick={() => setEditing(true)}>Editar contacto</Button>
+        </>
+      }
       quickActions={quickActions}
       stats={[
         { label: "Deals abiertos", value: summary.openLeads },
@@ -207,7 +218,7 @@ export default function ContactDetail({ contact, summary }: { contact: Contact; 
           rows={[
             { label: "Correo", value: contact.email ? <a href={`mailto:${contact.email}`} className="truncate hover:underline">{contact.email}</a> : "Sin correo" },
             { label: "Teléfono", value: contact.phone ? <a href={`tel:${contact.phone}`} className="tabular-nums hover:underline">{contact.phone}</a> : "Sin teléfono" },
-            { label: "Empresa", value: contact.company ? <Link href="/companies" className="truncate hover:underline">{contact.company.name}</Link> : "Sin empresa" },
+            { label: "Empresa", value: contact.company ? <Link href={`/contacts?empresa=${contact.company.id}`} title="Ver los contactos de esta empresa" className="truncate hover:underline">{contact.company.name}</Link> : contactCompany(contact) ? <span className="truncate">{contactCompany(contact)}</span> : "Sin empresa" },
             { label: "Origen", value: contact.sourceForm ? contact.sourceForm.name : contact.source || "Sin origen" },
             { label: "Creado", value: day(contact.createdAt) },
             { label: "Actualizado", value: day(contact.updatedAt) },
@@ -215,6 +226,18 @@ export default function ContactDetail({ contact, summary }: { contact: Contact; 
         />
       }
     />
+    {editing && (
+      <ContactDialog
+        contact={contact}
+        onClose={() => setEditing(false)}
+        onSaved={(_, hidden) => {
+          setEditing(false);
+          addToast(hidden ? "Contacto guardado. Ya no se ve porque su empresa tiene los contactos ocultos." : "Contacto actualizado.", "success");
+          if (hidden) router.push("/contacts");
+          else router.refresh();
+        }}
+      />
+    )}
     <ManualAppointmentDialog
       open={showAppointment}
       onClose={() => setShowAppointment(false)}

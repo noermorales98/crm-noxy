@@ -403,6 +403,8 @@ model Contact {
 
   companyId String?
   company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  // Empresa escrita a mano, sin ficha en Empresas. Solo cuenta si no hay `companyId`. Omitida por defecto en src/lib/db.ts.
+  companyName String?
 
   deals        Deal[]
   tasks        Task[]

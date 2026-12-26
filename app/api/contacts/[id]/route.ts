@@ -18,7 +18,7 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
     });
 
     if (!contact) {
-      return NextResponse.json({ error: "Contact not found or unauthorized" }, { status: 404 });
+      return NextResponse.json({ error: "Ese contacto ya no existe." }, { status: 404 });
     }
 
     await prisma.contact.delete({

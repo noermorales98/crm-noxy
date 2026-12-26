@@ -25,6 +25,13 @@ test("dealToQuotePrefill builds the quote form from a lead", () => {
   assert.deepEqual(prefill.items, [{ description: "Sitio web", quantity: 1, unitPrice: 12000, discount: 0 }]);
 });
 
+test("dealToQuotePrefill usa la empresa escrita en el contacto si el deal no tiene ficha", () => {
+  const contact = { id: "c1", firstName: "Ana", lastName: null, email: null, phone: null, companyName: "Taller Luna" };
+  const deal = { id: "d4", title: "T", value: 1, currency: "USD", contact };
+  assert.equal(dealToQuotePrefill({ ...deal, company: null }).clientCompany, "Taller Luna");
+  assert.equal(dealToQuotePrefill({ ...deal, company: { name: "Beta" } }).clientCompany, "Beta");
+});
+
 test("dealToQuotePrefill copes with a lead that has no contact, value or company", () => {
   const prefill = dealToQuotePrefill({ id: "d2", title: "Lead sin datos", value: null, currency: "USD", contact: null, company: { name: "Beta" } });
   assert.equal(prefill.contactId, "");
