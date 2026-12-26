@@ -15,6 +15,7 @@ import {
 import { input as inputCls } from "@/src/lib/crm-ui";
 import { fmtUSD, fmtMXN, fmtCurrency, StatCard, StatChip, type StatDef } from "@/src/components/pipeline/PipelineShared";
 import DeleteClientVaultDialog from "@/src/components/DeleteClientVaultDialog";
+import { vaultRequest } from "@/src/lib/vault-ui";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
 import { Chip, DataTable, EmptyState, Enter, ErrorState, PageHeader, Skeleton, useDialog } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
@@ -397,7 +398,8 @@ export default function ClientesPage() {
   const [showClientModal, setShowClientModal] = useState(false);
   const [selectedClient, setSelectedClient] = useState<any>(null);
   const [pendingDelete, setPendingDelete] = useState<any>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState<"keep" | "delete" | null>(null);
+  const [deleteError, setDeleteError] = useState("");
   const [hiddenStats, setHiddenStats] = useState<Set<string>>(new Set());
 
   // ─── Hidden stat cards (persisted) ─────────────────────────────────────────
@@ -509,16 +511,14 @@ export default function ClientesPage() {
 
   const confirmDeleteClient = async (vault: "delete" | "keep") => {
     if (!pendingDelete) return;
-    setDeleteBusy(true);
-    try {
-      const res = await fetch(`/api/clients/${pendingDelete.id}?vault=${vault}`, { method: "DELETE" });
-      if (!res.ok) return;
-      setClients((prev) => prev.filter((c) => c.id !== pendingDelete.id));
-      if (selectedClient?.id === pendingDelete.id) setSelectedClient(null);
-      setPendingDelete(null);
-    } finally {
-      setDeleteBusy(false);
-    }
+    setDeleteBusy(vault);
+    setDeleteError("");
+    const result = await vaultRequest(vault === "keep" ? "quitar al cliente de Suscripciones" : "eliminar al cliente", `/api/clients/${pendingDelete.id}?vault=${vault}`, "DELETE");
+    setDeleteBusy(null);
+    if (!result.ok) return setDeleteError(result.error);
+    setClients((prev) => prev.filter((c) => c.id !== pendingDelete.id));
+    if (selectedClient?.id === pendingDelete.id) setSelectedClient(null);
+    setPendingDelete(null);
   };
 
   // ─── Stats ────────────────────────────────────────────────────────────────
@@ -670,9 +670,12 @@ export default function ClientesPage() {
       {pendingDelete && (
         <DeleteClientVaultDialog
           name={pendingDelete.name}
-          vaultCount={pendingDelete._count?.vaultEntries ?? 0}
+          entries={pendingDelete._count?.vaultEntries ?? 0}
+          payments={pendingDelete._count?.payments ?? pendingDelete.payments?.length ?? 0}
+          listed
           busy={deleteBusy}
-          onCancel={() => { if (!deleteBusy) setPendingDelete(null); }}
+          error={deleteError}
+          onCancel={() => { setPendingDelete(null); setDeleteError(""); }}
           onKeepVault={() => confirmDeleteClient("keep")}
           onDeleteVault={() => confirmDeleteClient("delete")}
         />

@@ -83,7 +83,7 @@ export default function ProjectWorkspaceHeader({ project, tasksCount, docsCount,
                 )}
                 {project.clientId && (
                   <Link
-                    href="/pipeline/clientes"
+                    href={`/boveda/${project.clientId}`}
                     className={`${chip} min-h-11 border border-line text-text-secondary transition-colors hover:bg-surface-sidebar hover:text-text-primary lg:min-h-7`}
                   >
                     <HugeiconsIcon icon={LockPasswordIcon} size={12} />

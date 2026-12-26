@@ -1,58 +1,65 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useHeader } from "@/src/context/HeaderContext";
+import { ActionMenu, EmptyState, ErrorState, PageHeader, Skeleton, buttonClass } from "@/src/components/ui";
+import DeleteVaultClient from "@/src/components/vault/DeleteVaultClient";
 import VaultPanel from "@/src/components/vault/VaultPanel";
 import VaultClientSearch from "@/src/components/vault/VaultClientSearch";
+import { useCanManageClients, useVaultClients } from "@/src/components/vault/useVaultClients";
 
 export default function BovedaClientPage() {
   const { clientId } = useParams<{ clientId: string }>();
   const router = useRouter();
-  const { resetState } = useHeader();
-  const [clientName, setClientName] = useState<string | null>(null);
-  const [allClients, setAllClients] = useState<{ id: string; name: string }[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { setConfig } = useHeader();
+  const canManage = useCanManageClients();
+  const { clients, error, retry } = useVaultClients();
+  const [deleting, setDeleting] = useState(false);
+  const client = clients?.find((item) => item.id === clientId);
+  const title = client?.name ?? "Bóveda";
 
   useEffect(() => {
-    return () => resetState();
-  }, []); // eslint-disable-line
-
-  useEffect(() => {
-    async function loadClient() {
-      setLoading(true);
-      const res = await fetch("/api/clients");
-      if (res.ok) {
-        const clients = await res.json();
-        setAllClients(clients.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name })));
-        const client = clients.find((c: any) => c.id === clientId);
-        if (client) {
-          setClientName(client.name);
-        } else {
-          router.replace("/boveda");
-        }
-      } else {
-        router.replace("/boveda");
-      }
-      setLoading(false);
-    }
-    if (clientId) loadClient();
-  }, [clientId, router]);
-
-  if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-line border-t-action-primary rounded-full animate-spin" />
-      </div>
-    );
-  }
+    setConfig({ title, backHref: "/boveda", pageHeader: true });
+    return () => setConfig({});
+  }, [title, setConfig]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 border-b border-line px-4 py-3 sm:px-6">
-        <VaultClientSearch clients={allClients} currentId={clientId} />
-      </div>
-      <VaultPanel clientId={clientId} clientName={clientName ?? undefined} />
-    </div>
+    <main data-vault className="crm-mobile-bottom-clearance flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto bg-surface-app px-4 py-5 sm:px-6 sm:py-6">
+      {error ? (
+        <ErrorState title={error} onRetry={retry} />
+      ) : !clients ? (
+        <Skeleton shape="rows" count={6} label="Cargando el cliente" />
+      ) : !client ? (
+        <EmptyState
+          title="Este cliente ya no está en la Bóveda"
+          body="Puede que alguien lo haya eliminado o que sea de otra marca."
+          action={<Link href="/boveda" className={buttonClass({ variant: "secondary" })}>Ver todos los clientes</Link>}
+        />
+      ) : (
+        <>
+          <PageHeader
+            title={client.name}
+            subtitle="Contraseñas y redes sociales del cliente"
+            actions={canManage ? (
+              <ActionMenu label="Acciones del cliente" portal items={[{ key: "delete", label: "Eliminar cliente…", tone: "danger", onSelect: () => setDeleting(true) }]} />
+            ) : undefined}
+          />
+          <VaultClientSearch clients={clients} currentId={clientId} />
+          <VaultPanel key={clientId} clientId={clientId} />
+          {deleting && (
+            <DeleteVaultClient
+              client={client}
+              onClose={() => setDeleting(false)}
+              onDeleted={() => {
+                router.push("/boveda");
+                router.refresh();
+              }}
+            />
+          )}
+        </>
+      )}
+    </main>
   );
 }

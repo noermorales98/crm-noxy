@@ -2,178 +2,107 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Add01Icon,
-  User02Icon,
-} from "@hugeicons/core-free-icons";
-import AddClientModal from "./AddClientModal";
-import ImportExistingModal from "./ImportExistingModal";
-import DeleteClientVaultDialog from "@/src/components/DeleteClientVaultDialog";
-
-const ICON_COLOR = "#0B0B18";
-const ICON_SIZE = 16;
-
-const itemBase = "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors";
-const itemActive = "bg-nav-active text-text-primary font-medium";
-const itemHover = "hover:bg-nav-hover";
-const itemIdle = "text-text-primary";
-
-function navItemClass(isActive: boolean, extra = "") {
-  return `${itemBase} ${isActive ? itemActive : `${itemIdle} ${itemHover}`} ${extra}`.trim();
-}
-
-type VaultClient = { id: string; name: string; _count?: { vaultEntries: number } };
+import { Add01Icon, Delete02Icon, User02Icon } from "@hugeicons/core-free-icons";
+import { cn } from "@/src/components/ui";
+import { plural, type VaultClient } from "@/src/lib/vault-ui";
+import DeleteVaultClient from "./DeleteVaultClient";
+import { useAddClient } from "./useAddClient";
+import { useCanManageClients, useVaultClients } from "./useVaultClients";
 
 export default function VaultNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { data: session } = useSession();
-  const [clients, setClients] = useState<VaultClient[]>([]);
+  const canManage = useCanManageClients();
+  const { clients, error, retry } = useVaultClients();
+  const { openNew, openExisting, dialogs } = useAddClient(onNavigate);
   const [deleting, setDeleting] = useState<VaultClient | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
 
-  const fetchClients = useCallback(async () => {
-    const res = await fetch("/api/clients");
-    if (res.ok) setClients(await res.json());
-  }, []);
-
-  useEffect(() => {
-    if (session?.user) fetchClients();
-  }, [session, fetchClients]);
-
-  const filtered = clients;
-
-  function handleClientAdded(client: { id: string; name: string }) {
-    setShowAddModal(false);
-    setShowImportModal(false);
-    fetchClients();
-    onNavigate?.();
-    router.push(`/boveda/${client.id}`);
-  }
-
-  async function confirmDelete(vault: "delete" | "keep") {
-    if (!deleting) return;
-    setDeleteBusy(true);
-    try {
-      const res = await fetch(`/api/clients/${deleting.id}?vault=${vault}`, { method: "DELETE" });
-      if (!res.ok) return;
-
-      if (vault === "delete") {
-        const viewingDeleted = pathname === `/boveda/${deleting.id}`;
-        const next = clients.filter((c) => c.id !== deleting.id);
-        setClients(next);
-        if (viewingDeleted) {
-          onNavigate?.();
-          router.push(next.length > 0 ? `/boveda/${next[0].id}` : "/boveda");
-        }
-      }
-      setDeleting(null);
-    } finally {
-      setDeleteBusy(false);
+  function afterDelete(id: string) {
+    if (pathname === `/boveda/${id}`) {
+      onNavigate?.();
+      router.push("/boveda");
     }
+    router.refresh();
   }
 
   return (
-    <>
-      <div className="flex flex-col h-full">
-        <div className="pb-2 shrink-0 flex flex-col">
+    <div data-vault className="flex h-full flex-col">
+      {canManage && (
+        <div className="flex shrink-0 flex-col pb-2">
           <button
-            onClick={() => setShowAddModal(true)}
+            type="button"
+            onClick={openNew}
             className="relative isolate flex min-h-11 w-full items-center gap-2 px-3 text-sm font-medium text-text-primary outline-none before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-control before:border before:border-control before:bg-surface-elevated hover:before:bg-nav-hover focus-visible:before:ring-2 focus-visible:before:ring-focus"
           >
-            <HugeiconsIcon icon={Add01Icon} size={ICON_SIZE} aria-hidden="true" />
+            <HugeiconsIcon icon={Add01Icon} size={16} aria-hidden="true" />
             Nuevo cliente
           </button>
           <button
-            onClick={() => setShowImportModal(true)}
-            className="flex min-h-11 w-full items-center gap-2 px-3 text-sm font-medium text-text-secondary-strong hover:text-text-primary rounded-control outline-none focus-visible:ring-2 focus-visible:ring-focus"
+            type="button"
+            onClick={openExisting}
+            className="flex min-h-11 w-full items-center gap-2 rounded-control px-3 text-sm font-medium text-text-secondary-strong outline-none hover:text-text-primary focus-visible:ring-2 focus-visible:ring-focus"
           >
             Agregar existente
           </button>
         </div>
+      )}
 
-        <div className="pb-2">
-          {filtered.length === 0 ? (
-            <p className="text-xs text-text-secondary px-1 py-2 italic">
-              Sin clientes
-            </p>
-          ) : (
-            <div className="flex flex-col gap-0.5">
-              {filtered.map((client) => {
-                const isActive = pathname === `/boveda/${client.id}`;
-                const count = client._count?.vaultEntries ?? 0;
-                return (
-                  <div key={client.id} className="group relative">
-                    <Link
-                      href={`/boveda/${client.id}`}
-                      onClick={onNavigate}
-                      className={navItemClass(isActive, "justify-between pr-8 w-full")}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <HugeiconsIcon icon={User02Icon} size={ICON_SIZE} color={ICON_COLOR} />
-                        <span className="truncate">{client.name}</span>
-                      </span>
-                      {count > 0 && (
-                        <span className="text-xs font-bold px-1.5 py-0.5 rounded-full bg-nav-hover text-text-secondary shrink-0">
-                          {count}
-                        </span>
-                      )}
-                    </Link>
-                    <button
-                        onClick={() => setDeleting(client)}
-                        className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 p-1 hover:bg-nav-active rounded-md transition-all"
-                        title="Eliminar cliente"
-                      >
-                        <svg
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          className="text-text-secondary"
-                        >
-                          <polyline points="3 6 5 6 21 6" />
-                          <path d="M19 6l-1 14H6L5 6" />
-                          <path d="M10 11v6M14 11v6" />
-                          <path d="M9 6V4h6v2" />
-                        </svg>
-                      </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {error ? (
+        <div role="alert" className="px-3 py-2 text-sm text-text-secondary-strong">
+          <p>{error}</p>
+          <button type="button" onClick={retry} className="min-h-11 font-semibold text-text-primary underline underline-offset-2 lg:min-h-8">Reintentar</button>
         </div>
-      </div>
+      ) : !clients ? (
+        <p role="status" className="px-3 py-2 text-sm text-text-secondary-strong">Cargando clientes…</p>
+      ) : clients.length === 0 ? (
+        <p className="px-3 py-2 text-sm text-text-secondary-strong">Sin clientes</p>
+      ) : (
+        <ul className="flex flex-col gap-0.5 pb-2">
+          {clients.map((client) => {
+            const active = pathname === `/boveda/${client.id}`;
+            return (
+              <li key={client.id} className="group relative">
+                <Link
+                  href={`/boveda/${client.id}`}
+                  onClick={onNavigate}
+                  aria-current={active ? "page" : undefined}
+                  title={client.name}
+                  className={cn(
+                    "flex min-h-11 w-full items-center gap-2.5 rounded-control py-2 pl-3 text-sm text-text-primary transition-colors lg:min-h-9",
+                    canManage ? "pr-11" : "pr-3",
+                    active ? "bg-nav-active font-medium" : "hover:bg-nav-hover",
+                  )}
+                >
+                  <HugeiconsIcon icon={User02Icon} size={16} aria-hidden="true" className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{client.name}</span>
+                  {client.entries > 0 && (
+                    <span className="shrink-0 rounded-full bg-nav-hover px-1.5 py-0.5 text-xs font-semibold tabular-nums text-text-secondary-strong">
+                      <span aria-hidden="true">{client.entries}</span>
+                      <span className="sr-only">{plural(client.entries, "acceso", "accesos")}</span>
+                    </span>
+                  )}
+                </Link>
+                {canManage && (
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(client)}
+                    aria-label={`Eliminar a ${client.name}`}
+                    title="Eliminar cliente"
+                    className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-control text-text-secondary-strong opacity-0 hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                  >
+                    <HugeiconsIcon icon={Delete02Icon} size={14} aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      {showAddModal && (
-        <AddClientModal
-          onSuccess={handleClientAdded}
-          onClose={() => setShowAddModal(false)}
-        />
-      )}
-      {showImportModal && (
-        <ImportExistingModal
-          onSuccess={handleClientAdded}
-          onClose={() => setShowImportModal(false)}
-        />
-      )}
-      {deleting && (
-        <DeleteClientVaultDialog
-          name={deleting.name}
-          vaultCount={deleting._count?.vaultEntries ?? 0}
-          busy={deleteBusy}
-          onCancel={() => { if (!deleteBusy) setDeleting(null); }}
-          onKeepVault={() => confirmDelete("keep")}
-          onDeleteVault={() => confirmDelete("delete")}
-        />
-      )}
-    </>
+      {dialogs}
+      {deleting && <DeleteVaultClient client={deleting} onClose={() => setDeleting(null)} onDeleted={() => afterDelete(deleting.id)} />}
+    </div>
   );
 }

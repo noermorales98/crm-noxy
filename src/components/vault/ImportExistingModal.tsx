@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Cancel01Icon,
-  Building02Icon,
-  User02Icon,
-  Search01Icon,
-} from "@hugeicons/core-free-icons";
+import { Building02Icon, User02Icon } from "@hugeicons/core-free-icons";
+import { Dialog, ErrorState, Segmented, Skeleton } from "@/src/components/ui";
+import { matchesText, vaultRequest, type VaultClient } from "@/src/lib/vault-ui";
+import FormError from "./FormError";
+import SearchField from "./SearchField";
 
 type Company = { id: string; name: string };
 type Contact = {
@@ -18,7 +17,10 @@ type Contact = {
   phone?: string | null;
   company?: { id: string; name: string } | null;
 };
-type Client = { companyId?: string | null; contactId?: string | null };
+type Data = { companies: Company[]; contacts: Contact[] };
+type Row = { id: string; name: string; detail?: string | null; body: Record<string, unknown> };
+
+const fullName = (contact: Contact) => `${contact.firstName} ${contact.lastName || ""}`.trim();
 
 export default function ImportExistingModal({
   onSuccess,
@@ -28,243 +30,112 @@ export default function ImportExistingModal({
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<"companies" | "contacts">("companies");
-  const [companies, setCompanies] = useState<Company[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [usedCompanyIds, setUsedCompanyIds] = useState<Set<string>>(new Set());
-  const [usedContactIds, setUsedContactIds] = useState<Set<string>>(new Set());
+  const [data, setData] = useState<Data | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
   const [importingId, setImportingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const busy = useRef(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [companiesRes, contactsRes, clientsRes] = await Promise.all([
-        fetch("/api/companies"),
-        fetch("/api/contacts"),
-        fetch("/api/clients"),
-      ]);
-      if (companiesRes.ok) setCompanies(await companiesRes.json());
-      if (contactsRes.ok) setContacts(await contactsRes.json());
-      if (clientsRes.ok) {
-        const clients: Client[] = await clientsRes.json();
-        setUsedCompanyIds(new Set(clients.map((c) => c.companyId).filter(Boolean) as string[]));
-        setUsedContactIds(new Set(clients.map((c) => c.contactId).filter(Boolean) as string[]));
-      }
-    } finally {
-      setLoading(false);
-    }
+    const [companies, contacts, clients] = await Promise.all([
+      vaultRequest<Company[]>("cargar las empresas", "/api/companies"),
+      vaultRequest<Contact[]>("cargar los contactos", "/api/contacts"),
+      vaultRequest<VaultClient[]>("cargar los clientes", "/api/vault/clients"),
+    ]);
+    // Sin alguna de las tres listas se ofrecería algo que ya está, o parecería que no hay nada.
+    if (!companies.ok) return setLoadError(companies.error);
+    if (!contacts.ok) return setLoadError(contacts.error);
+    if (!clients.ok) return setLoadError(clients.error);
+    const usedCompanies = new Set(clients.data.map((client) => client.companyId));
+    const usedContacts = new Set(clients.data.map((client) => client.contactId));
+    setData({
+      companies: companies.data.filter((company) => !usedCompanies.has(company.id)),
+      contacts: contacts.data.filter((contact) => !usedContacts.has(contact.id)),
+    });
   }, []);
 
   useEffect(() => {
-    load();
+    void (async () => { await load(); })();
   }, [load]);
 
-  const availableCompanies = companies.filter(
-    (c) =>
-      !usedCompanyIds.has(c.id) &&
-      (!search || c.name.toLowerCase().includes(search.toLowerCase()))
-  );
+  const rows: Row[] = !data
+    ? []
+    : tab === "companies"
+      ? data.companies
+          .filter((company) => matchesText(search, company.name))
+          .map((company) => ({ id: company.id, name: company.name, body: { name: company.name, companyId: company.id } }))
+      : data.contacts
+          .filter((contact) => matchesText(search, fullName(contact), contact.email, contact.company?.name))
+          .map((contact) => ({
+            id: contact.id,
+            name: fullName(contact),
+            detail: contact.company?.name || contact.email,
+            body: { name: fullName(contact), contactId: contact.id, companyId: contact.company?.id || null, contactName: fullName(contact), email: contact.email || null, phone: contact.phone || null },
+          }));
 
-  const availableContacts = contacts.filter((c) => {
-    if (usedContactIds.has(c.id)) return false;
-    const fullName = `${c.firstName} ${c.lastName || ""}`.trim();
-    const q = search.toLowerCase();
-    if (!q) return true;
-    return (
-      fullName.toLowerCase().includes(q) ||
-      c.email?.toLowerCase().includes(q) ||
-      c.company?.name.toLowerCase().includes(q)
-    );
-  });
-
-  async function importCompany(company: Company) {
-    setImportingId(company.id);
+  async function importRow(row: Row) {
+    if (busy.current) return;
+    busy.current = true;
+    setImportingId(row.id);
     setError("");
-    try {
-      const res = await fetch("/api/clients", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: company.name,
-          companyId: company.id,
-          monthlyFee: 0,
-          currency: "USD",
-          startDate: new Date().toISOString().slice(0, 10),
-          billingDay: 1,
-        }),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        setError(d.error || "Error al agregar la empresa.");
-        return;
-      }
-      onSuccess(await res.json());
-    } catch {
-      setError("Error de conexión.");
-    } finally {
-      setImportingId(null);
-    }
+    const result = await vaultRequest<{ id: string; name: string }>(`agregar a «${row.name}»`, "/api/clients", "POST", {
+      ...row.body,
+      monthlyFee: 0,
+      currency: "USD",
+      startDate: new Date().toISOString().slice(0, 10),
+      billingDay: 1,
+    });
+    busy.current = false;
+    setImportingId(null);
+    if (result.ok) onSuccess(result.data);
+    else setError(result.error);
   }
 
-  async function importContact(contact: Contact) {
-    setImportingId(contact.id);
-    setError("");
-    const fullName = `${contact.firstName} ${contact.lastName || ""}`.trim();
-    try {
-      const res = await fetch("/api/clients", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: fullName,
-          contactId: contact.id,
-          companyId: contact.company?.id || null,
-          contactName: fullName,
-          email: contact.email || null,
-          phone: contact.phone || null,
-          monthlyFee: 0,
-          currency: "USD",
-          startDate: new Date().toISOString().slice(0, 10),
-          billingDay: 1,
-        }),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        setError(d.error || "Error al agregar el contacto.");
-        return;
-      }
-      onSuccess(await res.json());
-    } catch {
-      setError("Error de conexión.");
-    } finally {
-      setImportingId(null);
-    }
-  }
-
-  const emptyMessage =
-    tab === "companies"
-      ? search
-        ? "Sin empresas que coincidan."
-        : "No hay empresas disponibles para agregar."
-      : search
-        ? "Sin contactos que coincidan."
-        : "No hay contactos disponibles para agregar.";
+  const noun = tab === "companies" ? "empresas" : "contactos";
 
   return (
-    <div className="fixed inset-0 bg-brand-obsidian/35 flex items-center justify-center z-40 p-4">
-      <div className="bg-surface-elevated rounded-lg w-full max-w-md max-h-[85vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-5 border-b border-line shrink-0">
-          <h2 className="text-base font-bold text-text-primary">Agregar existente</h2>
-          <button onClick={onClose} className="p-1 text-text-secondary hover:text-text-primary rounded-lg">
-            <HugeiconsIcon icon={Cancel01Icon} size={20} />
-          </button>
-        </div>
-
-        <div className="px-6 pt-4 pb-2 shrink-0 flex flex-col gap-3">
-          <div className="flex gap-1 p-1 bg-surface-sidebar rounded-lg">
-            <button
-              type="button"
-              onClick={() => setTab("companies")}
-              className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                tab === "companies"
-                  ? "bg-surface-elevated text-text-primary shadow-sm"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              Empresas
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("contacts")}
-              className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                tab === "contacts"
-                  ? "bg-surface-elevated text-text-primary shadow-sm"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              Contactos
-            </button>
-          </div>
-          <div className="relative flex items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-sidebar border border-line focus-within:ring-1 focus-within:ring-line">
-            <HugeiconsIcon icon={Search01Icon} size={15} color="#9ca3af" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={tab === "companies" ? "Buscar empresa…" : "Buscar contacto…"}
-              className="flex-1 text-sm bg-transparent focus:outline-none min-w-0"
-            />
-          </div>
-          {error && (
-            <div className="bg-red-50 text-red-600 text-sm px-3 py-2 rounded-lg border border-red-100">
-              {error}
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-6 pb-6 min-h-0">
-          {loading ? (
-            <div className="flex justify-center py-10">
-              <div className="w-6 h-6 border-2 border-line border-t-action-primary rounded-full animate-spin" />
-            </div>
-          ) : tab === "companies" ? (
-            availableCompanies.length === 0 ? (
-              <p className="text-sm text-text-secondary text-center py-8">{emptyMessage}</p>
-            ) : (
-              <div className="flex flex-col gap-1">
-                {availableCompanies.map((company) => (
-                  <button
-                    key={company.id}
-                    type="button"
-                    disabled={importingId === company.id}
-                    onClick={() => importCompany(company)}
-                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-left hover:bg-nav-hover transition-colors disabled:opacity-50"
-                  >
-                    <HugeiconsIcon icon={Building02Icon} size={16} color="#0B0B18" />
-                    <span className="text-sm font-medium text-text-primary truncate flex-1">
-                      {company.name}
-                    </span>
-                    {importingId === company.id && (
-                      <span className="text-xs text-text-secondary">Agregando…</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )
-          ) : availableContacts.length === 0 ? (
-            <p className="text-sm text-text-secondary text-center py-8">{emptyMessage}</p>
-          ) : (
-            <div className="flex flex-col gap-1">
-              {availableContacts.map((contact) => {
-                const fullName = `${contact.firstName} ${contact.lastName || ""}`.trim();
-                return (
-                  <button
-                    key={contact.id}
-                    type="button"
-                    disabled={importingId === contact.id}
-                    onClick={() => importContact(contact)}
-                    className="flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-left hover:bg-nav-hover transition-colors disabled:opacity-50"
-                  >
-                    <HugeiconsIcon icon={User02Icon} size={16} color="#0B0B18" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-text-primary truncate">{fullName}</p>
-                      {(contact.company?.name || contact.email) && (
-                        <p className="text-xs text-text-secondary truncate">
-                          {contact.company?.name || contact.email}
-                        </p>
-                      )}
-                    </div>
-                    {importingId === contact.id && (
-                      <span className="text-xs text-text-secondary shrink-0">Agregando…</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+    <Dialog title="Agregar existente" onClose={onClose} busy={importingId !== null}>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-text-secondary">Elige a quién agregar. Se crea como cliente y también aparecerá en Suscripciones, con cuota 0.</p>
+        <Segmented
+          label="Qué agregar"
+          value={tab}
+          onChange={(value) => setTab(value as "companies" | "contacts")}
+          options={[{ value: "companies", label: "Empresas" }, { value: "contacts", label: "Contactos" }]}
+        />
+        <SearchField value={search} onChange={setSearch} label={tab === "companies" ? "Buscar empresa" : "Buscar contacto"} placeholder={tab === "companies" ? "Buscar empresa…" : "Buscar contacto…"} />
+        <FormError>{error}</FormError>
+        {loadError ? (
+          <ErrorState title={loadError} onRetry={() => { setLoadError(""); void load(); }} />
+        ) : !data ? (
+          <Skeleton shape="rows" count={4} label={`Cargando ${noun}`} />
+        ) : rows.length === 0 ? (
+          <p className="py-8 text-center text-sm text-text-secondary">
+            {search.trim() ? `Ningún resultado en ${noun}.` : `No quedan ${noun} por agregar.`}
+          </p>
+        ) : (
+          <ul className="-mx-2 flex flex-col">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  disabled={importingId !== null}
+                  onClick={() => importRow(row)}
+                  className="flex min-h-12 w-full items-center gap-3 rounded-control px-2 py-2 text-left hover:bg-nav-hover disabled:opacity-50"
+                >
+                  <HugeiconsIcon icon={tab === "companies" ? Building02Icon : User02Icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary-strong" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-text-primary">{row.name}</span>
+                    {row.detail && <span className="block truncate text-xs text-text-secondary">{row.detail}</span>}
+                  </span>
+                  {importingId === row.id && <span role="status" className="shrink-0 text-xs text-text-secondary">Agregando…</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }

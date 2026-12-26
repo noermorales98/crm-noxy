@@ -1,83 +1,107 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { ContactAvatar } from "@/src/components/ui/EntityIcon";
+import { matchesText, type VaultClient } from "@/src/lib/vault-ui";
 
-type VaultClient = { id: string; name: string };
+const MAX = 8;
 
-/** Buscador de clientes de la bóveda: vive en la página (no en el sidebar) y abre el cliente elegido. */
+/** Salta de un cliente a otro sin volver a la lista. Flechas, Intro y Escape como en cualquier buscador con lista. */
 export default function VaultClientSearch({ clients, currentId }: { clients: VaultClient[]; currentId: string }) {
   const router = useRouter();
+  const id = useId();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return clients.filter((client) => client.id !== currentId && (!q || client.name.toLowerCase().includes(q))).slice(0, 8);
-  }, [clients, currentId, query]);
+  const matches = useMemo(() => clients.filter((client) => client.id !== currentId && matchesText(query, client.name, client.company)), [clients, currentId, query]);
+  const results = matches.slice(0, MAX);
+  const optionId = (index: number) => `${id}-option-${index}`;
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (event: MouseEvent) => {
-      if (wrap.current && !wrap.current.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [open]);
+  function choose(client: VaultClient) {
+    setOpen(false);
+    setQuery("");
+    router.push(`/boveda/${client.id}`);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key === "Escape" && open) {
+      // Primero cierra la lista; con la lista cerrada, Escape borra el texto como en cualquier campo de búsqueda.
+      event.preventDefault();
+      setOpen(false);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (!open) {
+        setOpen(true);
+        setActive(0);
+      } else if (results.length > 0) {
+        setActive((current) => (current + (event.key === "ArrowDown" ? 1 : results.length - 1)) % results.length);
+      }
+    } else if (event.key === "Enter" && open && results[active]) {
+      event.preventDefault();
+      choose(results[active]);
+    }
+  }
 
   return (
-    <div ref={wrap} className="relative w-full max-w-sm">
-      <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface-elevated px-4 lg:min-h-10">
+    <div
+      className="relative w-full max-w-sm"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
+      <label className="flex min-h-11 items-center gap-2 rounded-control border border-line bg-surface-elevated px-3 focus-within:border-text-secondary-strong lg:min-h-10">
         <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" className="shrink-0 text-text-secondary-strong" />
         <input
           type="search"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={open && results[active] ? optionId(active) : undefined}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
+            setActive(0);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setOpen(false);
-            if (event.key === "Enter" && results[0]) {
-              router.push(`/boveda/${results[0].id}`);
-              setOpen(false);
-              setQuery("");
-            }
-          }}
-          placeholder="Buscar cliente…"
-          aria-label="Buscar cliente de la bóveda"
-          className="min-w-0 flex-1 border-none bg-transparent text-sm text-text-primary outline-none! placeholder:text-text-secondary focus:outline-none! focus-visible:outline-none!"
+          onClick={() => setOpen(true)}
+          onKeyDown={onKeyDown}
+          placeholder="Ir a otro cliente…"
+          aria-label="Ir a otro cliente de la Bóveda"
+          autoComplete="off"
+          className="min-w-0 flex-1 border-none bg-transparent text-sm text-text-primary outline-none! placeholder:text-text-secondary focus:outline-none!"
         />
       </label>
-      {open && (
-        <ul role="listbox" aria-label="Clientes" className="crm-floating-menu absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-surface border border-line bg-surface-elevated py-1">
-          {results.length === 0 ? (
-            <li className="px-4 py-3 text-sm text-text-secondary">Sin resultados</li>
-          ) : (
-            results.map((client) => (
-              <li key={client.id} role="option" aria-selected={false}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    router.push(`/boveda/${client.id}`);
-                    setOpen(false);
-                    setQuery("");
-                  }}
-                  className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm text-text-primary hover:bg-nav-hover lg:min-h-10"
-                >
-                  <ContactAvatar />
-                  <span className="truncate">{client.name}</span>
-                </button>
-              </li>
-            ))
-          )}
+      <div
+        hidden={!open}
+        // Sin esto, pulsar la lista quitaría el foco del campo y la cerraría antes del clic.
+        onMouseDown={(event) => event.preventDefault()}
+        className="crm-floating-menu absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-surface border border-line bg-surface-elevated py-1"
+      >
+        <ul id={`${id}-list`} role="listbox" aria-label="Clientes">
+          {results.map((client, index) => (
+            <li
+              key={client.id}
+              id={optionId(index)}
+              role="option"
+              aria-selected={index === active}
+              onMouseMove={() => setActive(index)}
+              onClick={() => choose(client)}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1 text-sm text-text-primary ${index === active ? "bg-nav-hover" : ""}`}
+            >
+              <ContactAvatar />
+              <span className="min-w-0 truncate">{client.name}</span>
+            </li>
+          ))}
         </ul>
-      )}
+        <p role="status" className={results.length === 0 || matches.length > MAX ? "px-3 py-2 text-sm text-text-secondary" : "sr-only"}>
+          {!open ? "" : results.length === 0 ? "Ningún cliente coincide" : matches.length > MAX ? `${MAX} de ${matches.length}. Escribe para afinar.` : `${results.length} resultados`}
+        </p>
+      </div>
     </div>
   );
 }

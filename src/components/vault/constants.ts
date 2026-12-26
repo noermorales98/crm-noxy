@@ -17,3 +17,21 @@ export const SOCIAL_PLATFORMS = [
   { value: "website", label: "Sitio web", icon: GlobalIcon, color: "text-text-secondary" },
   { value: "otro", label: "Otro", icon: Link01Icon, color: "text-text-secondary" },
 ];
+
+export type VaultEntry = {
+  id: string;
+  type: string;
+  label: string;
+  username: string | null;
+  password: string | null;
+  url: string | null;
+  notes: string | null;
+  /** Hay algo guardado que el servidor no pudo descifrar. */
+  unreadable?: boolean;
+};
+
+export type VaultFields = { label: string; username: string; password: string; url: string; notes: string };
+
+/** Botón de solo icono de una fila: 44 px en táctil y 36 px en escritorio. */
+export const rowIconButton =
+  "flex size-11 shrink-0 items-center justify-center rounded-control text-text-secondary hover:bg-nav-hover hover:text-text-primary lg:size-9";

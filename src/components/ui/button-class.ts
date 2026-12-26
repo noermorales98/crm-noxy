@@ -1,6 +1,6 @@
 import { cn } from "./cn.ts";
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "link";
+export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "link" | "danger";
 export type ButtonSize = "md" | "sm" | "xs";
 
 /**
@@ -10,6 +10,7 @@ export type ButtonSize = "md" | "sm" | "xs";
  * - Primario: acción del tema, hover con la variante secundaria del tema. Secundario: Lavanda con Obsidiana.
  * - Contorno: blanco con borde y tinta de acción (la acción afirmativa de una fila). Discreto: solo texto gris
  *   («Descartar»). Enlace: texto con la tinta de acción («Agregar las N tareas», «Abrir todas»).
+ * - Peligro: relleno rojo, solo para confirmar algo que no se puede deshacer.
  * - Tamaño `xs`: 32px en escritorio (filas densas). Los botones de solo icono usan `iconButtonClass`.
  * - Foco: el anillo global de `:focus-visible` (2px, offset 2px). Pulsación: `crm-press` (baja 1px).
  * `className` es solo para colocación (ancho, flex, márgenes); no repite color, alto ni radio.
@@ -28,6 +29,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   ghost: "font-medium text-text-secondary hover:bg-nav-hover hover:text-text-primary",
   // `crm-btn-link`: en el detalle de cita lleva subrayado (crm-framed.css), porque con temas neutros la tinta es casi el texto.
   link: "crm-btn-link font-semibold text-action-ink hover:bg-nav-hover",
+  danger: "bg-danger font-semibold text-white hover:brightness-90 disabled:hover:brightness-100",
 };
 
 const SIZES: Record<ButtonSize, string> = {

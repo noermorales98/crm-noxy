@@ -38,6 +38,7 @@ test("route access maps pages and APIs to modules", () => {
   assert.deepEqual(resolveRouteAccess("/profile"), { kind: "auth" });
   assert.deepEqual(resolveRouteAccess("/api/content/clients"), { kind: "module", module: "content" });
   assert.deepEqual(resolveRouteAccess("/api/clients/abc/vault"), { kind: "module", module: "vault" });
+  assert.deepEqual(resolveRouteAccess("/api/vault/clients"), { kind: "module", module: "vault" });
   assert.deepEqual(resolveRouteAccess("/api/emails"), { kind: "module", module: "mail" });
   assert.deepEqual(resolveRouteAccess("/api/members"), { kind: "team" });
   assert.deepEqual(resolveRouteAccess("/api/cron/content-reminders"), { kind: "public" });
