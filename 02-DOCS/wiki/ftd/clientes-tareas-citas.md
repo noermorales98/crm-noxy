@@ -1,7 +1,7 @@
 ---
 author: Noeli
 branch: clientes-tareas-citas
-status: done
+status: in-progress
 merged: 2026-12-25
 merged_by: Noeli
 ---
@@ -16,7 +16,7 @@ Fuera: `/pipeline/clientes` (Suscripciones), el detalle de la cita, acciones en 
 
 ## Hallazgos y checklist
 ### Marcas (`/clientes`)
-- [ ] M1 «Tareas vencidas» contaba las de hoy (se guardan como medianoche UTC). Prueba: `task-list.test.ts`.
+- [x] M1 «Tareas vencidas» contaba las de hoy (se guardan como medianoche UTC). Prueba: `task-list.test.ts`.
 - [ ] M2 Las cifras no llevaban a ningún sitio: deals, ganados y vencidas abren su marca en la pantalla que toca. Cobros no: suma suscripciones y deals, que viven en pantallas distintas.
 - [ ] M3 Un cobro pendiente salía en rojo como si estuviera vencido.
 - [ ] M4 Sin espera visible, sin «Reintentar» y sin botón en el estado vacío.
@@ -26,11 +26,11 @@ Fuera: `/pipeline/clientes` (Suscripciones), el detalle de la cita, acciones en 
 - [ ] M8 El diálogo de alta era una copia propia y al crear no confirmaba nada.
 
 ### Tareas (`/tasks`)
-- [ ] T1 Si crear fallaba, no se decía nada.
+- [x] T1 Si crear fallaba, no se decía nada.
 - [ ] T2 Una tarea no se podía editar.
 - [ ] T3 Los desplegables se pedían al entrar y un solo fallo rompía la pantalla.
-- [ ] T4 La lista no separaba lo vencido, lo de hoy y lo demás.
-- [ ] T5 Sin búsqueda.
+- [x] T4 La lista no separaba lo vencido, lo de hoy y lo demás.
+- [x] T5 Sin búsqueda.
 - [ ] T6 Los números de las pestañas ignoraban el filtro de proyecto y se repetían tres veces.
 - [ ] T7 Fecha suelta a la derecha sin decir qué era (la de creación).
 - [ ] T8 Con filtro de proyecto, la tarea nueva no quedaba en ese proyecto.
@@ -48,11 +48,16 @@ Fuera: `/pipeline/clientes` (Suscripciones), el detalle de la cita, acciones en 
 - [ ] F24 Error junto a su campo.
 - [ ] F26 F27 F28 Canceladas legibles, sin franja lateral, horas de inicio y fin.
 - [ ] F5 F18 F30 F32 F33 Menú sin recortes, ventana común, nombre leído de «42+», teclado de teléfono.
-- [ ] R1 Grave, ya existía: editar una cita desde la lista le quitaba el tipo y la dejaba como «Apartado». Lo encontró la revisión independiente.
+- [x] R1 Grave, ya existía: editar una cita desde la lista le quitaba el tipo y la dejaba como «Apartado». Lo encontró la revisión independiente.
 - [ ] F34 «Con quién» busca en los contactos y rellena correo y teléfono.
 
 ## Evidence
-(se rellena al terminar)
+- 2026-12-25, última edición: `npm test` 2240 de 2240; `tsc` limpio; eslint limpio en pantallas, componentes y reglas (en `app/api/tasks` quedan los `any` de antes); `next build` termina bien. `rsc risk`: tier 1.
+- Casillas marcadas: tienen prueba propia (`task-list.test.ts`, `tasks-contract.test.ts`, `appointments-p1-contract.test.ts`). Las demás están escritas y compiladas, pero **no se han visto en pantalla**.
+- F12 y F13 tienen probadas sus reglas (`appointment-form.test.ts`), no la ventana.
+- Revisor de contexto limpio: 7 hallazgos, todos corregidos. El grave (R1) ya existía antes de este trabajo.
+- No ejecutado: comprobación en `localhost:3000`. El navegador integrado rechazó abrir la dirección, con el servidor encendido y respondiendo.
+- Citas que ya perdieron su tipo por R1: no se han buscado ni reparado.
 
 ## Next
-Fusionado en main el 2026-12-25 (2f289075).
+Ver las tres pantallas a 1280 y 390 px y marcar el resto de casillas.
