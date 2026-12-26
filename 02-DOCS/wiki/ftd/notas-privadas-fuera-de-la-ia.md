@@ -18,8 +18,9 @@ Vale para todos, también para el dueño: así un cambio de rol o un camino nuev
 ## Checklist
 - [x] El asistente y el seguimiento dejan de pedir el campo — prueba: `src/lib/private-notes-contract.test.ts`; falló antes del arreglo con esos dos ficheros
 - [x] Un fichero nuevo que lea notas privadas, o notas sin decir qué columnas, rompe la prueba
-- [x] `npm test` 2432 en verde, 0 fallos, 21 saltadas · tipos y estilo sin errores
-- [ ] Revisión independiente (`rsc risk`: nivel 1)
+- [x] La prueba también falla si la cita deja de vaciarlas para quien no administra, o si un paso arrastra su nota entera (dos mutantes detectados)
+- [x] `npm test` 2434 en verde, 0 fallos, 21 saltadas · tipos y estilo sin errores
+- [x] Revisión independiente (`rsc risk`: nivel 1): ninguna fuga; dos huecos de la prueba, cerrados
 - [ ] Verlo con un modelo real y una cita con notas privadas
 
 ## Efectos
