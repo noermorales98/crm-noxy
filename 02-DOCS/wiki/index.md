@@ -78,3 +78,4 @@
 | FTD — La contraseña de correo solo va a su servidor | `02-DOCS/wiki/ftd/proteger-contrasena-correo.md` |
 | FTD — Docs: los siete avisos graves de la segunda crítica (sugerencias, compartir, avisos) | `02-DOCS/wiki/ftd/kb-siete-graves.md` |
 | FTD — Empresas: las contraseñas de correo no salen al navegador | `02-DOCS/wiki/ftd/empresas-sin-contrasenas.md` |
+| FTD — Citas: las notas privadas no llegan a la IA | `02-DOCS/wiki/ftd/notas-privadas-fuera-de-la-ia.md` |

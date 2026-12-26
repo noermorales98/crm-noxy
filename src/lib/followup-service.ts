@@ -39,11 +39,11 @@ export async function autoDraftFollowup(organizationId: string, appointmentId: s
     select: {
       id: true, status: true, followupDraftedAt: true, guestName: true, guestEmail: true, contactId: true, dealId: true,
       contact: { select: { firstName: true, lastName: true, email: true } },
-      granolaNotes: { select: { summary: true, privateNotes: true } },
+      granolaNotes: { select: { summary: true } },
     },
   });
   if (!appt) return "skipped";
-  const notesText = appt.granolaNotes.map((n) => `${n.summary ?? ""}${n.privateNotes ?? ""}`).join("").trim();
+  const notesText = appt.granolaNotes.map((n) => n.summary ?? "").join("").trim();
   const person = appt.contact ? `${appt.contact.firstName} ${appt.contact.lastName ?? ""}`.trim() : appt.guestName?.trim();
   if (!shouldDraftFollowup({ status: appt.status, followupDraftedAt: appt.followupDraftedAt, notesText, hasPerson: Boolean(person) })) return "skipped";
 

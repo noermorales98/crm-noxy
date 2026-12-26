@@ -281,7 +281,8 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
         appointmentType: { select: { name: true, location: true } },
         contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },
         deal: { select: { id: true, title: true } },
-        granolaNotes: { orderBy: { startedAt: "desc" }, take: 3, select: { source: true, title: true, summary: true, privateNotes: true, items: { select: { text: true } } } },
+        // Las notas privadas de Granola no se piden: nunca llegan a la IA (private-notes-contract.test.ts).
+        granolaNotes: { orderBy: { startedAt: "desc" }, take: 3, select: { source: true, title: true, summary: true, items: { select: { text: true } } } },
       },
     });
     if (!a) return "";
@@ -296,7 +297,6 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
     for (const n of a.granolaNotes) {
       L.push(`Nota (${n.source}${n.title ? `: ${n.title}` : ""}):`);
       if (n.summary) L.push(clip(n.summary, 2500));
-      if (n.privateNotes) L.push(`Notas privadas: ${clip(n.privateNotes, 1500)}`);
       if (n.items.length) L.push(`Pasos detectados: ${n.items.map((i) => i.text).join(" · ")}`);
     }
   } else if (ref.page === "contact") {
