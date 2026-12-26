@@ -8,6 +8,7 @@ import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { input as inputCls } from "@/src/lib/crm-ui";
+import { SaveNoteToDocs } from "@/src/components/appointments/SaveNoteToDocs";
 import { NoteSkeleton } from "@/src/components/appointments/AppointmentDetailSkeleton";
 import { extractMarkdownTitle } from "@/src/lib/markdown-title";
 import { chipLabel, outlineNote, sentenceCase } from "@/src/lib/note-outline";
@@ -493,6 +494,7 @@ export function AppointmentMeetingPanel({ appointmentId, upcoming = false, appoi
                       </span>
                     )}
                     <span className="flex-1" />
+                    {note.summary?.trim() && editingId !== note.id && <SaveNoteToDocs noteId={note.id} title={note.title} />}
                     {editable && editingId !== note.id && (
                       <>
                         <button type="button" aria-label="Editar nota" title="Editar" onClick={() => startEdit(note)} className={iconButtonClass({ variant: "ghost" })}>

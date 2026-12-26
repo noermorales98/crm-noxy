@@ -36,7 +36,7 @@ interface KbContextValue {
   notifyChanged: () => void;
   /** Páginas quitadas de la vista a la espera de borrarse; todavía se pueden recuperar. */
   hiddenIds: ReadonlySet<string>;
-  removeWithUndo: (page: { id: string; parentId: string | null }, onFail: () => void, onCommit?: () => void) => void;
+  removeWithUndo: (page: KbRemoval, onFail: () => void, onCommit?: () => void) => void;
   undoRemove: (id: string) => void;
   isExpanded: (id: string) => boolean;
   toggleExpand: (id: string) => Promise<void>;
@@ -49,6 +49,9 @@ interface KbContextValue {
   syncTree: (action: KbSyncAction) => Promise<void>;
   movePage: (params: KbMoveParams) => Promise<boolean>;
 }
+
+/** `insideIds`: lo que se va con ella. Si no se borra lo de dentro, va vacío. */
+export type KbRemoval = { id: string; parentId: string | null; withContents: boolean; insideIds: readonly string[] };
 
 export type KbMoveParams = {
   id: string;
@@ -112,7 +115,7 @@ export function KbProvider({ children }: { children: ReactNode }) {
   const notifyChanged = useCallback(() => setRevision((n) => n + 1), []);
   const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(new Set());
   const hiddenRef = useRef<Set<string>>(new Set());
-  const pendingRemovals = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; parentId: string | null; onFail: () => void }>());
+  const pendingRemovals = useRef(new Map<string, KbRemoval & { timer: ReturnType<typeof setTimeout> }>());
 
   const persistExpanded = useCallback((next: Set<string>) => {
     setExpandedIds(next);
@@ -221,25 +224,28 @@ export function KbProvider({ children }: { children: ReactNode }) {
     syncTreeRef.current = syncTree;
   }, [syncTree]);
 
-  const setHidden = useCallback((id: string, hidden: boolean) => {
-    if (hidden) hiddenRef.current.add(id);
-    else hiddenRef.current.delete(id);
+  const setHidden = useCallback(({ id, insideIds }: KbRemoval, hidden: boolean) => {
+    for (const each of [id, ...insideIds]) {
+      if (hidden) hiddenRef.current.add(each);
+      // Lo que se quitó por su cuenta y aún espera sigue fuera de la vista.
+      else if (each === id || !pendingRemovals.current.has(each)) hiddenRef.current.delete(each);
+    }
     setHiddenIds(new Set(hiddenRef.current));
   }, []);
 
   const bringBack = useCallback(
-    async (id: string, parentId: string | null) => {
-      setHidden(id, false);
-      await syncTreeRef.current({ type: "create", parentId });
+    async (page: KbRemoval) => {
+      setHidden(page, false);
+      await syncTreeRef.current({ type: "create", parentId: page.parentId });
     },
     [setHidden]
   );
 
   const removeWithUndo = useCallback(
-    (page: { id: string; parentId: string | null }, onFail: () => void, onCommit?: () => void) => {
-      const { id, parentId } = page;
+    (page: KbRemoval, onFail: () => void, onCommit?: () => void) => {
+      const { id, parentId, withContents, insideIds } = page;
       if (pendingRemovals.current.has(id)) return;
-      setHidden(id, true);
+      setHidden(page, true);
       setRootPages((prev) => prev.filter((p) => p.id !== id));
       for (const key of Object.keys(cacheRef.current)) {
         cacheRef.current[key] = cacheRef.current[key].filter((c) => c.id !== id);
@@ -248,19 +254,21 @@ export function KbProvider({ children }: { children: ReactNode }) {
       const timer = setTimeout(async () => {
         pendingRemovals.current.delete(id);
         onCommit?.();
-        const result = await deleteKbPage(id);
+        const result = await deleteKbPage(id, withContents);
         // Un 404 es que ya no estaba: para quien borra, es lo mismo.
         if (result.ok || result.status === 404) {
-          clearKbDraft(id);
-          clearOldKbDraft(id);
+          for (const each of [id, ...insideIds]) {
+            clearKbDraft(each);
+            clearOldKbDraft(each);
+          }
           await syncTreeRef.current({ type: "delete", id, parentId });
-          setHidden(id, false);
+          setHidden(page, false);
         } else {
-          await bringBack(id, parentId);
+          await bringBack(page);
           onFail();
         }
       }, UNDO_MS);
-      pendingRemovals.current.set(id, { timer, parentId, onFail });
+      pendingRemovals.current.set(id, { ...page, timer });
     },
     [bringBack, setHidden]
   );
@@ -271,7 +279,7 @@ export function KbProvider({ children }: { children: ReactNode }) {
       if (!pending) return;
       clearTimeout(pending.timer);
       pendingRemovals.current.delete(id);
-      void bringBack(id, pending.parentId);
+      void bringBack(pending);
     },
     [bringBack]
   );
@@ -282,7 +290,7 @@ export function KbProvider({ children }: { children: ReactNode }) {
     const flush = () => {
       for (const [id, pending] of pendingMap) {
         clearTimeout(pending.timer);
-        void deleteKbPage(id, true);
+        void deleteKbPage(id, pending.withContents, true);
       }
       pendingMap.clear();
     };

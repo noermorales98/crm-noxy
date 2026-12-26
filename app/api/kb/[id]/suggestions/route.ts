@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -13,7 +14,7 @@ export async function GET(_req: Request, { params }: Params) {
 
   const { id } = await params;
   const page = await prisma.kbPage.findFirst({
-    where: { id, organizationId: orgId },
+    where: { ...KB_LIVE, id, organizationId: orgId },
     select: { id: true },
   });
   if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });

@@ -1,4 +1,5 @@
 import { prisma } from "@/src/lib/db";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 export interface KbTreeNodeDto {
   id: string;
@@ -34,7 +35,7 @@ type PageRow = {
 
 async function loadOrgPages(orgId: string): Promise<PageRow[]> {
   return prisma.kbPage.findMany({
-    where: { organizationId: orgId },
+    where: { ...KB_LIVE, organizationId: orgId },
     select: {
       id: true,
       title: true,

@@ -1,13 +1,15 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useHeader } from "@/src/context/HeaderContext";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Delete02Icon, Folder01Icon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { KbRecents, KbRow, type KbRowData } from "@/src/components/kb/KbRow";
 import { useKbContext } from "@/src/context/KbContext";
 import { useKbActions } from "@/src/hooks/useKbActions";
+import { useKbUpload } from "@/src/hooks/useKbUpload";
 import { Button, DataList, EmptyState, Enter, ErrorState, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { kbRequest } from "@/src/lib/kb-client";
@@ -29,6 +31,7 @@ function KbHome() {
   const linkedQuery = useSearchParams().get("q") ?? "";
   const kb = useKbContext();
   const { create, creating } = useKbActions();
+  const upload = useKbUpload();
   const { setConfig, resetState } = useHeader();
   const [pages, setPages] = useState<KbPage[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -91,6 +94,10 @@ function KbHome() {
 
   const createActions = (
     <>
+      <Button variant="secondary" onClick={upload.pick}>
+        <HugeiconsIcon icon={Upload01Icon} size={16} aria-hidden="true" />
+        <ShortLabel verb="Subir" noun="archivos" />
+      </Button>
       <Button variant="secondary" onClick={() => void create(true)} disabled={creating}>
         <HugeiconsIcon icon={Folder01Icon} size={16} aria-hidden="true" />
         Nueva carpeta
@@ -112,7 +119,7 @@ function KbHome() {
   );
 
   return (
-    <main data-kb className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+    <main data-kb {...upload.dropProps} className="crm-mobile-bottom-clearance min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
       <Enter index={0}>
         <PageHeader title="Docs" subtitle="Documentación, guías y notas del equipo" actions={createActions} />
       </Enter>
@@ -178,6 +185,11 @@ function KbHome() {
           )}
         </section>
       </Enter>
+      <Link href="/kb/papelera" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-control text-sm font-medium text-text-secondary outline-none hover:text-text-primary hover:underline focus-visible:ring-2 focus-visible:ring-focus">
+        <HugeiconsIcon icon={Delete02Icon} size={16} aria-hidden="true" />
+        Papelera
+      </Link>
+      {upload.element}
     </main>
   );
 }

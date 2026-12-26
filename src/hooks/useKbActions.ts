@@ -6,7 +6,7 @@ import { useKbContext } from "@/src/context/KbContext";
 import { useToast } from "@/src/context/ToastContext";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { KB_RENAMED_EVENT, createKbPage, moveKbPage, kbRequest, renameKbPage, type KbRenamedDetail } from "@/src/lib/kb-client";
-import { kbNewExposure, kbSharedThrough, type KbListRow } from "@/src/lib/kb-list";
+import { kbAudience, kbNewExposure, kbSharedThrough, type KbListRow } from "@/src/lib/kb-list";
 
 export type KbTarget = { id: string; title: string; parentId: string | null; isFolder: boolean; childCount?: number };
 
@@ -14,18 +14,6 @@ export type KbTarget = { id: string; title: string; parentId: string | null; isF
 async function readPages(): Promise<Map<string, KbListRow> | null> {
   const result = await kbRequest<KbListRow[]>("/api/kb?all=true", "No se pudo comprobar quién la verá");
   return result.ok ? new Map(result.data.map((page) => [page.id, page])) : null;
-}
-
-/** Qué pasa al borrar, con las mismas palabras en todos los sitios. */
-export function deleteWarning({ isFolder, childCount }: Pick<KbTarget, "isFolder" | "childCount">): string {
-  const kept =
-    childCount === undefined
-      ? "Lo que haya dentro no se borra: pasa al inicio de Docs."
-      : childCount > 0
-        ? `Lo que tiene dentro (${childCount}) no se borra: pasa al inicio de Docs.`
-        : "";
-  const lost = isFolder ? "Se borra la carpeta y su enlace compartido." : "Se borran el texto, su historial y su enlace compartido.";
-  return [lost, kept, "Tendrás unos segundos para deshacerlo; después no se puede recuperar."].filter(Boolean).join(" ");
 }
 
 /**
@@ -58,7 +46,7 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
       const pages = parentId ? await readPages() : null;
       const sharedBy = pages && kbSharedThrough(pages, parentId).at(-1);
       if (parentId && !pages) addToast("Creada. No se pudo comprobar si esa carpeta está compartida", "info");
-      else if (sharedBy) addToast(`Quien tenga el enlace de «${sharedBy.title || "Sin título"}» podrá abrirla`, "info");
+      else if (sharedBy) addToast(`${kbAudience(sharedBy)} podrá abrirla`, "info");
       else if (isFolder) addToast("Carpeta creada", "success");
       return true;
     },
@@ -79,7 +67,7 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
       const page = pages.get(id);
       const ok = await confirm({
         title: `«${page?.title || "Sin título"}» quedará a la vista`,
-        description: `Quien tenga el enlace de «${sharedBy.title || "Sin título"}» podrá abrirla${page?.isFolder ? ", con todo lo que contiene" : ""}.`,
+        description: `${kbAudience(sharedBy)} podrá abrirla${page?.isFolder ? ", con todo lo que contiene" : ""}.`,
         confirmText: "Mover y compartir",
         variant: "warning",
       });
@@ -122,33 +110,28 @@ export function useKbActions({ onNavigate }: { onNavigate?: () => void } = {}) {
     [addToast, kb],
   );
 
+  /** Quita de la vista y manda a la papelera al acabar el plazo de «Deshacer». La pregunta la hace `KbRemoveDialog`. */
   const remove = useCallback(
-    async (page: KbTarget) => {
+    (page: KbTarget, withContents: boolean, insideIds: readonly string[]) => {
       const name = page.title || "Sin título";
-      const ok = await confirm({
-        title: page.isFolder ? `Eliminar la carpeta «${name}»` : `Eliminar «${name}»`,
-        description: deleteWarning(page),
-        confirmText: "Eliminar",
-        variant: "danger",
-      });
-      if (!ok) return;
-      if (pathname === `/kb/${page.id}`) {
+      const gone = withContents ? [page.id, ...insideIds] : [page.id];
+      if (gone.some((id) => pathname === `/kb/${id}`)) {
         onNavigate?.();
         router.push(page.parentId ? `/kb/${page.parentId}` : "/kb");
       }
       const toastId = `kb-undo-${page.id}`;
-      const retry = () => {
+      const attempt = () => {
         kb.removeWithUndo(
-          page,
-          () => addToast(`No se eliminó «${name}»`, "error", { label: "Reintentar", onClick: retry }),
-          // Se acabó el plazo: «Deshacer» ya no puede cumplir y se quita.
+          { id: page.id, parentId: page.parentId, withContents, insideIds: withContents ? insideIds : [] },
+          () => addToast(`No se eliminó «${name}»`, "error", { label: "Reintentar", onClick: attempt }),
+          // Se acabó el plazo: «Deshacer» ya no puede cumplir y se quita. Queda la papelera.
           () => dismissToast(toastId),
         );
       };
-      retry();
-      addToast(`«${name}» eliminada`, "info", { id: toastId, label: "Deshacer", onClick: () => { kb.undoRemove(page.id); dismissToast(toastId); } });
+      attempt();
+      addToast(`«${name}» va a la papelera`, "info", { id: toastId, label: "Deshacer", onClick: () => { kb.undoRemove(page.id); dismissToast(toastId); } });
     },
-    [addToast, confirm, dismissToast, kb, onNavigate, pathname, router],
+    [addToast, dismissToast, kb, onNavigate, pathname, router],
   );
 
   return { create, creating, allowExposure, move, rename, remove };

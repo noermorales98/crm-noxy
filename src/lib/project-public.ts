@@ -1,5 +1,6 @@
 import { prisma } from "@/src/lib/db";
 import { getProjectSubmissions } from "@/src/lib/project-submissions";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 export async function getPublicProjectByToken(token: string) {
   if (!token) return null;
@@ -22,7 +23,7 @@ export async function getPublicProjectMeta(token: string) {
 
   const [pendingTasks, docsCount, forms] = await Promise.all([
     prisma.task.count({ where: { projectId: project.id, isCompleted: false } }),
-    prisma.kbPageRelation.count({ where: { entityType: "PROJECT", entityId: project.id } }),
+    prisma.kbPageRelation.count({ where: { entityType: "PROJECT", entityId: project.id, page: KB_LIVE } }),
     prisma.form.findMany({ where: { projectId: project.id }, select: { id: true } }),
   ]);
 
@@ -64,7 +65,7 @@ export async function getPublicProjectTasks(projectId: string) {
 
 export async function getProjectLinkedDocs(projectId: string) {
   return prisma.kbPageRelation.findMany({
-    where: { entityType: "PROJECT", entityId: projectId },
+    where: { entityType: "PROJECT", entityId: projectId, page: KB_LIVE },
     include: {
       page: {
         select: {
@@ -87,7 +88,7 @@ export async function isPageInProjectDocs(opts: {
   pageId: string;
 }): Promise<boolean> {
   const linked = await prisma.kbPageRelation.findMany({
-    where: { entityType: "PROJECT", entityId: opts.projectId },
+    where: { entityType: "PROJECT", entityId: opts.projectId, page: KB_LIVE },
     include: { page: { select: { id: true, isFolder: true } } },
   });
   const linkedIds = new Set(linked.map((r) => r.page.id));
@@ -98,7 +99,7 @@ export async function isPageInProjectDocs(opts: {
   let currentId: string | null = opts.pageId;
   while (currentId) {
     const row: { parentId: string | null } | null = await prisma.kbPage.findFirst({
-      where: { id: currentId, organizationId: opts.organizationId },
+      where: { ...KB_LIVE, id: currentId, organizationId: opts.organizationId },
       select: { parentId: true },
     });
     if (!row) return false;
@@ -118,7 +119,7 @@ export async function getPublicProjectPage(opts: {
   if (!allowed) return null;
 
   const page = await prisma.kbPage.findFirst({
-    where: { id: opts.pageId, organizationId: opts.organizationId },
+    where: { ...KB_LIVE, id: opts.pageId, organizationId: opts.organizationId },
     select: {
       id: true,
       title: true,
@@ -132,6 +133,7 @@ export async function getPublicProjectPage(opts: {
       iconBg: true,
       updatedAt: true,
       children: {
+        where: KB_LIVE,
         select: {
           id: true,
           title: true,

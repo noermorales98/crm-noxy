@@ -10,9 +10,10 @@ import type { KbFolderStats } from "@/src/lib/kb-folder-stats";
 import type { KbIconSelection } from "@/src/lib/kb-icons";
 import { useOptionalKbContext } from "@/src/context/KbContext";
 import { useKbActions } from "@/src/hooks/useKbActions";
+import { useKbUpload } from "@/src/hooks/useKbUpload";
 import { Button, DataList, EmptyState } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Download01Icon, FolderAddIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Download01Icon, FolderAddIcon, Upload01Icon } from "@hugeicons/core-free-icons";
 
 export interface KbTreeNodeDto {
   id: string;
@@ -67,6 +68,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg, folderStats, childRows, tree, isShared, onTitleChange, onIconChange }: Props) {
   const kb = useOptionalKbContext();
   const { create, creating } = useKbActions();
+  const upload = useKbUpload(folderId);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
 
@@ -84,6 +86,9 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
 
   const createButtons = (
     <>
+      <Button variant="secondary" onClick={upload.pick}>
+        <HugeiconsIcon icon={Upload01Icon} size={16} aria-hidden="true" /> Subir archivos
+      </Button>
       <Button variant="secondary" disabled={creating} onClick={() => void create(true, folderId)}>
         <HugeiconsIcon icon={FolderAddIcon} size={16} aria-hidden="true" /> Nueva carpeta
       </Button>
@@ -94,7 +99,7 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
   );
 
   return (
-    <div className="py-6" style={{ paddingInline: "max(clamp(16px, 4vw, 40px), calc((100% - 800px) / 2))" }}>
+    <div {...upload.dropProps} className="min-h-full py-6" style={{ paddingInline: "max(clamp(16px, 4vw, 40px), calc((100% - 800px) / 2))" }}>
       <div className="mb-6 flex items-start gap-3">
         <button
           type="button"
@@ -157,6 +162,7 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
         />
       </section>
 
+      {upload.element}
       {pickerOpen && <KbIconPicker isFolder currentEmoji={emoji} currentIconColor={iconColor} currentIconBg={iconBg} onSelect={onIconChange} onClose={() => setPickerOpen(false)} />}
       {pdfOpen && <KbFolderPdfExportModal onClose={() => setPdfOpen(false)} folderTitle={title} tree={tree} />}
     </div>

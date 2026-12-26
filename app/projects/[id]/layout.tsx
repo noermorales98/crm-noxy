@@ -5,12 +5,13 @@ import { ProjectHeaderSetter } from "@/src/components/ProjectHeaderSetter";
 import DbUnavailableNotice from "@/src/components/DbUnavailableNotice";
 import { requireProject } from "@/src/lib/project-info";
 import { countProjectSubmissions } from "@/src/lib/project-submissions";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 async function loadProject(id: string) {
   const { project, can, organizationId } = await requireProject(id);
   const [tasks, docs, submissions] = await Promise.all([
     prisma.task.count({ where: { projectId: id, organizationId, isCompleted: false } }),
-    can.kb ? prisma.kbPageRelation.count({ where: { entityType: "PROJECT", entityId: id, page: { organizationId } } }) : 0,
+    can.kb ? prisma.kbPageRelation.count({ where: { entityType: "PROJECT", entityId: id, page: { ...KB_LIVE, organizationId } } }) : 0,
     countProjectSubmissions(id, organizationId),
   ]);
   return { project, can, counts: { tasks, docs, submissions } };

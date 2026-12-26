@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { KbRelationType } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 // Reverse lookup: given an entity (e.g. a Project), list the KB pages/folders related to it.
 // Creating/removing a relation is still done from the page side via
@@ -14,20 +16,21 @@ export async function GET(req: Request) {
   const entityType = searchParams.get("entityType");
   const entityId = searchParams.get("entityId");
 
-  if (!entityType || !entityId) {
-    return NextResponse.json({ error: "entityType and entityId are required" }, { status: 400 });
+  if (!entityType || !entityId || !(entityType in KbRelationType)) {
+    return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   }
 
   const relations = await prisma.kbPageRelation.findMany({
     where: {
-      entityType: entityType as any,
+      entityType: entityType as KbRelationType,
       entityId,
-      page: { organizationId: orgId },
+      page: { ...KB_LIVE, organizationId: orgId },
     },
     include: {
-      page: { select: { id: true, title: true, emoji: true, isFolder: true } },
+      page: { select: { id: true, title: true, emoji: true, iconColor: true, iconBg: true, isFolder: true, updatedAt: true, parent: { select: { title: true } } } },
     },
     orderBy: { createdAt: "asc" },
+    take: 500,
   });
 
   return NextResponse.json(relations);

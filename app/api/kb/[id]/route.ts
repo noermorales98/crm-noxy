@@ -6,7 +6,11 @@ import { saveKbPage } from "@/src/lib/kb-content-save";
 import { getFolderStatsAndTree } from "@/src/lib/kb-folder-stats";
 import { DEFAULT_MARKDOWN_THEME, isValidMarkdownTheme } from "@/src/lib/kb-markdown-themes";
 import { createKbPageRevisionIfChanged } from "@/src/lib/kb-revisions";
+import { publicProjectPages } from "@/src/lib/kb-public-projects";
+import { isInside, trashKbPage } from "@/src/lib/kb-trash";
+import { jsonFromUnknownError } from "@/src/lib/api-db";
 import { kbTextVersion } from "@/src/lib/kb-version";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -21,7 +25,7 @@ const childSelect = {
   isFolder: true,
   isPublished: true,
   share: { select: { isEnabled: true } },
-  _count: { select: { children: true, suggestions: { where: { status: "PENDING" } } } },
+  _count: { select: { children: { where: KB_LIVE }, suggestions: { where: { status: "PENDING" } } } },
 } as const;
 
 export async function GET(_req: Request, { params }: Params) {
@@ -32,10 +36,11 @@ export async function GET(_req: Request, { params }: Params) {
   const { id } = await params;
 
   const page = await prisma.kbPage.findFirst({
-    where: { id, organizationId: orgId },
+    where: { ...KB_LIVE, id, organizationId: orgId },
     include: {
       parent: { select: { id: true, title: true, emoji: true, iconColor: true, iconBg: true, parentId: true } },
       children: {
+        where: KB_LIVE,
         select: childSelect,
         orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
       },
@@ -51,7 +56,7 @@ export async function GET(_req: Request, { params }: Params) {
   while (currentParentId) {
     ancestorIds.unshift(currentParentId);
     const parent = await prisma.kbPage.findFirst({
-      where: { id: currentParentId, organizationId: orgId },
+      where: { ...KB_LIVE, id: currentParentId, organizationId: orgId },
       select: { parentId: true },
     });
     if (!parent) break;
@@ -61,8 +66,8 @@ export async function GET(_req: Request, { params }: Params) {
   const ancestors =
     ancestorIds.length > 0
       ? await prisma.kbPage.findMany({
-          where: { id: { in: ancestorIds }, organizationId: orgId },
-          select: { id: true, title: true, emoji: true, iconColor: true, iconBg: true, share: { select: { isEnabled: true, includeChildren: true } } },
+          where: { ...KB_LIVE, id: { in: ancestorIds }, organizationId: orgId },
+          select: { id: true, title: true, emoji: true, iconColor: true, iconBg: true, isFolder: true, share: { select: { isEnabled: true, includeChildren: true } } },
         }).then((rows) => {
           const byId = new Map(rows.map((r) => [r.id, r]));
           return ancestorIds.map((aid) => byId.get(aid)).filter(Boolean) as Array<{
@@ -71,6 +76,7 @@ export async function GET(_req: Request, { params }: Params) {
             emoji: string | null;
             iconColor: string | null;
             iconBg: string | null;
+            isFolder: boolean;
             share: { isEnabled: boolean; includeChildren: boolean } | null;
           }>;
         })
@@ -88,14 +94,18 @@ export async function GET(_req: Request, { params }: Params) {
 
   // Compartida de verdad: por su propio enlace o por el de una carpeta que la contiene.
   const sharedByAncestor = [...ancestors].reverse().find((a) => a.share?.isEnabled && a.share.includeChildren);
-  const { share, children, ...rest } = page;
+  const { share, children, deletedAt: _deletedAt, trashRootId: _trashRootId, ...rest } = page;
+  // También se abre si ella, o una carpeta que la contiene, está en un proyecto público. Una página enlazada no enseña sus subpáginas.
+  const inProjects = await publicProjectPages(prisma, orgId);
+  const projectFolder = inProjects.has(id) ? undefined : [...ancestors].reverse().find((a) => a.isFolder && inProjects.has(a.id));
+  const publicProject = inProjects.get(projectFolder?.id ?? id) ?? null;
   const pendingCount = page.isFolder
     ? 0
     : await prisma.kbSuggestion.count({ where: { pageId: id, organizationId: orgId, status: "PENDING" } });
 
   return NextResponse.json({
     ...rest,
-    children: children.map(({ share: childShare, ...child }) => ({ ...child, isShared: Boolean(childShare?.isEnabled) })),
+    children: children.map(({ share: childShare, ...child }) => ({ ...child, isShared: Boolean(childShare?.isEnabled) || inProjects.has(child.id) })),
     ancestorIds,
     ancestors: ancestors.map(({ id: ancestorId, title, emoji, iconColor, iconBg }) => ({ id: ancestorId, title, emoji, iconColor, iconBg })),
     folderStats,
@@ -103,6 +113,10 @@ export async function GET(_req: Request, { params }: Params) {
     isShared: Boolean(share?.isEnabled),
     sharesChildren: Boolean(share?.isEnabled && share.includeChildren),
     sharedBy: sharedByAncestor ? { id: sharedByAncestor.id, title: sharedByAncestor.title } : null,
+    publicProject,
+    publicProjectFolder: projectFolder?.title ?? null,
+    // Si la cita se borró, no se ofrece un enlace roto.
+    sourceAppointmentId: page.sourceAppointmentId && (await prisma.appointment.count({ where: { id: page.sourceAppointmentId, organizationId: orgId } })) > 0 ? page.sourceAppointmentId : null,
     pendingCount,
   });
 }
@@ -126,11 +140,17 @@ export async function PATCH(req: Request, { params }: Params) {
         : undefined;
 
     const existing = await prisma.kbPage.findFirst({
-      where: { id, organizationId: orgId },
+      where: { ...KB_LIVE, id, organizationId: orgId },
       select: { id: true, isFolder: true, title: true, emoji: true, iconColor: true, iconBg: true, content: true, markdownTheme: true, isPublished: true },
     });
     if (!existing) return NextResponse.json({ error: "Este documento ya no existe." }, { status: 404 });
 
+    if (parentId && !(await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id: String(parentId), organizationId: orgId }, select: { id: true } }))) {
+      return NextResponse.json({ error: "Esa carpeta ya no existe." }, { status: 404 });
+    }
+    if (parentId && (await isInside(prisma, orgId, String(parentId), id))) {
+      return NextResponse.json({ error: "No puedes mover una carpeta dentro de sí misma" }, { status: 400 });
+    }
     // El editor manda la huella del texto que tenía delante: si ya no es la misma, no se pisa el cambio de otra persona.
     const currentVersion = kbTextVersion(existing);
     if (typeof baseVersion === "string" && baseVersion !== currentVersion) {
@@ -163,7 +183,7 @@ export async function PATCH(req: Request, { params }: Params) {
     );
 
     if (written === 0 && guarded) {
-      const now = await prisma.kbPage.findFirst({ where: { id, organizationId: orgId }, select: { title: true, content: true } });
+      const now = await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id, organizationId: orgId }, select: { title: true, content: true } });
       if (now) {
         return NextResponse.json(
           { error: "La página cambió desde que la abriste", current: { title: now.title, content: now.content ?? "", version: kbTextVersion(now) } },
@@ -174,7 +194,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (written === 0) return NextResponse.json({ error: "Este documento ya no existe." }, { status: 404 });
 
     const updated = await prisma.kbPage.findFirst({
-      where: { id, organizationId: orgId },
+      where: { ...KB_LIVE, id, organizationId: orgId },
     });
 
     if (updated && !updated.isFolder) {
@@ -204,18 +224,19 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(_req: Request, { params }: Params) {
+/** Manda la página a la papelera. Con `?contenido=borrar` se va también lo de dentro; si no, sube a donde estaba. */
+export async function DELETE(req: Request, { params }: Params) {
   const session = await auth();
-  const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const orgId = (session as { currentOrganizationId?: string } | null)?.currentOrganizationId;
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { id } = await params;
-
-  await prisma.kbPage.updateMany({
-    where: { parentId: id, organizationId: orgId },
-    data: { parentId: null },
-  });
-
-  await prisma.kbPage.deleteMany({ where: { id, organizationId: orgId } });
-  return new NextResponse(null, { status: 204 });
+  const withContents = new URL(req.url).searchParams.get("contenido") === "borrar";
+  try {
+    const trashed = await trashKbPage(prisma, orgId, id, withContents);
+    if (!trashed) return NextResponse.json({ error: "Este documento ya no existe." }, { status: 404 });
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    return jsonFromUnknownError(error, "No se eliminó");
+  }
 }

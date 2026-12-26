@@ -1293,6 +1293,14 @@ model KbPage {
   isPublished    Boolean          @default(false)
   markdownTheme  String           @default("minimal")
   sortOrder      Int              @default(0)
+  // Papelera: cuándo se borró y con qué se borró (la página raíz del lote). Toda lectura normal pide `deletedAt: null`.
+  deletedAt      DateTime?
+  trashRootId    String?
+  // Documento sacado de la nota de una cita: una nota, un documento.
+  sourceNoteId        String?
+  sourceAppointmentId String?
+  // Carpetas que usa el propio CRM: "MEETINGS" = Reuniones.
+  systemKey      String?          @db.VarChar(40)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   relations      KbPageRelation[]
@@ -1300,6 +1308,9 @@ model KbPage {
   suggestions    KbSuggestion[]
   revisions      KbPageRevision[]
 
+  @@unique([organizationId, sourceNoteId])
+  @@index([organizationId, deletedAt])
+  @@index([trashRootId])
   @@index([organizationId])
   @@index([parentId])
   @@index([updatedAt])

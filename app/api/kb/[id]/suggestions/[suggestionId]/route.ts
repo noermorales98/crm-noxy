@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
 import { moveKbAnchors } from "@/src/lib/kb-content-save";
 import { applySuggestionToContent, shiftAnchor } from "@/src/lib/kb-suggestions";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 type Params = { params: Promise<{ id: string; suggestionId: string }> };
 
@@ -27,7 +28,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
   // La página se lee antes que la sugerencia: si algo cambia entre medias, la condición de abajo lo detecta.
   const page = await prisma.kbPage.findFirst({
-    where: { id, organizationId: orgId },
+    where: { ...KB_LIVE, id, organizationId: orgId },
     select: { content: true, updatedAt: true },
   });
   const suggestion = await prisma.kbSuggestion.findFirst({
@@ -49,7 +50,7 @@ export async function PATCH(req: Request, { params }: Params) {
     await prisma.$transaction(async (tx) => {
       if (edits.length > 0) {
         const saved = await tx.kbPage.updateMany({
-          where: { id, organizationId: orgId, updatedAt: page.updatedAt },
+          where: { ...KB_LIVE, id, organizationId: orgId, updatedAt: page.updatedAt },
           data: { content: result.content },
         });
         if (saved.count === 0) throw new ChangedMeanwhile("La página cambió mientras tanto. Vuelve a intentarlo");

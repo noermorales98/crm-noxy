@@ -1,5 +1,6 @@
 import { prisma } from "@/src/lib/db";
 import type { KbShareRole } from "@prisma/client";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 export type KbShareWithPage = {
   id: string;
@@ -33,7 +34,7 @@ export function hasShareRole(actual: KbShareRole, required: KbShareRole): boolea
 
 export async function getShareByToken(token: string): Promise<KbShareWithPage | null> {
   const share = await prisma.kbShare.findFirst({
-    where: { token, isEnabled: true },
+    where: { token, isEnabled: true, page: KB_LIVE },
     include: {
       page: {
         select: {
@@ -64,7 +65,7 @@ export async function isPageInShareTree(
 
   while (currentId) {
     const row: { id: string; parentId: string | null } | null = await prisma.kbPage.findFirst({
-      where: { id: currentId, organizationId: orgId },
+      where: { ...KB_LIVE, id: currentId, organizationId: orgId },
       select: { id: true, parentId: true },
     });
     if (!row) return false;
@@ -91,7 +92,7 @@ export async function assertSharePageAccess(
   if (!inTree) throw new ShareAccessError("Página no encontrada", 404);
 
   const page = await prisma.kbPage.findFirst({
-    where: { id: pageId, organizationId: share.organizationId },
+    where: { ...KB_LIVE, id: pageId, organizationId: share.organizationId },
   });
   if (!page) throw new ShareAccessError("Página no encontrada", 404);
 
@@ -123,7 +124,7 @@ export async function buildPublicTree(
   rootId: string
 ): Promise<PublicTreeNode[]> {
   const all = await prisma.kbPage.findMany({
-    where: { organizationId: orgId },
+    where: { ...KB_LIVE, organizationId: orgId },
     select: {
       id: true,
       title: true,

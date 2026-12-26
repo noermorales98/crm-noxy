@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CallIcon, Mail01Icon, Message01Icon, WhatsappIcon } from "@hugeicons/core-free-icons";
 import { Block, Chip, DataList, DealIconBadge, EmptyState, type ChipTone } from "@/src/components/ui";
 import { PropertiesCard, RecordShell } from "@/src/components/detail/RecordShell";
+import { ClientDocs } from "@/src/components/kb/ClientDocs";
 import { formatMoney } from "@/src/lib/quote-format";
 import { ManualAppointmentDialog } from "@/src/components/ManualAppointmentDialog";
 
@@ -142,6 +143,8 @@ export default function ClientDetail({ client, deals, quotes, appointments, summ
               )}
             />
           </Block>
+
+          <ClientDocs clientId={client.id} />
 
           <Block title="Tareas abiertas" action={{ label: "Ver tareas", href: "/tasks" }}>
             <DataList

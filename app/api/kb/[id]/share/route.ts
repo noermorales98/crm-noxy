@@ -8,6 +8,7 @@ import {
   parseShareIcon,
 } from "@/src/lib/share-favicon";
 import type { KbShareRole } from "@prisma/client";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,7 +16,7 @@ const VALID_ROLES: KbShareRole[] = ["READER", "EDITOR", "COMMENTATOR"];
 
 async function getOrgPage(id: string, orgId: string) {
   return prisma.kbPage.findFirst({
-    where: { id, organizationId: orgId },
+    where: { ...KB_LIVE, id, organizationId: orgId },
     select: {
       id: true,
       title: true,
@@ -171,7 +172,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
   if (Object.keys(pageData).length > 0) {
     const updated = await prisma.kbPage.update({
-      where: { id },
+      where: { ...KB_LIVE, id },
       data: pageData,
       select: { publicTitle: true, shareTags: true, shareIcon: true, shareIconBg: true },
     });

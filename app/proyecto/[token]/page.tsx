@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckmarkSquare01Icon, FolderIcon, UserMultipleIcon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import PageIcon from "@/src/components/kb/PageIcon";
 import { getPublicProjectByToken } from "@/src/lib/project-public";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 export default async function PublicProjectOverviewPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -24,7 +25,7 @@ export default async function PublicProjectOverviewPage({ params }: { params: Pr
       select: { id: true, title: true, isCompleted: true },
     }),
     prisma.kbPageRelation.findMany({
-      where: { entityType: "PROJECT", entityId: project.id },
+      where: { entityType: "PROJECT", entityId: project.id, page: KB_LIVE },
       include: { page: { select: { id: true, title: true, emoji: true, isFolder: true } } },
       orderBy: { createdAt: "desc" },
       take: 5,
@@ -51,7 +52,7 @@ export default async function PublicProjectOverviewPage({ params }: { params: Pr
   ]);
 
   const docsCount = await prisma.kbPageRelation.count({
-    where: { entityType: "PROJECT", entityId: project.id },
+    where: { entityType: "PROJECT", entityId: project.id, page: KB_LIVE },
   });
 
   const stats = [

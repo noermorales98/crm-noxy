@@ -19,6 +19,10 @@ export type KbShareSummary = {
   isShared: boolean;
   /** Carpeta que la contiene y cuyo enlace también la enseña. */
   sharedBy: { id: string; title: string } | null;
+  /** Proyecto público que la enseña, ella o una carpeta que la contiene. */
+  publicProject: string | null;
+  /** La carpeta por la que se ve en ese proyecto; `null` si es ella misma. */
+  publicProjectFolder: string | null;
 };
 
 const ROLES: Array<{ value: KbShareRole; label: string; desc: string }> = [
@@ -36,7 +40,7 @@ type Props = {
 
 export default function KbSharePanel({ pageId, isFolder, summary, onChange }: Props) {
   const [open, setOpen] = useState(false);
-  const shared = summary.isShared || Boolean(summary.sharedBy);
+  const shared = summary.isShared || Boolean(summary.sharedBy || summary.publicProject);
   const label = shared ? "Compartido" : "Compartir";
   return (
     <>
@@ -55,12 +59,12 @@ export default function KbSharePanel({ pageId, isFolder, summary, onChange }: Pr
         <span className="max-sm:hidden">{label}</span>
         {shared && <span aria-hidden="true" className="absolute right-2 top-2.5 size-2 rounded-full bg-success sm:hidden" />}
       </button>
-      {open && <ShareDialog pageId={pageId} isFolder={isFolder} sharedBy={summary.sharedBy} onChange={onChange} onClose={() => setOpen(false)} />}
+      {open && <ShareDialog pageId={pageId} isFolder={isFolder} sharedBy={summary.sharedBy} publicProject={summary.publicProject} publicProjectFolder={summary.publicProjectFolder} onChange={onChange} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function ShareDialog({ pageId, isFolder, sharedBy, onChange, onClose }: Omit<Props, "summary"> & { sharedBy: KbShareSummary["sharedBy"]; onClose: () => void }) {
+function ShareDialog({ pageId, isFolder, sharedBy, publicProject, publicProjectFolder, onChange, onClose }: Omit<Props, "summary"> & Pick<KbShareSummary, "sharedBy" | "publicProject" | "publicProjectFolder"> & { onClose: () => void }) {
   const id = useId();
   const { addToast } = useToast();
   const { confirm } = useConfirm();
@@ -165,6 +169,11 @@ function ShareDialog({ pageId, isFolder, sharedBy, onChange, onClose }: Omit<Pro
           {sharedBy && (
             <p className="rounded-control bg-surface-sidebar px-3 py-2 text-sm">
               Ya se puede abrir con el enlace de la carpeta «{sharedBy.title || "Sin título"}». Para quitarlo, cambia el enlace de esa carpeta.
+            </p>
+          )}
+          {publicProject && (
+            <p className="rounded-control bg-surface-sidebar px-3 py-2 text-sm">
+              Ya se puede abrir desde el proyecto público «{publicProject}»{publicProjectFolder === null ? ". Para quitarlo, sácala del proyecto." : `, porque está dentro de «${publicProjectFolder || "Sin título"}». Para quitarlo, muévela a otro sitio o saca esa carpeta del proyecto.`}
             </p>
           )}
           {!share ? (

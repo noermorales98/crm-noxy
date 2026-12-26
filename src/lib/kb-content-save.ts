@@ -1,13 +1,14 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { rebaseAnchors, type Anchor } from "@/src/lib/kb-anchor-rebase";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 type Tx = Prisma.TransactionClient;
 type PlacedAnchor = Anchor & { id: string };
 
 /** Aparta la página hasta que acabe la operación y devuelve su texto de ahora mismo; `null` si ya no existe. */
 export async function lockKbPageContent(tx: Tx, id: string): Promise<{ content: string } | null> {
-  const [row] = await tx.$queryRaw<Array<{ content: string | null }>>`SELECT content FROM KbPage WHERE id = ${id} FOR UPDATE`;
+  const [row] = await tx.$queryRaw<Array<{ content: string | null }>>`SELECT content FROM KbPage WHERE id = ${id} AND deletedAt IS NULL FOR UPDATE`;
   return row ? { content: row.content ?? "" } : null;
 }
 
@@ -30,17 +31,18 @@ export async function moveKbAnchors(tx: Tx, before: readonly PlacedAnchor[], aft
 /**
  * Guarda una página de Docs. Si cambia el texto, en la misma operación recoloca las sugerencias pendientes: así cada
  * una sigue señalando su frase y no otra igual. Todo lo que escriba `content` debe pasar por aquí.
- * Devuelve cuántas páginas se escribieron: 0 si `where` ya no coincide.
+ * Devuelve cuántas páginas se escribieron: 0 si `where` ya no coincide o está en la papelera.
  */
 export async function saveKbPage(where: Prisma.KbPageWhereInput & { id: string }, data: Prisma.KbPageUncheckedUpdateManyInput): Promise<number> {
+  const liveWhere = { ...where, ...KB_LIVE };
   const content = data.content;
-  if (content === undefined || (typeof content === "object" && content !== null)) return (await prisma.kbPage.updateMany({ where, data })).count;
+  if (content === undefined || (typeof content === "object" && content !== null)) return (await prisma.kbPage.updateMany({ where: liveWhere, data })).count;
 
   return prisma.$transaction(
     async (tx) => {
       const old = await lockKbPageContent(tx, where.id);
       if (!old) return 0;
-      const saved = await tx.kbPage.updateMany({ where, data });
+      const saved = await tx.kbPage.updateMany({ where: liveWhere, data });
       if (saved.count === 0 || old.content === (content ?? "")) return saved.count;
       const pending = await tx.kbSuggestion.findMany({
         where: { pageId: where.id, status: "PENDING", startOffset: { not: null } },

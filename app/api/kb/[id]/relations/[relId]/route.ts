@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 type Params = { params: Promise<{ id: string; relId: string }> };
 
@@ -13,7 +14,7 @@ export async function DELETE(_req: Request, { params }: Params) {
 
   // Verify ownership through the page
   const relation = await prisma.kbPageRelation.findFirst({
-    where: { id: relId, page: { id, organizationId: orgId } },
+    where: { id: relId, page: { ...KB_LIVE, id, organizationId: orgId } },
   });
   if (!relation) return NextResponse.json({ error: "Ese documento ya no existe." }, { status: 404 });
 

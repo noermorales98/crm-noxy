@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Add01Icon, Briefcase01Icon, Building04Icon, Calendar01Icon, Cancel01Icon, File01Icon, FolderKanbanIcon, Link01Icon, User02Icon, UserMultipleIcon,
@@ -9,6 +10,7 @@ import {
 import { KbDialog } from "@/src/components/kb/KbDialog";
 import { ErrorState, Skeleton } from "@/src/components/ui";
 import { useToast } from "@/src/context/ToastContext";
+import { hasPermission } from "@/src/lib/permissions";
 import { kbRequest } from "@/src/lib/kb-client";
 import { displayRelationLabel } from "@/src/lib/kb-relations";
 import { getMarkdownTheme, themeCssVars, type KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
@@ -30,7 +32,7 @@ const ENTITY: Record<KbRelationType, { label: string; icon: IconSvgElement; href
   DEAL: { label: "Deal", icon: Briefcase01Icon, href: (id) => `/pipeline/${id}` },
   CONTACT: { label: "Contacto", icon: User02Icon, href: (id) => `/contacts/${id}` },
   PROJECT: { label: "Proyecto", icon: FolderKanbanIcon, href: (id) => `/projects/${id}` },
-  CLIENT: { label: "Cliente", icon: UserMultipleIcon, href: (id) => `/boveda/${id}` },
+  CLIENT: { label: "Cliente", icon: UserMultipleIcon, href: (id) => `/pipeline/clientes/${id}` },
   COMPANY: { label: "Empresa", icon: Building04Icon, href: () => "/companies" },
   FORM: { label: "Formulario", icon: File01Icon, href: (id) => `/forms/${id}` },
   APPOINTMENT_TYPE: { label: "Tipo de cita", icon: Calendar01Icon, href: () => "/appointment-types" },
@@ -114,8 +116,10 @@ function AddRelationDialog({ pageId, onAdded, onClose }: { pageId: string; onAdd
   );
 }
 
-export default function KbRelationsInline({ pageId, initialRelations, markdownTheme = "minimal" }: { pageId: string; initialRelations: KbRelation[]; markdownTheme?: KbMarkdownThemeId | string | null }) {
+export default function KbRelationsInline({ pageId, initialRelations, appointmentId = null, markdownTheme = "minimal" }: { pageId: string; initialRelations: KbRelation[]; /** Cita de la que salió el documento. */ appointmentId?: string | null; markdownTheme?: KbMarkdownThemeId | string | null }) {
   const { addToast } = useToast();
+  const { data: session } = useSession();
+  const canAppointments = hasPermission(session?.role, session?.permissions, "crm");
   const [relations, setRelations] = useState(initialRelations);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -166,6 +170,12 @@ export default function KbRelationsInline({ pageId, initialRelations, markdownTh
           </span>
         );
       })}
+      {appointmentId && canAppointments && (
+        <Link href={`/appointments/${appointmentId}`} className="kb-relation-pill inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-surface-sidebar px-3 text-sm font-medium text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-focus lg:min-h-8">
+          <HugeiconsIcon icon={Calendar01Icon} size={14} aria-hidden="true" className="shrink-0" />
+          Ver la cita
+        </Link>
+      )}
       <button
         type="button"
         onClick={() => setAdding(true)}

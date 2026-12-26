@@ -1,41 +1,46 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { auth } from "@/auth";
+import { jsonFromUnknownError } from "@/src/lib/api-db";
 import { prisma } from "@/src/lib/db";
+import { KB_LIVE } from "@/src/lib/kb-live";
+import { isInside, lockOrgDocs, writeKbOrder } from "@/src/lib/kb-trash";
 
-async function isUnderAncestor(
-  orgId: string,
-  ancestorId: string,
-  nodeId: string | null
-): Promise<boolean> {
-  let current = nodeId;
-  while (current) {
-    if (current === ancestorId) return true;
-    const row = await prisma.kbPage.findFirst({
-      where: { id: current, organizationId: orgId },
-      select: { parentId: true },
-    });
-    if (!row) break;
-    current = row.parentId;
-  }
-  return false;
-}
+type Tx = Prisma.TransactionClient;
+type Outcome = { error: string; status: number } | null;
 
-async function reindexSiblings(orgId: string, parentId: string | null) {
-  const siblings = await prisma.kbPage.findMany({
-    where: { organizationId: orgId, parentId },
+async function siblingIds(tx: Tx, orgId: string, parentId: string | null, exceptId: string): Promise<string[]> {
+  const rows = await tx.kbPage.findMany({
+    where: { ...KB_LIVE, organizationId: orgId, parentId, id: { not: exceptId } },
     orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
     select: { id: true },
   });
-
-  await prisma.$transaction(
-    siblings.map((s, i) =>
-      prisma.kbPage.updateMany({
-        where: { id: s.id, organizationId: orgId },
-        data: { sortOrder: i },
-      })
-    )
-  );
+  return rows.map((row) => row.id);
 }
+
+async function movePage(tx: Tx, orgId: string, id: string, parentId: string | null, index: number): Promise<Outcome> {
+  await lockOrgDocs(tx, orgId);
+  const find = (pageId: string) => tx.kbPage.findFirst({ where: { ...KB_LIVE, id: pageId, organizationId: orgId }, select: { id: true, parentId: true, isFolder: true } });
+
+  const page = await find(id);
+  if (!page) return { error: "Este documento ya no existe.", status: 404 };
+  if (parentId) {
+    const target = await find(parentId);
+    if (!target) return { error: "Esa carpeta ya no existe.", status: 404 };
+    if (await isInside(tx, orgId, parentId, id)) return { error: "No puedes mover una carpeta dentro de sí misma", status: 400 };
+    if (page.isFolder && !target.isFolder) return { error: "Las carpetas solo pueden moverse a otras carpetas o a la raíz", status: 400 };
+  }
+
+  const order = await siblingIds(tx, orgId, parentId, id);
+  order.splice(Math.min(index, order.length), 0, id);
+  await tx.kbPage.updateMany({ where: { ...KB_LIVE, id, organizationId: orgId }, data: { parentId } });
+  await writeKbOrder(tx, orgId, order);
+  if (page.parentId !== parentId) await writeKbOrder(tx, orgId, await siblingIds(tx, orgId, page.parentId, id));
+  return null;
+}
+
+const bodySchema = z.object({ id: z.string().min(1).max(191), parentId: z.string().max(191).nullish(), index: z.number().finite() });
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -45,81 +50,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { id, parentId: rawParentId, index } = await req.json();
-    if (!id || typeof index !== "number") {
-      return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
-    }
-
-    const newParentId = rawParentId || null;
-    const targetIndex = Math.max(0, Math.floor(index));
-
-    const page = await prisma.kbPage.findFirst({
-      where: { id, organizationId: orgId },
-      select: { id: true, parentId: true, isFolder: true },
-    });
-    if (!page) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-    if (page.isFolder && newParentId) {
-      if (newParentId === id) {
-        return NextResponse.json({ error: "No puedes mover una carpeta dentro de sí misma" }, { status: 400 });
-      }
-      if (await isUnderAncestor(orgId, id, newParentId)) {
-        return NextResponse.json({ error: "No puedes mover una carpeta dentro de sus subcarpetas" }, { status: 400 });
-      }
-      const targetParent = await prisma.kbPage.findFirst({
-        where: { id: newParentId, organizationId: orgId },
-        select: { isFolder: true },
-      });
-      if (!targetParent) {
-        return NextResponse.json({ error: "Destino no encontrado" }, { status: 404 });
-      }
-      if (!targetParent.isFolder) {
-        return NextResponse.json(
-          { error: "Las carpetas solo pueden moverse a otras carpetas o a la raíz" },
-          { status: 400 }
-        );
-      }
-    }
-
-    const oldParentId = page.parentId;
-
-    const targetSiblings = await prisma.kbPage.findMany({
-      where: {
-        organizationId: orgId,
-        parentId: newParentId,
-        id: { not: id },
-      },
-      orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
-      select: { id: true },
-    });
-
-    const clampedIndex = Math.min(targetIndex, targetSiblings.length);
-    const orderedIds = targetSiblings.map((s) => s.id);
-    orderedIds.splice(clampedIndex, 0, id);
-
-    await prisma.$transaction([
-      prisma.kbPage.updateMany({
-        where: { id, organizationId: orgId },
-        data: { parentId: newParentId },
-      }),
-      ...orderedIds.map((sid, i) =>
-        prisma.kbPage.updateMany({
-          where: { id: sid, organizationId: orgId },
-          data: { sortOrder: i },
-        })
-      ),
-    ]);
-
-    if (oldParentId !== newParentId) {
-      await reindexSiblings(orgId, oldParentId);
-    }
-
-    return NextResponse.json({ ok: true });
-  } catch (err) {
-    console.error("[kb move]", err);
-    return NextResponse.json(
-      { error: "Error al mover", detail: err instanceof Error ? err.message : "Unknown" },
-      { status: 500 }
-    );
+    const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
+    const { id, parentId, index } = parsed.data;
+    const failed = await prisma.$transaction((tx) => movePage(tx, orgId, id, parentId || null, Math.max(0, Math.floor(index))), { timeout: 20_000, maxWait: 10_000 });
+    return failed ? NextResponse.json({ error: failed.error }, { status: failed.status }) : NextResponse.json({ ok: true });
+  } catch (error) {
+    return jsonFromUnknownError(error, "Error al mover");
   }
 }

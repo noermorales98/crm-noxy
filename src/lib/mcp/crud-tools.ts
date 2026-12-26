@@ -3,6 +3,8 @@
 // Todo va acotado a `organizationId`. Los borrados son destructivos: exigen `approvalToken` de la página de confirmación humana
 // (igual que `delete_content_item`) y se niegan si dejarían datos huérfanos importantes.
 import { saveKbPage } from "@/src/lib/kb-content-save";
+import { createKbPage } from "@/src/lib/kb-create";
+import { trashKbPage } from "@/src/lib/kb-trash";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
@@ -10,6 +12,7 @@ import { NEW_CATEGORY_STAGES, parseCategoryName } from "@/src/lib/pipeline-categ
 import { tryPublicUrls } from "@/src/lib/url";
 import { purgeClientMedia, StoragePurgeError } from "@/src/lib/social/purge-server";
 import { canonicalAction, gateWrite } from "./approval.ts";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 function json(data: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
@@ -30,6 +33,8 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
   /** ¿La fila existe y es de esta organización? */
   async function owns(model: string, id: string | null | undefined): Promise<boolean> {
     if (!id) return false;
+    // Lo que está en la papelera de Docs no se edita ni sirve de carpeta.
+    if (model === "kbPage") return (await prisma.kbPage.count({ where: { ...KB_LIVE, id, organizationId: org } })) > 0;
     const row = await (prisma as any)[model].findUnique({ where: { id }, select: { organizationId: true } });
     return row?.organizationId === org;
   }
@@ -561,10 +566,10 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
       inputSchema: { title: z.string(), content: z.string().optional().describe("Markdown"), parentId: z.string().nullable().optional(), isFolder: z.boolean().default(false), emoji: z.string().optional() },
     },
     async ({ title, content, parentId, isFolder, emoji }) => {
-      if (parentId && !(await owns("kbPage", parentId))) return err("Página padre no encontrada");
-      const last = await prisma.kbPage.aggregate({ where: { organizationId: org, parentId: parentId ?? null }, _max: { sortOrder: true } });
-      const page = await prisma.kbPage.create({ data: { organizationId: org, title: title.trim() || "Sin título", content: content ?? null, parentId: parentId ?? null, isFolder, emoji: emoji ?? null, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true, title: true, isFolder: true, parentId: true } });
-      return json({ ...page, crmUrl: urls()?.kbPageCrm(page.id) ?? null });
+      const created = await createKbPage(prisma, { organizationId: org, title: title.trim() || "Sin título", content: content ?? null, parentId: parentId ?? null, isFolder, emoji: emoji ?? null });
+      if (!created.ok) return err(created.reason === "parent-missing" ? "Página padre no encontrada" : "Una carpeta solo puede ir dentro de otra carpeta o en la raíz");
+      const { page } = created;
+      return json({ id: page.id, title: page.title, isFolder: page.isFolder, parentId: page.parentId, crmUrl: urls()?.kbPageCrm(page.id) ?? null });
     },
   );
 
@@ -584,28 +589,25 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
         let cursor: string | null = data.parentId;
         for (let depth = 0; cursor && depth < 50; depth++) {
           if (cursor === id) return err("No se puede mover una carpeta dentro de sí misma");
-          cursor = (await prisma.kbPage.findUnique({ where: { id: cursor }, select: { parentId: true } }))?.parentId ?? null;
+          cursor = (await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id: cursor, organizationId: org }, select: { parentId: true } }))?.parentId ?? null;
         }
       }
       if (!Object.keys(data).length) return err("No hay nada que cambiar");
       if ((await saveKbPage({ id, organizationId: org }, data)) === 0) return err("Página no encontrada");
-      const page = await prisma.kbPage.findUniqueOrThrow({ where: { id }, select: { id: true, title: true, isFolder: true, parentId: true, isPublished: true } });
+      const page = await prisma.kbPage.findFirstOrThrow({ where: { ...KB_LIVE, id, organizationId: org }, select: { id: true, title: true, isFolder: true, parentId: true, isPublished: true } });
       return json({ ...page, crmUrl: urls()?.kbPageCrm(page.id) ?? null });
     },
   );
 
   server.registerTool(
     "delete_kb_page",
-    { description: "Elimina una página de Docs. Destructivo: exige approvalToken. Sus subpáginas se conservan, sin padre.", inputSchema: { id: z.string(), approvalToken: TOKEN } },
+    { description: "Manda una página de Docs a la papelera (30 días para recuperarla desde el CRM). Destructivo: exige approvalToken. Lo que tiene dentro se conserva y pasa a donde estaba la página.", inputSchema: { id: z.string(), approvalToken: TOKEN } },
     async ({ id, approvalToken }) => {
-      const p = await prisma.kbPage.findFirst({ where: { id, organizationId: org }, select: { title: true, _count: { select: { children: true } } } });
+      const p = await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id, organizationId: org }, select: { title: true, _count: { select: { children: { where: KB_LIVE } } } } });
       if (!p) return err("Página no encontrada");
-      const blocked = gate("delete_kb_page", { id }, `Eliminar la página «${p.title}» (${p._count.children} subpáginas quedan en la raíz).`, approvalToken);
+      const blocked = gate("delete_kb_page", { id }, `Mandar la página «${p.title}» a la papelera y apagar su enlace compartido (${p._count.children} subpáginas se conservan).`, approvalToken);
       if (blocked) return blocked;
-      return safeDelete(async () => {
-        await prisma.kbPage.updateMany({ where: { parentId: id, organizationId: org }, data: { parentId: null } });
-        await prisma.kbPage.delete({ where: { id } });
-      }, id);
+      return safeDelete(() => trashKbPage(prisma, org, id, false), id);
     },
   );
 

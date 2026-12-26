@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { KbFolderHint } from "@/src/components/kb/KbFolderHint";
 import KbRelationsInline, { type KbRelation } from "@/src/components/kb/KbRelationsInline";
 import KbEditorNavbar, { type KbBreadcrumb, type KbViewMode } from "@/src/components/kb/KbEditorNavbar";
 import { KbEditorToolbar, LINK_FORMAT, useModKey } from "@/src/components/kb/KbEditorToolbar";
@@ -55,6 +56,8 @@ interface KbEditorProps {
   share: KbShareSummary;
   onShareChange: (shared: { isShared: boolean; sharesChildren: boolean }) => void;
   ancestors: KbBreadcrumb[];
+  /** Cita de la que salió este documento. */
+  appointmentId: string | null;
   isFolder?: boolean;
   folderStats?: KbFolderStats | null;
   folderChildren?: KbChildRow[];
@@ -72,7 +75,7 @@ function readSplit(): boolean {
 /** Editor de una página o carpeta. Se monta con la página ya leída, nunca en el servidor. */
 export default function KbEditor({
   pageId, parentId, initialTitle, initialEmoji, initialIconColor, initialIconBg, initialContent, initialPublished, initialMarkdownTheme,
-  initialRelations, initialUpdatedAt, initialPendingSuggestions, startEditing, onTitleSaved, share, onShareChange, ancestors, isFolder = false,
+  initialRelations, initialUpdatedAt, initialPendingSuggestions, startEditing, onTitleSaved, share, onShareChange, ancestors, appointmentId, isFolder = false,
   folderStats, folderChildren = [], folderTree = [],
 }: KbEditorProps) {
   const kb = useOptionalKbContext();
@@ -466,6 +469,10 @@ export default function KbEditor({
         </Notice>
       )}
 
+      {!isFolder && parentId === null && !editing && !conflict && !oldDraft && (
+        <KbFolderHint page={{ id: pageId, title, parentId, isFolder }} content={content} saved={saveState !== "dirty" && saveState !== "saving" && saveState !== "error"} />
+      )}
+
       {historyOpen && <KbRevisionHistoryPanel pageId={pageId} onClose={() => setHistoryOpen(false)} onRestore={restoreRevision} />}
 
       <div className="flex min-h-0 min-w-0 flex-1">
@@ -485,7 +492,7 @@ export default function KbEditor({
               folderStats={folderStats ?? null}
               childRows={folderChildren}
               tree={folderTree}
-              isShared={share.isShared || Boolean(share.sharedBy)}
+              isShared={share.isShared || Boolean(share.sharedBy || share.publicProject)}
               onTitleChange={setTitle}
               onIconChange={handleIconSelect}
             />
@@ -529,7 +536,7 @@ export default function KbEditor({
                 ) : (
                   <h1 className="mb-3 text-3xl! font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl!" style={{ color: theme.text }}>{title || "Sin título"}</h1>
                 )}
-                <KbRelationsInline pageId={pageId} initialRelations={initialRelations} markdownTheme={markdownTheme} />
+                <KbRelationsInline pageId={pageId} initialRelations={initialRelations} appointmentId={appointmentId} markdownTheme={markdownTheme} />
                 <div className="mt-4 border-b" style={{ borderColor: line }} />
               </div>
 

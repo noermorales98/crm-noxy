@@ -3,6 +3,7 @@ import { resolveNotionSettings, type NotionEnv } from "@/src/lib/mcp/notion-cred
 import { notionFetch } from "@/src/lib/notion-api";
 import { markdownToNotionBlocks, type NotionBlock } from "@/src/lib/notion-blocks";
 import { docToNotionProperties, leadToNotionProperties, type LeadNotionFields } from "@/src/lib/mcp/notion-map";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 export type SyncKind = "deal" | "doc";
 export type SyncResult =
@@ -95,7 +96,7 @@ export async function syncDoc(organizationId: string, docId: string): Promise<Sy
   if (!settings) return { ok: false, error: "Notion no está configurado. Agrega el token y la base en Ajustes › Integraciones." };
   const { env } = settings;
   if (!env.docsDatabaseId) return { ok: false, error: "Falta la base de documentos de Notion en Ajustes › Integraciones." };
-  const doc = await prisma.kbPage.findFirst({ where: { id: docId, organizationId } });
+  const doc = await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id: docId, organizationId } });
   if (!doc) return { ok: false, error: "Documento no encontrado" };
   if (doc.isFolder) return { ok: false, skipped: true, error: "Las carpetas no se envían a Notion." };
   const properties = docToNotionProperties({ title: doc.title, docId: doc.id });
@@ -116,8 +117,8 @@ export async function syncDoc(organizationId: string, docId: string): Promise<Sy
       if (pageId) await appendChildren(env, pageId, blocks.slice(BLOCKS_PER_REQUEST));
     }
     if (!pageId || !page) return { ok: false, error: "Notion no devolvió el id de la página" };
-    if (pageId !== doc.notionPageId) await prisma.kbPage.updateMany({ where: { id: doc.id, organizationId }, data: { notionPageId: pageId } });
-    await prisma.kbPage.updateMany({ where: { id: doc.id, organizationId }, data: { notionSyncedAt: new Date() } });
+    if (pageId !== doc.notionPageId) await prisma.kbPage.updateMany({ where: { ...KB_LIVE, id: doc.id, organizationId }, data: { notionPageId: pageId } });
+    await prisma.kbPage.updateMany({ where: { ...KB_LIVE, id: doc.id, organizationId }, data: { notionSyncedAt: new Date() } });
     return { ok: true, action: updated ? "updated" : "created", pageId, url: urlOf(page) };
   } catch (error) {
     return { ok: false, error: message(error) };
@@ -128,7 +129,7 @@ export type BatchResult = { total: number; processed: number; created: number; u
 
 /** Sincroniza un lote (10) y dice desde dónde seguir; la pantalla repite hasta que `nextOffset` sea null. */
 export async function syncBatch(organizationId: string, kind: SyncKind, offset: number): Promise<BatchResult> {
-  const where = kind === "deal" ? { organizationId, isArchived: false } : { organizationId, isFolder: false };
+  const where = kind === "deal" ? { organizationId, isArchived: false } : { ...KB_LIVE, organizationId, isFolder: false };
   const ids =
     kind === "deal"
       ? await prisma.deal.findMany({ where, orderBy: { createdAt: "asc" }, skip: offset, take: BATCH, select: { id: true } })
@@ -156,7 +157,7 @@ export async function autoSync(organizationId: string, kind: SyncKind, id: strin
     if (!settings || (kind === "deal" ? !settings.autoSyncDeals : !settings.autoSyncDocs)) return;
     if (kind === "doc") {
       // Los documentos se guardan solos mientras se escribe: no más de uno por minuto (el cron recoge el resto).
-      const doc = await prisma.kbPage.findFirst({ where: { id, organizationId }, select: { notionSyncedAt: true } });
+      const doc = await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id, organizationId }, select: { notionSyncedAt: true } });
       if (doc?.notionSyncedAt && Date.now() - doc.notionSyncedAt.getTime() < DOC_THROTTLE_MS) return;
     }
     const outcome = kind === "deal" ? await syncDeal(organizationId, id) : await syncDoc(organizationId, id);
@@ -173,7 +174,7 @@ export async function syncPendingDocs(limit = 10): Promise<{ organizations: numb
   let failed = 0;
   for (const { organizationId } of configs) {
     const pending = await prisma.kbPage.findMany({
-      where: { organizationId, isFolder: false, OR: [{ notionSyncedAt: null }, { notionSyncedAt: { lt: new Date(Date.now() - DOC_THROTTLE_MS) } }] },
+      where: { ...KB_LIVE, organizationId, isFolder: false, OR: [{ notionSyncedAt: null }, { notionSyncedAt: { lt: new Date(Date.now() - DOC_THROTTLE_MS) } }] },
       orderBy: { updatedAt: "desc" },
       take: limit * 3,
       select: { id: true, updatedAt: true, notionSyncedAt: true },

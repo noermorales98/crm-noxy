@@ -10,6 +10,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import KbSharePanel, { type KbShareSummary } from "@/src/components/kb/KbSharePanel";
 import { KbMoveDialog } from "@/src/components/kb/KbMoveDialog";
+import { KbRemoveDialog } from "@/src/components/kb/KbRemoveDialog";
 import { KbThemeDialog } from "@/src/components/kb/KbThemeDialog";
 import { ActionMenu, buttonClass, type ActionMenuItem } from "@/src/components/ui";
 import { useKbActions, type KbTarget } from "@/src/hooks/useKbActions";
@@ -80,7 +81,7 @@ export default function KbEditorNavbar({
 }: Props) {
   const router = useRouter();
   const { move, remove } = useKbActions();
-  const [dialog, setDialog] = useState<"theme" | "move" | null>(null);
+  const [dialog, setDialog] = useState<"theme" | "move" | "remove" | null>(null);
   const { isFolder } = page;
   const parent = ancestors[ancestors.length - 1];
   const title = pageTitle || "Sin título";
@@ -96,7 +97,7 @@ export default function KbEditorNavbar({
           { key: "notion", label: notionLoading ? "Enviando a Notion…" : "Enviar a Notion", icon: CloudUploadIcon, onSelect: onSendToNotion, disabled: notionLoading },
         ]),
     { key: "move", label: "Mover", icon: FolderTransferIcon, onSelect: () => setDialog("move") },
-    { key: "delete", label: "Eliminar", icon: Delete02Icon, tone: "danger", onSelect: () => void remove({ ...page, title: pageTitle }) },
+    { key: "delete", label: "Eliminar", icon: Delete02Icon, tone: "danger", onSelect: () => setDialog("remove") },
   ];
 
   return (
@@ -188,6 +189,9 @@ export default function KbEditorNavbar({
       </div>
 
       {dialog === "theme" && <KbThemeDialog value={markdownTheme} onChange={onMarkdownThemeChange} onClose={() => setDialog(null)} />}
+      {dialog === "remove" && (
+        <KbRemoveDialog page={{ ...page, title: pageTitle }} onRemove={(withContents, insideIds) => remove({ ...page, title: pageTitle }, withContents, insideIds)} onClose={() => setDialog(null)} />
+      )}
       {dialog === "move" && <KbMoveDialog page={{ ...page, title: pageTitle }} onMove={(destinationId) => move(page, destinationId)} onClose={() => setDialog(null)} />}
     </div>
   );

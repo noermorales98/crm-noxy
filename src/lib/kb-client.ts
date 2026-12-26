@@ -23,14 +23,15 @@ export async function kbRequest<T>(url: string, fallback: string, init?: { metho
 
 export type KbCreated = { id: string; title: string; isFolder: boolean; parentId: string | null };
 
-export const createKbPage = (input: { isFolder: boolean; parentId: string | null }) =>
+export const createKbPage = (input: { isFolder: boolean; parentId: string | null; clientId?: string }) =>
   kbRequest<KbCreated>("/api/kb", input.isFolder ? "No se creó la carpeta" : "No se creó la página", {
     method: "POST",
-    body: { title: input.isFolder ? "Nueva carpeta" : "Sin título", isFolder: input.isFolder, ...(input.parentId ? { parentId: input.parentId } : {}) },
+    body: { title: input.isFolder ? "Nueva carpeta" : "Sin título", isFolder: input.isFolder, ...(input.parentId ? { parentId: input.parentId } : {}), ...(input.clientId ? { clientId: input.clientId } : {}) },
   });
 
-export const deleteKbPage = (id: string, keepalive = false) =>
-  kbRequest<null>(`/api/kb/${id}`, "No se eliminó", { method: "DELETE", keepalive });
+/** A la papelera. `withContents`: también lo de dentro; si no, sube a donde estaba. */
+export const deleteKbPage = (id: string, withContents: boolean, keepalive = false) =>
+  kbRequest<null>(`/api/kb/${id}${withContents ? "?contenido=borrar" : ""}`, "No se eliminó", { method: "DELETE", keepalive });
 
 export const moveKbPage = (id: string, parentId: string | null, index: number) =>
   kbRequest<{ ok: true }>("/api/kb/move", "No se movió", { method: "POST", body: { id, parentId, index } });

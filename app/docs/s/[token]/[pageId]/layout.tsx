@@ -1,6 +1,7 @@
 import { prisma } from "@/src/lib/db";
 import { getShareByToken, isPageInShareTree } from "@/src/lib/kb-share-access";
 import { shareMetadata, sharedDocCopy } from "@/src/lib/share-metadata";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 export async function generateMetadata({
   params,
@@ -12,7 +13,7 @@ export async function generateMetadata({
   const allowed = share ? await isPageInShareTree(share, pageId) : false;
   const page = allowed && share
     ? await prisma.kbPage.findFirst({
-        where: { id: pageId, organizationId: share.organizationId },
+        where: { ...KB_LIVE, id: pageId, organizationId: share.organizationId },
         select: { title: true, isFolder: true, publicTitle: true, shareTags: true },
       })
     : null;

@@ -6,6 +6,7 @@ import { modulePerPage, type Viewer } from "@/src/lib/assistant-datasets";
 import { brandVoiceBlock, matchBrands } from "@/src/lib/ai-brand-match";
 import { formatMoney, formatMoneyMap } from "@/src/lib/money-format";
 import { insightsText, summarizeVideos } from "@/src/lib/video-insights";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 // Contexto de los módulos nuevos para el asistente: clientes, contenido, videos, docs y categorías del pipeline.
 // Solo lectura y siempre de la organización activa. La bóveda NO se incluye: guarda secretos y la IA no debe verlos.
@@ -61,9 +62,9 @@ export async function buildModulesContext(orgId: string): Promise<string> {
       take: 3,
       select: { title: true, platform: true, views: true, hookType: true },
     }),
-    prisma.kbPage.count({ where: { organizationId: orgId, isFolder: false } }),
+    prisma.kbPage.count({ where: { ...KB_LIVE, organizationId: orgId, isFolder: false } }),
     prisma.kbPage.findMany({
-      where: { organizationId: orgId, isFolder: false },
+      where: { ...KB_LIVE, organizationId: orgId, isFolder: false },
       orderBy: { updatedAt: "desc" },
       take: 10,
       select: { id: true, title: true, updatedAt: true },
@@ -180,7 +181,7 @@ export async function buildRelevantContext(orgId: string, userId: string, messag
 
   const [docs, items, videos] = await Promise.all([
     !can("kb") ? [] : prisma.kbPage.findMany({
-      where: { organizationId: orgId, isFolder: false, OR: [...like("title"), ...like("content")] },
+      where: { ...KB_LIVE, organizationId: orgId, isFolder: false, OR: [...like("title"), ...like("content")] },
       orderBy: { updatedAt: "desc" },
       take: 3,
       select: { id: true, title: true, content: true },
@@ -382,7 +383,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
     if (t.contact) L.push(`Contacto: ${`${t.contact.firstName} ${t.contact.lastName ?? ""}`.trim()} [id:${t.contact.id}] | Correo para escribirle: ${t.contact.email?.trim() || NO_EMAIL}`);
     if (t.deal) L.push(`Deal: "${t.deal.title}" [id:${t.deal.id}]`);
   } else if (ref.page === "kb") {
-    const d = await prisma.kbPage.findFirst({ where: { id, organizationId: orgId }, select: { title: true, isFolder: true, content: true } });
+    const d = await prisma.kbPage.findFirst({ where: { ...KB_LIVE, id, organizationId: orgId }, select: { title: true, isFolder: true, content: true } });
     if (!d) return "";
     L.push(`DOC ABIERTO [id:${id}]: ${d.title}${d.isFolder ? " (carpeta)" : ""}`);
     if (d.content) L.push(clip(d.content, 6000));

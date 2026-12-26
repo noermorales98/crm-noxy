@@ -2,13 +2,15 @@
 
 import { useState, useEffect, useRef } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, FileAddIcon, FolderAddIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, FileAddIcon, FolderAddIcon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { useKbActions } from "@/src/hooks/useKbActions";
+import { useKbUpload } from "@/src/hooks/useKbUpload";
 
-/** Botones «Nueva página» y «Nueva carpeta»: van en la misma línea que el elemento Docs del sidebar. */
+/** Crear o subir en Docs: va en la misma línea que el elemento Docs del sidebar. */
 export function KbRootActions({ onNavigate }: { onNavigate?: () => void }) {
   const { create } = useKbActions({ onNavigate });
-  // Un solo «+»: aparece al pasar el cursor sobre «Docs» (siempre en táctil) y abre «Nueva página» / «Nueva carpeta».
+  const upload = useKbUpload(null, onNavigate);
+  // Un solo «+»: aparece al pasar el cursor sobre «Docs» (siempre en táctil) y abre las opciones.
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,8 +60,13 @@ export function KbRootActions({ onNavigate }: { onNavigate?: () => void }) {
             <HugeiconsIcon icon={FolderAddIcon} size={16} aria-hidden="true" className="text-text-secondary" />
             Nueva carpeta
           </button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); upload.pick(); }} className={item}>
+            <HugeiconsIcon icon={Upload01Icon} size={16} aria-hidden="true" className="text-text-secondary" />
+            Subir archivos
+          </button>
         </div>
       )}
+      {upload.element}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { computeQuoteTotals, nextQuoteFolio } from "@/src/lib/quotes";
 import { tryPublicUrls } from "@/src/lib/url";
 import { normalizeDraft } from "@/src/lib/email-drafts";
 import { canEditQuote, quoteScalarData, validateQuoteEdit } from "./quote-input.ts";
+import { KB_LIVE } from "@/src/lib/kb-live";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1371,7 +1372,7 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
     },
     async ({ parentId }) => {
       const pages = await prisma.kbPage.findMany({
-        where: { organizationId: org, parentId: parentId ?? null },
+        where: { ...KB_LIVE, organizationId: org, parentId: parentId ?? null },
         orderBy: [{ sortOrder: "asc" }, { title: "asc" }],
         select: {
           id: true,
@@ -1381,7 +1382,7 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
           isPublished: true,
           parentId: true,
           updatedAt: true,
-          _count: { select: { children: true } },
+          _count: { select: { children: { where: KB_LIVE } } },
         },
       });
       return json(pages);
@@ -1396,7 +1397,7 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
     },
     async ({ id }) => {
       const page = await prisma.kbPage.findFirst({
-        where: { id, organizationId: org },
+        where: { ...KB_LIVE, id, organizationId: org },
         select: {
           id: true,
           title: true,
@@ -1406,7 +1407,7 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
           isPublished: true,
           parentId: true,
           updatedAt: true,
-          children: { select: { id: true, title: true, isFolder: true } },
+          children: { where: KB_LIVE, select: { id: true, title: true, isFolder: true } },
           relations: true,
         },
       });
@@ -1427,6 +1428,7 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
     async ({ query, limit }) => {
       const pages = await prisma.kbPage.findMany({
         where: {
+          ...KB_LIVE,
           organizationId: org,
           OR: [{ title: { contains: query } }, { content: { contains: query } }],
         },

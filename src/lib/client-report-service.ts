@@ -1,5 +1,6 @@
 import { prisma } from "@/src/lib/db";
 import { monthRange, renderClientReport, sameName, monthLabel, type ReportData, type ReportMonth } from "@/src/lib/client-report";
+import { createKbPage } from "@/src/lib/kb-create";
 
 const dayLabel = (d: Date) => d.toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
 
@@ -32,12 +33,9 @@ export async function gatherClientReport(organizationId: string, clientId: strin
 
 /** Guarda el informe como un doc nuevo. Devuelve su id. */
 export async function saveReportDoc(organizationId: string, data: ReportData, markdown: string): Promise<string> {
-  const max = await prisma.kbPage.aggregate({ where: { organizationId, parentId: null }, _max: { sortOrder: true } });
-  const page = await prisma.kbPage.create({
-    data: { organizationId, title: `Informe ${monthLabel(data.period)} — ${data.clientName}`.slice(0, 120), emoji: "📊", content: markdown, sortOrder: (max._max.sortOrder ?? 0) + 1 },
-    select: { id: true },
-  });
-  return page.id;
+  const created = await createKbPage(prisma, { organizationId, title: `Informe ${monthLabel(data.period)} — ${data.clientName}`.slice(0, 120), emoji: "📊", content: markdown });
+  if (!created.ok) throw new Error("No se pudo guardar el informe en Docs");
+  return created.page.id;
 }
 
 /** Informe + doc de cada cliente activo de la agencia (para el cierre de mes programado). */

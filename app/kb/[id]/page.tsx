@@ -33,6 +33,9 @@ interface KbPage {
   isShared: boolean;
   sharesChildren: boolean;
   sharedBy: { id: string; title: string } | null;
+  publicProject: string | null;
+  publicProjectFolder: string | null;
+  sourceAppointmentId?: string | null;
   pendingCount: number;
 }
 
@@ -131,7 +134,8 @@ export default function KbPageEditor() {
         initialPendingSuggestions={page.pendingCount}
         startEditing={startEditing}
         onTitleSaved={(saved) => setLiveTitle({ id: page.id, title: saved })}
-        share={{ isShared: page.isShared, sharedBy: page.sharedBy }}
+        share={{ isShared: page.isShared, sharedBy: page.sharedBy, publicProject: page.publicProject, publicProjectFolder: page.publicProjectFolder }}
+        appointmentId={page.sourceAppointmentId ?? null}
         onShareChange={(shared) => setLoaded((prev) => (prev?.page ? { ...prev, page: { ...prev.page, ...shared } } : prev))}
         isFolder={page.isFolder}
         ancestors={page.ancestors}

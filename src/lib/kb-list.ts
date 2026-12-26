@@ -1,3 +1,5 @@
+import { kbDescendants } from "./kb-trash-plan.ts";
+
 /** Cálculos de la lista de Docs: dónde está cada página, si está compartida y en qué orden sale. */
 export type KbListRow = {
   id: string;
@@ -9,7 +11,19 @@ export type KbListRow = {
   isShared?: boolean;
   /** Si el enlace de esta carpeta incluye lo de dentro. */
   sharesChildren?: boolean;
+  /** Nombre del proyecto público que la enseña, si está en alguno. */
+  publicProject?: string | null;
 };
+
+/** Enseña también lo de dentro: su enlace lo incluye, o es una carpeta de un proyecto público. */
+const showsInside = (page: KbListRow) => Boolean((page.isShared && page.sharesChildren) || (page.isFolder && page.publicProject));
+
+/** Quién la vería, para los avisos: «Quien tenga el enlace de …». */
+export function kbAudience(page: KbListRow): string {
+  return page.isShared && page.sharesChildren
+    ? `Quien tenga el enlace de «${page.title || "Sin título"}»`
+    : `Quien tenga el enlace del proyecto público «${page.publicProject ?? ""}»`;
+}
 
 /** Antecesores de una página, del más lejano al más cercano. Aguanta ciclos y padres que ya no existen. */
 export function kbAncestors<T extends KbListRow>(byId: ReadonlyMap<string, T>, id: string): T[] {
@@ -30,17 +44,26 @@ export function kbLocation<T extends KbListRow>(byId: ReadonlyMap<string, T>, id
   return kbAncestors(byId, id).map((page) => page.title || "Sin título").join(" / ");
 }
 
-/** Se puede abrir desde un enlace público: el suyo o el de una carpeta que la contiene. */
+/** Se puede abrir desde fuera: por su enlace, el de una carpeta que la contiene o un proyecto público. */
 export function kbIsShared<T extends KbListRow>(byId: ReadonlyMap<string, T>, id: string): boolean {
-  if (byId.get(id)?.isShared) return true;
-  return kbAncestors(byId, id).some((page) => page.isShared && page.sharesChildren);
+  const own = byId.get(id);
+  if (own?.isShared || own?.publicProject) return true;
+  return kbAncestors(byId, id).some(showsInside);
 }
 
 /** Página o carpeta cuyo enlace público alcanza también a lo que se ponga dentro de `id`. */
 export function kbSharedThrough<T extends KbListRow>(byId: ReadonlyMap<string, T>, id: string | null): T[] {
   if (!id) return [];
   const own = byId.get(id);
-  return [...kbAncestors(byId, id), ...(own ? [own] : [])].filter((page) => page.isShared && page.sharesChildren);
+  return [...kbAncestors(byId, id), ...(own ? [own] : [])].filter(showsInside);
+}
+
+/** Lo que `id` tiene dentro, a cualquier nivel. `shared`: lo que se abre desde fuera, también por una carpeta que lo contiene. */
+export function kbInside<T extends KbListRow>(pages: readonly T[], id: string): { docs: number; folders: number; shared: number; ids: string[] } {
+  const inside = kbDescendants(pages, id);
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  const folders = inside.filter((page) => page.isFolder).length;
+  return { docs: inside.length - folders, folders, shared: inside.filter((page) => kbIsShared(byId, page.id)).length, ids: inside.map((page) => page.id) };
 }
 
 /** Qué enlace empezaría a enseñar la página si se mueve ahí; `null` si nadie nuevo podría abrirla. */

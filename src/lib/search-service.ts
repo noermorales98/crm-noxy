@@ -10,6 +10,7 @@ import { SEARCH_MAX, SEARCH_MIN, type HitType, type SearchHit, type SearchRespon
 import { dealSearchSubtitle, quoteSearchSubtitle } from "./search-subtitles.ts";
 import { foldText } from "./vault-ui.ts";
 import { visibleContactWhere } from "./visible-contacts.ts";
+import { KB_LIVE } from "./kb-live.ts";
 
 /** Módulo que hace falta para ver cada tipo. La Bóveda no está: sus clientes y accesos no se buscan aquí. */
 export const HIT_PERMISSION: Record<HitType, PermissionModule> = {
@@ -183,7 +184,7 @@ function sources(db: SearchDb, scope: SearchScope, words: string[], q: string): 
     kb: async () =>
       (
         await db.kbPage.findMany({
-          where: { organizationId, ...everyWord(words, (w) => [{ title: has(w) }, { content: has(w) }]) },
+          where: { ...KB_LIVE, organizationId, ...everyWord(words, (w) => [{ title: has(w) }, { content: has(w) }]) },
           orderBy: { updatedAt: "desc" },
           take: PER_TYPE + 1,
           select: { id: true, title: true, isFolder: true, content: true, parent: { select: { title: true } } },
