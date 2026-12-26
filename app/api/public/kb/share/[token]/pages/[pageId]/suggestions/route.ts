@@ -4,13 +4,27 @@ import { prisma } from "@/src/lib/db";
 import { ShareAccessError, assertSharePageAccess } from "@/src/lib/kb-share-access";
 import { lockKbPageContent } from "@/src/lib/kb-content-save";
 import { LOST_ANCHOR } from "@/src/lib/kb-markdown-index";
-import { anchorSuggestion, isTooLong } from "@/src/lib/kb-suggestions";
+import { kbNoteKey } from "@/src/lib/kb-note-key";
+import { NOTE_LIMITS, anchorSuggestion, isTooLong } from "@/src/lib/kb-suggestions";
 import { kbTextVersion } from "@/src/lib/kb-version";
 import { notifyKbSuggestion } from "@/src/lib/notifications";
 
 type Params = { params: Promise<{ token: string; pageId: string }> };
 
 const VALID_TYPES: KbSuggestionType[] = ["COMMENT", "REPLACE", "DELETE", "INSERT"];
+
+const NOTE_SELECT = {
+  id: true,
+  authorName: true,
+  type: true,
+  startOffset: true,
+  endOffset: true,
+  selectedText: true,
+  suggestedText: true,
+  comment: true,
+  status: true,
+  createdAt: true,
+} as const;
 
 function publicJson(body: unknown, init: ResponseInit = {}) {
   const headers = new Headers(init.headers);
@@ -37,18 +51,8 @@ export async function GET(_req: Request, { params }: Params) {
     const suggestions = await prisma.kbSuggestion.findMany({
       where: { pageId, status: "PENDING" },
       orderBy: { createdAt: "asc" },
-      select: {
-        id: true,
-        authorName: true,
-        type: true,
-        startOffset: true,
-        endOffset: true,
-        selectedText: true,
-        suggestedText: true,
-        comment: true,
-        status: true,
-        createdAt: true,
-      },
+      take: 500,
+      select: NOTE_SELECT,
     });
 
     return publicJson(suggestions);
@@ -109,6 +113,13 @@ export async function POST(req: Request, { params }: Params) {
       const current = await lockKbPageContent(tx, pageId);
       const moved = current?.content !== content;
       if (!current || (moved && type !== "COMMENT")) return null;
+      // Con la página bloqueada, varias notas a la vez no se saltan el tope.
+      const [pending, recent] = [
+        await tx.kbSuggestion.count({ where: { pageId, status: "PENDING" } }),
+        await tx.kbSuggestion.count({ where: { pageId, createdAt: { gt: new Date(Date.now() - 60_000) } } }),
+      ];
+      if (pending >= NOTE_LIMITS.pending) return "full" as const;
+      if (recent >= NOTE_LIMITS.perMinute) return "fast" as const;
       return tx.kbSuggestion.create({
         data: {
           organizationId: share.organizationId,
@@ -121,14 +132,17 @@ export async function POST(req: Request, { params }: Params) {
           suggestedText,
           comment,
         },
+        select: NOTE_SELECT,
       });
     });
     if (!suggestion) return outdated();
+    if (suggestion === "full") return publicJson({ error: "Este documento ya tiene muchas notas sin revisar. Avisa al equipo" }, { status: 429 });
+    if (suggestion === "fast") return publicJson({ error: "Se están enviando muchas notas. Espera un minuto y vuelve a enviar" }, { status: 429 });
 
     // La sugerencia ya está guardada: si falla el aviso, no se pierde.
     await notifyKbSuggestion({ organizationId: share.organizationId, pageId, pageTitle: page.title, authorName });
 
-    return publicJson(suggestion, { status: 201 });
+    return publicJson({ ...suggestion, noteKey: kbNoteKey(suggestion.id) }, { status: 201 });
   } catch (err) {
     if (err instanceof ShareAccessError) {
       return publicJson({ error: err.message }, { status: err.status });

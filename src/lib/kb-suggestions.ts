@@ -153,6 +153,16 @@ export function anchorSuggestion(content: string, input: CreateSuggestionInput):
 /** Lo que cabe en la base de datos, contado en bytes. */
 export const isTooLong = (value: unknown) => typeof value === "string" && new TextEncoder().encode(value).length > 60_000;
 
+/** Topes de lo que entra por un enlace. */
+export const NOTE_LIMITS = { pending: 200, perMinute: 20 };
+export const LINK_CONTENT_MAX_BYTES = 1024 * 1024;
+/** Un documento que ya era más grande se puede seguir recortando. */
+export function isTooBigForLink(content: string, current: string): boolean {
+  const bytes = (text: string) => new TextEncoder().encode(text).length;
+  const size = bytes(content);
+  return size > LINK_CONTENT_MAX_BYTES && size > bytes(current);
+}
+
 export const GUEST_NAME_KEY = "kb-guest-name";
 export const GUEST_EMAIL_KEY = "kb-guest-email";
 export const COMMENTATOR_ONBOARDING_KEY = "kb-commentator-onboarding-seen-v2";
@@ -165,6 +175,23 @@ export function getStoredGuestIdentity(): { name: string | null; email: string }
     name: sessionStorage.getItem(GUEST_NAME_KEY),
     email: sessionStorage.getItem(GUEST_EMAIL_KEY) ?? "",
   };
+}
+
+const NOTE_KEYS_KEY = "kb-note-keys";
+/** Llaves de las notas escritas en este navegador: con ellas se cambian o se borran. */
+export function getNoteKeys(): Record<string, string> {
+  try {
+    return Object.fromEntries(JSON.parse(localStorage.getItem(NOTE_KEYS_KEY) ?? "[]") as [string, string][]);
+  } catch {
+    return {};
+  }
+}
+export function rememberNoteKey(id: string, key: string): void {
+  try {
+    localStorage.setItem(NOTE_KEYS_KEY, JSON.stringify([...Object.entries(getNoteKeys()), [id, key]].slice(-500)));
+  } catch {
+    // Sin sitio donde guardar, la nota se puede cambiar hasta que se recargue la página.
+  }
 }
 
 export function setStoredGuestIdentity(name: string, email: string): void {

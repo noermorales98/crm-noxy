@@ -120,6 +120,9 @@ export function replaceVisible(content: string, index: MarkdownIndex, from: numb
     }
   }
 
+  // Quien elige texto a los dos lados de un dibujo, o desde fuera de un recuadro, no ha pedido quitarlos.
+  if (index.hidden.some((span) => span.start < end && span.end > start)) return null;
+
   const fitted = text && fitText(content, index, start, from, text, spans.filter((span) => span.from <= from && span.to >= to && span.to - span.from > to - from));
   let before = content.slice(0, start);
   let after = content.slice(end);

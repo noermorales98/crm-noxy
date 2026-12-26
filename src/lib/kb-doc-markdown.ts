@@ -226,10 +226,10 @@ function inlineOf(parent: PMNode): PhrasingContent[] {
   return out.filter((node) => node.type !== "text" || node.value);
 }
 
-/** Sin nada que guardar: un párrafo vacío, o una lista o cita con solo párrafos vacíos. */
+/** Sin nada que guardar: un párrafo vacío, o una lista o cita con solo párrafos vacíos. Un recuadro se ve aunque esté vacío. */
 function isBlank(node: PMNode): boolean {
   if (node.isTextblock) return node.type !== N.code_block && inlineOf(node).length === 0;
-  if (node.isLeaf || node.type === N.table) return false;
+  if (node.isLeaf || node.type === N.table || node.type === N.callout) return false;
   return node.children.every(isBlank);
 }
 

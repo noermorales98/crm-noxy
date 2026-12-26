@@ -24,7 +24,9 @@ export function readKbCallout(quote: Blockquote, source: string): { kind: KbCall
   if (!kind || !isKbCalloutKind(kind)) return null;
   const [mark, ...after] = first.children;
   const value = mark.value.replace(/^\[![a-z]+\][ \t]*\r?\n?/i, "");
-  const inline = [...(value ? [{ ...mark, value }] : []), ...(after[0]?.type === "break" && !value ? after.slice(1) : after)];
+  // El texto empieza detrás de la marca: quien busca una frase en el Markdown necesita su sitio exacto.
+  const start = mark.position && { ...mark.position.start, offset: (mark.position.start.offset ?? 0) + kind.length + 3 };
+  const inline = [...(value ? [{ ...mark, value, ...(start && { position: { ...mark.position!, start } }) }] : []), ...(after[0]?.type === "break" && !value ? after.slice(1) : after)];
   return { kind, children: inline.length ? [{ ...first, children: inline }, ...rest] : rest };
 }
 

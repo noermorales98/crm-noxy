@@ -184,6 +184,11 @@ test("si el documento cambia con la ventana abierta, se guarda en su dibujo y no
   moved.controller.view!.dispatch(moved.controller.view!.state.tr.insertText("x", 1));
   moved.controller.saveVisual(edited);
   assert.equal(moved.seen.saved, `xhola\n\n${drawing("A")}\n\n${drawing("B editado")}\n\nfin`);
+  // Llega el texto de otra persona con más bloques cambiados alrededor: sigue siendo su dibujo, no uno nuevo.
+  const outside = open();
+  outside.controller.setValue(`otra cosa\n\n${drawing("C")}\n\nnuevo\n\n${drawing("B")}\n\nfin distinto`);
+  outside.controller.saveVisual(edited);
+  assert.equal(outside.seen.saved, `otra cosa\n\n${drawing("C")}\n\nnuevo\n\n${drawing("B editado")}\n\nfin distinto`);
   // Alguien lo quitó: lo escrito en la ventana no se pierde.
   const gone = open();
   const { state } = gone.controller.view!;
@@ -191,4 +196,14 @@ test("si el documento cambia con la ventana abierta, se guarda en su dibujo y no
   gone.controller.saveVisual(edited);
   assert.match(gone.seen.saved, /n1\["A"\]/);
   assert.match(gone.seen.saved, /B editado/);
+});
+
+test("con dos dibujos iguales, si otra persona quita el que se cambia, el otro no se toca", () => {
+  const drawing = '```mermaid\nflowchart TD\n  n1["A"]\n```';
+  const { controller, seen } = sheet(`uno\n\n${drawing}\n\ndos\n\n${drawing}`);
+  controller.editVisual(controller.view!.state.doc.child(0).nodeSize);
+  controller.setValue(`uno\n\ndos\n\n${drawing}`);
+  controller.saveVisual({ kind: "diagram", direction: "TD", steps: [{ id: "n1", text: "Nuevo", shape: "paso" }], arrows: [] });
+  assert.match(seen.saved, /n1\["A"\]/);
+  assert.match(seen.saved, /Nuevo/);
 });

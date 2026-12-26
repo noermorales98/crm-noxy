@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { KbSuggestionType } from "@prisma/client";
 import { prisma } from "@/src/lib/db";
 import { ShareAccessError, assertSharePageAccess } from "@/src/lib/kb-share-access";
+import { isKbNoteKey } from "@/src/lib/kb-note-key";
 import { anchorSuggestion, isTooLong } from "@/src/lib/kb-suggestions";
 
 type Params = { params: Promise<{ token: string; pageId: string; suggestionId: string }> };
@@ -42,7 +43,7 @@ async function loadOwnedPendingSuggestion(
   token: string,
   pageId: string,
   suggestionId: string,
-  authorName: string
+  noteKey: unknown
 ) {
   const { page } = await assertSharePageAccess(token, pageId, "COMMENTATOR");
 
@@ -56,8 +57,8 @@ async function loadOwnedPendingSuggestion(
   if (suggestion.status !== "PENDING") {
     throw new ShareAccessError("La sugerencia ya fue resuelta", 400);
   }
-  if (suggestion.authorName !== authorName) {
-    throw new ShareAccessError("Solo puedes modificar tus propios comentarios", 403);
+  if (!isKbNoteKey(suggestionId, noteKey)) {
+    throw new ShareAccessError("Solo puedes cambiar las notas que escribiste en este navegador", 403);
   }
 
   return { suggestion, content: page.content ?? "" };
@@ -80,12 +81,7 @@ export async function PATCH(req: Request, { params }: Params) {
   try {
     const { token, pageId, suggestionId } = await params;
     const body = await req.json().catch(() => ({}));
-    const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : "";
-    if (!authorName) {
-      return publicJson({ error: "El nombre es obligatorio" }, { status: 400 });
-    }
-
-    const { suggestion: existing, content } = await loadOwnedPendingSuggestion(token, pageId, suggestionId, authorName);
+    const { suggestion: existing, content } = await loadOwnedPendingSuggestion(token, pageId, suggestionId, body.noteKey);
 
     const type = (body.type as KbSuggestionType) ?? existing.type;
     if (!VALID_TYPES.includes(type)) {
@@ -147,12 +143,7 @@ export async function DELETE(req: Request, { params }: Params) {
   try {
     const { token, pageId, suggestionId } = await params;
     const body = await req.json().catch(() => ({}));
-    const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 100) : "";
-    if (!authorName) {
-      return publicJson({ error: "El nombre es obligatorio" }, { status: 400 });
-    }
-
-    await loadOwnedPendingSuggestion(token, pageId, suggestionId, authorName);
+    await loadOwnedPendingSuggestion(token, pageId, suggestionId, body.noteKey);
 
     await prisma.kbSuggestion.delete({ where: { id: suggestionId } });
 

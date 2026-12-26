@@ -12,6 +12,9 @@ type TextSlice = {
   end: number;
 };
 
+/** Los gráficos y diagramas no cuentan: sus letras son del dibujo, no del texto (`kb-markdown-index.ts`). */
+const inVisual = (node: Node) => Boolean(node.parentElement?.closest(".kb-visual"));
+
 /** Letras de la pantalla, sin espacios, con el nodo donde está cada una. */
 function collectChars(root: HTMLElement): { chars: string; nodes: Text[]; offsets: number[] } {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -19,6 +22,7 @@ function collectChars(root: HTMLElement): { chars: string; nodes: Text[]; offset
   const nodes: Text[] = [];
   const offsets: number[] = [];
   for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    if (inVisual(node)) continue;
     for (let i = 0; i < node.data.length; i++) {
       if (/\s/.test(node.data[i])) continue;
       chars.push(node.data[i]);
@@ -56,17 +60,18 @@ export function readProseSelection(proseEl: HTMLElement, selection: Selection | 
   const range = original.cloneRange();
   if (!proseEl.contains(range.startContainer)) range.setStart(proseEl, 0);
   if (!proseEl.contains(range.endContainer)) range.setEnd(proseEl, proseEl.childNodes.length);
-  const needle = compactText(range.toString());
+  const visible = visibleText(range);
+  const needle = compactText(visible);
   if (!needle) return null;
 
   const lead = document.createRange();
   lead.setStart(proseEl, 0);
   lead.setEnd(range.startContainer, range.startOffset);
-  const position = compactText(lead.toString()).length;
+  const position = compactText(visibleText(lead)).length;
   const found = index ? findAll(index.chars, needle) : [];
   const shown = selection.toString().trim();
   return {
-    text: compactText(shown) === needle ? shown : range.toString().trim(),
+    text: compactText(shown) === needle ? shown : visible.trim(),
     startOffset: index && found.length > 0 ? index.start[nearest(found, position)] : null,
     range,
   };
@@ -78,12 +83,15 @@ function getWalkerRoot(range: Range): Node {
   return ca;
 }
 
+/** Lo que se lee en ese trozo, sin los dibujos. */
+const visibleText = (range: Range) => getTextSlicesInRange(range).map(({ node, start, end }) => node.data.slice(start, end)).join("");
+
 function getTextSlicesInRange(range: Range): TextSlice[] {
   const slices: TextSlice[] = [];
   const root = getWalkerRoot(range);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      return range.intersectsNode(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      return range.intersectsNode(node) && !inVisual(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
     },
   });
 
@@ -93,8 +101,7 @@ function getTextSlicesInRange(range: Range): TextSlice[] {
     let end = textNode.length;
     if (range.startContainer === textNode) start = range.startOffset;
     if (range.endContainer === textNode) end = range.endOffset;
-    // Los saltos entre bloques no se marcan: un <mark> suelto dentro de una lista o una tabla la rompe.
-    if (textNode.data.slice(start, end).trim()) slices.push({ node: textNode, start, end });
+    slices.push({ node: textNode, start, end });
     textNode = walker.nextNode() as Text | null;
   }
 
@@ -136,7 +143,8 @@ export function wrapRangeWithHighlight(range: Range, suggestionId: string): HTML
     range.surroundContents(mark);
     return mark;
   } catch {
-    const slices = getTextSlicesInRange(range);
+    // Los saltos entre bloques no se marcan: un <mark> suelto dentro de una lista o una tabla la rompe.
+    const slices = getTextSlicesInRange(range).filter(({ node, start, end }) => node.data.slice(start, end).trim());
     if (slices.length === 0) return null;
 
     let firstMark: HTMLElement | null = null;

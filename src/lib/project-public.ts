@@ -147,7 +147,8 @@ export async function getPublicProjectPage(opts: {
     },
   });
 
-  return page;
+  // Solo una carpeta abre lo que tiene dentro: de un documento no se enseñan ni los títulos.
+  return page && { ...page, children: page.isFolder ? page.children : [] };
 }
 
 export async function getPublicProjectSubmissions(opts: {

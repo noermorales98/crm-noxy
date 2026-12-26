@@ -27,7 +27,8 @@ export function kbNumber(text: string): number | null {
   const [, before, after, body] = /^([-−+]?)\$?([-−+]?)([\d.,]+)%?$/.exec(bare) ?? [];
   if (!body || (before && after)) return null;
   let plain: string;
-  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(body)) plain = body.replace(/,/g, "");
+  // «0,500» es medio, no quinientos: un millar no empieza por cero.
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(body)) plain = body.replace(/,/g, "");
   else if (/^(\d+(\.\d+)?|\.\d+)$/.test(body)) plain = body;
   else if (/^\d+,\d+$/.test(body)) plain = body.replace(",", ".");
   else if (/^\d{1,3}(\.\d{3})+,\d+$/.test(body) || /^\d{1,3}(\.\d{3}){2,}$/.test(body)) plain = body.replace(/\./g, "").replace(",", ".");

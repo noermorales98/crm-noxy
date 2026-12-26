@@ -8,6 +8,7 @@ import { prisma } from "@/src/lib/db";
 import { saveKbPage } from "@/src/lib/kb-content-save";
 import { createKbPageRevisionIfChanged } from "@/src/lib/kb-revisions";
 import { kbTextVersion } from "@/src/lib/kb-version";
+import { isTooBigForLink } from "@/src/lib/kb-suggestions";
 import { KB_LIVE } from "@/src/lib/kb-live";
 
 type Params = { params: Promise<{ token: string; pageId: string }> };
@@ -61,6 +62,10 @@ export async function PATCH(req: Request, { params }: Params) {
     const data: { title?: string; content?: string } = {};
     if (typeof body.title === "string") data.title = body.title.slice(0, 191);
     if (typeof body.content === "string") data.content = body.content;
+
+    if (data.content !== undefined && isTooBigForLink(data.content, page.content ?? "")) {
+      return publicJson({ error: "El documento es demasiado grande: el tope es 1 MB. Quita texto y vuelve a guardar" }, { status: 413 });
+    }
 
     if (Object.keys(data).length === 0) {
       return publicJson({ error: "Nada que actualizar" }, { status: 400 });

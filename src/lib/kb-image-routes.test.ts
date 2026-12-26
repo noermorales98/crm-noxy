@@ -105,6 +105,9 @@ test("el PDF dibuja gráficos, diagramas y recuadros, y parte entre hojas los qu
   const steps = Array.from({ length: 39 }, (_, i) => `n${i}[Paso ${i}] --> n${i + 1}[Paso ${i + 1}]`).join("\n");
   const long = render(`Antes\n\n\`\`\`mermaid\nflowchart TD\n${steps}\n\`\`\`\n\nDespués`);
   assert.ok(long.pages >= 3 && long.text.includes("(Paso 39) Tj") && !long.text.includes("flowchart"), String(long.pages));
+  // Recuadros dentro de recuadros, sin sitio para más marcos: el texto sale igual.
+  const nested = Array.from({ length: 50 }, (_, i) => `${"> ".repeat(i + 1)}[!TIP]`).join("\n");
+  assert.match(render(`${nested}\n${"> ".repeat(50)}\n${"> ".repeat(50)}| Celda | B |\n${"> ".repeat(50)}| - | - |\n${"> ".repeat(50)}| 1 | 2 |`).text, /Celda/);
   // El marco solo rodea lo que hay: si el gráfico se va a la hoja siguiente, el recuadro empieza allí.
   const doc = new jsPDF({ unit: "mm", format: "letter" });
   const frames: number[] = [];

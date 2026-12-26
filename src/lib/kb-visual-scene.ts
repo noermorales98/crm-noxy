@@ -287,6 +287,74 @@ function layersOf({ steps, arrows }: KbDiagram): KbStep[][] {
 type Box = { step: KbStep; x: number; w: number; h: number; y: number; layer: number; lines: string[] };
 type Link = KbArrow & { a: Box; b: Box; lines: string[] };
 
+function boxShapes({ step, x, y, w, h, lines }: Box): KbShape[] {
+  const [l, r] = [x - w / 2, x + w / 2];
+  const frame: KbShape = step.shape === "decision"
+    ? { kind: "path", points: [[l, y + h / 2], [l + 14, y], [r - 14, y], [r, y + h / 2], [r - 14, y + h], [l + 14, y + h]], closed: true, fill: "soft", stroke: "edge", width: 1.25 }
+    : { kind: "rect", x: l, y, w, h, r: step.shape === "extremo" ? h / 2 : 8, fill: "soft", stroke: "edge" };
+  return [frame, ...paragraph(lines, x, y + (h - lines.length * LINE) / 2, "middle")];
+}
+
+/** De izquierda a derecha, si cabe y todas las flechas van a la columna siguiente. Si no (el teléfono), `null`: va de arriba abajo. */
+function sidewaysScene({ steps, arrows, ...rest }: KbDiagram, width: number): KbScene | null {
+  const columns = layersOf({ steps, arrows, ...rest });
+  const at = new Map(columns.flatMap((column, i) => column.map(({ id }) => [id, i] as const)));
+  if (!arrows.length || new Set(arrows.map(({ from, to }) => `${from} ${to}`)).size < arrows.length || arrows.some(({ from, to }) => at.get(to)! !== at.get(from)! + 1)) return null;
+  const labels = arrows.map(({ label }) => (label ? wrapText(label, 110, SMALL) : []));
+  const labelWidth = (lines: string[]) => (lines.length ? Math.max(...lines.map((line) => textWidth(line, SMALL))) + 8 : 0);
+  const gaps = columns.slice(1).map((_, i) => 44 + Math.max(0, ...arrows.map(({ from }, k) => (at.get(from) === i ? labelWidth(labels[k]) : 0))));
+  const free = width - gaps.reduce((a, b) => a + b, 0);
+  const sideOf = (step: KbStep) => (step.shape === "decision" ? NODE.pad + 12 : NODE.pad);
+  const fit = (limit: number) =>
+    columns.map((column, layer) => {
+      const made = column.map((step): Box => {
+        const lines = wrapText(step.text, limit - sideOf(step) * 2, LABEL);
+        return { step, lines, layer, x: 0, y: 0, w: Math.min(limit, Math.max(NODE.min, Math.max(...lines.map((line) => textWidth(line, LABEL))) + sideOf(step) * 2)), h: lines.length * LINE + 22 };
+      });
+      return { made, w: Math.max(...made.map(({ w }) => w)), h: made.reduce((sum, { h }) => sum + h + NODE.gap, -NODE.gap) };
+    });
+  // Las cajas más anchas que quepan, sin partir ninguna palabra.
+  const least = Math.max(NODE.min, ...steps.map((step) => Math.max(...step.text.split(/\s+/).map((word) => textWidth(word, LABEL))) + sideOf(step) * 2 + 1));
+  const sizes = [NODE.max, 220, 180, 150, 125, least].filter((limit) => limit >= least && limit <= NODE.max).map(fit).find((made) => made.reduce((sum, { w }) => sum + w, 0) <= free);
+  if (!sizes) return null;
+  const boxes = new Map(sizes.flatMap(({ made }) => made.map((box) => [box.step.id, box] as const)));
+  const height = Math.max(...sizes.map(({ h }) => h));
+  // Más alto que media hoja ya no se lee mejor así.
+  if (height > 480) return null;
+  const starts: number[] = [];
+  let x = 0;
+  sizes.forEach(({ made, w, h }, i) => {
+    starts.push(x);
+    let y = (height - h) / 2;
+    for (const box of made) {
+      Object.assign(box, { x: x + w / 2, y });
+      y += box.h + NODE.gap;
+    }
+    x += w + (gaps[i] ?? 0);
+  });
+
+  const lines: KbShape[] = [];
+  const texts: KbShape[] = [];
+  const taken: { x: number; y: number; w: number; h: number }[] = [];
+  for (const [k, { from, to }] of arrows.entries()) {
+    const [a, b] = [boxes.get(from)!, boxes.get(to)!];
+    const [y1, y2] = [a.y + a.h / 2, b.y + b.h / 2];
+    // Recta hasta salir de su columna: así no pasa por encima de un paso más ancho.
+    const [x1, x2] = [starts[a.layer] + sizes[a.layer].w, starts[b.layer] - 12];
+    const curve = Array.from({ length: 17 }, (_, s): [number, number] => [x1 + ((x2 - x1) * s) / 16, y1 + (y2 - y1) * (s / 16) ** 2 * (3 - s / 8)]);
+    const tip = b.x - b.w / 2 - 1;
+    lines.push({ kind: "path", points: [[a.x + a.w / 2, y1], ...(y1 === y2 ? [] : curve), [tip - 5, y2]], stroke: "edge", width: 1.5 }, { kind: "path", points: [[tip, y2], [tip - 8, y2 - 5], [tip - 8, y2 + 5]], closed: true, fill: "edge" });
+    if (!labels[k].length) continue;
+    const [w, h] = [labelWidth(labels[k]), labels[k].length * 16];
+    const [middle, top] = [(x1 + x2) / 2, (y1 + y2) / 2 - h / 2];
+    // Dos textos en el mismo sitio, o uno que se sale por arriba, no se leen.
+    if (top < 0 || top + h > height || taken.some((other) => Math.abs(other.x - middle) < (other.w + w) / 2 && top < other.y + other.h && other.y < top + h)) return null;
+    taken.push({ x: middle, y: top, w, h });
+    texts.push({ kind: "rect", x: middle - w / 2, y: top, w, h, r: 3, fill: "page" }, ...paragraph(labels[k], middle, top, "middle", SMALL, false, 16));
+  }
+  return { width: Math.max(width, x), height: height + 1, shapes: [...lines, ...texts, ...[...boxes.values()].flatMap(boxShapes)], breaks: [] };
+}
+
 function diagramScene(diagram: KbDiagram, wanted: number): KbScene {
   const layers = layersOf(diagram);
   const levelOf = new Map(layers.flatMap((layer, i) => layer.map(({ id }) => [id, i] as const)));
@@ -376,17 +444,15 @@ function diagramScene(diagram: KbDiagram, wanted: number): KbScene {
       else if (at === "target") label(text, b.x, y - 14 - (text.length * TEXT) / 2);
       else label(text, (a.x + b.x) / 2, (curveFrom + curveTo) / 2);
     }
-    if (i > 0 && i < layers.length) breaks.push(curveFrom + (curveTo - curveFrom) / 2);
+    // Por mitad de las flechas, o justo encima de sus textos si los llevan ahí.
+    if (i > 0 && i < layers.length) breaks.push(across.some(({ at, lines: text }) => at === "middle" && text.length) ? curveFrom + 5 : (curveFrom + curveTo) / 2);
     if (i === layers.length) break;
     const h = Math.max(...layers[i].map(({ id }) => boxes.get(id)!.h));
     for (const { id } of layers[i]) {
       const box = boxes.get(id)!;
       // Todas las cajas de una fila, igual de altas: las flechas salen de la misma línea.
       Object.assign(box, { y, h });
-      const [l, r] = [box.x - box.w / 2, box.x + box.w / 2];
-      if (box.step.shape === "decision") nodes.push({ kind: "path", points: [[l, y + h / 2], [l + 14, y], [r - 14, y], [r, y + h / 2], [r - 14, y + h], [l + 14, y + h]], closed: true, fill: "soft", stroke: "edge", width: 1.25 });
-      else nodes.push({ kind: "rect", x: l, y, w: box.w, h, r: box.step.shape === "extremo" ? h / 2 : 8, fill: "soft", stroke: "edge" });
-      nodes.push(...paragraph(box.lines, box.x, y + (h - box.lines.length * LINE) / 2, "middle"));
+      nodes.push(...boxShapes(box));
     }
     y += h;
   }
@@ -402,8 +468,14 @@ function diagramScene(diagram: KbDiagram, wanted: number): KbScene {
   return { width, height: y + 1, shapes: [...lines, ...labels, ...nodes], breaks };
 }
 
+/** Nadie lee miles de letras dentro de una caja, y dibujarlas agota la memoria. */
+const clip = (text: string) => (text.length > 1000 ? `${text.slice(0, 1000)}…` : text);
+
 export function kbScene(visual: KbVisual, width: number): KbScene {
   const room = Math.max(200, Math.floor(width));
-  if (visual.kind === "diagram") return diagramScene(visual, room);
-  return { barras: barScene, lineas: lineScene, dona: donutScene }[visual.type](visual, room);
+  if (visual.kind === "diagram") {
+    const drawn = { ...visual, steps: visual.steps.map((step) => ({ ...step, text: clip(step.text) })), arrows: visual.arrows.map((arrow) => ({ ...arrow, label: clip(arrow.label) })) };
+    return (visual.direction === "LR" && sidewaysScene(drawn, room)) || diagramScene(drawn, room);
+  }
+  return { barras: barScene, lineas: lineScene, dona: donutScene }[visual.type]({ ...visual, rows: visual.rows.map((row) => ({ ...row, label: clip(row.label) })) }, room);
 }

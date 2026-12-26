@@ -177,6 +177,35 @@ describe("dibujo", () => {
     }
     assert.ok(performance.now() - start < 2000, String(performance.now() - start));
   });
+  it("«0,500» es medio y «1,500» son mil quinientos", () => {
+    assert.deepEqual(["0,500", "1,500", "0.500", "12,500", "-0,250"].map(kbNumber), [0.5, 1500, 0.5, 12500, -0.25]);
+  });
+  it("un diagrama horizontal va de izquierda a derecha si cabe; en el teléfono, de arriba abajo", () => {
+    const read = (code: string) => kbScene(readKbVisual("mermaid", code)!, 700);
+    const boxes = (scene: ReturnType<typeof kbScene>) => scene.shapes.flatMap((shape) => (shape.kind === "rect" && shape.stroke ? [shape] : []));
+    const code = "flowchart LR\n  a[Uno] -->|sí| b[Dos]\n  a --> c[Tres]\n  b --> d[Cuatro]\n  c --> d";
+    const [a, b, c, d] = boxes(read(code));
+    assert.ok(a.x + a.w < b.x && b.x === c.x && b.y + b.h < c.y && c.x + c.w < d.x);
+    const phone = boxes(kbScene(readKbVisual("mermaid", code)!, 330));
+    assert.ok(phone[0].y + phone[0].h < phone[1].y);
+    // Sin flechas no hay columnas que ordenar: en fila, como siempre.
+    const loose = boxes(read("flowchart LR\n  a[Uno]\n  b[Dos]"));
+    assert.equal(loose[0].y, loose[1].y);
+    // Una flecha que vuelve, o que salta una columna, necesita el otro dibujo.
+    for (const more of ["\n  d --> a", "\n  a --> d"]) assert.ok(boxes(read(code + more))[0].y < boxes(read(code + more))[1].y);
+    assert.ok(boxes(read(code.replace("LR", "TD")))[0].y < boxes(read(code.replace("LR", "TD")))[1].y);
+  });
+  it("el PDF no corta un diagrama por los textos de sus flechas", () => {
+    const scene = kbScene(flow("a -->|sí| c\na -->|no| d\nb -->|sí| c\nb -->|no| d"), 660);
+    const texts = scene.shapes.flatMap((shape) => (shape.kind === "text" && shape.size === 12 ? [shape] : []));
+    assert.equal(texts.length, 4);
+    for (const at of scene.breaks) for (const { y } of texts) assert.ok(at < y - 12 || at > y + 4, `${at} ${y}`);
+  });
+  it("un texto de varios megas en una caja no agota la memoria", () => {
+    const text = "hola ".repeat(800_000);
+    kbScene(flow(`a["${text}"] -->|"${text}"| b`), 660);
+    kbScene(chart("barras", [text, "1"]), 660);
+  });
   it("todos los temas dan colores completos", () => {
     for (const theme of KB_MARKDOWN_THEMES) for (const ink of ["text", "main", "soft", "edge", "grid", "page", 0, 9] as const) assert.match(kbInk(theme)(ink), /^#[0-9a-f]{6}$/i, `${theme.id} ${ink}`);
     assert.notEqual(kbInk(getMarkdownTheme("midnight"))(0), kbInk(getMarkdownTheme("minimal"))(0));

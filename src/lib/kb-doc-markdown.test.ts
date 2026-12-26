@@ -253,3 +253,11 @@ describe("editor de Docs: casos que no se pueden perder", () => {
     assert.equal(readKbDoc("Texto\n----------").doc.firstChild!.type, N.paragraph);
   });
 });
+
+it("un recuadro recién puesto y aún vacío no se pierde al guardar", () => {
+  const { nodes } = kbSchema;
+  const doc = nodes.doc.create(null, [nodes.paragraph.create(null, kbSchema.text("a")), nodes.callout.create({ kind: "WARNING" }, nodes.paragraph.create()), nodes.paragraph.create()]);
+  const text = writeKbDoc(doc, readKbDoc("").source);
+  assert.equal(text, "a\n\n> [!WARNING]");
+  assert.equal(readKbDoc(text).doc.child(1).type.name, "callout");
+});

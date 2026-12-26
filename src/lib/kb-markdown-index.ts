@@ -1,6 +1,9 @@
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import type { Blockquote } from "mdast";
+import { readKbCallout } from "./kb-callout.ts";
+import { readKbVisual } from "./kb-visual.ts";
 
 /**
  * Une lo que se ve de una página con su texto Markdown. Los espacios no cuentan: la pantalla y el Markdown los
@@ -18,11 +21,14 @@ export type MarkdownIndex = {
   end: number[];
   inline: InlineSpan[];
   blocks: BlockSpan[];
+  /** Lo que está en el Markdown y no se lee en la pantalla: dibujos y marcas de recuadro. Ningún cambio puede llevárselo. */
+  hidden: { start: number; end: number }[];
 };
 
 type MdNode = {
   type: string;
   value?: string;
+  lang?: string | null;
   children?: MdNode[];
   position?: { start: { offset?: number }; end: { offset?: number } };
 };
@@ -66,7 +72,7 @@ export function buildMarkdownIndex(content: string): MarkdownIndex | null {
 }
 
 function readMarkdown(content: string): MarkdownIndex {
-  const index: MarkdownIndex = { chars: "", start: [], end: [], inline: [], blocks: [] };
+  const index: MarkdownIndex = { chars: "", start: [], end: [], inline: [], blocks: [], hidden: [] };
   const chars: string[] = [];
   const push = (char: string, start: number, end: number) => {
     if (/\s/.test(char)) return;
@@ -130,11 +136,25 @@ function readMarkdown(content: string): MarkdownIndex {
       return;
     }
     if (node.type === "code") {
+      if (readKbVisual(node.lang, node.value ?? "")) {
+        index.hidden.push({ start, end });
+        return;
+      }
       const fenced = /^[`~]/.test(content.slice(start, end));
       const firstLine = content.indexOf("\n", start);
       pushValue(node.value ?? "", fenced && firstLine !== -1 && firstLine < end ? firstLine + 1 : start, end, true);
     }
-    for (const child of node.children ?? []) visit(child, start, end);
+    // La marca `[!NOTE]` de un recuadro tampoco se ve.
+    const callout = node.type === "blockquote" ? readKbCallout(node as Blockquote, content) : null;
+    const children = (callout?.children as MdNode[] | undefined) ?? node.children ?? [];
+    if (callout) {
+      const mark = node.children![0].children![0].position?.start.offset ?? start;
+      index.hidden.push({ start: mark, end: mark + callout.kind.length + 3 });
+      // Su primer párrafo empieza después de la marca: quitarlo no quita el recuadro.
+      const inside = children[0]?.children?.[0]?.position?.start;
+      if (inside && children[0].position && inside.offset! > mark && children[0].position.start.offset === mark) children[0] = { ...children[0], position: { ...children[0].position, start: inside } };
+    }
+    for (const child of children) visit(child, start, end);
     if (chars.length === from) return;
 
     if (INLINE.has(node.type) && node.children?.length) {
@@ -195,7 +215,8 @@ export const isLostAnchor = (startOffset: number | null | undefined) => typeof s
 export function locateText(index: MarkdownIndex, text: string, startOffset?: number | null): Located {
   const needle = compactText(text);
   const all = findAll(index.chars, needle);
-  if (all.length === 0 || isLostAnchor(startOffset)) return { ok: false, reason: "missing" };
+  const inHidden = startOffset != null && index.hidden.some(({ start, end }) => startOffset >= start && startOffset < end);
+  if (all.length === 0 || inHidden || isLostAnchor(startOffset)) return { ok: false, reason: "missing" };
   if (startOffset != null) {
     const exact = indexAtOffset(index, startOffset);
     if (all.includes(exact)) return { ok: true, from: exact, to: exact + needle.length };

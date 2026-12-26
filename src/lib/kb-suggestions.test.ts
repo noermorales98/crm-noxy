@@ -1,4 +1,6 @@
 import test from "node:test";
+import { JSDOM } from "jsdom";
+import { applySuggestionHighlights, readProseSelection } from "./kb-suggestion-anchors.ts";
 import assert from "node:assert/strict";
 import { rebaseAnchors } from "./kb-anchor-rebase.ts";
 import { buildMarkdownIndex as readIndex, compactText } from "./kb-markdown-index.ts";
@@ -196,4 +198,50 @@ test("retocar otras partes no pierde la sugerencia, y deshacer la recupera", () 
   const lost = rebaseAnchors(before, "El es corto.", [{ startOffset: 3, endOffset: 8, selectedText: "plazo" }]);
   assert.equal(lost[0].startOffset! < 0, true);
   assert.deepEqual(rebaseAnchors("El es corto.", before, lost)[0], { startOffset: 3, endOffset: 8, selectedText: "plazo" });
+});
+
+const CHART = "```grafico\ntipo: barras\ntitulo: Contactos por canal\n\n| Canal | Contactos |\n| --- | ---: |\n| Instagram | 46 |\n| Correo | 24 |\n```";
+
+test("con gráficos y recuadros, lo elegido se guarda en su frase y no en otra igual", () => {
+  const content = `El pago vence.\n\n${CHART}\n\n> [!IMPORTANT]\n> an\n\nEl pago vence.\n\nEl pago vence.`;
+  // Lo que pinta la página: el dibujo lleva letras que no están en el texto, y la marca del recuadro no se ve.
+  const { window } = new JSDOM(`<div id="doc"><p>El pago vence.</p>\n<figure class="kb-visual"><figcaption>Contactos por canal</figcaption><svg><text>Instagram</text><text>46</text><text>El pago vence.</text></svg><button>Ver datos</button></figure>\n<aside><p>an</p></aside>\n<p>El pago vence.</p>\n<p>El pago vence.</p></div>`);
+  for (const name of ["document", "Node", "NodeFilter", "CSS"] as const) Object.defineProperty(globalThis, name, { value: window[name as "document"] ?? { escape: String }, configurable: true });
+  const prose = window.document.getElementById("doc")!;
+  const pick = (start: Element, end = start) => {
+    const range = window.document.createRange();
+    range.setStart(start.firstChild!, 0);
+    range.setEnd(end.lastChild!, end.lastChild!.textContent!.length);
+    return readProseSelection(prose, { rangeCount: 1, isCollapsed: false, getRangeAt: () => range, toString: () => range.toString() } as unknown as Selection, buildMarkdownIndex(content));
+  };
+  const same = [...prose.querySelectorAll("p")].filter((p) => p.textContent === "El pago vence.");
+  const places = [...content.matchAll(/El pago vence\./g)].map((match) => match.index);
+  assert.deepEqual(same.map((p) => pick(p)?.startOffset), places);
+  assert.equal(pick(prose.querySelector("aside p")!)?.startOffset, content.indexOf("an\n", content.indexOf("IMPORTANT")));
+  // Las letras del dibujo no son texto del documento.
+  assert.equal(pick(prose.querySelector("svg text")!), null);
+
+  places.forEach((startOffset, i) => {
+    applySuggestionHighlights(prose, [{ id: "n", selectedText: "El pago vence.", startOffset }], undefined, content);
+    assert.equal(prose.querySelector("mark")!.parentElement, same[i]);
+  });
+
+  // De un lado al otro del dibujo: una nota sí; un cambio se lo llevaría por delante.
+  const across = pick(same[0], same[1])!;
+  assert.doesNotMatch(across.text, /Instagram/);
+  assert.equal(anchorSuggestion(content, { type: "COMMENT", selectedText: across.text, suggestedText: null, startOffset: across.startOffset }).ok, true);
+  for (const suggestedText of [null, "Otra cosa"]) assert.equal(applySuggestionToContent(content, { type: suggestedText ? "REPLACE" : "DELETE", selectedText: across.text, suggestedText, startOffset: across.startOffset }).ok, false);
+});
+
+test("quitar texto de un recuadro no quita el recuadro", () => {
+  assert.equal(apply("> [!CAUTION]\n> No borrar la base.\n>\n> Avisar antes.", "No borrar la base.", null).startsWith("> [!CAUTION]\n"), true);
+  assert.equal(buildMarkdownIndex(apply("> [!CAUTION]\n> No borrar la base.\n>\n> Avisar antes.", "No borrar la base.", null)).hidden.length, 1);
+  assert.equal(apply("> [!TIP]\n> uno dos", "uno", null), "> [!TIP]\n> dos");
+  assert.ok(suggestionChangeProblem("antes\n\n> [!TIP]\n> uno dos", "antes uno", 0));
+});
+
+test("una nota puesta sobre el código de un diagrama no salta a otra frase", () => {
+  const content = "```mermaid\nflowchart TD\na[Inicio]\n```\n\nInicio del contrato.";
+  assert.ok(suggestionChangeProblem(content, "Inicio", content.indexOf("Inicio")));
+  assert.equal(suggestionChangeProblem(content, "Inicio", content.lastIndexOf("Inicio")), null);
 });

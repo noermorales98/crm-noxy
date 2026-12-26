@@ -299,6 +299,8 @@ function drawCallout(doc: jsPDF, state: LayoutState, { kind, children }: NonNull
   const { metrics } = state;
   const pad = 5;
   const { label, color } = KB_CALLOUTS[kind];
+  // Recuadros dentro de recuadros: cuando ya no queda sitio, lo de dentro sale sin otro marco.
+  if (state.contentWidth < 80) return children.forEach((child) => child.type !== "definition" && renderBlock(doc, state, child, {}));
   const { marginLeft, contentWidth, pageBottom } = state;
   // El texto se apoya en `y`; el marco empieza una línea más arriba.
   const rise = metrics.bodyLineHeightMm * 0.72;

@@ -113,6 +113,7 @@ export class KbSheetController {
   private dialog: KbSheetDialog | null = null;
   /** Dónde está ahora el dibujo de la ventana abierta: el documento puede cambiar mientras tanto. `null` = es nuevo. */
   private target: number | null = null;
+  private targetNode: PMNode | null = null;
   /** Tras Escape, Tab sale del texto en vez de mover la lista o la celda. */
   private leaving = false;
 
@@ -236,7 +237,7 @@ export class KbSheetController {
     view.updateState(view.state.apply(tr));
     if (tr.docChanged && this.target !== null) {
       const { pos, deletedAfter } = tr.mapping.mapResult(this.target);
-      this.target = deletedAfter ? null : pos;
+      this.target = deletedAfter ? this.sameVisual(tr) : pos;
     }
     if (tr.docChanged && !tr.getMeta("kb-external")) {
       const markdown = this.write(tr);
@@ -246,6 +247,18 @@ export class KbSheetController {
       }
     }
     this.publish();
+  }
+
+  /** Al llegar cambios de otra persona se reescriben los bloques: el dibujo sigue ahí si queda uno solo igual. */
+  private sameVisual(tr: Transaction): number | null {
+    const places = (doc: PMNode) => {
+      const found: number[] = [];
+      doc.descendants((node, pos) => void (this.targetNode && node.eq(this.targetNode) && found.push(pos)));
+      return found;
+    };
+    const now = places(tr.doc);
+    // Si antes había dos iguales, el que queda puede ser el otro.
+    return now.length === 1 && places(tr.before).length === 1 ? now[0] : null;
   }
 
   private write(tr: Transaction): string {
@@ -307,6 +320,7 @@ export class KbSheetController {
   open(dialog: KbSheetDialog) {
     const { visual } = this.snapshot.active;
     this.target = visual?.visual.kind === dialog ? visual.pos : null;
+    this.targetNode = this.target === null ? null : this.view!.state.doc.nodeAt(this.target);
     this.dialog = dialog;
     this.publish();
   }

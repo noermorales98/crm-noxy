@@ -11,7 +11,9 @@ import KbSuggestionAnchors from "@/src/components/kb/KbSuggestionAnchors";
 import {
   anchorSuggestion,
   COMMENTATOR_ONBOARDING_KEY,
+  getNoteKeys,
   getStoredGuestIdentity,
+  rememberNoteKey,
   setStoredGuestIdentity,
 } from "@/src/lib/kb-suggestions";
 import { getMarkdownTheme, type KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
@@ -131,7 +133,7 @@ function CommentatorOnboardingModal({ onClose }: { onClose: () => void }) {
 
 /** El motivo que da el servidor, si lo hay: «no se envió» a secas invita a repetir lo mismo. */
 function sendProblem(result: { status: number; error: string; body?: unknown }): string {
-  const reason = [400, 403, 409].includes(result.status) ? (result.body as { error?: string } | null | undefined)?.error : undefined;
+  const reason = [400, 403, 409, 429].includes(result.status) ? (result.body as { error?: string } | null | undefined)?.error : undefined;
   return `${reason ?? result.error}. Lo que escribiste sigue aquí`;
 }
 
@@ -233,7 +235,7 @@ function DeleteConfirmModal({ suggestion, onClose, onConfirm, deleting }: { sugg
 
 type CommentsProps = {
   suggestions: Suggestion[];
-  guestName: string;
+  noteKeys: Record<string, string>;
   accentColor: string;
   activeSuggestionId: string | null;
   missingAnchorIds: Set<string>;
@@ -245,7 +247,7 @@ type CommentsProps = {
 
 const NOTE_ACTION = "flex size-11 items-center justify-center rounded-control text-text-secondary-strong outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus";
 
-function CommentsList({ suggestions, guestName, accentColor, activeSuggestionId, missingAnchorIds, onSelect, onEdit, onDelete, onGeneralNote }: CommentsProps) {
+function CommentsList({ suggestions, noteKeys, accentColor, activeSuggestionId, missingAnchorIds, onSelect, onEdit, onDelete, onGeneralNote }: CommentsProps) {
   const general = <Button variant="secondary" size="sm" className="w-full" onClick={onGeneralNote}>Nota sobre todo el documento</Button>;
   if (suggestions.length === 0) return <EmptyState title="Aún no hay notas" body="Selecciona un trozo del documento para dejar la primera." action={general} />;
   return (
@@ -253,7 +255,7 @@ function CommentsList({ suggestions, guestName, accentColor, activeSuggestionId,
     <div className="mb-3">{general}</div>
     <ul className="flex flex-col gap-3" style={{ ["--comment-accent" as string]: accentColor }}>
       {suggestions.map((item) => {
-        const isMine = item.authorName === guestName;
+        const isMine = Boolean(noteKeys[item.id]);
         return (
           <li key={item.id} className={`kb-comment-card rounded-control border p-3 text-sm text-text-primary ${activeSuggestionId === item.id ? "is-active" : "border-line"}`}>
             <button type="button" aria-pressed={activeSuggestionId === item.id} onClick={() => onSelect(item.id)} className="block min-h-11 w-full rounded-[6px] text-left outline-none focus-visible:ring-2 focus-visible:ring-focus">
@@ -304,11 +306,14 @@ export default function KbPublicViewer({
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<"missing" | "failed" | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "conflict">("idle");
+  /** Por qué no se guardó, cuando reintentar no lo arregla. */
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState({ title: "", content: "" });
   const [conflict, setConflict] = useState<{ title: string; content: string } | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [noteKeys, setNoteKeys] = useState<Record<string, string>>({});
   const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
   const [missingAnchorIds, setMissingAnchorIds] = useState<Set<string>>(new Set());
   const [selectionModal, setSelectionModal] = useState<ProseSelection | null>(null);
@@ -388,8 +393,10 @@ export default function KbPublicViewer({
   const loadSuggestions = useCallback(async () => {
     if (!isCommentator) return;
     const result = await kbRequest<Suggestion[]>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, "No se pudieron leer las notas");
-    if (result.ok) setSuggestions(result.data);
-    else addToast(result.error, "error");
+    if (result.ok) {
+      setNoteKeys((prev) => ({ ...getNoteKeys(), ...prev }));
+      setSuggestions(result.data);
+    } else addToast(result.error, "error");
   }, [token, pageId, isCommentator, addToast]);
 
   useEffect(() => {
@@ -421,6 +428,7 @@ export default function KbPublicViewer({
     }
     const current = result.status === 409 ? (result.body as { current?: { title: string; content: string } } | null)?.current : undefined;
     if (current) setConflict(current);
+    setSaveProblem(result.status === 413 ? ((result.body as { error?: string } | null)?.error ?? null) : null);
     setSaveState(current ? "conflict" : "error");
   }, [title, content, saved, token, pageId]);
 
@@ -539,7 +547,7 @@ export default function KbPublicViewer({
 
   const submitSuggestion = async (data: SuggestionData): Promise<string | null> => {
     if (!selectionModal || !guestName) return null;
-    const result = await kbRequest<Suggestion>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, "No se envió", {
+    const result = await kbRequest<Suggestion & { noteKey: string }>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions`, "No se envió", {
       method: "POST",
       body: {
         authorName: guestName,
@@ -556,7 +564,10 @@ export default function KbPublicViewer({
     if (!result.ok) return sendProblem(result);
     setSelectionModal(null);
     window.getSelection()?.removeAllRanges();
-    setSuggestions((prev) => [...prev, result.data]);
+    const { noteKey, ...note } = result.data;
+    rememberNoteKey(note.id, noteKey);
+    setNoteKeys((prev) => ({ ...prev, [note.id]: noteKey }));
+    setSuggestions((prev) => [...prev, note]);
     setActiveSuggestionId(result.data.id);
     addToast("Enviado al equipo", "success");
     return null;
@@ -566,7 +577,7 @@ export default function KbPublicViewer({
     if (!editModal || !guestName) return null;
     const result = await kbRequest<Suggestion>(`/api/public/kb/share/${token}/pages/${pageId}/suggestions/${editModal.id}`, "No se guardó", {
       method: "PATCH",
-      body: { authorName: guestName, type: data.type, suggestedText: data.suggestedText, comment: data.comment },
+      body: { noteKey: noteKeys[editModal.id], type: data.type, suggestedText: data.suggestedText, comment: data.comment },
     });
     if (!result.ok) return sendProblem(result);
     setSuggestions((prev) => prev.map((item) => (item.id === result.data.id ? result.data : item)));
@@ -579,7 +590,7 @@ export default function KbPublicViewer({
     if (!guestName) return;
 
     setDeleting(true);
-    const result = await kbRequest(`/api/public/kb/share/${token}/pages/${pageId}/suggestions/${suggestionId}`, "No se eliminó", { method: "DELETE", body: { authorName: guestName } });
+    const result = await kbRequest(`/api/public/kb/share/${token}/pages/${pageId}/suggestions/${suggestionId}`, "No se eliminó", { method: "DELETE", body: { noteKey: noteKeys[suggestionId] } });
     setDeleting(false);
     if (!result.ok && result.status !== 404) return addToast(result.error, "error");
     setSuggestions((prev) => prev.filter((item) => item.id !== suggestionId));
@@ -618,7 +629,7 @@ export default function KbPublicViewer({
   const themeTokens = getMarkdownTheme(themeId);
   const comments = {
     suggestions,
-    guestName: guestName ?? "",
+    noteKeys,
     accentColor: themeTokens.accent,
     activeSuggestionId,
     missingAnchorIds,
@@ -634,7 +645,7 @@ export default function KbPublicViewer({
             <span className="opacity-80">Editas como {guestName}</span>
             {saveState === "error" ? (
               <span role="alert" className="flex items-center gap-1 font-medium">
-                No se guardó
+                {saveProblem ?? "No se guardó"}
                 <button type="button" onClick={() => void save()} className="min-h-11 px-2 font-semibold underline underline-offset-2">Reintentar</button>
               </span>
             ) : (

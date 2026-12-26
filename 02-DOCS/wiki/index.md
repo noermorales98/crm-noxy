@@ -87,3 +87,4 @@
 | Verificación — Documentos, entrega 1 (r2) | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-1-2026-12-26-r2.md` |
 | Verificación — Documentos, entrega 2 | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-2-2026-12-26.md` |
 | Verificación — Documentos, entrega 3 | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-3-2026-12-26.md` |
+| Verificación — Documentos, entrega 3 (r2) | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-3-2026-12-26-r2.md` |
