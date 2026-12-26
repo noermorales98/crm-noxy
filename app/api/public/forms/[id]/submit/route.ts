@@ -1,7 +1,7 @@
 import { openMailSecret } from "@/src/lib/mail-secret";
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
-import { busyAppointmentsWhere } from "@/src/lib/appointment-busy";
+import { isStartOpen } from "@/src/lib/booking-slots";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import nodemailer from "nodemailer";
 import { createNotification } from "@/src/lib/notifications";
@@ -73,6 +73,15 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
 
     // Parse the submission data directly from the dynamic fields
     const submissionData = await req.json();
+
+    // Antes de guardar nada: si el horario ya se ocupó o se bloqueó, la persona elige otro en vez de creer que tiene cita.
+    if (appointmentType && submissionData["__appointment_slot"]) {
+      // Página abierta desde antes de pausar el tipo.
+      if (!appointmentType.isActive) return corsResponse({ error: "Esta cita ya no está disponible. Recarga la página para enviar tus datos." }, { status: 409 });
+      if (!(await isStartOpen(appointmentType, new Date(submissionData["__appointment_slot"])))) {
+        return corsResponse({ error: "Este horario ya no está disponible. Elige otro.", code: "SLOT_TAKEN" }, { status: 409 });
+      }
+    }
 
     // Resolve variant if provided
     let variant: { id: string; name: string } | null = null;
@@ -208,35 +217,23 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       const start = new Date(appointmentSlot);
       const end = new Date(start.getTime() + apptType.duration * 60000);
 
-      // Check for conflicts
-      const conflict = await prisma.appointment.findFirst({
-        where: {
-          ...busyAppointmentsWhere({ organizationId: orgId, appointmentTypeId: apptType.id }),
-          status: { not: "CANCELLED" },
-          startTime: { lt: end },
-          endTime: { gt: start }
+      await prisma.appointment.create({
+        data: {
+          appointmentTypeId: apptType.id,
+          organizationId: form.organizationId,
+          contactId: null,
+          dealId: createdDealId,
+          startTime: start,
+          endTime: end,
+          timezone: submissionData["__timezone"] || "America/Mexico_City",
+          status: "CONFIRMED",
+          guestName: fullName,
+          guestEmail: email || "",
+          guestPhone: phone || null,
+          notes: customNotes.length > 0 ? customNotes.join("\n") : null,
+          cancelToken: randomUUID()
         }
       });
-
-      if (!conflict) {
-        await prisma.appointment.create({
-          data: {
-            appointmentTypeId: apptType.id,
-            organizationId: form.organizationId,
-            contactId: null,
-            dealId: createdDealId,
-            startTime: start,
-            endTime: end,
-            timezone: submissionData["__timezone"] || "America/Mexico_City",
-            status: "CONFIRMED",
-            guestName: fullName,
-            guestEmail: email || "",
-            guestPhone: phone || null,
-            notes: customNotes.length > 0 ? customNotes.join("\n") : null,
-            cancelToken: randomUUID()
-          }
-        });
-      }
     }
 
     // 3. Log a Task + send notifications to the owner

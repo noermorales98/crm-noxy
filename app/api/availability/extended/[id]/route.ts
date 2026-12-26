@@ -1,24 +1,32 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
+import { prisma } from "@/src/lib/db";
+import { saveExtra } from "@/src/lib/special-dates";
 
-export async function DELETE(_req: Request, context: { params: Promise<{ id: string }> }) {
+const NO_SESSION = { error: "Tu sesión terminó. Vuelve a entrar." };
+type Context = { params: Promise<{ id: string }> };
+
+export async function PUT(req: Request, context: Context) {
+  const session = await auth();
+  if (!session?.user || !session.currentOrganizationId) return NextResponse.json(NO_SESSION, { status: 401 });
+  const { id } = await context.params;
   try {
-    const session = await auth();
-    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return await saveExtra(session.currentOrganizationId, (await req.json().catch(() => null)) ?? {}, id);
+  } catch (error) {
+    console.error("PUT /api/availability/extended/[id] error:", error);
+    return NextResponse.json({ error: "No se pudo guardar. Vuelve a intentarlo." }, { status: 500 });
+  }
+}
 
-    const organizationId = (session as any).currentOrganizationId;
-    if (!organizationId) return NextResponse.json({ error: "Context required" }, { status: 400 });
-
-    const { id } = await context.params;
-
-    await prisma.extendedAvailability.deleteMany({
-      where: { id, organizationId },
-    });
-
-    return new NextResponse(null, { status: 204 });
-  } catch (error: any) {
-    console.error("DELETE ExtendedAvailability Error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+export async function DELETE(_req: Request, context: Context) {
+  const session = await auth();
+  if (!session?.user || !session.currentOrganizationId) return NextResponse.json(NO_SESSION, { status: 401 });
+  const { id } = await context.params;
+  try {
+    const { count } = await prisma.extendedAvailability.deleteMany({ where: { id, organizationId: session.currentOrganizationId } });
+    return count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Ese día extra ya no existe." }, { status: 404 });
+  } catch (error) {
+    console.error("DELETE /api/availability/extended/[id] error:", error);
+    return NextResponse.json({ error: "No se pudo quitar. Vuelve a intentarlo." }, { status: 500 });
   }
 }

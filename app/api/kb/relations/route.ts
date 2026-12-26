@@ -8,7 +8,7 @@ import { prisma } from "@/src/lib/db";
 export async function GET(req: Request) {
   const session = await auth();
   const orgId = (session as any)?.currentOrganizationId as string | undefined;
-  if (!session?.user || !orgId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.user || !orgId) return NextResponse.json({ error: "Tu sesión terminó. Vuelve a entrar." }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
   const entityType = searchParams.get("entityType");

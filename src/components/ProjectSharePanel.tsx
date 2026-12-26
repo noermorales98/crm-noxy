@@ -1,150 +1,101 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Copy01Icon, Link01Icon, RefreshIcon, Share08Icon } from "@hugeicons/core-free-icons";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import FormError from "@/src/components/vault/FormError";
+import { Button, Dialog, ErrorState, Skeleton } from "@/src/components/ui";
+import { useConfirm } from "@/src/context/ConfirmContext";
+import { useToast } from "@/src/context/ToastContext";
+import { useLoad } from "@/src/hooks/useLoad";
+import { input as inputCls } from "@/src/lib/crm-ui";
+import { vaultRequest } from "@/src/lib/vault-ui";
 
-type ShareData = {
-  isPublic: boolean;
-  publicToken: string | null;
-  url: string;
-};
+type ShareData = { isPublic: boolean; publicToken: string | null; url: string };
 
-export default function ProjectSharePanel({ projectId }: { projectId: string }) {
-  const [open, setOpen] = useState(false);
-  const [share, setShare] = useState<ShareData | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+/** Ventana «Compartir»: enlace público de solo lectura del proyecto. */
+export default function ProjectSharePanel({ projectId, onClose }: { projectId: string; onClose: () => void }) {
+  const router = useRouter();
+  const { confirm } = useConfirm();
+  const { addToast } = useToast();
+  const { data: share, error: loadError, loading, retry, setData } = useLoad<ShareData>("comprobar si el proyecto está compartido", `/api/projects/${projectId}/share`);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
-  const load = useCallback(
-    () =>
-      fetch(`/api/projects/${projectId}/share`).then(async (res) => {
-        if (res.ok) setShare(await res.json());
-      }),
-    [projectId],
-  );
+  const url = share?.isPublic && share.publicToken ? `${window.location.origin}/proyecto/${share.publicToken}` : "";
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  async function patch(action: string, body: { isPublic?: boolean; regenerateToken?: boolean }, done: string) {
+    setError("");
+    setSaving(true);
+    const result = await vaultRequest<ShareData>(action, `/api/projects/${projectId}/share`, "PATCH", body);
+    setSaving(false);
+    if (!result.ok) return setError(result.error);
+    setData(() => result.data);
+    addToast(done, "success");
+    router.refresh();
+  }
 
-  useEffect(() => {
-    if (open) load();
-  }, [open, load]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      addToast("Enlace copiado.", "success");
+    } catch {
+      addToast("No se pudo copiar. Selecciona el enlace y cópialo a mano.", "error");
+    }
+  }
 
-  useEffect(() => {
-    const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    if (open) document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [open]);
+  async function regenerate() {
+    const ok = await confirm({ title: "¿Cambiar el enlace?", description: "El enlace actual deja de abrir para todos los que lo tienen. Tendrás que enviarles el nuevo.", confirmText: "Cambiar enlace", cancelText: "Conservar el actual", variant: "warning" });
+    if (ok) await patch("cambiar el enlace", { regenerateToken: true }, "Enlace nuevo listo. El anterior ya no abre.");
+  }
 
-  const shareUrl =
-    typeof window !== "undefined" && share?.isPublic && share.publicToken
-      ? `${window.location.origin}/proyecto/${share.publicToken}`
-      : share?.url || "";
-
-  const patch = async (body: Record<string, unknown>) => {
-    setLoading(true);
-    const res = await fetch(`/api/projects/${projectId}/share`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (res.ok) setShare(await res.json());
-    setLoading(false);
-  };
-
-  const copyLink = async () => {
-    if (!shareUrl) return;
-    await navigator.clipboard.writeText(shareUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const activate = (fresh: boolean) => void patch("activar el enlace", { isPublic: true, ...(fresh ? { regenerateToken: true } : {}) }, "Enlace público activado.");
 
   return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Compartir proyecto"
-        aria-expanded={open}
-        className={`crm-press flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-3 text-sm font-semibold transition-colors lg:min-h-10 ${
-          share?.isPublic
-            ? "bg-blue-50 text-blue-700"
-            : "bg-surface-sidebar text-text-secondary hover:bg-nav-hover"
-        }`}
-        title="Compartir"
-      >
-        <HugeiconsIcon icon={Share08Icon} size={16} />
-        <span className="hidden sm:inline">Compartir</span>
-      </button>
-
-      {open && (
-        <div className="crm-floating-menu absolute right-0 top-full mt-1 w-80 bg-surface-elevated rounded-lg border border-border-subtle z-50 p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-semibold text-text-primary">Compartir públicamente</h3>
-            <button type="button" onClick={() => setOpen(false)} className="text-text-secondary hover:text-text-primary">
-              <HugeiconsIcon icon={Cancel01Icon} size={14} />
-            </button>
-          </div>
-
-          {!share?.isPublic ? (
-            <div className="space-y-3">
-              <p className="text-xs text-text-secondary">
-                Crea un enlace de solo lectura para que otras personas vean el resumen, las tareas, los docs y los registros de este proyecto.
-              </p>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => patch({ isPublic: true })}
-                className="w-full text-left p-3 rounded-lg border border-border-subtle hover:bg-nav-hover transition-colors disabled:opacity-50"
-              >
-                <p className="text-sm font-medium">Activar enlace público</p>
-                <p className="text-xs text-text-secondary">Sin correo ni actividad interna.</p>
-              </button>
+    <Dialog
+      title="Compartir proyecto"
+      busy={saving}
+      onClose={onClose}
+      footer={
+        share?.isPublic ? (
+          <>
+            <Button variant="ghost" disabled={saving} onClick={() => void patch("desactivar el enlace", { isPublic: false }, "Enlace desactivado. Ya no abre.")}>Desactivar</Button>
+            <Button variant="outline" disabled={saving} onClick={() => void regenerate()}>Cambiar enlace</Button>
+            <Button onClick={() => void copy()}>Copiar enlace</Button>
+          </>
+        ) : share ? (
+          <>
+            {share.publicToken && <Button variant="outline" disabled={saving} onClick={() => activate(false)}>Activar el mismo enlace</Button>}
+            <Button loading={saving} onClick={() => activate(Boolean(share.publicToken))}>{share.publicToken ? "Activar uno nuevo" : "Activar enlace público"}</Button>
+          </>
+        ) : undefined
+      }
+    >
+      {loading ? (
+        <Skeleton shape="rows" count={2} label="Comprobando si está compartido" />
+      ) : !share ? (
+        <ErrorState title={loadError} onRetry={retry} />
+      ) : (
+        <div className="flex flex-col gap-4 text-sm text-text-secondary-strong">
+          {share.isPublic ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="project-share-url" className="font-semibold text-text-primary">Enlace público, solo lectura</label>
+              <input id="project-share-url" readOnly value={url} onFocus={(event) => event.target.select()} className={inputCls} />
             </div>
           ) : (
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-medium text-text-secondary mb-1 block">Enlace</label>
-                <div className="flex gap-1">
-                  <input readOnly value={shareUrl} className="crm-input flex-1 text-xs py-1.5 truncate" />
-                  <button
-                    type="button"
-                    onClick={copyLink}
-                    className="p-2 rounded-lg bg-surface-sidebar hover:bg-nav-hover shrink-0"
-                    title="Copiar"
-                  >
-                    {copied ? <HugeiconsIcon icon={Link01Icon} size={14} className="text-green-600" /> : <HugeiconsIcon icon={Copy01Icon} size={14} />}
-                  </button>
-                </div>
-              </div>
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => patch({ regenerateToken: true })}
-                  className="flex-1 flex items-center justify-center gap-1 py-2 text-xs rounded-lg bg-surface-sidebar hover:bg-nav-hover disabled:opacity-50"
-                >
-                  <HugeiconsIcon icon={RefreshIcon} size={12} />
-                  Regenerar
-                </button>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => patch({ isPublic: false })}
-                  className="flex-1 py-2 text-xs rounded-lg text-red-600 hover:bg-red-50 disabled:opacity-50"
-                >
-                  Desactivar
-                </button>
-              </div>
-            </div>
+            <p>{share.publicToken ? "El enlace está desactivado. Si activas el mismo, vuelve a abrir para quien ya lo tenía." : "Crea un enlace de solo lectura para enseñar el proyecto sin dar acceso al CRM."}</p>
           )}
+          <div className="rounded-control bg-warning-soft px-3 py-2.5 text-warning">
+            <p className="font-semibold">Cualquiera con el enlace ve:</p>
+            <ul className="mt-1 list-disc pl-5">
+              <li>nombre, correo, teléfono y respuestas de quienes se registraron</li>
+              <li>todas las tareas, con sus notas</li>
+              <li>la descripción y los docs vinculados, con lo que hay dentro de las carpetas</li>
+            </ul>
+          </div>
+          <p>No se ven el correo, el historial ni la bóveda.</p>
+          <FormError>{error}</FormError>
         </div>
       )}
-    </div>
+    </Dialog>
   );
 }

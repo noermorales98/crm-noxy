@@ -1,49 +1,39 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { parseSchedule } from "@/src/lib/schedule-input";
+
+const NO_SESSION = { error: "Tu sesión terminó. Vuelve a entrar." };
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user || !session.currentOrganizationId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!session?.user || !session.currentOrganizationId) return NextResponse.json(NO_SESSION, { status: 401 });
   const schedules = await prisma.availabilitySchedule.findMany({
     where: { organizationId: session.currentOrganizationId },
-    include: { slots: { orderBy: { dayOfWeek: "asc" } } },
-    orderBy: { createdAt: "asc" }
+    include: {
+      slots: { orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }] },
+      // De qué tipos es este horario: cambiarlo cambia lo que se puede reservar en ellos.
+      appointmentTypes: { select: { id: true, name: true, isActive: true }, orderBy: { createdAt: "asc" } },
+    },
+    orderBy: { createdAt: "asc" },
   });
   return NextResponse.json(schedules);
 }
 
 export async function POST(req: Request) {
+  const session = await auth();
+  if (!session?.user || !session.currentOrganizationId) return NextResponse.json(NO_SESSION, { status: 401 });
+  const parsed = parseSchedule(await req.json().catch(() => null), false);
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error, days: parsed.days }, { status: 400 });
   try {
-    const session = await auth();
-    if (!session?.user || !session.currentOrganizationId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    const { name, timezone, slots } = await req.json();
-    if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
-    if (!timezone) return NextResponse.json({ error: "Timezone is required" }, { status: 400 });
-
+    const { slots, ...data } = parsed.value;
     const schedule = await prisma.availabilitySchedule.create({
-      data: {
-        name,
-        timezone,
-        organizationId: session.currentOrganizationId,
-        slots: {
-          create: (slots || []).map((s: any) => ({
-            dayOfWeek: s.dayOfWeek,
-            startTime: s.startTime,
-            endTime: s.endTime,
-            isAvailable: s.isAvailable ?? true
-          }))
-        }
-      },
-      include: { slots: true }
+      data: { name: data.name!, timezone: data.timezone!, organizationId: session.currentOrganizationId, slots: { create: slots ?? [] } },
+      include: { slots: true },
     });
     return NextResponse.json(schedule, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
     console.error("POST /api/availability error:", error);
-    return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "No se pudo crear el horario. Vuelve a intentarlo." }, { status: 500 });
   }
 }
