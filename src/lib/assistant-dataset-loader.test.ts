@@ -137,3 +137,18 @@ test("ni las series ni el contexto del asistente tocan la Bóveda", () => {
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /(prisma|db)\.(vault|credential)|encryptedPassword|smtpPass/i, file);
   }
 });
+
+test("un deal perdido sin fecha se avisa: la tasa no puede leerse como 100 % limpio", async () => {
+  const { db } = fakeDb();
+  const undated = new Proxy(db, { get: (t, k) => k === "deal" ? { findMany: async (a: { where: { stage: Record<string, boolean> } }) => a.where.stage.isLost ? [{ lostAt: null }] : [{ value: 10, currency: "MXN", wonAt: d("2026-12-03"), updatedAt: d("2026-12-03"), quotes: [] }] } : Reflect.get(t, k) }) as DatasetDb;
+  const rate = await loadDataset(undated, scope, owner, "tasa_cierre");
+  assert.equal(rate?.points[5].value, 100);
+  assert.match(rate?.note ?? "", /1 deal perdido no tiene fecha/);
+  assert.doesNotMatch((await load("tasa_cierre")).note ?? "", /no tiene/);
+});
+
+test("un mes sin ventas no arrastra «$0» como detalle", async () => {
+  const sales = await load("ventas_mes");
+  assert.equal(sales.points[0].detail, undefined);
+  assert.equal(sales.points[5].detail, "$1,000 MXN");
+});

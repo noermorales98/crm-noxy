@@ -3,7 +3,8 @@
 import { isNumericColumn } from "@/src/lib/assistant-chart-math";
 import { isAutoRunnable } from "@/src/lib/action-safety";
 import { draftReadyToSend, textToHtml } from "@/src/lib/email-drafts";
-import { useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
+import { AnswerScopeContext } from "./answer-scope";
 import { useRouter, useParams } from "next/navigation";
 import { formatQuoteLines, parseQuoteLines } from "@/src/lib/ai-quote-items";
 import { SaleDateChoice, type SaleDateOption } from "@/src/components/quotes/SaleDateChoice";
@@ -785,7 +786,7 @@ function DraftPreview({ draft, storageKey, onChange }: { draft: SavedDraft; stor
       <div className="px-3 py-3 whitespace-pre-wrap leading-relaxed">{draft.body}</div>
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-t border-border-subtle bg-surface-elevated">
         {draft.sent ? (
-          <span className="text-sm font-medium text-[#10B981]">Correo enviado</span>
+          <span className="text-sm font-medium text-success">Correo enviado</span>
         ) : (
           <>
             <Button onClick={send} disabled={state === "sending"}>
@@ -794,7 +795,7 @@ function DraftPreview({ draft, storageKey, onChange }: { draft: SavedDraft; stor
             <a href="/emails?box=drafts" className="text-text-secondary text-sm px-3 py-1.5 rounded-lg hover:bg-white">Editar en Borradores</a>
           </>
         )}
-        {state === "error" && <span className="text-[#EF4444] text-xs">{error}</span>}
+        {state === "error" && <span role="alert" className="text-danger text-xs">{error}</span>}
       </div>
     </div>
   );
@@ -802,8 +803,9 @@ function DraftPreview({ draft, storageKey, onChange }: { draft: SavedDraft; stor
 
 export function ActionCard({ action }: { action: ActionCardData }) {
   const params = useParams();
+  const { chatId, fresh } = useContext(AnswerScopeContext);
   // Scope keys to the current conversation so a new chat always starts fresh.
-  const convId = (params?.id as string | undefined) ?? "global";
+  const convId = chatId ?? (params?.id as string | undefined) ?? "global";
   const storageKey = `${getActionStorageKey(action)}_${convId}`;
   const cancelKey = `${storageKey}_cancelled`;
   const isPermanent = PERMANENT_TYPES.includes(action.type);
@@ -882,7 +884,8 @@ export function ActionCard({ action }: { action: ActionCardData }) {
   // Cadena de acciones: lo interno y reversible (borrador, tarea) corre solo; lo demás espera el clic de la persona.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (autoStarted.current || status !== "pending" || cancelled) return;
+    // Solo en una respuesta recién escrita: al reabrir el chat o al reintentar se crearía dos veces.
+    if (!fresh || autoStarted.current || status !== "pending" || cancelled) return;
     if (!isAutoRunnable(action as { type: string; prefill?: Record<string, unknown> })) return;
     if (action.type === "draft_email" && !formData.companyId) return; // sin empresa queda la tarjeta para elegirla
     if (localStorage.getItem(storageKey) === "done") return;
@@ -1378,7 +1381,7 @@ export function ActionCard({ action }: { action: ActionCardData }) {
 
       {/* Success */}
       {!cancelled && status === "success" && (
-        <div className="flex items-center gap-2 text-[#10B981] mt-3">
+        <div role="status" className="flex items-center gap-2 text-success mt-3">
           <HugeiconsIcon icon={CheckmarkCircleIcon} size={18} />
           <span className="text-sm font-medium">{successMessage}</span>
         </div>
@@ -1390,7 +1393,7 @@ export function ActionCard({ action }: { action: ActionCardData }) {
       {/* Error */}
       {!cancelled && status === "error" && (
         <div className="mt-3 flex flex-col gap-2">
-          <span className="text-[#EF4444] text-sm">{errorMsg}</span>
+          <span role="alert" className="text-danger text-sm">{errorMsg}</span>
           <button onClick={() => setStatus("pending")} className="text-text-secondary text-sm px-3 py-1.5 rounded-lg hover:bg-surface-elevated self-start">
             Reintentar
           </button>

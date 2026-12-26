@@ -68,11 +68,45 @@ No ejecutado:
 
 Volver atrás: `git revert` de la fusión. No hay migraciones.
 
+## Segunda vuelta: el chat `/assistant/:id` (2026-12-25)
+
+Rama: `claude/intelligent-chebyshev-0617a3`. Petición de Noeli: criticar y mejorar el chat, las respuestas y las animaciones de carga. «Algunas plantillas no cargan», por ejemplo la de cómo van las ventas.
+
+**Causa del fallo.** La plantilla sí contestaba, pero sin gráficos. Los datos se calculaban bien; el gráfico dependía de que el modelo se acordara de escribir su bloque, y en los dos chats revisados no lo hizo. Ahora los pone el CRM, antes que el texto. Había 11 plantillas con el mismo riesgo.
+
+**Crítica (antes): 21/40.** Dos revisiones separadas con impeccable.
+
+| Qué fallaba | Ahora |
+|---|---|
+| Al recargar un chat nuevo o reintentar, una tarea o un borrador podía crearse dos veces. | Las acciones automáticas solo corren en una respuesta recién escrita en esa pantalla. |
+| Un corte de internet borraba lo ya escrito. Un reintento fallido quitaba la respuesta buena de la pantalla. | Lo escrito se queda y debajo sale un aviso con «Reintentar». Vuelve la respuesta anterior. |
+| Errores técnicos o en inglés, con aspecto de respuesta. | Aviso aparte, en palabras claras, con qué hacer. |
+| Una pregunta sin respuesta quedaba muda al volver. | Se dice. Si es reciente, la pantalla espera y la muestra sola. |
+| 16 segundos de frases que simulaban avance, con tres animaciones a la vez. | Una frase con lo que pasa, los segundos y tres renglones que se escriben. A los 15 s avisa; a los 40 s sugiere otro modelo. |
+| Respuestas largas que repetían las cifras del gráfico. | Conclusión primero, unas 120 palabras, sin repetir el gráfico. |
+| «Tasa 100 %» con un deal perdido sin fecha. | El gráfico y el modelo avisan de que la tasa real puede ser menor. |
+| En el teléfono, el engranaje tapaba el primer mensaje e Intro no hacía salto de línea. | Cabecera fija con el título; Intro hace salto de línea. |
+| El lector de pantalla oía las frases de espera y no el final. | Oye una vez: pensando, tarda, lista o el aviso. |
+
+- [x] La plantilla de ventas trae sus dos gráficos — prueba: `assistant-answer.test.ts`; falla si se quita el arreglo
+- [x] Todas las plantillas que prometen números los traen, con permisos y área del agente — misma prueba
+- [x] Señales, avisos y espera — prueba: `assistant-answer.test.ts`, `assistant-chat-contract.test.ts`
+- [x] Maqueta con datos inventados a 1280 y 390 px, claro y oscuro: 13 casos, sin errores, sin desborde y con altos de 40 y 44 px
+- [x] Revisión independiente (`rsc risk`: nivel 1): nada bloqueante; tres hallazgos arreglados
+
+Verificación (2026-12-26, sobre `1e67dda4` más este cambio): 2361 pruebas de `src` y 20 de `app`, 0 mal; tipos sin errores; `next build` correcto; lint sin errores nuevos (dos `any` que ya estaban). Volver atrás: `git revert`; no hay migraciones.
+
+No ejecutado: una respuesta de un modelo real; la burbuja y el buscador en pantalla (revisados por código); la pantalla con sesión en `localhost:3000`.
+
+Queda:
+- Detener un reintento justo mientras se guarda puede borrar la respuesta anterior aunque la pantalla diga que sigue. Dura un instante.
+- Un chat viejo enseña el gráfico de hoy junto al texto de aquel día.
+- Editar una pregunta ya enviada.
+
 ## Sigue
 
 Que Noeli lo mire y decida si se junta con `main`. Aparte:
 - Fijar chats en la base, para verlos fijados en todos los dispositivos.
 - Las imágenes remotas en las respuestas se cargan sin preguntar (ya pasaba antes).
-- El botón de enviar carga archivos de `qclay.design` (ya pasaba antes).
 
 Relacionado: [[botones-mismo-alto]]

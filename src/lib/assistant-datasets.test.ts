@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { figureLine, figuresPrompt, formatValue, isEmptyChart, modulePerPage, parseChartBlock, parseChartData, sectionsFor, sharesOf, type ChartData } from "./assistant-datasets.ts";
+import { changeLine, figureLine, figuresPrompt, formatValue, isEmptyChart, modulePerPage, parseChartBlock, parseChartData, sectionsFor, sharesOf, type ChartData } from "./assistant-datasets.ts";
 
 test("un bloque de gráfico roto o desconocido da null y nunca lanza", () => {
   const bad = ["", "{", "null", "[]", "42", '"pipeline_etapas"', "{}", '{"dataset":null}', '{"dataset":"boveda"}', '{"dataset":"constructor"}', '{"dataset":"__proto__"}', '{"dataset":["pipeline_etapas"]}', '{"dataset":"pipeline_etapas"', `{"dataset":"pipeline_etapas","x":"${"a".repeat(3000)}"}`];
@@ -59,4 +59,14 @@ test("las secciones y el registro abierto siguen los permisos de la persona", ()
   assert.equal(modulePerPage("email"), "mail");
   assert.equal(modulePerPage("content_item"), "content");
   assert.equal(modulePerPage("algo-nuevo"), "crm");
+});
+
+test("el cambio entre los dos últimos meses llega calculado, no lo deduce el modelo", () => {
+  const line = (points: ChartData["points"], unit: ChartData["unit"] = "cantidad") => changeLine({ form: "linea", unit, points });
+  assert.equal(line([{ label: "oct", value: 4 }, { label: "nov", value: 1 }, { label: "dic", value: 3 }]), "Cambio: dic (mes en curso) 3 frente a nov 1, sube 2. Mes más alto: oct (4).");
+  assert.match(line([{ label: "nov", value: 1 }, { label: "dic", value: 1 }]), /igual\.$/);
+  assert.match(line([{ label: "nov", value: 80 }, { label: "dic", value: 50 }], "porcentaje"), /baja 30 puntos/);
+  assert.match(line([{ label: "nov", value: null }, { label: "dic", value: 100 }], "porcentaje"), /no se pueden comparar/);
+  assert.equal(changeLine({ ...chart }), "", "solo en series por mes");
+  assert.match(figureLine({ ...chart, form: "linea", points: [{ label: "nov", value: 1 }, { label: "dic", value: 2 }] }), /dic 2\. Cambio: dic/);
 });

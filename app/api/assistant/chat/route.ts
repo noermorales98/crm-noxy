@@ -11,15 +11,13 @@ import { hasPermission } from "@/src/lib/permissions";
 import { listSkills } from "@/src/lib/ai-skills-store";
 import { expandSkill, matchSkill } from "@/src/lib/ai-skills";
 import { buildBrandContext, buildPermittedRecordContext, buildRelevantContext } from "@/src/lib/ai-context-modules";
+import { ANSWER_DONE, answerProblem, chartBlocks, dropRepeatedCharts, PROBLEM, promisedCharts, promisedChartsPrompt, providerProblem } from "@/src/lib/assistant-answer";
 import { answerToStore, persistBeforeClosingStream, retryTarget } from "@/src/lib/assistant-stream-lifecycle";
 import { normalizeModelId } from "@/src/lib/ai-models";
-import { assembleSystemPrompt } from "@/src/lib/ai-prompt";
+import { ANSWER_STYLE, assembleSystemPrompt } from "@/src/lib/ai-prompt";
 import { agentById, agentPromptSection, canStoreAgent, isAgentId, scopeCrmContext, storedAgentId } from "@/src/lib/ai-agents";
 
 const ACTION_CARDS_PROMPT = `
-=== ESTILO ===
-Responde siempre sin emojis ni emoticonos: solo texto, listas y formato markdown. Tampoco los uses en títulos, encabezados ni dentro de las tarjetas de acción.
-
 === CAPACIDADES DE ACCIÓN ===
 Puedes proponer acciones CRM usando bloques de código con lenguaje \`action\`.
 El usuario verá un formulario interactivo y DEBERÁ confirmar antes de que se ejecute.
@@ -230,13 +228,15 @@ export async function POST(req: Request) {
   // Con un agente, el resumen del CRM se recorta a las secciones de su área (ver scopeCrmContext).
   const agentSections = agentById(agentId)?.secciones;
   const figures = figuresPrompt(context.figures.filter((f) => !agentSections || agentSections.includes(DATASETS[f.id].section)));
-  const systemPrompt = assembleSystemPrompt({ summary: scopeCrmContext(context.summary, agentId), figures, record, relevant, pageSection: buildPageContextSection(pageContext), actions: ACTION_CARDS_PROMPT + agentPromptSection(agentId) });
+  // Los gráficos de una plantilla salen siempre y antes que el texto: no dependen de que el modelo se acuerde.
+  const charts = promisedCharts(trimmed, viewer, agentId);
+  const systemPrompt = assembleSystemPrompt({ summary: scopeCrmContext(context.summary, agentId), figures, record, relevant, pageSection: buildPageContextSection(pageContext), actions: [ACTION_CARDS_PROMPT + agentPromptSection(agentId), promisedChartsPrompt(charts), ANSWER_STYLE].filter(Boolean).join("\n\n") });
 
   // Si empieza con /comando de una habilidad activa, el modelo recibe sus instrucciones; en el historial queda lo que la persona escribió.
   const matched = matchSkill(trimmed, skills);
   const modelContent = matched ? expandSkill(matched.skill, matched.rest) : trimmed;
 
-  return streamOpenRouter(selectedModel, systemPrompt, conversation, modelContent, conversationId, preferKey, pageContext, orgId, prefs, accountId, redo?.replaceId ?? null);
+  return streamOpenRouter(selectedModel, systemPrompt, conversation, modelContent, conversationId, preferKey, pageContext, orgId, prefs, accountId, redo?.replaceId ?? null, chartBlocks(charts), req.signal);
 }
 
 // ── OpenRouter ───────────────────────────────────────────────────────────────
@@ -275,39 +275,8 @@ async function callOpenRouter(apiKey: string, modelId: string, messages: unknown
 
 function openRouterErrorStream(failure: OrFailure, provider: ChatProvider = "openrouter"): Response {
   console.error(`[${provider}] HTTP error:`, failure.status, failure.errBody);
-
-  let errMsg = `HTTP ${failure.status}`;
-  try {
-    const parsed = JSON.parse(failure.errBody);
-    const detail = parsed?.error?.message ?? parsed?.message ?? "";
-    if (detail) errMsg += ` — ${detail}`;
-  } catch {}
-
-  if (failure.status === 401) errMsg += " (API key inválida)";
-  if (failure.status === 402) errMsg += ` (se necesitan créditos en tu cuenta de ${PROVIDER_LABEL[provider]})`;
-  if (failure.status === 429) {
-    const retryAfter = failure.headers.get("Retry-After");
-    const resetRequests = failure.headers.get("X-RateLimit-Reset-Requests");
-    const resetTokens = failure.headers.get("X-RateLimit-Reset-Tokens");
-    const remainingReqs = failure.headers.get("X-RateLimit-Remaining-Requests");
-    const remainingTokens = failure.headers.get("X-RateLimit-Remaining-Tokens");
-
-    const hitTokens = remainingTokens !== null && parseInt(remainingTokens) <= 0;
-    const hitRequests = remainingReqs !== null && parseInt(remainingReqs) <= 0;
-    const limitType = hitTokens && !hitRequests ? "tokens" : "peticiones";
-
-    let waitMsg = "";
-    const waitSrc = retryAfter ?? resetRequests ?? resetTokens;
-    if (waitSrc) {
-      const secs = parseInt(waitSrc);
-      if (!isNaN(secs) && secs > 0 && secs < 3600) {
-        waitMsg = secs < 60 ? ` Espera ${secs} segundos.` : ` Espera ${Math.ceil(secs / 60)} minutos.`;
-      }
-    }
-    errMsg += ` (límite de ${limitType} alcanzado.${waitMsg})`;
-  }
-
-  return errorStream(`Error ${errMsg}. Prueba con otro modelo o intenta de nuevo.`);
+  const wait = failure.headers.get("Retry-After") ?? failure.headers.get("X-RateLimit-Reset-Requests") ?? failure.headers.get("X-RateLimit-Reset-Tokens");
+  return errorStream(providerProblem(failure.status, PROVIDER_LABEL[provider], wait ? parseInt(wait, 10) : undefined));
 }
 
 // Stream markers sent as first 2 bytes (ESC + char, never appear in LLM output):
@@ -315,6 +284,7 @@ function openRouterErrorStream(failure: OrFailure, provider: ChatProvider = "ope
 //   \x1bS = key 2 used directly
 //   \x1bF = fallback: tried key 1, key 2 succeeded  → "key 1 → key 2"
 //   \x1bG = reverse fallback: tried key 2, key 1 succeeded → "key 2 → key 1"
+// Al final: \x1bE + aviso si algo falló, y \x1bZ cuando el servidor terminó (assistant-answer.ts). Nunca se guardan.
 
 async function streamOpenRouter(
   modelId: string,
@@ -328,6 +298,8 @@ async function streamOpenRouter(
   prefs: Awaited<ReturnType<typeof getAiPrefs>>,
   accountId: string | null,
   replaceId: string | null,
+  opening: string,
+  signal: AbortSignal,
 ) {
   const messages = [
     { role: "system", content: systemPrompt },
@@ -366,6 +338,8 @@ async function streamOpenRouter(
     }
     const statuses: number[] = [];
     for (let ei = 0; ei < entries.length; ei++) {
+      // La persona ya lo detuvo: no se gastan más cuentas ni modelos.
+      if (signal.aborted) return new Response(null, { status: 499 });
       const r = await callOpenRouter(entries[ei].key, currentModel, messages, provider);
       void recordKeyResult(orgId, provider, entries[ei].id, r.ok ? 200 : r.status);
       if (r.ok) {
@@ -373,7 +347,7 @@ async function streamOpenRouter(
         if (switched && shouldPromote(primaryStatuses, currentModel, modelId)) await promoteDefaultModel(orgId, modelId, currentModel);
         // Marcadores de cuenta de OpenRouter que lee el cliente: P/S = usó la 1.ª/2.ª directamente; F/G = cayó a otra cuenta.
         const marker = provider === "openrouter" ? (ei === 0 ? (preferKey === "2" ? "S" : "P") : preferKey === "2" ? "G" : "F") : undefined;
-        return buildStream(r.body, conversationId, "sse", marker, { "X-AI-Model-Used": encodeURIComponent(currentModel), "X-AI-Model-Requested": encodeURIComponent(modelId), "X-AI-Account-Used": encodeURIComponent(entries[ei].label), "X-AI-Account-Id": encodeURIComponent(entries[ei].id) }, replaceId);
+        return buildStream(r.body, conversationId, marker, { "X-AI-Model-Used": encodeURIComponent(currentModel), "X-AI-Model-Requested": encodeURIComponent(modelId), "X-AI-Account-Used": encodeURIComponent(entries[ei].label), "X-AI-Account-Id": encodeURIComponent(entries[ei].id) }, replaceId, opening);
       }
       lastFailure = { r, provider };
       statuses.push(r.status);
@@ -392,7 +366,7 @@ async function streamOpenRouter(
 function errorStream(message: string): Response {
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue(new TextEncoder().encode(`⚠️ ${message}`));
+      controller.enqueue(new TextEncoder().encode(answerProblem(message) + ANSWER_DONE));
       controller.close();
     },
   });
@@ -403,118 +377,112 @@ function errorStream(message: string): Response {
 
 // ── Shared stream builder ────────────────────────────────────────────────────
 
+/** Sin un solo dato en este tiempo, el modelo se da por colgado. Los que razonan mandan señales mientras piensan. */
+const SILENCE_TIMEOUT_MS = 60_000;
+
 function buildStream(
   body: ReadableStream<Uint8Array>,
   conversationId: string,
-  format: "plain" | "sse",
-  keyLabel?: string,
-  extraHeaders?: Record<string, string>,
-  replaceId: string | null = null,
+  keyLabel: string | undefined,
+  extraHeaders: Record<string, string>,
+  replaceId: string | null,
+  opening: string,
 ) {
-  let fullResponse = "";
-  let hasContent = false;
-  let failed = false;
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
+  const reader = body.getReader();
+  let answer = "";
+  let problem: string | null = null;
+  let failed = false;
+  // La persona detuvo la respuesta o cerró la pantalla: ya nadie lee, pero lo escrito hasta aquí se guarda.
+  let gone = false;
 
   const stream = new ReadableStream({
     async start(controller) {
-      const reader = body.getReader();
-      let buffer = "";
-
-      // Prepend 2-byte key marker (ESC + single char). Never appears in LLM output.
-      // Not counted in fullResponse so it isn't persisted to the database.
-      if (keyLabel) {
-        controller.enqueue(encoder.encode(`\x1b${keyLabel}`));
-      }
-
-      const enqueue = (text: string) => {
-        if (!text) return;
-        fullResponse += text;
-        hasContent = true;
-        controller.enqueue(encoder.encode(text));
+      const send = (text: string) => { if (text && !gone) controller.enqueue(encoder.encode(text)); };
+      const fail = (message: string) => { failed = true; problem = message; };
+      const nextChunk = async () => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const silence = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("silencio")), SILENCE_TIMEOUT_MS); });
+        try {
+          return await Promise.race([reader.read(), silence]);
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      /** Una línea del proveedor. false = no hay que seguir leyendo. */
+      const readLine = (line: string): boolean => {
+        const trimmedLine = line.trim();
+        if (!trimmedLine.startsWith("data:")) return true;
+        const data = trimmedLine.slice(5).trim();
+        if (data === "[DONE]") return true;
+        let json: { error?: { message?: string; code?: number | string }; choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[] };
+        try {
+          json = JSON.parse(data);
+        } catch {
+          return true; // línea rota: se salta
+        }
+        // OpenRouter puede avisar de un error a mitad de la respuesta.
+        if (json.error) {
+          console.error("[assistant/chat] error dentro de la respuesta:", json.error);
+          fail(answer.trim() ? PROBLEM.cut : providerProblem(Number(json.error.code) || 0, "El proveedor de IA"));
+          return false;
+        }
+        const token = json.choices?.[0]?.delta?.content ?? "";
+        answer += token;
+        send(token);
+        if (json.choices?.[0]?.finish_reason === "length") problem = PROBLEM.tooLong;
+        return true;
       };
 
+      send((keyLabel ? `\x1b${keyLabel}` : "") + opening);
       try {
-        while (true) {
-          const { done, value } = await reader.read();
+        let buffer = "";
+        let reading = true;
+        while (reading && !gone) {
+          const { done, value } = await nextChunk();
+          buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+          for (const line of lines) if (reading) reading = readLine(line);
           if (done) break;
-
-          const raw = decoder.decode(value, { stream: true });
-
-          if (format === "plain") {
-            enqueue(raw);
-          } else {
-            // OpenRouter SSE: lines starting with "data: "
-            buffer += raw;
-            const lines = buffer.split("\n");
-            buffer = lines.pop() ?? "";
-
-            for (const line of lines) {
-              const trimmedLine = line.trim();
-              if (!trimmedLine.startsWith("data: ")) continue;
-              const data = trimmedLine.slice(6).trim();
-              if (data === "[DONE]") continue;
-
-              let json: any;
-              try {
-                json = JSON.parse(data);
-              } catch {
-                continue; // skip malformed lines
-              }
-
-              // OpenRouter may embed errors inside the SSE stream
-              if (json.error) {
-                const errMsg: string = json.error?.message ?? "Error desconocido del modelo";
-                console.error("[openrouter] stream-level error:", json.error);
-                failed = true;
-                enqueue(`⚠️ Error: ${errMsg}. Prueba con otro modelo.`);
-                return; // stop reading; finally will close + save
-              }
-
-              const token: string = json.choices?.[0]?.delta?.content ?? "";
-              enqueue(token);
-            }
-          }
         }
       } catch (err) {
-        failed = true;
         console.error("[assistant/chat] stream read error:", err);
-      } finally {
-        // If the model produced nothing, show a helpful message instead of silence
-        if (!hasContent) {
-          const fallback =
-            "Este modelo no generó respuesta. Puede estar sobrecargado o temporalmente no disponible. Intenta de nuevo o selecciona otro modelo.";
-          controller.enqueue(encoder.encode(fallback));
-          fullResponse = fallback;
-          failed = true;
-        }
-
-        await persistBeforeClosingStream(
-          async () => {
-            try {
-              const stored = answerToStore(fullResponse, failed, replaceId);
-              if (stored) {
-                await prisma.aiMessage.create({
-                  data: { conversationId, role: "assistant", content: stored.content },
-                });
-                if (stored.removeId) await prisma.aiMessage.deleteMany({ where: { id: stored.removeId, conversationId } });
-                await prisma.aiConversation.update({
-                  where: { id: conversationId },
-                  data: { updatedAt: new Date() },
-                });
-              }
-            } catch (dbErr) {
-              console.error("[assistant/chat] Failed to save assistant message:", dbErr);
-            }
-          },
-          () => controller.close(),
-        );
+        fail(answer.trim() ? PROBLEM.cut : PROBLEM.silent);
       }
+      void reader.cancel().catch(() => {});
+      if (gone) failed = true;
+      else if (!answer.trim() && !failed) fail(PROBLEM.empty);
+
+      await persistBeforeClosingStream(
+        async () => {
+          try {
+            // Sin texto del modelo no se guarda nada: la pregunta queda sin respuesta y la pantalla ofrece reintentar.
+            const stored = answer.trim() ? answerToStore(dropRepeatedCharts(opening + answer), failed, replaceId) : null;
+            if (!stored) return;
+            await prisma.aiMessage.create({ data: { conversationId, role: "assistant", content: stored.content } });
+            if (stored.removeId) await prisma.aiMessage.deleteMany({ where: { id: stored.removeId, conversationId } });
+            await prisma.aiConversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+          } catch (dbErr) {
+            console.error("[assistant/chat] Failed to save assistant message:", dbErr);
+            problem ??= PROBLEM.notSaved;
+          }
+        },
+        () => {
+          if (gone) return;
+          send((problem ? answerProblem(problem) : "") + ANSWER_DONE);
+          controller.close();
+        },
+      );
+    },
+    cancel() {
+      gone = true;
+      void reader.cancel().catch(() => {});
     },
   });
 
   return new Response(stream, {
-    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache", ...(extraHeaders ?? {}) },
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache", ...extraHeaders },
   });
 }

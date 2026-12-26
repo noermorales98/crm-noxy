@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { SECTION_LABEL, thinkingPhrases, type Agent } from "@/src/lib/ai-agents";
 import { AgentFace } from "./AgentFace";
 
 /** «‹ Equipo / Sunny · Agenda» y, a la derecha, «Nueva conversación». */
-export function AgentChatBar({ agent, canRestart }: { agent: Agent; canRestart: boolean }) {
+export function AgentChatBar({ agent, canRestart, title }: { agent: Agent; canRestart: boolean; title?: string }) {
   return (
-    <div className="mb-4 flex w-full min-w-0 items-center gap-2 pr-10 sm:pr-0">
-      <nav aria-label="Ruta" className="flex min-w-0 flex-1 items-center gap-2 text-[0.9375rem]">
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <h1 className="sr-only">{title || `Chat con ${agent.nombre}`}</h1>
+      <nav aria-label="Ruta" className="flex min-w-0 flex-1 items-center gap-2 text-sm">
         <Link
           href="/assistant/new"
           aria-label="Volver a todo el equipo"
@@ -32,10 +33,10 @@ export function AgentChatBar({ agent, canRestart }: { agent: Agent; canRestart: 
       {canRestart && (
         <Link
           href={`/assistant/new?agente=${agent.id}`}
-          className="flex min-h-11 lg:min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-text-primary shadow-[inset_0_0_0_1px_rgb(11_11_24/0.1)] outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus"
+          className="flex min-h-11 lg:min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-line px-3 text-sm font-semibold text-text-primary outline-none transition-colors hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus"
         >
-          <RotateCcw size={15} aria-hidden />
-          <span className="hidden sm:inline">Nueva conversación</span>
+          <Plus size={16} aria-hidden />
+          <span className="max-sm:sr-only">Nueva conversación</span>
         </Link>
       )}
     </div>
@@ -52,7 +53,7 @@ export function AgentGreeting({ agent, name, onAsk, disabled, compact = false }:
         <h2 className={`mt-3 font-semibold tracking-tight text-text-primary ${compact ? "text-lg" : "text-2xl"}`}>
           Hola{first ? `, ${first}` : ""}. Soy {agent.nombre}.
         </h2>
-        <p className="mt-1 max-w-md text-pretty text-[0.9375rem] text-text-secondary-strong">{agent.descripcion}</p>
+        <p className="mt-1 max-w-md text-pretty text-sm text-text-secondary-strong">{agent.descripcion}</p>
         <p className="mt-2 text-xs text-text-secondary">Puedo ver: {agent.secciones.map((s) => SECTION_LABEL[s]).join(", ")}.</p>
       </div>
       <section aria-label="Preguntas de ejemplo" className="flex flex-wrap justify-center gap-2">

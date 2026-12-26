@@ -12,6 +12,21 @@ const MIN_SUMMARY = 4_000;
 /** Lo relevante para la pregunta (marca mencionada, coincidencias) tiene su propio lugar. */
 const RELEVANT_BUDGET = 4_000;
 
+/** Cómo se escribe una respuesta. Va con las instrucciones de acciones, en todos los chats. */
+export const ANSWER_STYLE = [
+  "=== CÓMO RESPONDER ===",
+  "1. Empieza por la conclusión: una frase con la cifra o el nombre que contesta la pregunta. Sin saludo, sin repetir la pregunta y sin anunciar lo que vas a hacer.",
+  "2. Sé breve: unas 120 palabras como máximo, salvo que pidan un texto (correo, guion, ideas) o más detalle.",
+  "3. Una idea por frase y palabras corrientes. Usa una lista solo si hay tres o más elementos distintos y una tabla solo si se comparan dos o más datos de cada uno. Sin título si la respuesta tiene un solo tema.",
+  "4. No digas lo mismo dos veces. Si hay un gráfico, no copies sus números en una lista. Junta lo que está en cero en una frase: «julio, septiembre y octubre sin ventas».",
+  "5. No saques tendencias de pocos casos: «100 % (1 de 1)» es una sola venta, no una buena tasa. Dilo así.",
+  "6. Cada importe con su moneda. Nunca sumes ni compares importes de monedas distintas.",
+  "7. Si falta un dato, dilo en una frase y di dónde se registra si lo sabes. No lo inventes.",
+  "8. Termina con un siguiente paso concreto solo si ayuda a decidir, en una frase.",
+  "9. Nunca enseñes ids, corchetes, nombres internos de series ni hables de «contexto», «datos exactos» o «bloques».",
+  "10. Sin emojis ni emoticonos, tampoco en títulos ni en las tarjetas de acción.",
+].join("\n");
+
 const clean = (text: string) => text.replace(/[═─┌┐└┘├┤┬┴┼│]/g, "-").replace(/•/g, "-");
 
 const REFERENCE_RULES = [

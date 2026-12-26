@@ -56,6 +56,10 @@
 - En el chat de un agente solo salen sus plantillas, porque los demás datos no los ve.
 - Fijar chats sigue guardado en el navegador (opciones: navegador / base), para no migrar datos.
 - Un reintento que falla no borra la respuesta anterior.
+- Los gráficos de una plantilla los pone el CRM y van antes que el texto (opciones: así / pedírselos al modelo, que a veces no los escribía).
+- La espera solo dice lo que la pantalla sabe: avisa a los 15 s y sugiere otro modelo a los 40 s (opciones: así / frases que rotan).
+- Las tarjetas que actúan solas (tarea, borrador) solo corren en una respuesta recién escrita; nunca al recargar ni al reintentar.
+- El aviso de un fallo viaja aparte del texto (señales `E` y `Z`) y nunca se guarda como respuesta.
 
 ## 2026-12-25 — Buscador
 

@@ -20,6 +20,8 @@ const TOP = 8;
 const SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const monthLabel = (key: string) => SHORT[(parseMonthKey(key)?.month ?? 1) - 1];
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("es-MX")} ${n === 1 ? one : many}`;
+/** El importe de apoyo, o nada si es cero: «$0» en cada mes vacío era ruido en el gráfico y en la respuesta. */
+const moneyDetail = (money: Money): string | undefined => (Object.values(money).some((n) => n !== 0) ? formatMoneyMap(money) : undefined);
 const add = (bucket: Money, currency: string, amount: number) => { bucket[currency] = (bucket[currency] ?? 0) + amount; };
 
 /** Los últimos seis meses, el actual incluido, en la zona de la organización. */
@@ -49,7 +51,7 @@ async function salesByMonth(db: DatasetDb, s: DatasetScope) {
       where: { organizationId: s.orgId, stage: { isWon: true }, OR: [{ wonAt: { gte: from } }, { wonAt: null, updatedAt: { gte: from } }] },
       select: { value: true, currency: true, wonAt: true, updatedAt: true, quotes: { select: { status: true, total: true, currency: true } } },
     }),
-    db.deal.findMany({ where: { organizationId: s.orgId, stage: { isLost: true }, lostAt: { gte: from } }, select: { lostAt: true } }),
+    db.deal.findMany({ where: { organizationId: s.orgId, stage: { isLost: true }, OR: [{ lostAt: { gte: from } }, { lostAt: null }] }, select: { lostAt: true } }),
   ]);
   const rows = new Map(keys.map((key) => [key, { won: 0, lost: 0, money: {} as Money }]));
   for (const d of won) {
@@ -66,7 +68,7 @@ async function salesByMonth(db: DatasetDb, s: DatasetScope) {
     if (key === currentKey || !rows.has(key) || typeof m?.won?.count !== "number") continue;
     rows.set(key, { won: m.won.count, lost: m.lost?.count ?? 0, money: m.won.byCurrency ?? {} });
   }
-  return keys.map((key) => ({ key, ...rows.get(key)! }));
+  return { rows: keys.map((key) => ({ key, ...rows.get(key)! })), undatedLost: lost.filter((d) => !d.lostAt).length };
 }
 
 const SIX = "Últimos 6 meses, el actual incluido";
@@ -93,15 +95,15 @@ const LOADERS: Record<DatasetId, Loader> = {
       add(row.money, d.currency, d.value ?? 0);
       add(total, d.currency, d.value ?? 0);
     }
-    return { unit: "cantidad", scope: "Ahora, todos los pipelines", points: [...byName].map(([label, r]) => ({ label, value: r.count, detail: formatMoneyMap(r.money) })), headline: { value: String(deals.length), label: "Deals abiertos" }, note: `Valor abierto: ${formatMoneyMap(total)}` };
+    return { unit: "cantidad", scope: "Ahora, todos los pipelines", points: [...byName].map(([label, r]) => ({ label, value: r.count, detail: moneyDetail(r.money) })), headline: { value: String(deals.length), label: "Deals abiertos" }, note: `Valor abierto: ${formatMoneyMap(total)}` };
   },
   async ventas_mes(db, s) {
-    const rows = await salesByMonth(db, s);
+    const { rows } = await salesByMonth(db, s);
     const now = rows[rows.length - 1];
-    return { unit: "cantidad", scope: SIX, points: rows.map((r) => ({ label: monthLabel(r.key), value: r.won, detail: formatMoneyMap(r.money) })), headline: { value: String(now.won), label: "Ganadas este mes" } };
+    return { unit: "cantidad", scope: SIX, points: rows.map((r) => ({ label: monthLabel(r.key), value: r.won, detail: moneyDetail(r.money) })), headline: { value: String(now.won), label: "Ganadas este mes" } };
   },
   async tasa_cierre(db, s) {
-    const rows = await salesByMonth(db, s);
+    const { rows, undatedLost } = await salesByMonth(db, s);
     const won = rows.reduce((n, r) => n + r.won, 0);
     const closed = rows.reduce((n, r) => n + r.won + r.lost, 0);
     return {
@@ -109,7 +111,8 @@ const LOADERS: Record<DatasetId, Loader> = {
       scope: SIX,
       points: rows.map((r) => ({ label: monthLabel(r.key), value: r.won + r.lost ? Math.round((r.won / (r.won + r.lost)) * 100) : null, detail: r.won + r.lost ? `${r.won} de ${r.won + r.lost}` : "sin cierres" })),
       headline: closed ? { value: `${Math.round((won / closed) * 100)} %`, label: "Tasa del periodo" } : undefined,
-      note: "Ganados entre ganados y perdidos con fecha. Un mes sin cierres queda sin dato.",
+      // Un perdido sin fecha no cabe en ningún mes. Callarlo hacía leer «100 %» como si no se perdiera nada.
+      note: `Ganados entre ganados y perdidos con fecha.${undatedLost ? ` ${plural(undatedLost, "deal perdido no tiene fecha y no cuenta", "deals perdidos no tienen fecha y no cuentan")}: la tasa real puede ser menor.` : ""}`,
     };
   },
   async cobros_mes(db, s) {

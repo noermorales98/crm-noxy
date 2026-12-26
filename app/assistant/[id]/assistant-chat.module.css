@@ -28,6 +28,29 @@
 }
 
 /* ── Conversación ── */
+/* Fija arriba: el título y los ajustes ya no quedan encima de los mensajes. */
+.chatHeader {
+  display: flex;
+  width: min(760px, calc(100% - 48px));
+  min-height: 56px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+}
+
+.chatTitle {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .scrollArea {
   position: relative;
   z-index: 5;
@@ -35,7 +58,7 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 24px 24px 32px;
+  padding: 12px 24px 32px;
   scrollbar-width: thin;
 }
 
@@ -148,60 +171,104 @@
   overflow-wrap: anywhere;
 }
 
-.streamingCaret {
-  display: inline-block;
-  width: 2px;
-  height: 18px;
-  margin-left: 3px;
-  background: var(--color-text-primary);
-  opacity: 0.5;
-  animation: caretPulse 1.2s ease-in-out infinite;
-}
-
 .thinking {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 24px;
   color: var(--color-text-secondary-strong);
   font-size: 14px;
+  line-height: 1.5;
 }
 
-.thinkingDots {
-  display: inline-flex;
-  gap: 4px;
+.thinking p { margin: 0; }
+
+/* Debajo de los gráficos de una plantilla, no pegada al último. */
+.messageContent > div:not(:empty) + .thinking { margin-top: 16px; }
+
+.thinkingLine {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--color-text-primary);
 }
 
-.thinkingDots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-text-primary);
-  opacity: 0.25;
-  animation: thinkingPulse 1.1s ease-in-out infinite;
+.thinkingTime {
+  color: var(--color-text-secondary-strong);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.thinkingDots i:nth-child(2) { animation-delay: 0.15s; }
-.thinkingDots i:nth-child(3) { animation-delay: 0.3s; }
+.thinkingHint { font-size: 14px; }
 
-.thinkingText {
-  animation: thinkingFadeIn 300ms ease both;
+.thinkingText { animation: thinkingFadeIn 300ms ease both; }
+
+/* Tres renglones que se escriben uno tras otro donde va a ir el texto. */
+.thinkingLines {
+  display: grid;
+  max-width: 480px;
+  gap: 10px;
+  margin-top: 12px;
 }
 
-@keyframes thinkingPulse {
-  0%, 80%, 100% { opacity: 0.25; }
-  40% { opacity: 0.9; }
+.thinkingLines i {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
 }
+
+.thinkingLines i::after {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--color-text-primary) 14%, transparent);
+  content: "";
+  transform-origin: left;
+  animation: writeLine 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.thinkingLines i:nth-child(2) { width: 88%; }
+.thinkingLines i:nth-child(3) { width: 56%; }
+.thinkingLines i:nth-child(2)::after { animation-name: writeLine2; }
+.thinkingLines i:nth-child(3)::after { animation-name: writeLine3; }
 
 @keyframes thinkingFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes caretPulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
+@keyframes writeLine {
+  0% { transform: scaleX(0); opacity: 1; }
+  28%, 82% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
 }
+
+@keyframes writeLine2 {
+  0%, 22% { transform: scaleX(0); opacity: 1; }
+  50%, 82% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+@keyframes writeLine3 {
+  0%, 44% { transform: scaleX(0); opacity: 1; }
+  66%, 82% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+/* Aviso de una respuesta que falló, se cortó o se detuvo. Va debajo de lo que sí llegó. */
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-surface);
+  background: var(--color-surface-elevated);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.note svg { flex-shrink: 0; color: var(--color-text-secondary-strong); }
+.note p { min-width: 200px; flex: 1; margin: 0; text-wrap: pretty; }
 
 .metaRow {
   position: relative;
@@ -210,13 +277,6 @@
   align-items: center;
   gap: 2px;
   margin: 4px 0 0 -10px;
-}
-
-.metaLabel {
-  padding-left: 10px;
-  color: var(--color-text-secondary-strong);
-  font-size: 12px;
-  user-select: none;
 }
 
 .metaButton,
@@ -235,7 +295,7 @@
   color: var(--color-text-secondary-strong);
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -289,7 +349,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--color-control);
-  border-radius: 16px;
+  border-radius: var(--radius-surface);
   background: var(--color-surface-elevated);
   padding: 12px 8px 8px 16px;
   transition: border-color 150ms ease;
@@ -370,19 +430,6 @@
   text-align: center;
 }
 
-.retryMenu {
-  position: absolute;
-  z-index: 50;
-  bottom: calc(100% + 6px);
-  left: 0;
-  width: min(300px, calc(100vw - 48px));
-  overflow: hidden;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-surface);
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-overlay);
-}
-
 .retryOption {
   min-height: 44px;
   color: var(--color-text-primary);
@@ -412,7 +459,7 @@
   position: relative;
   min-width: 0;
   border: 1px solid var(--color-line);
-  border-radius: 16px;
+  border-radius: var(--radius-surface);
   background: var(--color-surface-elevated);
   padding: 24px;
   color: var(--color-text-primary);
@@ -478,8 +525,27 @@
 }
 
 @media (max-width: 639px) {
+  .chatHeader {
+    width: calc(100% - 32px);
+  }
+
+  /* Las cuatro acciones caben en una sola fila. */
+  .metaRow {
+    gap: 0;
+    margin: 4px -10px 0 -8px;
+  }
+
+  .metaRow .metaButton {
+    padding: 0 8px;
+    gap: 4px;
+  }
+
+  .metaRow .iconButton {
+    padding: 0;
+  }
+
   .scrollArea {
-    padding: 16px 16px 24px;
+    padding: 8px 16px 24px;
   }
 
   .messageRow {
@@ -525,12 +591,8 @@
     animation-iteration-count: 1 !important;
   }
 
-  .streamingCaret {
-    animation: none;
-    opacity: 1;
-  }
-
-  .thinkingDots i,
+  .thinkingLines i::after,
+  .thinkingLines i:nth-child(n)::after,
   .thinkingText {
     animation: none;
   }

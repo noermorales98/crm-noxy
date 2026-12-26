@@ -9,7 +9,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { useAi } from "@/src/hooks/useAi";
 import { AGENTS, agentById, agentForPath, type Agent, type AgentId } from "@/src/lib/ai-agents";
-import MessageBubble from "@/app/assistant/[id]/_components/MessageBubble";
+import MessageBubble, { type AnswerNote } from "@/app/assistant/[id]/_components/MessageBubble";
+import { createAnswerReader, isSoftProblem, PROBLEM, requestProblem } from "@/src/lib/assistant-answer";
 import { AgentFace, AgentFaceDrawing, AGENT_COLOR } from "./AgentFace";
 import { AgentGreeting, AgentThinking } from "./AgentChatParts";
 
@@ -17,6 +18,7 @@ interface BubbleMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  note?: AnswerNote;
 }
 /** Cada agente tiene su propia plática en el panel: cambiar de agente no borra nada. */
 type Thread = { conversationId: string | null; messages: BubbleMessage[] };
@@ -214,8 +216,8 @@ export function AiFloatingBubble() {
       messages: [...t.messages, { id: crypto.randomUUID(), role: "user", content }, { id: assistantId, role: "assistant", content: "" }],
     }));
     setStreaming(true);
-    const setReply = (fn: (m: BubbleMessage) => BubbleMessage | null) =>
-      updateThread(a.id, (t) => ({ ...t, messages: t.messages.flatMap((m) => (m.id === assistantId ? (fn(m) ?? []) : [m])) }));
+    const setReply = (fn: (m: BubbleMessage) => BubbleMessage) =>
+      updateThread(a.id, (t) => ({ ...t, messages: t.messages.map((m) => (m.id === assistantId ? fn(m) : m)) }));
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -227,32 +229,31 @@ export function AiFloatingBubble() {
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
-        setReply((m) => ({ ...m, content: "No pude contestar ahora, inténtalo de nuevo." }));
+        setReply((m) => ({ ...m, note: { text: requestProblem(res.status) } }));
         return;
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let keyChecked = false;
+      const answer = createAnswerReader();
       try {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          let chunk = decoder.decode(value, { stream: true });
-          if (!keyChecked) {
-            keyChecked = true;
-            if (chunk.charCodeAt(0) === 0x1b && chunk.length >= 2) chunk = chunk.slice(2);
-          }
-          if (chunk) setReply((m) => ({ ...m, content: m.content + chunk }));
+          const { text } = answer.push(decoder.decode(value, { stream: true }));
+          if (text) setReply((m) => ({ ...m, content: m.content + text }));
         }
+        const problem = answer.problem() ?? (answer.done() ? null : PROBLEM.cut);
+        if (problem) setReply((m) => ({ ...m, note: { text: problem, soft: isSoftProblem(problem) } }));
       } catch (err: unknown) {
         if ((err as Error)?.name !== "AbortError") throw err;
+        setReply((m) => ({ ...m, note: { text: PROBLEM.stopped } }));
       } finally {
         reader.releaseLock();
       }
       window.dispatchEvent(new CustomEvent("assistant:conversations-changed"));
     } catch (err: unknown) {
-      if ((err as Error)?.name !== "AbortError") setReply((m) => ({ ...m, content: "No pude contestar ahora, inténtalo de nuevo." }));
-      else setReply((m) => (m.content ? m : null));
+      if ((err as Error)?.name !== "AbortError") setReply((m) => ({ ...m, note: { text: m.content ? PROBLEM.cut : requestProblem() } }));
+      else setReply((m) => ({ ...m, note: { text: PROBLEM.stopped } }));
     } finally {
       abortControllerRef.current = null;
       setStreaming(false);
@@ -344,6 +345,10 @@ export function AiFloatingBubble() {
                       presentation="soft-card"
                       role={m.role}
                       content={m.content}
+                      fresh
+                      note={m.note}
+                      waiting={{ connected: true }}
+                      chatId={thread.conversationId ?? undefined}
                       streaming={streaming && m.id === streamingIdRef.current}
                       avatar={m.role === "assistant" ? <AgentFace shape={agent.figura} className="size-8" /> : undefined}
                     />

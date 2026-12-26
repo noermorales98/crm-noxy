@@ -166,13 +166,25 @@ export function formatValue(value: number | null, unit: ChartUnit, currency?: st
   return unit === "dinero" ? `$${n}${currency ? ` ${currency}` : ""}` : n;
 }
 
+/** Qué cambió, ya comparado: el modelo cita la diferencia en vez de deducirla. Vacío si no hay dos meses que comparar. */
+export function changeLine({ form, points, unit, currency }: Pick<ChartData, "form" | "points" | "unit" | "currency">): string {
+  if (form !== "linea" || points.length < 2) return "";
+  const say = (v: number | null) => formatValue(v, unit, currency);
+  const [before, now] = points.slice(-2);
+  const known = points.filter((p): p is ChartPoint & { value: number } => p.value !== null);
+  const best = known.reduce<(ChartPoint & { value: number }) | null>((a, p) => (!a || p.value > a.value ? p : a), null);
+  const move = before.value === null || now.value === null ? "no se pueden comparar" : now.value === before.value ? "igual" : `${now.value > before.value ? "sube" : "baja"} ${unit === "porcentaje" ? `${Math.round(Math.abs(now.value - before.value))} puntos` : say(Math.abs(now.value - before.value))}`;
+  const top = best && known.filter((p) => p.value === best.value).length === 1 ? ` Mes más alto: ${best.label} (${say(best.value)}).` : "";
+  return `Cambio: ${now.label} (mes en curso) ${say(now.value)} frente a ${before.label} ${say(before.value)}, ${move}.${top}`;
+}
+
 /** Una línea por serie, con sus números y porcentajes ya calculados, para que el modelo cite en vez de estimar. */
 export function figureLine(d: ChartData): string {
   const head = `- ${d.id} | ${d.title}${d.scope ? ` (${d.scope})` : ""}`;
   if (isEmptyChart(d)) return `${head}: ${d.points.some((p) => p.value === 0) ? "todo en cero" : "sin datos todavía"}`;
   const shares = d.form === "porcentaje" ? sharesOf(d.points) : null;
   const body = d.points.map((p, i) => `${p.label.replace(/\s+/g, " ").slice(0, 60)} ${formatValue(p.value, d.unit, d.currency)}${shares ? ` (${shares[i]} %)` : ""}${p.detail ? ` [${p.detail}]` : ""}`).join("; ");
-  return `${head}: ${body}${d.headline ? `. ${d.headline.label}: ${d.headline.value}` : ""}${d.note ? `. ${d.note}` : ""}`;
+  return `${head}: ${body}${d.headline ? `. ${d.headline.label}: ${d.headline.value}` : ""}${d.note ? `. ${d.note}` : ""}${changeLine(d) ? `${d.note ? "" : "."} ${changeLine(d)}` : ""}`;
 }
 
 /** Las cifras y cómo pedir un gráfico. Vacío si la persona (o el agente) no puede ver ninguna serie. */
