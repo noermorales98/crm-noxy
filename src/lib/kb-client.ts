@@ -39,6 +39,21 @@ export const moveKbPage = (id: string, parentId: string | null, index: number) =
 export const renameKbPage = (id: string, title: string) =>
   kbRequest<{ ok: true; version?: string }>(`/api/kb/${id}`, "No se cambió el nombre", { method: "PATCH", body: { title } });
 
+type ImageResult = { ok: true; src: string } | { ok: false; error: string };
+async function sendImage(pageId: string, init: RequestInit): Promise<ImageResult> {
+  try {
+    const res = await fetch(`/api/kb/${pageId}/images`, { method: "POST", ...init });
+    const body = (await res.json().catch(() => null)) as { src?: string; error?: string } | null;
+    if (res.ok && body?.src) return { ok: true, src: body.src };
+    return { ok: false, error: body?.error ?? "No se subió la imagen" };
+  } catch {
+    return { ok: false, error: `No se subió la imagen. ${OFFLINE}` };
+  }
+}
+export const uploadKbImage = (pageId: string, file: Blob) => sendImage(pageId, { headers: { "Content-Type": "application/octet-stream" }, body: file });
+/** Deja en esta página su propia copia de una imagen de Docs; si ya es suya, devuelve la misma. */
+export const copyKbImageHere = (pageId: string, from: string) => sendImage(pageId, { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ from }) });
+
 /** Avisa al editor abierto de que su título cambió desde otro sitio (el árbol o una lista). */
 export const KB_RENAMED_EVENT = "kb:renamed";
 export type KbRenamedDetail = { id: string; title: string };

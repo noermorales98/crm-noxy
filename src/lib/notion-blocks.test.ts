@@ -25,3 +25,13 @@ test("empty or missing content gives no blocks and unknown code languages fall b
   assert.deepEqual(markdownToNotionBlocks(null), []);
   assert.equal((markdownToNotionBlocks("```zzz\nx\n```") as any[])[0].code.language, "plain text");
 });
+
+test("lo que escribe la hoja llega limpio: escapes, saltos e imágenes", () => {
+  const text = (markdown: string) => markdownToNotionBlocks(markdown).map((b) => (b[b.type] as { rich_text: ReturnType<typeof richText> }).rich_text.map((t) => t.text.content).join(""));
+  assert.deepEqual(text("Precio \\*neto\\* de **2 \\* 3**\\\notra línea"), ["Precio *neto* de 2 * 3", "otra línea"]);
+  assert.deepEqual(text("Mira ![logo](/api/kb/images/x) aquí"), ["Mira [Imagen: logo] aquí"]);
+  assert.deepEqual(text("![](/api/kb/images/x)"), ["[Imagen]"]);
+  assert.deepEqual(markdownToNotionBlocks('![Foto](https://noxy.mx/a.png "t")'), [
+    { object: "block", type: "image", image: { type: "external", external: { url: "https://noxy.mx/a.png" }, caption: richText("Foto") } },
+  ]);
+});

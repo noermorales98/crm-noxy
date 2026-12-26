@@ -17,7 +17,17 @@ export function richText(content: string): { type: "text"; text: { content: stri
   return items;
 }
 
-const stripInline = (line: string) => line.replace(/\*\*(.+?)\*\*/g, "$1").replace(/(?<!\*)\*(?!\*)(.+?)\*/g, "$1").replace(/`([^`]+)`/g, "$1");
+const ESCAPED = /\\([!-/:-@[-`{-~])/g;
+const IMAGE = /!\[([^\]]*)\]\(<?([^\s)>]+)>?(?:\s+"[^"]*")?\)/g;
+const ONLY_IMAGE = new RegExp(`^\\s*${IMAGE.source}\\s*$`);
+
+/** Quita los signos de Markdown. Un signo escapado (`\\*`) es texto: se aparta antes y se devuelve al final. */
+const stripInline = (line: string) => {
+  const kept: string[] = [];
+  const bare = line.replace(/\\$/, "").replace(ESCAPED, (_, sign: string) => `\u0000${kept.push(sign) - 1}\u0000`);
+  return stripMarks(bare.replace(IMAGE, (_, alt: string) => (alt ? `[Imagen: ${alt}]` : "[Imagen]"))).replace(/\u0000(\d+)\u0000/g, (_, i: string) => kept[Number(i)]);
+};
+const stripMarks = (line: string) => line.replace(/\*\*(.+?)\*\*/g, "$1").replace(/(?<!\*)\*(?!\*)(.+?)\*/g, "$1").replace(/`([^`]+)`/g, "$1");
 
 const block = (type: string, content: string): NotionBlock => ({ object: "block", type, [type]: { rich_text: richText(stripInline(content)) } });
 
@@ -40,6 +50,12 @@ export function markdownToNotionBlocks(markdown: string | null | undefined): Not
       continue;
     }
     if (!line.trim()) continue;
+    // Notion solo puede enseñar una imagen que está en internet; una subida al CRM pide sesión y va como texto.
+    const [, alt, url] = ONLY_IMAGE.exec(line) ?? [];
+    if (url && /^https?:\/\//i.test(url) && URL.canParse(url) && url.length <= MAX_TEXT) {
+      blocks.push({ object: "block", type: "image", image: { type: "external", external: { url }, ...(alt ? { caption: richText(alt) } : {}) } });
+      continue;
+    }
     if (/^(-{3,}|\*{3,})\s*$/.test(line)) blocks.push({ object: "block", type: "divider", divider: {} });
     else if (/^###\s+/.test(line)) blocks.push(block("heading_3", line.replace(/^###\s+/, "")));
     else if (/^##\s+/.test(line)) blocks.push(block("heading_2", line.replace(/^##\s+/, "")));

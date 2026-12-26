@@ -1,7 +1,10 @@
 "use client";
 
 import { KbDialog } from "@/src/components/kb/KbDialog";
+import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { Button, Skeleton } from "@/src/components/ui";
+import { getMarkdownTheme, type KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
+import { stripMarkdown } from "@/src/lib/kb-search-snippet";
 
 export type KbAiAction = "summarize" | "improve" | "continue" | "draft";
 
@@ -19,6 +22,7 @@ type Props = {
   /** Texto elegido sobre el que trabajó; `null` si no se eligió nada. */
   selection: string | null;
   usesWholePage: boolean;
+  theme: KbMarkdownThemeId;
   onClose: () => void;
   onInsert: () => void;
   onReplace?: () => void;
@@ -26,13 +30,14 @@ type Props = {
   onCopy: () => void;
 };
 
-export default function KbEditorAiModal({ title, loading, result, selection, usesWholePage, onClose, onInsert, onReplace, onReplaceAll, onCopy }: Props) {
+export default function KbEditorAiModal({ title, loading, result, selection, usesWholePage, theme: themeId, onClose, onInsert, onReplace, onReplaceAll, onCopy }: Props) {
+  const theme = getMarkdownTheme(themeId);
   return (
     <KbDialog
       open
       onClose={onClose}
       title={loading ? "Escribiendo…" : title}
-      description={selection ? <span className="line-clamp-1">Sobre: «{selection}»</span> : usesWholePage ? "Sobre toda la página." : undefined}
+      description={selection ? <span className="line-clamp-1">Sobre: «{stripMarkdown(selection)}»</span> : usesWholePage ? "Sobre toda la página." : undefined}
       className="sm:max-w-2xl"
       footer={
         loading ? (
@@ -47,7 +52,12 @@ export default function KbEditorAiModal({ title, loading, result, selection, use
         )
       }
     >
-      {loading ? <Skeleton shape="rows" count={4} label="La IA está escribiendo" /> : <div className="whitespace-pre-wrap text-sm leading-relaxed">{result}</div>}
+      {loading ? <Skeleton shape="rows" count={4} label="La IA está escribiendo" /> : (
+        // Se ve como quedará en la página. Las imágenes que invente la IA no se cargan.
+        <div className="rounded-control px-4 py-3" style={{ backgroundColor: theme.bg, color: theme.text }}>
+          <KbMarkdown content={result} theme={themeId} allowImages={false} />
+        </div>
+      )}
     </KbDialog>
   );
 }

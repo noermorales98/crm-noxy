@@ -1307,6 +1307,7 @@ model KbPage {
   share          KbShare?
   suggestions    KbSuggestion[]
   revisions      KbPageRevision[]
+  images         KbImage[]
 
   @@unique([organizationId, sourceNoteId])
   @@index([organizationId, deletedAt])
@@ -1314,6 +1315,21 @@ model KbPage {
   @@index([organizationId])
   @@index([parentId])
   @@index([updatedAt])
+}
+
+// Imagen subida a una página de Docs. Se borra con su página al salir de la papelera.
+model KbImage {
+  id             String   @id @default(uuid())
+  organizationId String
+  pageId         String
+  page           KbPage   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  contentType    String   @db.VarChar(20)
+  size           Int
+  content        Bytes    @db.LongBlob
+  createdAt      DateTime @default(now())
+
+  @@index([pageId])
+  @@index([organizationId])
 }
 
 model KbPageRevision {

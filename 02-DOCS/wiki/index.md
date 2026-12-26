@@ -84,3 +84,4 @@
 | Plan — Documentos con editor visual (entrega 1, tareas T101–T109) | `02-DOCS/wiki/sdd/plans/documentos-editor-visual.md` |
 | Verificación — Documentos, entrega 1 | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-1-2026-12-26.md` |
 | Verificación — Documentos, entrega 1 (r2) | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-1-2026-12-26-r2.md` |
+| Verificación — Documentos, entrega 2 | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-2-2026-12-26.md` |

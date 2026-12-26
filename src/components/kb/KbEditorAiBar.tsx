@@ -10,6 +10,7 @@ import ModelSelector from "@/app/assistant/[id]/_components/ModelSelector";
 import { useStoredAiModel } from "@/src/hooks/useStoredAiModel";
 import { Button } from "@/src/components/ui";
 import { kbRequest } from "@/src/lib/kb-client";
+import type { KbMarkdownThemeId } from "@/src/lib/kb-markdown-themes";
 
 export type SelectionSnapshot = { start: number; end: number; text: string };
 
@@ -19,7 +20,9 @@ interface Props {
   onInsertAfter: (text: string, pos: number) => void;
   onSetContent: (text: string) => void;
   onUndo: () => void;
-  contentPad: React.CSSProperties;
+  hint: string;
+  theme: KbMarkdownThemeId;
+  className?: string;
 }
 
 const ACTIONS: Array<{ key: KbAiAction; label: string }> = [
@@ -31,7 +34,7 @@ const ACTIONS: Array<{ key: KbAiAction; label: string }> = [
 type Request = { action: KbAiAction; base: string; selection: SelectionSnapshot };
 
 /** Ayuda de IA al final del texto. Siempre dice sobre qué trabaja: lo elegido o la página entera. */
-export default function KbEditorAiBar({ content, onReadSelection, onInsertAfter, onSetContent, onUndo, contentPad }: Props) {
+export default function KbEditorAiBar({ content, onReadSelection, onInsertAfter, onSetContent, onUndo, hint, theme, className = "" }: Props) {
   const { addToast } = useToast();
   const { confirm } = useConfirm();
   const { modelId, setModelId } = useStoredAiModel();
@@ -114,7 +117,7 @@ export default function KbEditorAiBar({ content, onReadSelection, onInsertAfter,
   };
 
   return (
-    <section aria-label="Ayuda de IA" className="border-y border-line bg-surface-elevated py-2.5 text-text-primary" style={contentPad}>
+    <section aria-label="Ayuda de IA" className={`border-y border-line bg-surface-elevated py-2.5 text-text-primary ${className}`}>
       <div className="flex flex-wrap items-center gap-1">
         <span className="mr-1 flex items-center gap-1.5 text-sm font-semibold"><HugeiconsIcon icon={SparklesIcon} size={16} aria-hidden="true" /> IA</span>
         {ACTIONS.map(({ key, label }) => (
@@ -135,7 +138,7 @@ export default function KbEditorAiBar({ content, onReadSelection, onInsertAfter,
           <Button type="submit" disabled={!prompt.trim() || loading}>Redactar</Button>
         </form>
       )}
-      <p className="mt-1 text-xs text-text-secondary">Elige una parte del texto para trabajar solo sobre ella.</p>
+      <p className="mt-1 text-xs text-text-secondary">{hint}</p>
 
       {request && (
         <KbEditorAiModal
@@ -143,6 +146,7 @@ export default function KbEditorAiBar({ content, onReadSelection, onInsertAfter,
           loading={loading}
           result={result}
           selection={picked ? request.selection.text : null}
+          theme={theme}
           usesWholePage={request.action !== "draft"}
           onClose={close}
           onInsert={() => finish("Añadido a la página", () => onInsertAfter(result, picked ? request.selection.end : request.base.length))}

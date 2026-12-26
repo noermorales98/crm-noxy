@@ -120,7 +120,7 @@ export default function PublicProjectDocsView({
         ) : (
           <div className="bg-white rounded-lg border border-border-subtle p-6">
             {page.content ? (
-              <KbMarkdown content={page.content} theme={page.markdownTheme} />
+              <KbMarkdown content={page.content} theme={page.markdownTheme} imageBase={`/api/public/projects/${token}/docs/${page.id}/images`} />
             ) : (
               <p className="text-sm text-text-secondary">Este documento está vacío.</p>
             )}

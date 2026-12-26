@@ -10,7 +10,7 @@ topic: sdd
 
 # Plan — Documentos con editor visual
 
-> Cubre la **entrega 1 (Orden)**. Las entregas 2 y 3 se planifican cuando la dueña pruebe esta.
+> Cubre la **entrega 1 (Orden)** y, desde §8, la **entrega 2 (Editor)**. La 3 se planifica cuando la dueña pruebe la 2.
 > La dueña aprobó la spec y el boceto el 2026-12-26 («Apruebo») y pidió planificar y programar la entrega 1 sin parar entre medias.
 
 ## 0. Global constraints
@@ -87,3 +87,68 @@ Las pruebas de integración usan una base temporal; nunca la de la dueña ni pro
 2. **Desplegar antes de aplicar el SQL rompe Docs.** El SQL es aditivo: se aplica primero, y el código viejo sigue funcionando con él.
 3. **Sugerencias malas.** Umbral alto y silencio ante la duda; la persona decide siempre.
 4. **La revisión humana de rutas públicas (P19)** queda pendiente de la dueña antes de desplegar.
+
+---
+
+# Entrega 2 — Editor
+
+> La dueña la pidió el 2026-12-26: «Haz el paso 2 y luego detente».
+
+## 8. Restricciones
+- El texto guardado sigue siendo Markdown. Abrir no escribe nada.
+- Un bloque que nadie toca se guarda con sus caracteres originales. Un bloque que el editor no sabe representar se enseña y se conserva entero.
+- Imagen: PNG, JPG, WebP o GIF, hasta 4 MB (4 194 304 bytes). El tipo se decide por el contenido del archivo, no por su nombre. SVG no: puede llevar código.
+- Solo estilos de Noxy: ni tipo, ni tamaño, ni color de letra.
+- Gráficos, recuadros y diagramas son de la entrega 3: el menú no los anuncia.
+
+## 9. Arquitectura
+```text
+Markdown ──► leer (bloques + texto original) ──► documento del editor
+   ▲                                                   │ escribir
+   └── escribir: bloque intacto → original ◄───────────┘
+                 bloque tocado  → Markdown nuevo
+Imagen ──► tabla propia ──► ruta del CRM (sesión) · ruta del enlace · ruta del proyecto público
+```
+**Decisión principal: ProseMirror con lectura y escritura propias**, en vez de un editor completo ya montado. Los conversores habituales reescriben el documento entero y no cumplen «sin cambiar un carácter». Una guarda comprueba cada bloque al abrir: si al escribirlo y volverlo a leer no sale lo mismo, pasa a ser un bloque intocable. A cambio se añaden 12 paquetes pequeños de un mismo autor, con licencia MIT.
+
+**Imágenes en la base de datos**, como los adjuntos del correo. No hace falta contratar nada, y al eliminar la página se van con ella. A cambio, la base crece.
+
+**Se conserva la caja de Markdown** como «Editar en Markdown» del menú: es la salida para los bloques que el editor no sabe editar.
+
+## 10. Contratos
+```text
+leer(markdown) -> documento + bloques originales
+escribir(documento, originales) -> markdown       - leer y escribir sin cambios devuelve lo mismo, carácter a carácter
+imagen.guardar(org, página, bytes, nombre) -> { id, ruta } | motivo
+imagen.copiar(org, página, id) -> { id, ruta }    - pegar en otra página copia la imagen
+imagen.ver(org, id)                               - sesión con permiso de Docs
+imagen.verPública(página ya autorizada, id)       - solo si es de esa página
+```
+
+## 11. Datos
+Tabla nueva `KbImage`: organización, página, tipo, tamaño y contenido. Se borra con la página. Se aplica con SQL antes de desplegar; quitarla borra las imágenes subidas.
+
+## 12. Pruebas
+| Criterio | Nivel |
+| --- | --- |
+| Abrir y cerrar no cambia nada; editar otro párrafo conserva lo raro | unidad: juego de documentos y ediciones al azar |
+| Pegar desde Google Docs, Word y Notion | unidad (limpieza) + navegador con HTML real de cada uno |
+| Formato visible, tabla, `/`, teclado, 375 px | navegador |
+| Imagen: tipos, tope, organización, enlace apagado | unidad + integración |
+| Imagen en PDF y en Notion | unidad + navegador |
+
+## 13. Tareas de la entrega 2
+| Tarea | Qué | Depende | Riesgo | Hecho cuando |
+| --- | --- | --- | --- | --- |
+| T201 | Leer y escribir Markdown sin pérdidas | — | 1 | juego de documentos y azar en verde |
+| T202 | Imágenes: tabla, guardar, ver y rutas públicas | — | 2 | unidad e integración en verde |
+| T203 | La hoja: formato, atajos, `/`, tablas, pegar | T201 | 1 | recorrido en navegador |
+| T204 | Montarla en Docs y en el enlace de edición | T202, T203 | 2 | recorrido en navegador |
+| T205 | Imágenes en PDF y Notion | T202 | 1 | unidad y PDF abierto |
+| T206 | Control completo y revisión | todas | 2 | pruebas, tipos, estilo, compilación y tres revisores |
+
+## 14. Riesgos
+1. **Perder o cambiar texto al guardar.** Originales por bloque, guarda al abrir, pruebas al azar, y el historial que ya existe.
+2. **Imagen vista por quien no debe.** La ruta pública exige que la imagen sea de una página que ese enlace abre ahora.
+3. **Desplegar sin el SQL.** Solo fallarían las imágenes; el texto seguiría funcionando.
+4. **Base de datos más grande.** Tope de 4 MB por imagen.

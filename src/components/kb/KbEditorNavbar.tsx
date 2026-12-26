@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowLeft01Icon, ArrowRight01Icon, CheckmarkCircle02Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon,
-  Folder01Icon, FolderTransferIcon, Home01Icon, Message01Icon, PaintBoardIcon, PencilEdit01Icon, Tick02Icon,
+  Folder01Icon, FolderTransferIcon, Home01Icon, Message01Icon, PaintBoardIcon, PencilEdit01Icon, SourceCodeIcon, Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import KbSharePanel, { type KbShareSummary } from "@/src/components/kb/KbSharePanel";
 import { KbMoveDialog } from "@/src/components/kb/KbMoveDialog";
@@ -38,8 +38,8 @@ interface Props {
   onRetrySave: () => void;
   mode: KbViewMode;
   onModeChange: (mode: KbViewMode) => void;
-  split: boolean;
-  onSplitChange: (split: boolean) => void;
+  asMarkdown: boolean;
+  onEditMarkdown: () => void;
   markdownTheme: KbMarkdownThemeId;
   onMarkdownThemeChange: (theme: KbMarkdownThemeId) => void;
   pendingSuggestions: number;
@@ -76,7 +76,7 @@ function SaveStatus({ state, draftKept, onRetry }: { state: KbSaveState; draftKe
 
 export default function KbEditorNavbar({
   page, pageTitle, ancestors, share, onShareChange, isReady, onToggleReady, saveState, draftKept, onRetrySave, mode, onModeChange,
-  split, onSplitChange, markdownTheme, onMarkdownThemeChange, pendingSuggestions, onOpenSuggestions, onDownloadPdf, pdfLoading,
+  asMarkdown, onEditMarkdown, markdownTheme, onMarkdownThemeChange, pendingSuggestions, onOpenSuggestions, onDownloadPdf, pdfLoading,
   onOpenHistory, onSendToNotion, notionLoading,
 }: Props) {
   const router = useRouter();
@@ -92,6 +92,7 @@ export default function KbEditorNavbar({
       : [
           { key: "ready", label: isReady ? "Marcar en redacción" : "Marcar como lista", icon: isReady ? PencilEdit01Icon : CheckmarkCircle02Icon, onSelect: onToggleReady },
           { key: "theme", label: `Tema: ${getMarkdownTheme(markdownTheme).label}`, icon: PaintBoardIcon, onSelect: () => setDialog("theme") },
+          { key: "markdown", label: "Editar en Markdown", icon: SourceCodeIcon, onSelect: onEditMarkdown, disabled: asMarkdown },
           { key: "history", label: "Historial", icon: Clock01Icon, onSelect: onOpenHistory },
           { key: "pdf", label: pdfLoading ? "Generando PDF…" : "Descargar PDF", icon: Download01Icon, onSelect: onDownloadPdf, disabled: pdfLoading },
           { key: "notion", label: notionLoading ? "Enviando a Notion…" : "Enviar a Notion", icon: CloudUploadIcon, onSelect: onSendToNotion, disabled: notionLoading },
@@ -154,21 +155,19 @@ export default function KbEditorNavbar({
 
         {!isFolder && (
           <>
-            {/* Escritorio: leer, escribir, o las dos cosas a la vez. */}
+            {/* Escritorio: leer o escribir. */}
             <div role="group" aria-label="Vista" className="flex shrink-0 items-center gap-0.5 rounded-control bg-surface-sidebar p-0.5 max-lg:hidden">
               {([
-                ["Leer", mode === "preview", () => onModeChange("preview")],
-                ["Escribir", mode === "edit" && !split, () => { onSplitChange(false); onModeChange("edit"); }],
-                ["Dividida", mode === "edit" && split, () => { onSplitChange(true); onModeChange("edit"); }],
-              ] as const).map(([label, active, select]) => (
+                ["Leer", "preview"],
+                ["Escribir", "edit"],
+              ] as const).map(([label, value]) => (
                 <button
                   key={label}
                   type="button"
-                  aria-pressed={active}
-                  onClick={select}
-                  title={label === "Dividida" ? "Escribir a la izquierda y ver el resultado a la derecha" : undefined}
+                  aria-pressed={mode === value}
+                  onClick={() => onModeChange(value)}
                   className={`h-9 rounded-[8px] px-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${
-                    active ? "bg-surface-elevated font-semibold text-text-primary ring-1 ring-line" : "font-medium text-text-secondary-strong hover:text-text-primary"
+                    mode === value ? "bg-surface-elevated font-semibold text-text-primary ring-1 ring-line" : "font-medium text-text-secondary-strong hover:text-text-primary"
                   }`}
                 >
                   {label}

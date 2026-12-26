@@ -4,7 +4,9 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import { KbFolderHint } from "@/src/components/kb/KbFolderHint";
 import KbRelationsInline, { type KbRelation } from "@/src/components/kb/KbRelationsInline";
 import KbEditorNavbar, { type KbBreadcrumb, type KbViewMode } from "@/src/components/kb/KbEditorNavbar";
-import { KbEditorToolbar, LINK_FORMAT, useModKey } from "@/src/components/kb/KbEditorToolbar";
+import { KbOutline } from "@/src/components/kb/KbOutline";
+import { KbSheet, useKbSheet } from "@/src/components/kb/KbSheet";
+import { KbSheetToolbar, useModKey } from "@/src/components/kb/KbSheetToolbar";
 import KbIconPicker from "@/src/components/kb/KbIconPicker";
 import PageIcon from "@/src/components/kb/PageIcon";
 import KbFolderView, { type KbChildRow, type KbTreeNodeDto } from "@/src/components/kb/KbFolderView";
@@ -31,9 +33,15 @@ import { useDocUndoRedo, type DocSnapshot } from "@/src/lib/use-doc-undo-redo";
 import { useKbAutosave } from "@/src/hooks/useKbAutosave";
 import { extractLeadingMarkdownTitle } from "@/src/lib/kb-markdown-title";
 
-/** Columna de lectura de ~640 px; en el teléfono, 16-20 px a cada lado. */
-export const KB_COLUMN = { paddingInline: "max(clamp(16px, 4vw, 40px), calc((100% - 640px) / 2))" };
-const SPLIT_KEY = "kb-split-view";
+/** Como Notion: algo más ancha que una carta (900 px, con 708 de texto) y sin bordes, sobre el fondo del documento. */
+const SHEET = "mx-auto w-full max-w-[900px]";
+const PAD = "px-[clamp(16px,4vw,20px)] @min-[700px]:px-16 @min-[860px]:px-24";
+/** Atajos de la caja de Markdown. */
+const SHORTCUTS: Record<string, KbFormat> = {
+  b: { kind: "wrap", before: "**" },
+  i: { kind: "wrap", before: "*" },
+  k: { kind: "wrap", before: "[", after: "](https://)", placeholder: "texto del enlace" },
+};
 
 const SUPPORTS_FIELD_SIZING = typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
 
@@ -62,14 +70,6 @@ interface KbEditorProps {
   folderStats?: KbFolderStats | null;
   folderChildren?: KbChildRow[];
   folderTree?: KbTreeNodeDto[];
-}
-
-function readSplit(): boolean {
-  try {
-    return localStorage.getItem(SPLIT_KEY) === "1";
-  } catch {
-    return false;
-  }
 }
 
 /** Editor de una página o carpeta. Se monta con la página ya leída, nunca en el servidor. */
@@ -114,16 +114,19 @@ export default function KbEditor({
   const [isPublished, setIsPublished] = useState(start.isPublished);
   const [markdownTheme, setMarkdownTheme] = useState(start.markdownTheme as KbMarkdownThemeId);
   const [mode, setMode] = useState<KbViewMode>(!isFolder && (startEditing || isNew || restored) ? "edit" : "preview");
-  const [split, setSplit] = useState(readSplit);
+  /** Escribir en Markdown, para lo que la hoja no sabe cambiar. */
+  const [asMarkdown, setAsMarkdown] = useState(false);
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [notionLoading, setNotionLoading] = useState(false);
 
+  const sheet = useKbSheet();
   const taRef = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const lastSelectionRef = useRef({ start: 0, end: 0, text: "" });
   const scrollRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const proseContainerRef = useRef<HTMLDivElement>(null);
   /** Tras Escape, el siguiente Tab sale del texto en vez de meter sangría. */
   const leaveWithTab = useRef(false);
@@ -181,11 +184,10 @@ export default function KbEditor({
       titleRef.current?.focus({ preventScroll: true });
       if (server.title === "Sin título") titleRef.current?.select();
     } else if (startEditing) {
-      taRef.current?.focus({ preventScroll: true });
-      taRef.current?.setSelectionRange(0, 0);
+      sheet.focus("start");
     }
     if (startEditing) window.history.replaceState(window.history.state, "", window.location.pathname);
-  }, [addToast, found, isFolder, isNew, pageId, server.title, startEditing]);
+  }, [addToast, found, isFolder, isNew, pageId, server.title, sheet, startEditing]);
 
   // El nombre cambió desde el árbol o una lista: el servidor ya lo tiene.
   useEffect(() => {
@@ -207,9 +209,10 @@ export default function KbEditor({
     lastSelectionRef.current = { start: ta.selectionStart, end: ta.selectionEnd, text: ta.value.slice(ta.selectionStart, ta.selectionEnd) };
   }, []);
   const readSelection = useCallback(() => {
+    if (!asMarkdown) return sheet.readSelection();
     syncSelection();
     return { ...lastSelectionRef.current };
-  }, [syncSelection]);
+  }, [asMarkdown, sheet, syncSelection]);
 
   const select = useCallback(
     (from: number, to: number) => {
@@ -286,7 +289,7 @@ export default function KbEditor({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (handleUndoRedo(event)) return;
     if (event.ctrlKey || event.metaKey) {
-      const shortcut = ({ b: { kind: "wrap", before: "**" }, i: { kind: "wrap", before: "*" }, k: LINK_FORMAT } as Record<string, KbFormat>)[event.key.toLowerCase()];
+      const shortcut = SHORTCUTS[event.key.toLowerCase()];
       if (shortcut) {
         event.preventDefault();
         format(shortcut);
@@ -326,21 +329,19 @@ export default function KbEditor({
     ta.style.height = "auto";
     ta.style.height = `${ta.scrollHeight}px`;
     scroller.scrollTop = top;
-  }, [content, mode, split]);
+  }, [asMarkdown, content, mode]);
 
   // ─── Acciones de la barra ───────────────────────────────────────────────────
 
   const changeMode = (next: KbViewMode) => {
     if (next === "edit") setReviewOpen(false);
+    setAsMarkdown(false);
     setMode(next);
   };
-  const changeSplit = (next: boolean) => {
-    setSplit(next);
-    try {
-      localStorage.setItem(SPLIT_KEY, next ? "1" : "0");
-    } catch {
-      // Sin almacenamiento: la vista vale para esta visita.
-    }
+  const editMarkdown = () => {
+    setReviewOpen(false);
+    setMode("edit");
+    setAsMarkdown(true);
   };
 
   const downloadPdf = async () => {
@@ -418,7 +419,6 @@ export default function KbEditor({
   const theme = getMarkdownTheme(isFolder ? null : markdownTheme);
   const line = `color-mix(in srgb, ${theme.accent} 18%, transparent)`;
   const editing = mode === "edit";
-  const twoColumns = editing && split;
   const deferredContent = useDeferredValue(content);
   const words = useMemo(() => deferredContent.split(/\s+/).filter(Boolean).length, [deferredContent]);
 
@@ -437,8 +437,8 @@ export default function KbEditor({
         onRetrySave={() => void saveNow()}
         mode={mode}
         onModeChange={changeMode}
-        split={split}
-        onSplitChange={changeSplit}
+        asMarkdown={editing && asMarkdown}
+        onEditMarkdown={editMarkdown}
         markdownTheme={markdownTheme}
         onMarkdownThemeChange={setMarkdownTheme}
         pendingSuggestions={pendingSuggestions}
@@ -479,8 +479,8 @@ export default function KbEditor({
         <div
           ref={scrollRef}
           data-kb-scroll
-          className={`crm-mobile-bottom-clearance min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [&:has(textarea[data-kb-body]:focus)_[data-kb-toolbar]]:border-text-secondary-strong ${isFolder ? "bg-surface-elevated" : ""}`}
-          style={{ overflowAnchor: "none", ...(isFolder ? {} : { backgroundColor: theme.bg, color: theme.text }) }}
+          className={`crm-mobile-bottom-clearance min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [&:has([data-kb-body]:focus)_[data-kb-toolbar]]:border-text-secondary-strong ${isFolder ? "bg-surface-elevated" : "bg-(--sheet-bg)"}`}
+          style={{ overflowAnchor: "none", ...(isFolder ? {} : { ["--sheet-bg" as string]: theme.bg, color: theme.text }) }}
         >
           {isFolder ? (
             <KbFolderView
@@ -498,107 +498,125 @@ export default function KbEditor({
             />
           ) : (
             <>
-              {editing && <KbEditorToolbar onFormat={format} />}
-              {editing && <h1 className="sr-only">{title || "Sin título"}</h1>}
-              <div className="pt-6 sm:pt-8" style={KB_COLUMN}>
-                {editing ? (
-                  <button
-                    type="button"
-                    onClick={() => setIconPickerOpen(true)}
-                    aria-label="Cambiar el icono de la página"
-                    title="Cambiar el icono"
-                    className="mb-2 flex size-11 items-center justify-center rounded-control outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-focus lg:size-11"
-                  >
-                    <PageIcon emoji={emoji} iconColor={iconColor} iconBg={iconBg} isFolder={false} size={28} block />
-                  </button>
-                ) : (
-                  <div className="mb-2 flex size-11 items-center justify-center" aria-hidden="true">
-                    <PageIcon emoji={emoji} iconColor={iconColor} iconBg={iconBg} isFolder={false} size={28} block />
-                  </div>
-                )}
-                {editing ? (
-                  <KbTitleField
-                    ref={titleRef}
-                    value={title}
-                    onChange={setTitle}
-                    placeholder="Sin título"
-                    label="Título de la página"
-                    className="mb-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
-                    onKeyDown={(event) => {
-                      if (handleUndoRedo(event)) return;
-                      if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                        event.preventDefault();
-                        taRef.current?.focus({ preventScroll: true });
-                        taRef.current?.setSelectionRange(0, 0);
-                      }
-                    }}
-                  />
-                ) : (
-                  <h1 className="mb-3 text-3xl! font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl!" style={{ color: theme.text }}>{title || "Sin título"}</h1>
-                )}
-                <KbRelationsInline pageId={pageId} initialRelations={initialRelations} appointmentId={appointmentId} markdownTheme={markdownTheme} />
-                <div className="mt-4 border-b" style={{ borderColor: line }} />
-              </div>
-
-              {editing ? (
-                <>
-                  <div className={twoColumns ? "grid min-w-0 lg:grid-cols-2" : ""}>
-                    <textarea
-                      ref={taRef}
-                      data-kb-body
-                      value={content}
-                      onChange={(event) => setContent(event.target.value)}
-                      onPaste={handlePaste}
-                      onSelect={syncSelection}
-                      onKeyDown={handleKeyDown}
-                      onFocus={() => {
-                        leaveWithTab.current = false;
-                      }}
-                      aria-label="Texto de la página"
-                      aria-describedby="kb-editor-help"
-                      placeholder="Escribe aquí. Usa los botones de arriba para títulos, listas y enlaces."
-                      className={`block min-h-[50vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent py-6 font-mono text-sm leading-7 outline-none placeholder:opacity-60 ${twoColumns ? "lg:px-6!" : ""}`}
-                      style={{
-                        // Por debajo de 1024 px solo hay una columna: mismo margen que el título.
-                        ...KB_COLUMN,
-                        color: theme.text,
-                        ...(SUPPORTS_FIELD_SIZING ? { fieldSizing: "content" as const } : {}),
-                      }}
-                      spellCheck
-                    />
-                    {twoColumns && (
-                      <section aria-label="Resultado" className="min-w-0 border-l px-6 py-6 max-lg:hidden" style={{ borderColor: line }}>
-                        {deferredContent.trim() ? <KbMarkdown content={deferredContent} theme={markdownTheme} /> : <p className="text-sm opacity-70">Aquí verás cómo queda.</p>}
-                      </section>
-                    )}
-                  </div>
-                  <KbEditorAiBar
-                    content={content}
-                    onReadSelection={readSelection}
-                    onInsertAfter={insertAfter}
-                    onSetContent={applyWithTitle}
-                    onUndo={() => undo()}
-                    contentPad={KB_COLUMN}
-                  />
-                  <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 bg-surface-elevated py-2 text-xs text-text-secondary" style={KB_COLUMN}>
-                    <span className="tabular-nums">{words} {words === 1 ? "palabra" : "palabras"}</span>
-                    <span id="kb-editor-help" className="max-lg:hidden">Se guarda solo · {mod}S guarda ya · Esc y Tab para salir del texto</span>
-                  </div>
-                </>
-              ) : (
-                <div className="py-8" style={KB_COLUMN}>
-                  {content.trim() ? (
-                    <div ref={proseContainerRef}>
-                      <KbMarkdown content={content} theme={markdownTheme} />
-                    </div>
-                  ) : (
-                    <div className="py-6 text-sm">
-                      <p className="mb-3 opacity-80">Esta página está vacía.</p>
-                      <Button variant="secondary" onClick={() => changeMode("edit")}>Empezar a escribir</Button>
-                    </div>
-                  )}
+              {editing && !asMarkdown && <KbSheetToolbar sheet={sheet} />}
+              {editing && asMarkdown && (
+                <div className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-surface-elevated px-4 py-1.5 text-sm text-text-primary">
+                  <p className="min-w-0 flex-1 basis-60">Estás editando el texto en Markdown.</p>
+                  <Button size="sm" variant="secondary" onClick={() => setAsMarkdown(false)}>Volver al documento</Button>
                 </div>
               )}
+              {editing && <h1 className="sr-only">{title || "Sin título"}</h1>}
+              <div className="@container relative">
+                <KbOutline bodyRef={bodyRef} content={deferredContent} view={`${mode}-${asMarkdown}`} />
+                <div className={SHEET}>
+                  <div className={`${PAD} pt-6 md:pt-12`}>
+                    {editing ? (
+                      <button
+                        type="button"
+                        onClick={() => setIconPickerOpen(true)}
+                        aria-label="Cambiar el icono de la página"
+                        title="Cambiar el icono"
+                        className="mb-2 flex size-11 items-center justify-center rounded-control outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-focus lg:size-11"
+                      >
+                        <PageIcon emoji={emoji} iconColor={iconColor} iconBg={iconBg} isFolder={false} size={28} block />
+                      </button>
+                    ) : (
+                      <div className="mb-2 flex size-11 items-center justify-center" aria-hidden="true">
+                        <PageIcon emoji={emoji} iconColor={iconColor} iconBg={iconBg} isFolder={false} size={28} block />
+                      </div>
+                    )}
+                    {editing ? (
+                      <KbTitleField
+                        ref={titleRef}
+                        value={title}
+                        onChange={setTitle}
+                        placeholder="Sin título"
+                        label="Título de la página"
+                        className="mb-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl"
+                        onKeyDown={(event) => {
+                          if (handleUndoRedo(event)) return;
+                          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                            event.preventDefault();
+                            if (!asMarkdown) return sheet.focus("start");
+                            taRef.current?.focus({ preventScroll: true });
+                            taRef.current?.setSelectionRange(0, 0);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <h1 className="mb-3 text-3xl! font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl!" style={{ color: theme.text }}>{title || "Sin título"}</h1>
+                    )}
+                    <KbRelationsInline pageId={pageId} initialRelations={initialRelations} appointmentId={appointmentId} markdownTheme={markdownTheme} />
+                    <div className="mt-4 border-b" style={{ borderColor: line }} />
+                  </div>
+
+                  <div ref={bodyRef} className={`${PAD} py-6 md:pb-12`}>
+                    {editing && !asMarkdown && (
+                      <KbSheet
+                        sheet={sheet}
+                        value={content}
+                        onChange={setContent}
+                        onTitle={setTitle}
+                        theme={markdownTheme}
+                        label="Texto de la página"
+                        describedBy="kb-editor-help"
+                        uploadTo={pageId}
+                        rawNote="Esto se guarda tal cual. Para cambiarlo: Más acciones › Editar en Markdown."
+                      />
+                    )}
+                    {editing && asMarkdown && (
+                      <textarea
+                        ref={taRef}
+                        autoFocus
+                        value={content}
+                        onChange={(event) => setContent(event.target.value)}
+                        onPaste={handlePaste}
+                        onSelect={syncSelection}
+                        onKeyDown={handleKeyDown}
+                        onFocus={() => {
+                          leaveWithTab.current = false;
+                        }}
+                        aria-label="Texto de la página en Markdown"
+                        aria-describedby="kb-editor-help"
+                        placeholder="Escribe aquí en Markdown"
+                        className="block min-h-[50vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent font-mono text-sm leading-7 outline-none placeholder:opacity-60"
+                        style={{ color: theme.text, ...(SUPPORTS_FIELD_SIZING ? { fieldSizing: "content" as const } : {}) }}
+                        spellCheck
+                      />
+                    )}
+                    {!editing && content.trim() && (
+                      <div ref={proseContainerRef}>
+                        <KbMarkdown content={content} theme={markdownTheme} />
+                      </div>
+                    )}
+                    {!editing && !content.trim() && (
+                      <div className="py-6 text-sm">
+                        <p className="mb-3 opacity-80">Esta página está vacía.</p>
+                        <Button variant="secondary" onClick={() => changeMode("edit")}>Empezar a escribir</Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {editing && (
+                  <div className={`${SHEET} ${PAD}`}>
+                    <KbEditorAiBar
+                      content={content}
+                      onReadSelection={readSelection}
+                      onInsertAfter={insertAfter}
+                      onSetContent={applyWithTitle}
+                      onUndo={() => undo()}
+                      theme={markdownTheme}
+                      hint={asMarkdown ? "Elige una parte del texto para trabajar solo sobre ella." : "Elige una parte del texto para trabajar solo sobre ella. Se toman párrafos enteros."}
+                      className="rounded-control border-x px-3"
+                    />
+                    <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3 text-xs">
+                      <span className="tabular-nums">{words} {words === 1 ? "palabra" : "palabras"}</span>
+                      <span id="kb-editor-help" className="max-lg:hidden">Se guarda solo · {mod}S guarda ya · Esc y Tab para salir del texto</span>
+                    </div>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>

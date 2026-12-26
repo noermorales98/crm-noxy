@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ComponentProps } from "react";
+import { Children, isValidElement, useMemo, type ComponentProps } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -13,6 +13,7 @@ import {
   type KbMarkdownThemeId,
   type KbMarkdownThemeTokens,
 } from "@/src/lib/kb-markdown-themes";
+import { kbImageSrc } from "@/src/lib/kb-image";
 
 const LONG_DASH_LINE = /^[ \t]*-{8,}[ \t]*$/;
 
@@ -23,7 +24,7 @@ function withoutLongDashLines(content: string): string {
     .join("\n");
 }
 
-function InlineMdIcon({ name, color }: { name: string; color: string }) {
+export function InlineMdIcon({ name, color }: { name: string; color: string }) {
   const key = `${name.replace(/Icon$/, "")}Icon` as keyof typeof HugeIconsAll;
   const icon = (HugeIconsAll as Record<string, unknown>)[key];
   if (!icon) {
@@ -38,7 +39,7 @@ function InlineMdIcon({ name, color }: { name: string; color: string }) {
   );
 }
 
-function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accent: string) {
+function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accent: string, imageBase?: string) {
   let hrIndex = 0;
   const theme = getMarkdownTheme(themeId);
 
@@ -64,7 +65,13 @@ function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accen
     ol: ({ className, ...p }: ComponentProps<"ol">) => (
       <ol className={[className, "kb-list"].filter(Boolean).join(" ")} {...p} />
     ),
-    li: (p: ComponentProps<"li">) => <li {...p} />,
+    li: ({ children, ...p }: ComponentProps<"li">) => {
+      if (!p.className?.includes("task-list-item")) return <li {...p}>{children}</li>;
+      // La casilla va a un lado y todo lo demás junto: suelto, una negrita o un enlace saldrían en columnas aparte.
+      const parts = Children.toArray(children);
+      const box = isValidElement(parts[0]) && parts[0].type === "input" ? parts.shift() : null;
+      return <li {...p}>{box}<div className="min-w-0 flex-1">{parts}</div></li>;
+    },
     table: (p: ComponentProps<"table">) => (
       <div className="kb-table-wrap" tabIndex={0} role="region" aria-label="Tabla">
         <table {...p} />
@@ -86,9 +93,13 @@ function buildComponents(allowImages: boolean, themeId: KbMarkdownThemeId, accen
     ),
     // Con `allowImages` en falso (notas de terceros) no se pide ninguna imagen externa: se muestra el texto alternativo.
     img: ({ src, alt, ...p }: ComponentProps<"img">) =>
-      allowImages ? <img src={src} alt={alt} {...p} /> : <span className="text-text-secondary">{alt ? `[imagen: ${alt}]` : "[imagen]"}</span>,
+      allowImages ? <img src={typeof src === "string" ? kbImageSrc(src, imageBase) : src} alt={alt} {...p} /> : <span className="text-text-secondary">{alt ? `[imagen: ${alt}]` : "[imagen]"}</span>,
   };
 }
+
+/** Las clases que visten un documento con su tema; las comparten la lectura y la hoja donde se escribe. */
+export const kbProseClass = (theme: KbMarkdownThemeTokens) =>
+  `kb-prose kb-prose--${theme.id} kb-quote--${theme.quoteStyle} kb-heading--${theme.headingStyle}`;
 
 interface KbMarkdownProps {
   content: string;
@@ -97,6 +108,8 @@ interface KbMarkdownProps {
   className?: string;
   /** `false` = no cargar imágenes (contenido de terceros, como las notas de reuniones). Por defecto sí, como en /kb. */
   allowImages?: boolean;
+  /** Quien mira por un enlace público pide las imágenes subidas a esta ruta, no a la del equipo. */
+  imageBase?: string;
 }
 
 export default function KbMarkdown({
@@ -105,26 +118,22 @@ export default function KbMarkdown({
   themeTokens,
   className = "",
   allowImages = true,
+  imageBase,
 }: KbMarkdownProps) {
   const resolved = themeTokens ?? getMarkdownTheme(theme);
   const rendered = useMemo(() => withoutLongDashLines(content), [content]);
   const components = useMemo(
-    () => buildComponents(allowImages, resolved.id, resolved.accent),
-    [allowImages, resolved.id, resolved.accent, content]
+    () => buildComponents(allowImages, resolved.id, resolved.accent, imageBase),
+    [allowImages, resolved.id, resolved.accent, imageBase, content]
   );
 
   return (
     <div className={`kb-prose-sheet ${className}`.trim()}>
       <div
-        className={[
-          "kb-prose",
-          `kb-prose--${resolved.id}`,
-          `kb-quote--${resolved.quoteStyle}`,
-          `kb-heading--${resolved.headingStyle}`,
-        ].join(" ")}
+        className={kbProseClass(resolved)}
         style={themeCssVars(resolved)}
       >
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        <ReactMarkdown remarkRehypeOptions={{ footnoteLabel: "Notas al pie", footnoteBackLabel: "Volver al texto" }} remarkPlugins={[remarkGfm]} components={components}>
           {rendered}
         </ReactMarkdown>
       </div>

@@ -11,13 +11,18 @@ import type {
   TableCell,
 } from "mdast";
 import { parseKbMarkdown } from "@/src/lib/kb-pdf-markdown";
+import { kbImageId } from "@/src/lib/kb-image";
 import { getPdfMetrics, type PdfThemeMetrics } from "@/src/lib/kb-pdf-theme-metrics";
 import type { KbMarkdownThemeTokens } from "@/src/lib/kb-markdown-themes";
 
 export const PDF_MARGIN_MM = 20;
-export const PDF_PAGE_WIDTH_MM = 210;
-export const PDF_PAGE_HEIGHT_MM = 297;
+/** Tamaño carta. */
+export const PDF_PAGE_WIDTH_MM = 215.9;
+export const PDF_PAGE_HEIGHT_MM = 279.4;
 export const PDF_CONTENT_WIDTH_MM = PDF_PAGE_WIDTH_MM - PDF_MARGIN_MM * 2;
+
+/** Imágenes ya cargadas, por la dirección que tienen en el texto. La que falta sale como texto. */
+export type KbPdfImages = Map<string, { data: string; format: "PNG" | "JPEG"; width: number; height: number }>;
 
 export type KbPdfVectorPage = {
   title: string;
@@ -34,6 +39,7 @@ type LayoutState = {
   pageBottom: number;
   theme: KbMarkdownThemeTokens;
   metrics: PdfThemeMetrics;
+  images: KbPdfImages;
 };
 
 type TextOpts = {
@@ -59,7 +65,7 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-function createLayoutState(theme: KbMarkdownThemeTokens): LayoutState {
+function createLayoutState(theme: KbMarkdownThemeTokens, images: KbPdfImages): LayoutState {
   return {
     y: PDF_MARGIN_MM,
     marginTop: PDF_MARGIN_MM,
@@ -68,6 +74,7 @@ function createLayoutState(theme: KbMarkdownThemeTokens): LayoutState {
     pageBottom: PDF_PAGE_HEIGHT_MM - PDF_MARGIN_MM,
     theme,
     metrics: getPdfMetrics(theme),
+    images,
   };
 }
 
@@ -107,7 +114,8 @@ function phrasingToPlain(nodes: PhrasingContent[]): string {
       }
       if (node.type === "image") {
         const alt = node.alt || "imagen";
-        return `${alt} (${node.url})`;
+        // La dirección de una imagen subida solo abre dentro del CRM: en el PDF no dice nada.
+        return kbImageId(node.url) ? `[${alt}]` : `${alt} (${node.url})`;
       }
       if ("children" in node && Array.isArray(node.children)) {
         return phrasingToPlain(node.children as PhrasingContent[]);
@@ -150,12 +158,38 @@ function drawLines(
   if (opts.marginAfterMm) state.y += opts.marginAfterMm;
 }
 
+/** La imagen cargada de ese trozo: suelta, o como único contenido de un enlace. */
+function imageIn(state: LayoutState, node: PhrasingContent) {
+  const image = node.type === "link" && node.children.length === 1 ? node.children[0] : node;
+  return image.type === "image" ? state.images.get(image.url) : undefined;
+}
+
+function drawImage(doc: jsPDF, state: LayoutState, image: NonNullable<ReturnType<typeof imageIn>>, opts: TextOpts) {
+  const room = opts.textWidth ?? state.contentWidth;
+  // 96 puntos por pulgada: su tamaño natural, sin pasar del ancho del texto ni del alto de una hoja.
+  const natural = (image.width * 25.4) / 96;
+  const scale = Math.min(1, room / natural, (state.pageBottom - state.marginTop) / ((image.height * 25.4) / 96));
+  const width = natural * scale;
+  const height = ((image.height * 25.4) / 96) * scale;
+  ensureSpace(doc, state, height);
+  // El texto se apoya en `y`; la imagen cuelga de su borde de arriba.
+  const top = state.y === state.marginTop ? state.y : Math.max(state.marginTop, state.y - state.metrics.bodyLineHeightMm * 0.7);
+  doc.addImage(image.data, image.format, opts.textX ?? state.marginLeft, top, width, height);
+  state.y = top + height + state.metrics.bodyLineHeightMm + (opts.marginAfterMm ?? state.metrics.paragraphMbMm) * 0.5;
+}
+
 function drawParagraph(
   doc: jsPDF,
   state: LayoutState,
   nodes: PhrasingContent[],
   opts: TextOpts = {}
 ) {
+  const at = nodes.findIndex((node) => imageIn(state, node));
+  if (at >= 0) {
+    drawParagraph(doc, state, nodes.slice(0, at), opts);
+    drawImage(doc, state, imageIn(state, nodes[at])!, opts);
+    return drawParagraph(doc, state, nodes.slice(at + 1), opts);
+  }
   const plain = phrasingToPlain(nodes).trim();
   if (!plain) return;
   drawLines(doc, state, plain, {
@@ -259,15 +293,8 @@ function drawHr(doc: jsPDF, state: LayoutState) {
   state.y += state.metrics.hrMarginMm * 0.5;
 }
 
-function cellToText(cell: TableCell): string {
-  return cell.children
-    .map((child) => {
-      if (child.type === "text") return child.value;
-      if ("children" in child) return phrasingToPlain(child.children as PhrasingContent[]);
-      return "";
-    })
-    .join("");
-}
+/** Una celda es solo texto: una imagen sale con su descripción. */
+const cellToText = (cell: TableCell): string => phrasingToPlain(cell.children);
 
 function drawTable(doc: jsPDF, state: LayoutState, table: Table) {
   const rows = table.children.map((row) => row.children.map(cellToText));
@@ -359,10 +386,11 @@ function renderListItem(
 
   if (paragraphs.length > 0) {
     const [first, ...rest] = paragraphs;
-    const firstText = first.type === "paragraph" ? phrasingToPlain(first.children) : "";
-    drawListItemText(doc, state, listPrefix(item, ordered, index), firstText, depth);
+    const inline = first.type === "paragraph" ? first.children : [];
+    const pictures = inline.filter((node) => imageIn(state, node));
+    drawListItemText(doc, state, listPrefix(item, ordered, index), phrasingToPlain(inline.filter((node) => !pictures.includes(node))), depth);
 
-    for (const p of rest) {
+    for (const p of [...(pictures.length ? [{ type: "paragraph" as const, children: pictures }] : []), ...rest]) {
       if (p.type !== "paragraph") continue;
       drawParagraph(doc, state, p.children, {
         textX: state.marginLeft + depth * state.metrics.listIndentMm + state.metrics.listHangingIndentMm,
@@ -466,9 +494,10 @@ function renderMarkdownRoot(doc: jsPDF, state: LayoutState, root: Root) {
 export function renderVectorPagesToPdf(
   doc: jsPDF,
   pages: KbPdfVectorPage[],
-  theme: KbMarkdownThemeTokens
+  theme: KbMarkdownThemeTokens,
+  images: KbPdfImages = new Map()
 ) {
-  const state = createLayoutState(theme);
+  const state = createLayoutState(theme, images);
 
   for (let i = 0; i < pages.length; i++) {
     const page = pages[i];

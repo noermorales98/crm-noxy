@@ -1,0 +1,125 @@
+/* La hoja donde se escribe en Docs. El texto se viste con .kb-prose, igual que al leer. */
+.kb-sheet .ProseMirror {
+  min-height: 45vh;
+  outline: none;
+  /* La hoja no se desborda en el teléfono: las tablas se deslizan dentro de su marco. */
+  min-width: 0;
+}
+.kb-sheet .ProseMirror > *:first-child {
+  margin-top: 0;
+}
+.kb-sheet .kb-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  opacity: 0.6;
+}
+.kb-sheet .ProseMirror:not(.ProseMirror-focused) .kb-empty:not(.kb-empty--doc)::before {
+  content: none;
+}
+.kb-sheet li p {
+  margin: 0;
+}
+.kb-sheet li > p + *,
+.kb-sheet .kb-item > p + * {
+  margin-top: 0.375rem;
+}
+.kb-sheet li .kb-list {
+  margin-bottom: 0;
+}
+.kb-sheet .kb-item {
+  min-width: 0;
+  flex: 1;
+}
+.kb-sheet .kb-check {
+  display: flex;
+  flex-shrink: 0;
+  /* 28 px para acertar con el dedo sin mover el dibujo de su sitio. */
+  margin: -0.375rem;
+  padding: 0.375rem;
+  cursor: pointer;
+  user-select: none;
+}
+.kb-sheet .kb-prose li.task-list-item .kb-check input[type="checkbox"] {
+  cursor: pointer;
+}
+.kb-sheet .kb-check input:focus-visible {
+  outline: 2px solid var(--kb-link);
+  outline-offset: 2px;
+}
+.kb-sheet .ProseMirror tr:first-child {
+  background: var(--kb-table-head);
+}
+.kb-sheet th,
+.kb-sheet td {
+  position: relative;
+  border-right: 1px solid color-mix(in srgb, var(--kb-accent) 10%, transparent);
+}
+.kb-sheet th:last-child,
+.kb-sheet td:last-child {
+  border-right: 0;
+}
+.kb-sheet .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--kb-link) 16%, transparent);
+}
+.kb-sheet .ProseMirror img {
+  cursor: pointer;
+}
+.kb-sheet .ProseMirror .ProseMirror-selectednode {
+  outline: 2px solid var(--kb-link);
+  outline-offset: 2px;
+}
+/* El editor pone una imagen vacía para el cursor: no es de nadie. */
+.kb-sheet .ProseMirror img.ProseMirror-separator {
+  display: inline !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+.kb-sheet .kb-raw {
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px dashed color-mix(in srgb, var(--kb-text) 40%, transparent);
+  border-radius: var(--kb-radius-md);
+  cursor: default;
+}
+.kb-sheet .kb-raw__note {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+.kb-sheet .kb-raw pre {
+  margin: 0;
+}
+.kb-sheet [data-kb-raw]:not(.kb-raw) {
+  border-bottom: 1px dashed color-mix(in srgb, var(--kb-text) 45%, transparent);
+}
+.kb-sheet .kb-upload {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid color-mix(in srgb, var(--kb-text) 25%, transparent);
+  border-radius: var(--kb-radius-md);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.kb-sheet .kb-upload button {
+  min-height: 2.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.kb-drop {
+  background: var(--color-action-primary);
+}
+/* Aquí el enlace envuelve a la negrita; al leer es al revés. En los dos sitios manda el color del enlace. */
+.kb-sheet .kb-prose a :is(strong, em, del) {
+  color: inherit;
+}

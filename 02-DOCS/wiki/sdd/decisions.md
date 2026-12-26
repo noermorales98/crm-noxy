@@ -291,3 +291,17 @@ Options    — (a) reglas y parecido de palabras; (b) preguntar a un modelo.
 Decision   — (a).
 Why        — Inmediata, sin gasto, sin enviar documentos fuera, y siempre puede dar el motivo.
 
+## 2026-12-26 — Editor con ProseMirror y conversión propia  (feature: documentos-editor-visual, task: T201)
+Options    — (a) un editor completo con su conversor de Markdown; (b) ProseMirror con lectura y escritura propias; (c) mejorar la caja de texto.
+Decision   — (b). Cada bloque guarda su texto original y solo se reescribe el que se toca.
+Why        — La spec exige no cambiar un carácter de lo que no se edita, y los conversores habituales reescriben el documento entero.
+
+## 2026-12-26 — Imágenes de Docs en la base de datos  (feature: documentos-editor-visual, task: T202)
+Options    — (a) un almacén de archivos aparte; (b) una tabla en MySQL, como los adjuntos del correo.
+Decision   — (b), con tope de 4 MB por imagen.
+Why        — No añade un proveedor ni enlaces públicos permanentes, y la imagen se borra con su página.
+
+## 2026-12-26 — Página blanca completa, no una hoja  (feature: documentos-editor-visual, task: T204)
+Options    — (a) hoja con borde sobre fondo gris, como en el boceto; (b) página blanca completa, como Notion.
+Decision   — (b), pedida por la dueña al ver la entrega 2. Columna de 900 px con 708 de texto, algo más ancha que una carta. El PDF sale en tamaño carta, no en A4.
+Note       — sustituye el aspecto de hoja del boceto; lo demás del boceto sigue igual. Los estilos de color tiñen toda la página, no solo una hoja.

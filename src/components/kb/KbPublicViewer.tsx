@@ -23,6 +23,8 @@ import type { PublicTreeNode } from "@/src/lib/kb-share-access";
 import type { KbShareRole, KbSuggestionType } from "@prisma/client";
 import { Button, EmptyState, ErrorState, Segmented, Skeleton, buttonClass } from "@/src/components/ui";
 import { KbDialog } from "@/src/components/kb/KbDialog";
+import { KbSheet, useKbSheet } from "@/src/components/kb/KbSheet";
+import { KbSheetToolbar } from "@/src/components/kb/KbSheetToolbar";
 import { KbTitleField } from "@/src/components/kb/KbTitleField";
 import { useConfirm } from "@/src/context/ConfirmContext";
 import { useToast } from "@/src/context/ToastContext";
@@ -62,12 +64,12 @@ const TYPE_LABELS: Record<KbSuggestionType, string> = {
   INSERT: "Propone añadir",
 };
 
-const COLUMN = { paddingInline: "max(clamp(16px, 4vw, 40px), calc((100% - 640px) / 2))" };
+const COLUMN = { paddingInline: "max(clamp(16px, 4vw, 40px), calc((100% - 708px) / 2))" };
 
 export function PublicLoadingShell() {
   return (
     <div className="min-h-screen bg-surface-elevated px-4 py-16">
-      <div className="mx-auto max-w-[640px]"><Skeleton shape="rows" count={6} label="Abriendo el documento" /></div>
+      <div className="mx-auto max-w-[708px]"><Skeleton shape="rows" count={6} label="Abriendo el documento" /></div>
     </div>
   );
 }
@@ -318,6 +320,7 @@ export default function KbPublicViewer({
   const [deleteConfirm, setDeleteConfirm] = useState<Suggestion | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const sheet = useKbSheet();
   const savingRef = useRef<Promise<{ title: string; content: string } | null> | null>(null);
   const proseContainerRef = useRef<HTMLDivElement>(null);
 
@@ -621,6 +624,8 @@ export default function KbPublicViewer({
     missingAnchorIds,
   };
 
+  const imageBase = `/api/public/kb/share/${token}/pages/${pageId}/images`;
+
   const documentBody = (
     <>
       {role === "EDITOR" ? (
@@ -647,13 +652,15 @@ export default function KbPublicViewer({
           )}
           <h1 className="sr-only">{title || "Sin título"}</h1>
           <KbTitleField value={title} onChange={setTitle} placeholder="Sin título" label="Título" className="mb-6 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl" />
-          <textarea
+          <KbSheetToolbar sheet={sheet} className="mb-4 rounded-control border-x border-t" />
+          <KbSheet
+            sheet={sheet}
             value={content}
-            onChange={(e) => setContent(e.target.value)}
-            aria-label="Texto del documento"
-            className="min-h-[70vh] w-full min-w-0 max-w-full resize-none border-none bg-transparent font-mono text-sm leading-7 outline-none [field-sizing:content] placeholder:opacity-60"
-            placeholder="Escribe aquí"
-            spellCheck
+            onChange={setContent}
+            theme={themeId}
+            label="Texto del documento"
+            imageBase={imageBase}
+            rawNote="Esto se guarda tal cual. Aquí no se puede cambiar."
           />
         </>
       ) : (
@@ -663,7 +670,7 @@ export default function KbPublicViewer({
             ref={proseContainerRef}
             className={isCommentator ? "kb-commentator-doc select-text" : ""}
           >
-            <KbMarkdown content={content} theme={themeId} />
+            <KbMarkdown content={content} theme={themeId} imageBase={imageBase} />
           </div>
           {canPick && picked && (
             <Button
@@ -692,7 +699,7 @@ export default function KbPublicViewer({
       )}
 
       <div
-        className="flex min-h-screen min-w-0 flex-col overflow-x-hidden md:flex-row"
+        className="flex min-h-screen min-w-0 flex-col overflow-x-clip md:flex-row"
         style={isCommentator ? undefined : { backgroundColor: themeTokens.bg, color: themeTokens.text }}
       >
         {isCommentator && guestName && (
@@ -705,7 +712,7 @@ export default function KbPublicViewer({
         )}
 
         <main
-          className={`relative min-w-0 flex-1 overflow-x-hidden pb-24 md:py-10 ${showPageNav ? "pt-0" : "pt-10"}`}
+          className={`relative min-w-0 flex-1 overflow-x-clip pb-24 md:py-10 ${showPageNav ? "pt-0" : "pt-10"}`}
           style={{ backgroundColor: themeTokens.bg, color: themeTokens.text }}
         >
           {showPageNav && pageNav && (
