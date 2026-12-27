@@ -1,10 +1,58 @@
 "use client";
 
+import { useState } from "react";
+import { useSession } from "next-auth/react";
 import { Check, Palette } from "lucide-react";
-import { useCrmTheme } from "@/src/context/CrmThemeContext";
+import { Button } from "@/src/components/ui";
+import { useCrmTheme, useThemeBoot } from "@/src/context/CrmThemeContext";
+import { canManageTeam, type RoleName } from "@/src/lib/permissions";
+
+/** La empresa fija su tema y gana al personal: se dice, y quien la administra puede quitarlo aquí mismo. */
+function OrgThemeNotice({ themeLabel }: { themeLabel: string }) {
+  const { data: session } = useSession();
+  const canUnlock = canManageTeam((session as { role?: RoleName | null } | null)?.role);
+  const orgName = useThemeBoot().org?.name ?? "Esta empresa";
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const unlock = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/organizations/brand", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ themeId: null }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "No se pudo quitar el tema de la empresa.");
+      // Recarga completa: el tema activo sale del servidor.
+      window.location.reload();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo quitar el tema de la empresa.");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 flex flex-col items-start gap-3 rounded-surface border border-line bg-nav-hover p-4">
+      <p className="max-w-[68ch] text-sm text-text-primary">
+        <span className="font-semibold">{orgName} usa el tema «{themeLabel}» para todo el equipo.</span>{" "}
+        {canUnlock
+          ? "Quítalo para que cada persona elija el suyo."
+          : "Para elegir el tuyo, pide a quien administra la empresa que lo quite en Ajustes → General."}
+      </p>
+      {canUnlock && (
+        <Button type="button" variant="primary" onClick={unlock} disabled={saving}>
+          {saving ? "Quitando…" : "Quitar el tema de la empresa"}
+        </Button>
+      )}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    </div>
+  );
+}
 
 export default function ThemeSelector() {
-  const { themeId, themes, saveStatus, message, selectTheme } = useCrmTheme();
+  const { lockedByOrg, themeId, theme, themes, saveStatus, message, selectTheme } = useCrmTheme();
   const statusMessage = saveStatus === "loading" ? "Cargando tu tema…" : message;
 
   return (
@@ -24,6 +72,8 @@ export default function ThemeSelector() {
         </div>
       </div>
 
+      {lockedByOrg && <OrgThemeNotice themeLabel={theme.label} />}
+
       <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
         {themes.map((themeOption) => {
           const selected = themeOption.id === themeId;
@@ -34,11 +84,12 @@ export default function ThemeSelector() {
               key={themeOption.id}
               type="button"
               aria-pressed={selected}
+              disabled={lockedByOrg}
               onClick={() => selectTheme(themeOption.id)}
-              className={`group min-h-44 rounded-surface border p-3 text-left transition-colors duration-200 motion-reduce:transition-none ${
+              className={`group min-h-44 rounded-surface border p-3 text-left transition-colors duration-200 motion-reduce:transition-none disabled:cursor-not-allowed ${
                 selected
                   ? "border-action-ink bg-nav-hover"
-                  : "border-border-subtle bg-surface-elevated hover:border-action-ink/45 hover:bg-nav-hover"
+                  : "border-border-subtle bg-surface-elevated enabled:hover:border-action-ink/45 enabled:hover:bg-nav-hover disabled:opacity-50"
               }`}
             >
               <span

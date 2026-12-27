@@ -76,3 +76,12 @@ test("Settings exposes an accessible responsive theme selector", () => {
   assert.match(settings, /<label[^>]*htmlFor="timezone"/);
   assert.match(settings, /<select[^>]*id="timezone"/);
 });
+
+test("the theme selector explains and lifts the company theme instead of ignoring the choice", () => {
+  const selector = read("src/components/settings/ThemeSelector.tsx");
+
+  assert.match(selector, /disabled=\{lockedByOrg\}/, "con tema de empresa no se ofrece una elección que no se vería");
+  assert.match(selector, /\{lockedByOrg && <OrgThemeNotice/);
+  assert.match(selector, /JSON\.stringify\(\{ themeId: null \}\)/);
+  assert.match(selector, /canManageTeam\(/);
+});
