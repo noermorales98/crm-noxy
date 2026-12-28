@@ -98,9 +98,11 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       <KbProvider>
         <EmailProvider>
           <MobileChromeProvider>
+            {/* `relative` + `overflow-clip`: el marco recorta también lo absoluto (los textos `sr-only` de las tarjetas); si no, la página
+                entera crece, sale un segundo scroll y el sidebar se mueve. */}
             <div
               ref={frameRef}
-              className="noxy-product-frame crm-shell-enter flex h-dvh overflow-hidden bg-surface-sidebar"
+              className="noxy-product-frame crm-shell-enter relative flex h-dvh overflow-clip bg-surface-sidebar"
               data-crm-theme={themeId}
               data-appearance={appearance.mode}
               data-borders={appearance.borders}

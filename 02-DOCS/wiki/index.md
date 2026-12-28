@@ -74,6 +74,7 @@
 | FTD — Asistente: respuestas con datos, gráficos, plantillas, historial y pantalla de chat | `02-DOCS/wiki/ftd/asistente-inteligente.md` |
 | FTD — Asistente: «Nuevo chat» siempre abre uno y la barra enseña los chats primero | `02-DOCS/wiki/ftd/asistente-nuevo-y-sidebar.md` |
 | FTD — Asistente: input del chat más abajo en el móvil y aviso de IA corto | `02-DOCS/wiki/ftd/asistente-input-movil.md` |
+| FTD — Un solo scroll: el sidebar no se mueve | `02-DOCS/wiki/ftd/scroll-doble-sidebar.md` |
 | FTD — Apariencia: elegir tema cuando la empresa tiene uno fijado | `02-DOCS/wiki/ftd/apariencia-tema-de-empresa.md` |
 | FTD — Ficha de proyecto rediseñada | `02-DOCS/wiki/ftd/proyecto-ficha-rediseno.md` |
 | FTD — Botones y campos con el mismo alto | `02-DOCS/wiki/ftd/botones-mismo-alto.md` |

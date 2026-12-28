@@ -272,3 +272,21 @@ test("the mobile chrome: fixed top bar, and «Más» is a bottom sheet that does
   const toggle = code("src/components/MobileSidebarToggle.tsx");
   assert.match(toggle, /\bsize-11\b|\bmin-h-11\b[\s\S]*\bmin-w-11\b/, "44px toggle");
 });
+
+test("el marco recorta también lo absoluto: la página no crece ni mueve el sidebar", () => {
+  const frame = openingTag(code("src/components/DashboardShell.tsx"), "noxy-product-frame");
+  const classes = /className="([^"]*)"/.exec(frame)?.[1].split(/\s+/) ?? [];
+  for (const name of ["relative", "h-dvh", "overflow-clip"]) assert.ok(classes.includes(name), `falta ${name}`);
+});
+
+test("las pestañas de Inicio y del proyecto público no crean un scroll vertical dentro de su cabecera", () => {
+  for (const path of ["src/components/DashboardWidgets.tsx", "src/components/PublicProjectHeader.tsx"]) {
+    const src = code(path);
+    assert.match(src, /overflow-x-auto/, path);
+    assert.doesNotMatch(src, /-mb-px/, path);
+  }
+});
+
+test("la tabla vacía de Inicio no fuerza el ancho mínimo ni saca barra horizontal", () => {
+  assert.match(code("src/components/DashboardWidgets.tsx"), /count\(data\) > 0 \? "crm-table-min" : undefined/);
+});
