@@ -98,4 +98,4 @@ Antes de subir (2026-12-26): `npm test` 2379 y `app/**/*.test.ts` 20 en verde, `
 
 ## Siguiente
 
-Noeli aprobó subirlo a `main` el 2026-12-26. Pendiente aparte: aplicar `prisma/sql/contact-company-name.up.sql` en producción; sin ella, solo falla guardar una empresa escrita a mano en un contacto.
+Noeli aprobó subirlo a `main` el 2026-12-26. `prisma/sql/contact-company-name.up.sql` aplicada en producción el mismo día, con su visto bueno: columna creada, 221 contactos antes y después.

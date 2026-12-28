@@ -42,4 +42,4 @@ No ejecutado:
 Volver atrás: `git revert` de la fusión y, después, `prisma/sql/contact-company-name.down.sql` (se pierden los nombres escritos a mano).
 
 ## Next
-Noeli aprobó la fusión en local el 2026-12-25. Junto con `main`: 2278 pruebas en verde, tipos y compilación correctos. **Antes de subir a producción hay que aplicar `prisma/sql/contact-company-name.up.sql`.**
+Noeli aprobó la fusión en local el 2026-12-25. Junto con `main`: 2278 pruebas en verde, tipos y compilación correctos. `prisma/sql/contact-company-name.up.sql` se aplicó en producción el 2026-12-26.
