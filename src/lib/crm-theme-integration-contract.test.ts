@@ -85,3 +85,9 @@ test("the theme selector explains and lifts the company theme instead of ignorin
   assert.match(selector, /JSON\.stringify\(\{ themeId: null \}\)/);
   assert.match(selector, /canManageTeam\(/);
 });
+
+test("el primer render usa el tema del servidor; la copia local se aplica después de hidratar", () => {
+  const source = read("src/context/CrmThemeContext.tsx");
+  assert.match(source, /createThemePreferenceState\(boot\.themeId\)/);
+  assert.match(source, /useLayoutEffect\(\(\) => \{\s*if \(!userId \|\| fromServer\) return;\s*const cached = readCachedTheme\(userId\)/);
+});

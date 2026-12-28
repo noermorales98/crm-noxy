@@ -28,3 +28,10 @@ La empresa tenía un tema propio (`Organization.themeId`), que gana al personal.
 - Base local: recorridos los temas uno a uno en Apariencia; `npm test`, `tsc` y `eslint` sin fallos.
 - Antes de subir (2026-12-26): `npm test` 2565 y `app/**/*.test.ts` 22 en verde (24 omitidas), `tsc`, `eslint` de lo tocado y `next build` correctos. Sin cambios de esquema.
 - Volver atrás: `git revert` del commit.
+
+## Aviso de hidratación con la base caída (2026-12-28)
+Si el servidor no puede leer el tema, pinta el de fábrica; el navegador arrancaba con la copia de `localStorage` y React avisaba de que no coincidían.
+
+- [x] `CrmThemeContext.tsx`: el primer render usa el tema del servidor y la copia local se aplica después de hidratar, antes de pintar.
+- [x] Con MySQL apagado: sin aviso al recargar y con el tema guardado puesto. Prueba de contrato añadida; `npm test` 2569 en verde.
+- Antes de subir (2026-12-28): `npm test` 2569 y `app/**/*.test.ts` 22 en verde (24 omitidas), `tsc`, `eslint` de lo tocado y `next build` correctos. `npm audit --omit=dev`: 33 avisos en dependencias, los mismos de antes, sin tratar. Sin cambios de esquema.

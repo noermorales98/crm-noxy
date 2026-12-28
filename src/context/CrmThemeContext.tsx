@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -86,15 +87,24 @@ export function CrmThemeProvider({ children }: { children: ReactNode }) {
 }
 
 function CrmThemePreferenceProvider({ children, userId, boot }: { children: ReactNode; userId?: string; boot: ThemeBoot }) {
-  // Con el tema que resolvió el servidor no hay parpadeo ni consulta inicial; sin él (sesión nueva) se usa la copia local.
+  // Con el tema que resolvió el servidor no hay parpadeo ni consulta inicial; sin él (sesión nueva o base caída) se aplica la copia local.
+  // El primer render usa siempre el tema del servidor: leer `localStorage` aquí daría un HTML distinto al recibido.
   const fromServer = Boolean(userId && boot.org);
   const [state, setState] = useState<CrmThemePreferenceState>(() => {
-    const initial = createThemePreferenceState(fromServer ? boot.themeId : userId ? readCachedTheme(userId) : undefined);
+    const initial = createThemePreferenceState(boot.themeId);
     return userId && !fromServer ? { ...initial, saveStatus: "loading" } : initial;
   });
   const requestVersionRef = useRef(0);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveControllerRef = useRef<AbortController | null>(null);
+
+  // Antes de pintar, para que no se vea el salto de tema.
+  useLayoutEffect(() => {
+    if (!userId || fromServer) return;
+    const cached = readCachedTheme(userId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- `localStorage` solo se puede leer después de hidratar.
+    if (cached) setState((current) => ({ ...current, activeThemeId: cached, confirmedThemeId: cached }));
+  }, [userId, fromServer]);
 
   useEffect(() => {
     if (!userId || fromServer) return;
