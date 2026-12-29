@@ -317,3 +317,8 @@ Options    — (a) ElevenLabs, de pago; (b) Google, Azure o Supertonic, gratis c
 Decision   — (c), elegida por la dueña. Solo se lee lo que ya está en Documentos: sin subir EPUB ni PDF.
 Why        — Gratis y sin cuenta.
 Note       — riesgo avisado: puede que el cliente no oiga la voz si se comparte solo la pestaña. Se comprueba con el boceto antes de construir.
+
+## 2026-12-29 — Todo el texto a la vista en la presentación  (feature: lector-voz-presentacion)
+Options    — (a) cada frase aparece al sonar, como en el boceto; (b) todo el texto en gris y en negro lo que suena.
+Decision   — (b), pedida por la dueña al ver la primera versión. Se corrige sobre la frase, y doble clic o clic derecho lleva a la palabra en el documento.
+Note       — un clic en otra frase lleva la lectura allí; un clic en la frase en negro la corrige. En libros se dibujan unas 500 frases alrededor y el resto al acercarse. A la dirección de la página solo van números, nunca texto del documento.

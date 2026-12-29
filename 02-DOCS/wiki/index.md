@@ -85,6 +85,8 @@
 | FTD — Ajustes: encender o apagar la sincronización del proyecto | `02-DOCS/wiki/ftd/ajuste-sincronizacion-proyecto.md` |
 | Spec — Lector con voz y presentación en Documentos (aprobada) | `02-DOCS/wiki/sdd/specs/lector-voz-presentacion.md` |
 | Plan — Lector con voz y presentación en Documentos | `02-DOCS/wiki/sdd/plans/lector-voz-presentacion.md` |
+| Progreso — Lector con voz y presentación en Documentos | `02-DOCS/wiki/sdd/progress/lector-voz-presentacion.md` |
+| Verificación — Lector con voz y presentación en Documentos | `02-DOCS/wiki/sdd/verifications/lector-voz-presentacion-2026-12-29.md` |
 | Spec — Documentos con editor visual (aprobada) | `02-DOCS/wiki/sdd/specs/documentos-editor-visual.md` |
 | Plan — Documentos con editor visual (entrega 1, tareas T101–T109) | `02-DOCS/wiki/sdd/plans/documentos-editor-visual.md` |
 | Verificación — Documentos, entrega 1 | `02-DOCS/wiki/sdd/verifications/documentos-editor-visual-entrega-1-2026-12-26.md` |

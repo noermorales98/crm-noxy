@@ -68,7 +68,7 @@ Referencia: [boceto](assets/lector-voz-presentacion/boceto.html), aprobado por l
 ## Behaviour
 - **Qué se lee:** títulos, párrafos, listas, citas y recuadros, sin decir símbolos ni direcciones de enlaces. Una tabla se lee por filas. Las imágenes, los gráficos y los diagramas se muestran; de ellos se lee su título o descripción, si tienen. El código se muestra y no se lee.
 - **Partes:** salen de los títulos. Sin títulos, el documento es una sola parte. En una carpeta, las partes son sus documentos, en el orden de la carpeta.
-- **Aparición:** cada frase aparece en grande cuando empieza a sonar. Las anteriores quedan atenuadas y las siguientes no se ven. Si la voz lo permite, se marca la palabra que suena; si no, se marca la frase.
+- **Aparición:** todo el texto se ve en grande y en gris; la frase que suena pasa a negro. Si la voz lo permite, se marca la palabra que suena; si no, se marca la frase.
 - **Pausa:** la frase se queda en pantalla. Al seguir, se repite desde su principio.
 - **Voz:** se ofrecen las voces en español del navegador, con la más natural conocida primero. La elección, la velocidad y el tamaño se recuerdan en ese equipo. Si el texto se enviaría a un servicio del navegador, la voz lo indica.
 - **Nota:** queda ligada a la frase y al nombre de quien la escribe, y aparece en la revisión de sugerencias.
@@ -84,7 +84,9 @@ Referencia: [boceto](assets/lector-voz-presentacion/boceto.html), aprobado por l
 - Given un texto seleccionado, When se elige leer desde aquí, Then la lectura empieza en esa frase.
 - Given una carpeta con tres documentos, When se lee, Then suenan los tres en su orden y cada uno es una parte.
 - Given un texto con negritas, enlaces y listas, When se lee, Then no se dice ningún símbolo ni dirección.
-- Given la presentación, When empieza una frase, Then aparece en grande, y las siguientes no se ven.
+- Given la presentación, When se abre, Then se ve todo el texto en grande y en gris; When empieza una frase, Then esa se ve en negro y las demás en gris.
+- Given la presentación, When se pulsa «Corregir» o la frase en negro, Then se escribe sobre la propia frase, sin panel aparte.
+- Given la presentación, When se hace doble clic o clic derecho en una palabra, Then se abre el documento para escribir, con esa palabra elegida. Con el teclado: «Corregir» y «Abrir en el documento».
 - Given la presentación, When se comparte la pantalla, Then no se ven la barra lateral, los avisos ni las notas de otras personas.
 - Given la lectura en marcha, When se pulsa espacio, Then se para y la frase sigue en pantalla; When se pulsa otra vez, Then se repite esa frase y sigue.
 - Given la lectura en pausa, When se guarda una nota, Then aparece en la revisión de sugerencias ligada a esa frase.
@@ -110,3 +112,4 @@ Referencia: [boceto](assets/lector-voz-presentacion/boceto.html), aprobado por l
 - Voz → la incluida en el navegador, tras ver opciones de pago y gratuitas con límite. Es gratis y no necesita cuenta. Se le avisó del riesgo de que el cliente no la oiga.
 - Libros → solo lo que ya está en Documentos.
 - Ritmo → aprueba la especificación; después, plan, código y pruebas seguidos.
+- 2026-12-29 — Tras ver la primera versión, la dueña pide: todo el texto a la vista, en gris, y en negro lo que se lee; corregir en el momento sobre la frase; doble clic o clic derecho para ir a esa palabra en el documento. Sustituye a «las siguientes no se ven» y al panel lateral de corregir del boceto.
