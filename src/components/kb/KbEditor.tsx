@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { KbFolderHint } from "@/src/components/kb/KbFolderHint";
 import KbRelationsInline, { type KbRelation } from "@/src/components/kb/KbRelationsInline";
 import KbEditorNavbar, { type KbBreadcrumb, type KbViewMode } from "@/src/components/kb/KbEditorNavbar";
+import { KbReaderBar, type KbReaderStart } from "@/src/components/kb/KbReaderBar";
 import { KbOutline } from "@/src/components/kb/KbOutline";
 import { KbSheet, useKbSheet } from "@/src/components/kb/KbSheet";
 import { KbSheetToolbar, useModKey } from "@/src/components/kb/KbSheetToolbar";
@@ -32,6 +34,7 @@ import { applyKbFormat, type KbFormat } from "@/src/lib/kb-text-format";
 import { kbTextVersion } from "@/src/lib/kb-version";
 import { useDocUndoRedo, type DocSnapshot } from "@/src/lib/use-doc-undo-redo";
 import { useKbAutosave } from "@/src/hooks/useKbAutosave";
+import { letterAt } from "@/src/lib/kb-reading-marks";
 import { extractLeadingMarkdownTitle } from "@/src/lib/kb-markdown-title";
 
 /** Como Notion: algo más ancha que una carta (900 px, con 708 de texto) y sin bordes, sobre el fondo del documento. */
@@ -121,6 +124,7 @@ export default function KbEditor({
   const [pdfLoading, setPdfLoading] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [notionLoading, setNotionLoading] = useState(false);
+  const [reader, setReader] = useState<KbReaderStart | null>(null);
 
   const sheet = useKbSheet();
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -335,14 +339,50 @@ export default function KbEditor({
   // ─── Acciones de la barra ───────────────────────────────────────────────────
 
   const changeMode = (next: KbViewMode) => {
-    if (next === "edit") setReviewOpen(false);
+    if (next === "edit") {
+      setReviewOpen(false);
+      setReader(null);
+    }
     setAsMarkdown(false);
     setMode(next);
   };
   const editMarkdown = () => {
     setReviewOpen(false);
+    setReader(null);
     setMode("edit");
     setAsMarkdown(true);
+  };
+
+  /** Leer en voz alta desde el texto elegido o, sin elegir nada, desde el principio. */
+  const listen = () => {
+    if (reader) return setReader(null);
+    let start: KbReaderStart = {};
+    if (mode === "edit") {
+      const selection = readSelection();
+      if (selection.text.trim()) start = { offset: selection.start };
+      // La hoja da párrafos enteros: la frase se cuenta desde el principio de su bloque.
+      const range = !asMarkdown && start.offset !== undefined && window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
+      const from = range && (range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement);
+      const block = from?.closest<HTMLElement>("[contenteditable=true] > *");
+      const letter = range && block ? letterAt(block, range.startContainer, range.startOffset) : null;
+      if (letter !== null) start.letter = letter;
+    } else {
+      const selection = window.getSelection();
+      const range = selection && !selection.isCollapsed ? selection.getRangeAt(0) : null;
+      const letter = range && proseContainerRef.current ? letterAt(proseContainerRef.current, range.startContainer, range.startOffset) : null;
+      if (letter !== null) start = { letter };
+    }
+    setAsMarkdown(false);
+    setMode("preview");
+    setReader(start);
+  };
+  const saveFromReader = async (next: string) => {
+    const before = content;
+    flushSync(() => setContentImmediate(next));
+    if (await saveNow()) return { ok: true as const };
+    // La corrección sigue escrita en el lector: el documento se queda como estaba para poder reintentar.
+    flushSync(() => setContentImmediate(before));
+    return { ok: false as const, error: "No se guardó el cambio. Lo que escribiste sigue aquí: vuelve a intentarlo o, si el documento cambió en otro sitio, sal y elige con qué versión quedarte." };
   };
 
   const downloadPdf = async () => {
@@ -452,7 +492,21 @@ export default function KbEditor({
         onOpenHistory={() => setHistoryOpen(true)}
         onSendToNotion={() => void sendNotion()}
         notionLoading={notionLoading}
+        onListen={content.trim() ? listen : null}
+        listening={reader !== null}
       />
+
+      {reader && !isFolder && content.trim() && (
+        <KbReaderBar
+          doc={{ id: pageId, title, content }}
+          start={reader}
+          proseRef={proseContainerRef}
+          scrollRef={scrollRef}
+          onSave={saveFromReader}
+          onNote={() => setPendingSuggestions((count) => count + 1)}
+          onClose={() => setReader(null)}
+        />
+      )}
 
       {oldDraft && (
         <Notice

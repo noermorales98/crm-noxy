@@ -1,0 +1,53 @@
+/* Lector con voz de Docs. Las marcas dentro del documento están en KbReaderBar: el compilador no lee `::highlight`. */
+
+/* Presentación: letra grande que cabe en cualquier pantalla. */
+.kb-reader-text {
+  --reader-font: calc(clamp(1.75rem, 4.4vw, 4rem) * var(--reader-size, 1));
+  padding: 8vh clamp(1rem, 7vw, 9rem) 50vh;
+  scrollbar-width: none;
+  font-size: var(--reader-font);
+  font-weight: 500;
+  line-height: 1.25;
+}
+.kb-reader-line {
+  max-width: 24em;
+  margin: 0 0 0.75em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.kb-reader-line .kb-reader-heading {
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.kb-reader-figure {
+  padding: 1.5rem;
+  border-radius: var(--radius-surface, 14px);
+  background: #fff;
+  zoom: calc(1.4 * var(--reader-size, 1));
+  font-weight: 400;
+}
+.kb-reader-word {
+  border-radius: 0.15em;
+}
+.kb-reader-word.is-now {
+  background: var(--color-nav-active);
+  box-shadow: 0 0 0 0.07em var(--color-nav-active);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kb-reader-line[data-now] {
+    animation: kb-reader-in 280ms ease-out;
+  }
+}
+@keyframes kb-reader-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (max-width: 1023.98px) {
+  .kb-reader-figure {
+    padding: 0.75rem;
+    zoom: var(--reader-size, 1);
+  }
+}

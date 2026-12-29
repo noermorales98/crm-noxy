@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildKbReaderScript, changeKbReaderLine, lineAnchor, lineAtOffset, relocateLine } from "./kb-reader-script.ts";
+import { buildKbReaderScript, changeKbReaderLine, lineAnchor, lineAtOffset, relocateLine, lineInBlock } from "./kb-reader-script.ts";
+import { alignLines, spanAt } from "./kb-reading-marks.ts";
 
 const read = (content: string, title = "Título") => buildKbReaderScript(title, content);
 const texts = (content: string) => read(content).lines.slice(1).map((line) => line.text);
@@ -113,4 +114,22 @@ test("un texto de 500.000 letras se prepara sin congelar la página", () => {
   assert.ok(took < 2_000, `tardó ${Math.round(took)} ms`);
   const line = lines[lines.length - 1];
   assert.equal(changeKbReaderLine(content, line, "Fin del libro.").ok, true);
+});
+
+test("cada frase se encuentra en la pantalla en su orden, saltando lo que no se lee", () => {
+  const spans = alignLines("Hola.códigoHola.Adiós.", ["Título", "Hola.", null, "Hola.", "Adiós."].map((text) => (text === "Título" ? null : text)));
+  assert.deepEqual(spans, [null, { from: 0, to: 5 }, null, { from: 11, to: 16 }, { from: 16, to: 22 }]);
+  assert.equal(spanAt(spans, 12), 3);
+  assert.equal(spanAt(spans, 7), 3);
+  assert.equal(spanAt(spans, 22), -1);
+});
+
+test("al escribir, la frase elegida se encuentra dentro de su bloque", () => {
+  const content = "Uno.\n\nHola a todos. Adiós a todos. Fin.\n\nOtro.";
+  const { lines } = buildKbReaderScript("T", content);
+  const start = content.indexOf("Hola");
+  assert.equal(lines[lineInBlock(content, lines, start, 0)].text, "Hola a todos.");
+  assert.equal(lines[lineInBlock(content, lines, start, "Holaatodos.Ad".length)].text, "Adiós a todos.");
+  assert.equal(lines[lineInBlock(content, lines, start, 9_999)].text, "Fin.");
+  assert.equal(lineInBlock(content, lines, 9_999, 0), -1);
 });

@@ -5,6 +5,7 @@ import PageIcon from "@/src/components/kb/PageIcon";
 import KbIconPicker from "@/src/components/kb/KbIconPicker";
 import KbFolderPdfExportModal from "@/src/components/kb/KbFolderPdfExportModal";
 import { KbRecents, KbRow } from "@/src/components/kb/KbRow";
+import { KbFolderReader, useKbFolderReader } from "@/src/components/kb/KbFolderReader";
 import { KbTitleField } from "@/src/components/kb/KbTitleField";
 import type { KbFolderStats } from "@/src/lib/kb-folder-stats";
 import type { KbIconSelection } from "@/src/lib/kb-icons";
@@ -13,7 +14,7 @@ import { useKbActions } from "@/src/hooks/useKbActions";
 import { useKbUpload } from "@/src/hooks/useKbUpload";
 import { Button, DataList, EmptyState } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Download01Icon, FolderAddIcon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Download01Icon, FolderAddIcon, HeadphonesIcon, Upload01Icon } from "@hugeicons/core-free-icons";
 
 export interface KbTreeNodeDto {
   id: string;
@@ -73,6 +74,7 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
   const [pdfOpen, setPdfOpen] = useState(false);
 
   const hidden = kb?.hiddenIds;
+  const reader = useKbFolderReader(folderId, tree, hidden);
   const rows = childRows.filter((row) => !hidden?.has(row.id));
   // Con pocas páginas repetiría la lista de abajo, así que solo sale desde 5.
   const recent = useMemo(() => {
@@ -139,9 +141,14 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
         <div className="mb-6 flex flex-wrap gap-2">
           {createButtons}
           {(folderStats?.totalPages ?? 0) > 0 && (
-            <Button variant="ghost" onClick={() => setPdfOpen(true)}>
-              <HugeiconsIcon icon={Download01Icon} size={16} aria-hidden="true" /> Descargar PDF
-            </Button>
+            <>
+              <Button variant="ghost" loading={reader.opening} onClick={(event) => void reader.open(event.currentTarget)}>
+                <HugeiconsIcon icon={HeadphonesIcon} size={16} aria-hidden="true" /> Escuchar
+              </Button>
+              <Button variant="ghost" onClick={() => setPdfOpen(true)}>
+                <HugeiconsIcon icon={Download01Icon} size={16} aria-hidden="true" /> Descargar PDF
+              </Button>
+            </>
           )}
         </div>
       )}
@@ -163,6 +170,7 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
       </section>
 
       {upload.element}
+      {reader.first && <KbFolderReader folderId={folderId} title={title || "Sin título"} docs={reader.docs} first={reader.first} onClose={reader.close} />}
       {pickerOpen && <KbIconPicker isFolder currentEmoji={emoji} currentIconColor={iconColor} currentIconBg={iconBg} onSelect={onIconChange} onClose={() => setPickerOpen(false)} />}
       {pdfOpen && <KbFolderPdfExportModal onClose={() => setPdfOpen(false)} folderTitle={title} tree={tree} />}
     </div>

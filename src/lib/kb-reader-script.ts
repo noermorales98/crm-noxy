@@ -182,10 +182,22 @@ export function lineAtOffset(content: string, lines: readonly KbReaderLine[], of
   if (first === -1) return -1;
   const { start, end } = lines[first].block!;
   const index = offset > start ? buildMarkdownIndex(content.slice(start, end)) : null;
-  const letter = index ? indexAtOffset(index, offset - start) : 0;
+  return lastBefore(lines, first, index ? indexAtOffset(index, offset - start) : 0);
+}
+
+/** La última frase del bloque de `first` que empieza en esa letra o antes. */
+function lastBefore(lines: readonly KbReaderLine[], first: number, letter: number): number {
+  const { start } = lines[first].block!;
   let found = first;
   for (let i = first; i < lines.length && lines[i].block?.start === start && lines[i].before <= letter; i++) found = i;
   return found;
+}
+
+/** Frase del bloque que contiene `offset`, contando `letter` letras sin espacios desde el principio del bloque; -1 si no hay ninguna. */
+export function lineInBlock(content: string, lines: readonly KbReaderLine[], offset: number, letter: number): number {
+  const at = lineAtOffset(content, lines, offset);
+  const start = at === -1 ? undefined : lines[at].block?.start;
+  return at === -1 ? -1 : lastBefore(lines, lines.findIndex(({ block }) => block !== null && block.start === start), letter);
 }
 
 /** Tras cambiar el texto, la frase igual más cercana a donde se estaba; -1 si ya no está. */

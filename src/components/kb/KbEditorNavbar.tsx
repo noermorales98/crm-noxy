@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowLeft01Icon, ArrowRight01Icon, CheckmarkCircle02Icon, Clock01Icon, CloudUploadIcon, Delete02Icon, Download01Icon,
-  Folder01Icon, FolderTransferIcon, Home01Icon, Message01Icon, PaintBoardIcon, PencilEdit01Icon, SourceCodeIcon, Tick02Icon,
+  Folder01Icon, FolderTransferIcon, HeadphonesIcon, Home01Icon, Message01Icon, PaintBoardIcon, PencilEdit01Icon, SourceCodeIcon, Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import KbSharePanel, { type KbShareSummary } from "@/src/components/kb/KbSharePanel";
 import { KbMoveDialog } from "@/src/components/kb/KbMoveDialog";
@@ -47,6 +47,9 @@ interface Props {
   onDownloadPdf: () => void;
   pdfLoading: boolean;
   onOpenHistory: () => void;
+  /** Leer en voz alta. `null`: no hay nada que leer. */
+  onListen: (() => void) | null;
+  listening: boolean;
   onSendToNotion: () => void;
   notionLoading: boolean;
 }
@@ -77,7 +80,7 @@ function SaveStatus({ state, draftKept, onRetry }: { state: KbSaveState; draftKe
 export default function KbEditorNavbar({
   page, pageTitle, ancestors, share, onShareChange, isReady, onToggleReady, saveState, draftKept, onRetrySave, mode, onModeChange,
   asMarkdown, onEditMarkdown, markdownTheme, onMarkdownThemeChange, pendingSuggestions, onOpenSuggestions, onDownloadPdf, pdfLoading,
-  onOpenHistory, onSendToNotion, notionLoading,
+  onOpenHistory, onSendToNotion, notionLoading, onListen, listening,
 }: Props) {
   const router = useRouter();
   const { move, remove } = useKbActions();
@@ -148,6 +151,23 @@ export default function KbEditorNavbar({
             <HugeiconsIcon icon={Message01Icon} size={17} aria-hidden="true" />
             <span className="max-xl:hidden">Sugerencias</span>
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-action-primary px-1.5 text-xs font-semibold tabular-nums text-action-primary-foreground">{pendingSuggestions}</span>
+          </button>
+        )}
+
+        {!isFolder && (
+          <button
+            type="button"
+            // El texto elegido no se pierde al pulsar: la lectura empieza ahí.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onListen?.()}
+            disabled={!onListen}
+            aria-pressed={listening}
+            aria-label="Escuchar"
+            title={onListen ? "Escuchar. Con texto seleccionado, empieza ahí" : "No hay texto que leer"}
+            className={`flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium text-text-primary outline-none hover:bg-nav-hover focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-40 lg:h-10 ${listening ? "bg-nav-active" : ""}`}
+          >
+            <HugeiconsIcon icon={HeadphonesIcon} size={17} aria-hidden="true" />
+            <span className="max-xl:hidden">Escuchar</span>
           </button>
         )}
 
