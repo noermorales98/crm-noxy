@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boceto — Presentar con voz</title>
+<style>
+:root{--ink:#0B0B18;--blue:#3545D6;--soft:#555B6E;--line:#DCDFE6;--panel:#F5F6FB;--size:clamp(1.9rem,4.6vw,4.2rem)}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#fff;color:var(--ink);font-family:"Open Sauce Two",system-ui,sans-serif;overflow:hidden}
+button,select,textarea{font:inherit;color:inherit}button,select{min-height:44px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 14px;cursor:pointer}
+button:hover{background:var(--panel)}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}.main{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}.main:hover{background:#2b39b8}
+header{padding:18px 28px 0;color:var(--soft);font-size:.95rem;display:flex;justify-content:space-between;gap:16px}
+#mid{flex:1;display:flex;min-height:0}#stage{flex:1;min-width:0;overflow-y:auto;padding:8vh 7vw 45vh;scrollbar-width:none}
+#stage p{margin:0 0 .75em;max-width:22em;font-size:var(--size);line-height:1.24;font-weight:500;text-wrap:pretty;overflow-wrap:anywhere;color:#777d8f;cursor:pointer}
+#stage p.title{font-weight:700;font-size:calc(var(--size)*1.2)}#stage p.now{color:var(--ink);cursor:auto}#stage .w{border-radius:.15em;transition:background .12s}#stage .w.on{background:#dfe4ff;box-shadow:0 0 0 .08em #dfe4ff}
+aside{width:min(360px,100%);border-left:1px solid var(--line);padding:20px;overflow:auto;background:#fff}aside h2{font-size:1rem;margin:0 0 12px}aside[hidden]{display:none}
+#parts{border-left:0;border-right:1px solid var(--line);width:min(280px,100%)}#parts button{display:block;width:100%;text-align:left;border:0;margin-bottom:2px}#parts [aria-current]{background:#e8ebff;font-weight:600}
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:10px;padding:12px;margin:6px 0 12px}label{font-size:.9rem;color:var(--soft)}.row{display:flex;gap:8px;flex-wrap:wrap}
+footer{border-top:1px solid var(--line);padding:12px 20px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}select{max-width:230px}#msg{color:var(--soft);font-size:.9rem;min-height:1.2em;text-align:center;padding:0 16px 8px}
+.quiet footer,.quiet #msg{visibility:hidden}
+@media(max-width:700px){#mid{position:relative}aside,#parts{position:absolute;inset:0;width:100%;border:0;z-index:2}footer{padding:8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><span>Propuesta de contenido (texto de ejemplo)</span><span id="where"></span></header>
+<div id="mid"><aside id="parts" hidden aria-label="Partes"><h2>Partes</h2><div id="list"></div></aside>
+<main id="stage" aria-label="Texto"></main>
+<aside id="fix" hidden aria-label="Anotar o cambiar"><h2>Corregir esta frase</h2>
+<label for="edit">Texto de la frase</label><textarea id="edit"></textarea><label for="note">Nota para revisar después</label><textarea id="note" placeholder="Lo que pide el cliente"></textarea>
+<div class="row"><button class="main" id="apply">Guardar y seguir</button><button id="cancel">Cancelar</button></div></aside></div>
+<div id="msg" role="status"></div>
+<footer><button id="bParts">Partes</button><button id="prev">Anterior</button><button class="main" id="play">Leer</button><button id="next">Siguiente</button><button id="bFix">Corregir</button>
+<select id="voice" aria-label="Voz"></select><select id="rate" aria-label="Velocidad"><option value=".85">Más lenta</option><option value="1" selected>Normal</option><option value="1.15">Más rápida</option></select>
+<button id="small" aria-label="Letra más pequeña">A−</button><button id="big" aria-label="Letra más grande">A+</button><button id="full">Pantalla completa</button></footer>
+<script>
+const doc=[["Punto de partida","Hoy publicas tres veces por semana, pero cada pieza cuenta una historia distinta.","Quien te descubre no termina de entender qué haces ni por qué debería escribirte."],
+["Qué proponemos","Un tema por mes, contado en cuatro videos cortos y una publicación que los reúne.","Cada video responde una pregunta real de tus clientes, con tu voz y sin guion memorizado."],
+["Próximos pasos","Esta semana elegimos el primer tema y las cuatro preguntas.","Grabamos en una sola mañana, y tú apruebas cada video antes de publicarlo."]];
+const $=id=>document.getElementById(id),S=speechSynthesis;let lines=doc.flatMap((p,i)=>p.map((t,j)=>({t,part:i,title:!j}))),at=0,playing=false,run=0,size=1,voices=[],idle;
+function draw(word=-1){const s=$("stage");s.replaceChildren(...lines.slice(0,at+1).map((l,i)=>{const p=document.createElement("p");p.className=(l.title?"title ":"")+(i===at?"now":"");
+ if(i===at)l.t.split(/(\s+)/).reduce((pos,w)=>{const e=document.createElement("span");if(w.trim())e.className="w";e.dataset.p=pos;e.textContent=w;p.append(e);return pos+w.length},0);else{p.textContent=l.t;p.onclick=()=>go(i)}return p}));
+ s.lastChild.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});$("where").textContent=`Parte ${lines[at].part+1} de ${doc.length}`;
+ $("list").replaceChildren(...doc.map((p,i)=>{const b=document.createElement("button");b.textContent=lines.find(l=>l.part===i).t;if(i===lines[at].part)b.setAttribute("aria-current","true");b.onclick=()=>go(lines.findIndex(l=>l.part===i));return b}))}
+function speak(){const id=++run;S.cancel();draw();const u=new SpeechSynthesisUtterance(lines[at].t),v=voices[$("voice").value];if(v){u.voice=v;u.lang=v.lang}else u.lang="es-MX";u.rate=+$("rate").value;
+ u.onboundary=e=>{if(id!==run||e.name==="sentence")return;document.querySelectorAll(".w").forEach(w=>{const p=+w.dataset.p;w.classList.toggle("on",e.charIndex>=p&&e.charIndex<p+w.textContent.length)})};
+ u.onend=()=>{if(id!==run||!playing)return;if(at<lines.length-1){at++;setTimeout(()=>id===run&&playing&&speak(),lines[at].title?700:250)}else{stop();$("msg").textContent="Fin del documento."}};
+ u.onerror=e=>{if(id===run&&playing){stop();$("msg").textContent="La voz no respondió ("+e.error+"). Prueba con otra."}};S.speak(u)}
+function stop(){playing=false;run++;S.cancel();$("play").textContent="Leer";document.body.classList.remove("quiet");document.querySelectorAll(".on").forEach(w=>w.classList.remove("on"))}
+function start(){playing=true;$("fix").hidden=true;$("play").textContent="Pausar";$("msg").textContent="";speak();wake()}
+function go(i){at=Math.max(0,Math.min(lines.length-1,i));playing?speak():draw()}
+function wake(){document.body.classList.remove("quiet");clearTimeout(idle);if(playing)idle=setTimeout(()=>playing&&$("parts").hidden&&document.body.classList.add("quiet"),3500)}
+const best=v=>(/premium|enhanced|mejorada|natural/i.test(v.name+v.voiceURI)?0:/google/i.test(v.name)?1:/paulina|m[oó]nica/i.test(v.name)?2:3)+(v.lang.replace("_","-")==="es-MX"?0:.5);
+function load(){const old=voices[$("voice").value]?.voiceURI;voices=S.getVoices().filter(v=>v.lang.startsWith("es")).sort((a,b)=>best(a)-best(b));$("voice").replaceChildren(...voices.map((v,i)=>new Option(v.name+(v.localService?"":" (por internet)"),i,false,v.voiceURI===old)));if(!voices.length){$("voice").add(new Option("Sin voces en español",""));$("msg").textContent="Este navegador no ofrece voces en español."}else $("msg").textContent=""}
+S.onvoiceschanged=load;load();draw();
+new ResizeObserver(()=>$("stage").lastChild?.scrollIntoView({block:"center"})).observe($("stage"));
+$("play").onclick=()=>playing?stop():start();$("prev").onclick=()=>go(at-1);$("next").onclick=()=>go(at+1);$("voice").onchange=$("rate").onchange=()=>playing&&speak();$("bParts").onclick=()=>$("parts").hidden=!$("parts").hidden;
+$("bFix").onclick=()=>{stop();$("edit").value=lines[at].t;$("note").value="";$("fix").hidden=false;$("edit").focus()};$("cancel").onclick=()=>{$("fix").hidden=true;$("bFix").focus()};
+$("apply").onclick=()=>{const n=$("note").value.trim();lines[at].t=$("edit").value.trim()||lines[at].t;start();if(n)$("msg").textContent="Nota guardada (solo en el boceto)."};
+const zoom=n=>{size=Math.max(.6,Math.min(1.5,size+n));document.documentElement.style.setProperty("--size",`calc(clamp(1.9rem,4.6vw,4.2rem)*${size})`)};$("small").onclick=()=>zoom(-.1);$("big").onclick=()=>zoom(.1);
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>$("msg").textContent="Aquí no se permite la pantalla completa.");
+addEventListener("mousemove",wake);addEventListener("focusin",wake);addEventListener("keydown",e=>{wake();if(/TEXTAREA|SELECT|BUTTON/.test(e.target.tagName))return;if(e.key===" "){e.preventDefault();$("play").click()}if(e.key==="ArrowRight")go(at+1);if(e.key==="ArrowLeft")go(at-1)});
+</script></body></html>

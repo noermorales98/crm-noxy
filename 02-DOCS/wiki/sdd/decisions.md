@@ -311,3 +311,9 @@ Options    — (a) librerías de gráficos y de diagramas; (b) un dibujo propio,
 Decision   — (b). Barras, líneas y dona con una serie; diagramas de pasos y flechas, de arriba abajo.
 Why        — Sin peso añadido, sin ejecutar texto de terceros en los enlaces públicos, y el PDF sale nítido.
 Note       — los diagramas se guardan en formato Mermaid y los recuadros como los de GitHub, para que se vean también fuera. Lo que el dibujo propio no entiende se queda como código, sin tocar.
+
+## 2026-12-29 — Voz del navegador para el lector  (feature: lector-voz-presentacion)
+Options    — (a) ElevenLabs, de pago; (b) Google, Azure o Supertonic, gratis con límite o descarga; (c) la voz incluida en el navegador.
+Decision   — (c), elegida por la dueña. Solo se lee lo que ya está en Documentos: sin subir EPUB ni PDF.
+Why        — Gratis y sin cuenta.
+Note       — riesgo avisado: puede que el cliente no oiga la voz si se comparte solo la pestaña. Se comprueba con el boceto antes de construir.
