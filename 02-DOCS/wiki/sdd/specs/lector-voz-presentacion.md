@@ -78,7 +78,7 @@ Referencia: [boceto](assets/lector-voz-presentacion/boceto.html), aprobado por l
 - **Fallos:** sin voces en español, se avisa y se puede presentar pasando las frases a mano. Si no se guarda una nota o un cambio, se dice y no se pierde lo escrito. Si la pantalla completa no está permitida, la presentación ocupa la ventana.
 
 ## Acceptance criteria
-- Given un documento con texto, When se pulsa «Escuchar», Then suena desde la primera frase y esa frase se marca.
+- Given un documento con texto, When se pulsa «Escuchar», Then se marca la primera frase y espera en pausa; When se pulsa «Leer», Then suena desde ella.
 - Given un documento vacío, When se abre, Then «Escuchar» no está disponible.
 - Given un documento con títulos, When se abre la lista de partes, Then hay una por título, y al elegir una la lectura empieza allí.
 - Given un texto seleccionado, When se elige leer desde aquí, Then la lectura empieza en esa frase.
@@ -113,3 +113,4 @@ Referencia: [boceto](assets/lector-voz-presentacion/boceto.html), aprobado por l
 - Libros → solo lo que ya está en Documentos.
 - Ritmo → aprueba la especificación; después, plan, código y pruebas seguidos.
 - 2026-12-29 — Tras ver la primera versión, la dueña pide: todo el texto a la vista, en gris, y en negro lo que se lee; corregir en el momento sobre la frase; doble clic o clic derecho para ir a esa palabra en el documento. Sustituye a «las siguientes no se ven» y al panel lateral de corregir del boceto.
+- 2026-12-29 — La dueña pide que «Escuchar» no empiece a sonar solo: abre en pausa.

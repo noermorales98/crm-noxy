@@ -97,7 +97,7 @@ type Options = {
   /** Con qué nombre se recuerda dónde se dejó: el documento o la carpeta. */
   spotKey: string;
   onFinish?: () => void;
-  /** Al abrir, empieza a leer en esta frase. Sin él, espera en la primera. */
+  /** Al abrir, espera en esta frase; suena cuando se pulsa «Leer». Sin él, espera en la primera. */
   begin?: (script: KbReaderScript) => number;
 };
 
@@ -142,7 +142,7 @@ export function useKbReader({ doc, spotKey, onFinish, begin }: Options) {
     const before = shown.current;
     const same = before?.id === doc.id;
     const moved = same && before.text !== undefined && script.lines[at]?.text !== before.text ? relocateLine(script.lines, before.text, at) : -1;
-    const plan = waiting.current ?? (first.begin && first.script === script ? { at: first.begin(script), play: true } : null);
+    const plan = waiting.current ?? (first.begin && first.script === script ? { at: first.begin(script), play: false } : null);
     waiting.current = null;
     player.setLines(script.lines, plan?.at ?? (moved !== -1 ? moved : same ? at : 0));
     if (plan?.play) player.play();

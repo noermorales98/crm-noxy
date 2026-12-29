@@ -7,3 +7,4 @@
 - Aprendido: `requestSubmit()` envía aunque el botón esté bloqueado. Todo guardado lanzado con Intro necesita su propio freno.
 - Aprendido: el compilador de CSS no entiende `::highlight`; esas reglas van en un `<style>`.
 - Siguiente: que la dueña lo pruebe en una llamada real; después, publicar.
+- Después: «Escuchar» abre en pausa, a petición de la dueña (`src/hooks/useKbReader.ts`). Comprobado en el navegador: no suena nada hasta pulsar «Leer».
