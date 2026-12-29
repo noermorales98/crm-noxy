@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from "@hugeicons/core-free-icons";
 import { Button } from "@/src/components/ui";
@@ -77,73 +77,131 @@ export function KbReaderMessage({ reader, onResume, className }: { reader: KbRea
   );
 }
 
-export type KbReaderSave = (content: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+export type KbReaderSave = (content: string) => Promise<{ ok: true } | { ok: false; error: string; /** El cambio está puesto en el documento, aunque sin guardar: no hay que repetirlo. */ applied?: true }>;
 
 /** Corregir la frase en la que se paró: cambiar su texto, dejar una nota, o las dos cosas. */
-export function KbReaderFix({ reader, onSave, onNote, onDone, onCancel }: { reader: KbReader; onSave: KbReaderSave; onNote?: () => void; onDone: () => void; onCancel: () => void }) {
-  // La frase no cambia mientras se corrige: la lectura está en pausa.
+export function KbReaderFix({ reader, onSave, onNote, onBusy, onDone, onCancel, inPlace = false, onOpenDocument }: { reader: KbReader; onSave: KbReaderSave; onNote?: () => void; /** Mientras guarda no se puede cerrar: se perdería lo escrito si falla. */ onBusy: (busy: boolean) => void; onDone: () => void; onCancel: () => void; /** Se escribe sobre la propia frase, en grande. */ inPlace?: boolean; onOpenDocument?: () => void }) {
+  // La frase y el documento no cambian mientras se corrige, aunque la lectura se mueva.
   const [line] = useState(reader.line);
+  const [docId] = useState(reader.doc.id);
   const [text, setText] = useState(line?.text ?? "");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; asNote?: boolean } | null>(null);
-  /** El texto ya se cambió y solo falta la nota: reintentar no lo cambia otra vez. */
-  const saved = useRef<{ text: string; content: string } | null>(null);
+  /** El texto que ya se cambió, cuando solo falta la nota: reintentar no lo cambia otra vez. */
+  const [saved, setSaved] = useState<string | null>(null);
+  /** Dónde está la frase ahora en el documento. */
+  const target = useRef({ line, at: reader.at, content: reader.doc.content });
+  const live = useRef(reader);
+  const mounted = useRef(true);
+  const working = useRef(false);
+  useLayoutEffect(() => {
+    live.current = reader;
+  });
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   if (!line) return null;
 
+  const base = saved ?? line.text;
   const wanted = text.trim();
   const editable = line.editable;
-  const changes = editable && wanted !== line.text;
+  const changes = editable && wanted !== base;
   const removes = changes && !wanted;
 
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    let { content } = reader.doc;
-    if (changes && saved.current?.text !== wanted) {
-      // El documento pudo cambiar desde que se abrió la corrección: se busca la frase en el texto de ahora.
+  const run = async () => {
+    if (reader.doc.id !== docId) return setError({ text: "La lectura pasó a otro documento. Vuelve a él para corregir esta frase." });
+    if (changes) {
+      // El documento pudo cambiar desde que se abrió la corrección: se busca la frase en el texto de ahora, primero en su sitio.
       const { lines } = reader.script;
-      const now = lines[relocateLine(lines, saved.current?.text ?? line.text, reader.at)] ?? line;
-      const done = changeKbReaderLine(content, now, wanted);
-      if (!done.ok) {
-        setBusy(false);
-        return setError({ text: `${done.reason}.`, asNote: true });
-      }
+      const { at } = target.current;
+      const now = base === "" ? -1 : lines[at]?.text === base ? at : relocateLine(lines, base, at);
+      const done = now === -1 ? { ok: false as const, reason: "Esa frase ya no está en el documento. Déjalo como nota" } : changeKbReaderLine(reader.doc.content, lines[now], wanted);
+      if (!done.ok) return setError({ text: `${done.reason}.`, asNote: true });
       // Se sigue en el mismo sitio, aunque haya otra frase igual más adelante.
-      reader.plan({ at: reader.at, play: false });
+      reader.plan({ at: now, play: false });
       const result = await onSave(done.content);
-      if (!result.ok) {
-        setBusy(false);
+      // La frase ocupa ahora otro espacio: su bloque termina antes o después.
+      const { block } = lines[now];
+      const placed = { line: { ...lines[now], block: block && { ...block, end: block.end + done.content.length - reader.doc.content.length } }, at: now, content: done.content };
+      if (!result.ok && result.applied) {
+        target.current = placed;
+        setSaved(wanted);
         return setError({ text: result.error });
       }
-      content = done.content;
-      saved.current = { text: wanted, content };
-    } else if (saved.current) content = saved.current.content;
+      if (!result.ok) {
+        // Al deshacer, o con el texto nuevo de otra persona, se vuelve a la frase que se corregía.
+        const after = live.current.script.lines;
+        const back = after[now]?.text === base ? now : relocateLine(after, base, now);
+        if (back !== -1) {
+          target.current.at = back;
+          live.current.go(back);
+        }
+        // Con el texto de otra persona no se sabe cuál de varias frases iguales era: la elige quien corrige.
+        const unsure = live.current.doc.content !== reader.doc.content && [lines, after].some((list) => list.filter((other) => other.text === base).length > 1);
+        return setError({ text: unsure ? `${result.error} Esa frase estaba repetida: comprueba que la marcada es la que quieres cambiar.` : result.error });
+      }
+      target.current = placed;
+      setSaved(wanted);
+    }
 
     if (note.trim()) {
-      const about = line.kind === "title" || line.kind === "figure" || removes ? null : changes ? wanted : line.source;
-      const result = await kbRequest(`/api/kb/${reader.doc.id}/suggestions`, "No se guardó la nota", {
+      const { line: place, content } = target.current;
+      const about = line.kind === "title" || line.kind === "figure" || (editable && !wanted) ? null : editable && wanted !== line.text ? wanted : line.source;
+      const result = await kbRequest(`/api/kb/${docId}/suggestions`, "No se guardó la nota", {
         method: "POST",
-        body: { text: about, startOffset: about ? lineAnchor(content, { ...line, source: about }) : null, version: kbTextVersion({ title: "", content }), comment: note.trim() },
+        body: { text: about, startOffset: about && place ? lineAnchor(content, { ...place, source: about }) : null, version: kbTextVersion({ title: "", content }), comment: note.trim() },
       });
-      if (!result.ok) {
-        setBusy(false);
-        return setError({ text: `${saved.current ? "El cambio de texto ya está guardado, pero no la nota" : result.error}. Lo que escribiste sigue aquí: vuelve a intentarlo.` });
-      }
+      if (!result.ok) return setError({ text: `${changes || saved !== null ? "El cambio de texto ya está guardado, pero no la nota" : result.error}. Lo que escribiste sigue aquí: vuelve a intentarlo.` });
       onNote?.();
     }
-    onDone();
+    // Si se cerró el lector mientras se guardaba, la voz no vuelve a sonar.
+    if (mounted.current) onDone();
+  };
+  const save = async () => {
+    // Intro envía aunque el botón esté bloqueado: sin esto, un segundo Intro buscaría la frase ya cambiada y tocaría otra igual.
+    if (working.current) return;
+    working.current = true;
+    setBusy(true);
+    onBusy(true);
+    setError(null);
+    await run();
+    working.current = false;
+    setBusy(false);
+    onBusy(false);
   };
 
   return (
     <form
-      className="flex flex-col gap-4 text-text-primary"
+      className={cn("flex flex-col text-text-primary", inPlace ? "gap-5" : "gap-4")}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      {editable ? (
+      {editable && inPlace ? (
+        <textarea
+          autoFocus
+          data-kb-line
+          aria-label="Texto de la frase"
+          value={text}
+          readOnly={busy}
+          rows={Math.max(1, Math.ceil(text.length / 28))}
+          onFocus={(event) => event.target.setSelectionRange(event.target.value.length, event.target.value.length)}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            // Es una sola frase: Intro la guarda.
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (event.repeat) return;
+            event.currentTarget.form?.requestSubmit();
+          }}
+          className={cn("kb-reader-edit", line.kind === "heading" && "kb-reader-heading")}
+        />
+      ) : editable ? (
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Texto de la frase
           <textarea autoFocus value={text} readOnly={busy} onChange={(event) => setText(event.target.value)} rows={5} className="crm-input resize-y text-base! font-normal" />
@@ -153,9 +211,9 @@ export function KbReaderFix({ reader, onSave, onNote, onDone, onCancel }: { read
           {line.kind === "title" ? "El nombre del documento se cambia desde el editor." : "Las tablas y las figuras se cambian desde el editor."} Aquí puedes dejar una nota.
         </p>
       )}
-      <label className="flex flex-col gap-1.5 text-sm font-medium">
+      <label className={cn("flex flex-col gap-1.5 text-sm font-medium", inPlace && "max-w-xl")}>
         Nota para revisar después
-        <textarea autoFocus={!editable} value={note} readOnly={busy} onChange={(event) => setNote(event.target.value)} rows={3} aria-describedby="kb-reader-note" placeholder="Lo que pide el cliente" className="crm-input resize-y text-base! font-normal" />
+        <textarea autoFocus={!editable} value={note} readOnly={busy} onChange={(event) => setNote(event.target.value)} rows={inPlace ? 2 : 3} aria-describedby="kb-reader-note" placeholder="Lo que pide el cliente" className="crm-input resize-y text-base! font-normal" />
         <span id="kb-reader-note" className="text-xs font-normal text-text-secondary-strong">Queda en Sugerencias. También la ve quien tenga un enlace para comentar este documento.</span>
       </label>
       {error && (
@@ -167,7 +225,7 @@ export function KbReaderFix({ reader, onSave, onNote, onDone, onCancel }: { read
               variant="link"
               onClick={() => {
                 setNote((before) => [before.trim(), wanted ? `Cambiar por: «${wanted}»` : "Quitar esta frase"].filter(Boolean).join("\n"));
-                setText(line.text);
+                setText(base);
                 setError(null);
               }}
             >
@@ -177,8 +235,9 @@ export function KbReaderFix({ reader, onSave, onNote, onDone, onCancel }: { read
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" loading={busy} disabled={!changes && !note.trim()}>{removes ? "Quitar la frase y seguir" : "Guardar y seguir"}</Button>
+        <Button type="submit" loading={busy} disabled={!changes && !note.trim() && saved === null}>{removes ? "Quitar la frase y seguir" : "Guardar y seguir"}</Button>
         <Button variant="ghost" disabled={busy} onClick={onCancel}>Cancelar</Button>
+        {onOpenDocument && !changes && !note.trim() && saved === null && <Button variant="ghost" disabled={busy} onClick={onOpenDocument}>Abrir en el documento</Button>}
       </div>
     </form>
   );

@@ -153,7 +153,7 @@ export function useKbReader({ doc, spotKey, onFinish, begin }: Options) {
     shown.current = { id: doc.id, text: line?.text };
   }, [doc.id, line]);
 
-  useEffect(() => () => player.pause(), [player]);
+  useEffect(() => () => player.dispose(), [player]);
   // Al cerrar o recargar la pestaña, la voz del navegador seguiría hablando sola.
   useEffect(() => {
     const quiet = () => player.pause();

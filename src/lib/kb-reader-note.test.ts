@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { beforeEach, test } from "node:test";
+import { buildKbReaderScript, changeKbReaderLine, lineAnchor } from "./kb-reader-script.ts";
 import { kbTextVersion } from "./kb-version.ts";
 
 /** Ejecuta de verdad la ruta con la que el equipo deja una nota desde el lector, con sesión y base de mentira. */
@@ -61,6 +62,26 @@ test("si el documento cambió, la posición no se cree: con dos frases iguales q
   assert.equal(created[0].startOffset, null);
   await send(note({ version: "otra", text: "Adiós.", startOffset: 0 }));
   assert.equal(created[1].startOffset, page.content.indexOf("Adiós"));
+});
+
+test("en un libro de 500.000 letras la nota también queda en su frase", async () => {
+  const { content } = page;
+  page.content = "Hola a todos.\n\n".repeat(33_500);
+  const startOffset = "Hola a todos.\n\n".length * 200;
+  await send(note({ startOffset, version: version() }));
+  page.content = content;
+  assert.deepEqual([created[0].startOffset, created[0].endOffset], [startOffset, startOffset + "Hola a todos.".length]);
+});
+
+test("con una frase alargada y su nota, el ancla se calcula sobre el bloque nuevo", () => {
+  const before = "Hola a todos.\n\n".repeat(33_500) + "Hola.";
+  const lines = buildKbReaderScript("Libro", before).lines;
+  const line = lines[lines.length - 1];
+  const wanted = "Hola a todos los clientes de la empresa.";
+  const done = changeKbReaderLine(before, line, wanted);
+  assert.ok(done.ok);
+  const block = { ...line.block!, end: line.block!.end + done.content.length - before.length };
+  assert.equal(lineAnchor(done.content, { ...line, source: wanted, block }), before.length - "Hola.".length);
 });
 
 test("una nota sobre todo el documento no necesita frase", async () => {

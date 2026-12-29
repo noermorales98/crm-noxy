@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cancel01Icon, FullscreenIcon, LeftToRightListBulletIcon, PencilEdit02Icon, Settings02Icon } from "@hugeicons/core-free-icons";
@@ -9,11 +9,17 @@ import { KbReaderFix, KbReaderMessage, KbReaderTransport, KbReaderVoice, READER_
 import { Button, useDialog } from "@/src/components/ui";
 import { cn } from "@/src/components/ui/cn";
 import { READER_SIZE, type KbReader } from "@/src/hooks/useKbReader";
+import { compactText } from "@/src/lib/kb-markdown-index";
 import type { KbReaderLine } from "@/src/lib/kb-reader-script";
+import { sourceLetter, wordAt, type KbWordSpot } from "@/src/lib/kb-reading-marks";
 import "./kb-reader.css";
 
-/** Frases ya leídas que siguen en pantalla: en un libro no se acumulan miles. */
-const KEEP = 24;
+/** Frases dibujadas alrededor de la que suena. Un libro tiene miles: el resto se añade al acercarse, leyendo o moviendo la página. */
+const BEFORE = 150;
+const AFTER = 350;
+const EDGE = 40;
+const MORE = 200;
+const MOST = 1_200;
 const HIDE_AFTER = 3_500;
 
 export type KbStagePart = { key: string; title: string; level: number; current: boolean; onSelect: () => void };
@@ -23,7 +29,11 @@ type Props = {
   parts: KbStagePart[];
   onSave: KbReaderSave;
   onNote?: () => void;
+  /** Se abre la corrección. */
+  onFix?: () => void;
   onResume: () => void;
+  /** Ir al documento, a esa palabra, para escribir allí. */
+  onEditWord: (word: KbWordSpot) => void;
   /** En una carpeta: hay otro documento antes o después. */
   edges?: KbReaderEdges;
   onEdge?: (side: -1 | 1) => void;
@@ -32,9 +42,15 @@ type Props = {
   notice?: ReactNode;
 };
 
-/** Leer con voz a pantalla completa, para compartirla: el texto aparece en grande según suena. Tapa todo el CRM, avisos incluidos. */
-export function KbReaderStage({ reader, title, parts, onSave, onNote, onResume, edges, onEdge, onClose, notice }: Props) {
+/** Leer con voz a pantalla completa, para compartirla: todo el texto en grande y en gris, y en negro lo que suena. Tapa todo el CRM, avisos incluidos. */
+export function KbReaderStage({ reader, title, parts, onSave, onNote, onFix, onResume, onEditWord, edges, onEdge, onClose, notice }: Props) {
   const { at, playing, script, prefs, setPrefs } = reader;
+  const [view, setView] = useState({ from: 0, to: 0 });
+  const total = script.lines.length;
+  if (view.to > total || (view.from > 0 && at - view.from < EDGE) || (view.to < total && view.to - at < EDGE)) {
+    const near = at >= view.from && at < view.to && view.to <= total && view.to - view.from < MOST;
+    setView({ from: near ? Math.max(0, Math.min(view.from, at - BEFORE)) : Math.max(0, at - BEFORE), to: Math.min(total, at + AFTER) });
+  }
   const rootRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
@@ -43,12 +59,16 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onResume, 
   const [quiet, setQuiet] = useState(false);
   const [full, setFull] = useState(false);
 
+  const saving = useRef(false);
   const closePanel = () => {
+    if (saving.current) return;
     setPanel(null);
-    playRef.current?.focus();
   };
   useDialog(rootRef, true, () => (panel ? closePanel() : onClose()));
-  useEffect(() => playRef.current?.focus(), []);
+  // Al abrir y al cerrar un panel. Mientras se corrige los mandos no admiten foco: se espera a que vuelvan.
+  useEffect(() => {
+    if (!panel) playRef.current?.focus();
+  }, [panel]);
 
   // ─── Pantalla completa ──────────────────────────────────────────────────────
   const leave = useRef(onClose);
@@ -118,25 +138,38 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onResume, 
     };
   }, [canHide]);
 
-  // ─── La frase de ahora, siempre a la vista ──────────────────────────────────
+  // Al añadir o quitar texto por arriba, lo que se está viendo no se mueve.
+  const held = useRef<{ line: HTMLElement; top: number } | null>(null);
   useLayoutEffect(() => {
     const box = textRef.current;
-    const now = box?.querySelector<HTMLElement>("[data-now]");
+    const before = held.current;
+    held.current = null;
+    if (box && before?.line.isConnected) box.scrollTop += before.line.getBoundingClientRect().top - before.top;
+  }, [view.from]);
+
+  // ─── La frase de ahora, siempre a la vista ──────────────────────────────────
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const box = textRef.current;
+    // En una tabla, la fila que suena: la tabla entera puede no caber.
+    const now = box?.querySelector<HTMLElement>("[data-now] tr.is-now") ?? box?.querySelector<HTMLElement>("[data-now]");
     if (!box || !now) return;
     const place = (behavior: ScrollBehavior) => {
-      const room = box.clientHeight - now.offsetHeight;
-      box.scrollTo({ top: now.offsetTop - Math.max(24, room * 0.4), behavior });
+      const [outer, inner] = [box.getBoundingClientRect(), now.getBoundingClientRect()];
+      box.scrollTo({ top: box.scrollTop + inner.top - outer.top - Math.max(24, (outer.height - inner.height) * 0.4), behavior });
     };
-    place(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+    // Al abrir se va directo: un recorrido largo añadiría texto por el camino y acabaría en otro sitio.
+    place(!placed.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
+    placed.current = true;
     let first = true;
     const watch = new ResizeObserver(() => {
-      if (!first) place("auto");
+      if (!first) place("instant");
       first = false;
     });
     watch.observe(box);
     watch.observe(now);
     return () => watch.disconnect();
-  }, [at, script]);
+  }, [at, script, panel]);
 
   const toggle = () => (playing ? reader.pause() : reader.play());
   const step = (side: -1 | 1) => {
@@ -161,13 +194,57 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onResume, 
   };
 
   const openFix = () => {
+    onFix?.();
     reader.pause();
     setPanel("fix");
   };
   const resize = (step: number) => setPrefs({ size: Math.round(Math.min(READER_SIZE.max, Math.max(READER_SIZE.min, prefs.size + step)) * 10) / 10 });
 
-  const from = Math.max(0, at - KEEP);
-  const shown = script.lines.slice(from, at + 1);
+  const blocks = useMemo(() => toBlocks(script.lines), [script]);
+
+  /** La palabra que hay bajo el puntero. */
+  const wordUnder = (event: React.MouseEvent): KbWordSpot | null => {
+    const root = (event.target as Element).closest<HTMLElement>("[data-block]");
+    const block = root && blocks.find(({ from }) => from === Number(root.dataset.block));
+    if (!root || !block) return null;
+    const row = block.rows ? (event.target as Element).closest("tr") : null;
+    const found = row && block.rows ? rowsOf(root, block.rows).indexOf(row) : 0;
+    const line = block.from + Math.max(0, found);
+    const text = (found !== -1 && row) || root.querySelector<HTMLElement>("[data-text]");
+    const point = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    const range = point ? null : document.caretRangeFromPoint?.(event.clientX, event.clientY);
+    const node = point?.offsetNode ?? range?.startContainer;
+    const word = text && node ? wordAt(text, node, point?.offset ?? range?.startOffset ?? 0) : null;
+    const { kind, text: shown, source } = script.lines[line];
+    // Una fila sin tabla dibujada se enseña con comas que el documento no tiene.
+    const own = (letter: number) => (kind === "row" && !row ? sourceLetter(shown, source, letter) : letter);
+    return { line, from: own(word?.from ?? 0), to: own(word?.to ?? 0) };
+  };
+  // El primer clic mueve el texto, así que el doble clic se queda con la palabra del primero.
+  const pressed = useRef<KbWordSpot | null>(null);
+  const onTextClick = (event: React.MouseEvent) => {
+    if (event.detail >= 2) {
+      const word = pressed.current;
+      pressed.current = null;
+      if (word && !saving.current) onEditWord(word);
+      return;
+    }
+    pressed.current = null;
+    if (panel === "fix" || (event.target as Element).closest("a, button, input, summary, textarea") || !(window.getSelection()?.isCollapsed ?? true)) return;
+    const word = wordUnder(event);
+    if (!word) return;
+    pressed.current = word;
+    // Pulsar la frase en negro es corregirla; pulsar otra lleva la lectura allí.
+    if (word.line === at) openFix();
+    else reader.go(word.line);
+  };
+  const onTextMenu = (event: React.MouseEvent) => {
+    if (panel === "fix") return;
+    const word = wordUnder(event);
+    if (!word) return;
+    event.preventDefault();
+    onEditWord(word);
+  };
   const currentPart = parts.findIndex((part) => part.current);
 
   return createPortal(
@@ -212,39 +289,50 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onResume, 
           </nav>
         )}
 
-        <div ref={textRef} className="kb-reader-text relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-          {shown.map((line, i) => {
-            const index = from + i;
-            const now = index === at;
-            // La tabla crece fila a fila: solo se dibuja la última.
-            const next = shown[i + 1];
-            if (line.kind === "row" && line.markdown && next?.kind === "row" && next.block?.start === line.block?.start) return null;
-            return (
-              <div key={index} data-now={now || undefined} className={cn("kb-reader-line", now ? "text-text-primary" : "text-text-secondary")}>
-                {now ? <Current line={line} word={reader.word} /> : (
-                  // Con el ratón se vuelve a cualquier frase leída; con el teclado, con «Frase anterior».
-                  <button type="button" tabIndex={-1} disabled={panel === "fix"} onClick={() => reader.go(index)} className="block w-full cursor-pointer text-left"><Line line={line}>{line.text}</Line></button>
-                )}
-              </div>
-            );
-          })}
+        <div
+          ref={textRef}
+          className="kb-reader-text relative min-w-0 flex-1 overflow-y-auto overflow-x-hidden"
+          onScroll={(event) => {
+            const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+            if (view.to < script.lines.length && scrollHeight - scrollTop - clientHeight < 2_000) setView({ from: view.from, to: Math.min(script.lines.length, view.to + MORE) });
+            else if (view.from > 0 && scrollTop < 1_000) {
+              const line = event.currentTarget.querySelector<HTMLElement>("[data-block]");
+              held.current = line && { line, top: line.getBoundingClientRect().top };
+              setView({ from: Math.max(0, view.from - MORE), to: view.to });
+            }
+          }}
+          onClick={onTextClick}
+          onContextMenu={onTextMenu}
+        >
+          {blocks.map((block) => {
+            if (block.to <= view.from || block.from >= view.to) return null;
+            const now = at >= block.from && at < block.to;
+            const line = <StageLine key={block.from} block={block} at={now ? at : null} word={now ? reader.word : null} marked={panel !== "fix"} />;
+            if (!now || panel !== "fix") return line;
+            // Se escribe sobre la frase. Lleva su propia clave: si la frase cambia de sitio, no se pierde lo escrito.
+            return [
+              script.lines[at].editable ? null : line,
+              <section key="fix" data-now aria-label="Corregir" className="kb-reader-line text-text-primary">
+                <KbReaderFix
+                  inPlace
+                  reader={reader}
+                  onSave={onSave}
+                  onNote={onNote}
+                  onBusy={(busy) => {
+                    saving.current = busy;
+                  }}
+                  onCancel={closePanel}
+                  onOpenDocument={() => onEditWord({ line: at, from: 0, to: 0 })}
+                  onDone={() => {
+                    saving.current = false;
+                    closePanel();
+                    reader.play();
+                  }}
+                />
+              </section>,
+            ];
+          }).flat()}
         </div>
-
-        {panel === "fix" && (
-          <section aria-label="Corregir" className="flex w-96 shrink-0 flex-col overflow-y-auto border-l border-line p-4 max-lg:absolute max-lg:inset-0 max-lg:z-10 max-lg:w-full max-lg:bg-surface-elevated">
-            <PanelTitle text="Corregir" onClose={closePanel} />
-            <KbReaderFix
-              reader={reader}
-              onSave={onSave}
-              onNote={onNote}
-              onCancel={closePanel}
-              onDone={() => {
-                closePanel();
-                reader.play();
-              }}
-            />
-          </section>
-        )}
       </div>
 
       <footer inert={panel === "fix"} className={cn("shrink-0 border-t border-line px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] pt-2 transition-opacity duration-200 motion-reduce:transition-none", quiet && "opacity-0", panel === "fix" && "opacity-50")}>
@@ -292,23 +380,60 @@ function PanelTitle({ text, onClose }: { text: string; onClose: () => void }) {
   );
 }
 
-/** Una frase con su forma: título, punto de lista, figura o texto. */
-function Line({ line, children }: { line: KbReaderLine; children: ReactNode }) {
-  if (line.markdown) return <span className="kb-reader-figure block"><KbMarkdown content={line.markdown} /></span>;
-  return (
-    <span className={cn("flex gap-[0.4em]", (line.kind === "title" || line.kind === "heading") && "kb-reader-heading")}>
-      {line.marker && <span aria-hidden="true" className="shrink-0 text-text-secondary">{line.marker}</span>}
-      <span className="min-w-0">{children}</span>
-    </span>
-  );
+/** Una frase o, en una tabla, todas sus filas juntas. */
+type StageBlock = { from: number; to: number; line: KbReaderLine; rows: string[] | null };
+function toBlocks(lines: readonly KbReaderLine[]): StageBlock[] {
+  const blocks: StageBlock[] = [];
+  lines.forEach((line, i) => {
+    const last = blocks.at(-1);
+    // Cada fila lleva la tabla hasta ella: la última la lleva entera.
+    if (last?.rows && line.kind === "row" && line.markdown && last.line.block?.start === line.block?.start) {
+      last.to = i + 1;
+      last.line = line;
+      last.rows.push(line.source);
+    } else blocks.push({ from: i, to: i + 1, line, rows: line.kind === "row" && line.markdown ? [line.source] : null });
+  });
+  return blocks;
 }
 
-function Current({ line, word }: { line: KbReaderLine; word: number | null }) {
-  return (
-    <Line line={line}>
-      {[...line.text.matchAll(/\S+|\s+/g)].map(({ 0: text, index }) => (
-        <span key={index} className={text.trim() ? cn("kb-reader-word", word !== null && word >= index && word < index + text.length && "is-now") : undefined}>{text}</span>
-      ))}
-    </Line>
-  );
+/** Las filas de la tabla en pantalla que se leen, en orden: las vacías no están en el guion. */
+function rowsOf(root: HTMLElement, rows: readonly string[]): (HTMLTableRowElement | null)[] {
+  const drawn = [...root.querySelectorAll("tr")];
+  let next = 0;
+  return rows.map((source) => {
+    const found = drawn.findIndex((row, i) => i >= next && compactText(row.textContent ?? "") === compactText(source));
+    if (found === -1) return null;
+    next = found + 1;
+    return drawn[found];
+  });
 }
+
+/** Gris mientras espera y cuando ya se leyó; negro cuando suena. Sin cambios no se vuelve a dibujar: un libro tiene miles. */
+const StageLine = memo(function StageLine({ block, at, word, marked }: { block: StageBlock; at: number | null; word: number | null; marked: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { line, rows, from } = block;
+  // Antes de que la pantalla vaya a la fila que suena.
+  useLayoutEffect(() => {
+    if (!rows || at === null || !ref.current) return;
+    const row = rowsOf(ref.current, rows)[at - from];
+    row?.classList.add("is-now");
+    return () => row?.classList.remove("is-now");
+  }, [at, from, rows]);
+  const now = at !== null;
+  return (
+    <div ref={ref} data-block={from} data-now={(now && marked) || undefined} className={cn("kb-reader-line", now ? "text-text-primary" : "is-waiting")}>
+      {line.markdown ? (
+        <span className={cn("kb-reader-figure block", !now && "is-waiting")}><KbMarkdown content={line.markdown} /></span>
+      ) : (
+        <span className={cn("flex gap-[0.4em]", (line.kind === "title" || line.kind === "heading") && "kb-reader-heading")}>
+          {line.marker && <span aria-hidden="true" className="shrink-0">{line.marker}</span>}
+          <span data-text className="min-w-0">
+            {!now ? line.text : [...line.text.matchAll(/\S+|\s+/g)].map(({ 0: text, index }) => (
+              <span key={index} className={text.trim() ? cn("kb-reader-word", word !== null && word >= index && word < index + text.length && "is-now") : undefined}>{text}</span>
+            ))}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+});

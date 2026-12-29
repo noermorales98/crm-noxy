@@ -40,6 +40,7 @@ export function createKbPlayer({ speaker, onChange, onFinish, wait = timeout, no
   let state: KbPlayerState = { at: 0, playing: false, word: null, problem: null };
   /** Cada frase que empieza tiene su número: lo que llegue de otra anterior no cuenta. */
   let turn = 0;
+  let disposed = false;
   let cancel: (() => void) | null = null;
 
   const set = (next: Partial<KbPlayerState>) => {
@@ -67,6 +68,7 @@ export function createKbPlayer({ speaker, onChange, onFinish, wait = timeout, no
     }, GAP[lines[state.at]?.kind] ?? GAP.text);
   };
   const start = (at: number) => {
+    if (disposed) return;
     silence();
     const mine = turn;
     set({ at, playing: true, word: null, problem: null });
@@ -94,6 +96,7 @@ export function createKbPlayer({ speaker, onChange, onFinish, wait = timeout, no
     /** Texto nuevo: se queda en pausa en esa frase. */
     setLines(nextLines: readonly Line[], at: number) {
       silence();
+      disposed = false;
       lines = nextLines;
       set({ at: clamp(at), playing: false, word: null, problem: null });
     },
@@ -101,6 +104,11 @@ export function createKbPlayer({ speaker, onChange, onFinish, wait = timeout, no
       if (lines.length > 0) start(clamp(at));
     },
     pause: () => halt(),
+    /** Se cerró el lector: nada que llegue tarde lo hace sonar, hasta que reciba otro texto. */
+    dispose() {
+      halt();
+      disposed = true;
+    },
     go(at: number) {
       if (lines.length === 0) return;
       if (state.playing) return start(clamp(at));

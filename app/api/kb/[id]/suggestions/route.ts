@@ -43,6 +43,18 @@ const noteSchema = z.object({
   comment: z.string().trim().min(1).refine(fits),
 });
 
+/** Sitio de la nota. Con el texto que tenía delante quien la escribe, basta su párrafo: así vale también para un libro entero. */
+function anchorNote(content: string, selectedText: string, startOffset: number | null) {
+  const input = { type: "COMMENT" as const, selectedText, suggestedText: null };
+  if (startOffset !== null && startOffset < content.length) {
+    const from = content.lastIndexOf("\n\n", startOffset - 1) + 1;
+    const end = content.indexOf("\n\n", startOffset + 1);
+    const near = anchorSuggestion(content.slice(from, end === -1 ? undefined : end), { ...input, startOffset: startOffset - from });
+    if (near.ok && near.startOffset !== null && near.endOffset !== null) return { ok: true as const, startOffset: near.startOffset + from, endOffset: near.endOffset + from };
+  }
+  return anchorSuggestion(content, { ...input, startOffset });
+}
+
 /** Una nota del equipo, escrita desde el lector. Queda pendiente junto a las sugerencias que llegan por enlace. */
 export async function POST(req: Request, { params }: Params) {
   const scope = await kbScope();
@@ -63,7 +75,7 @@ export async function POST(req: Request, { params }: Params) {
         const current = await lockKbPageContent(tx, id);
         if (!current) return null;
         const same = version === kbTextVersion({ title: "", content: current.content });
-        const anchor = text ? anchorSuggestion(current.content, { type: "COMMENT", selectedText: text, suggestedText: null, startOffset: same ? startOffset : null }) : null;
+        const anchor = text ? anchorNote(current.content, text, same ? startOffset : null) : null;
         return tx.kbSuggestion.create({
           data: { organizationId, pageId: id, authorName, type: "COMMENT", selectedText: text, comment, startOffset: anchor?.ok ? anchor.startOffset : null, endOffset: anchor?.ok ? anchor.endOffset : null },
         });

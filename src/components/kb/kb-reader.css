@@ -34,15 +34,44 @@
   background: var(--color-nav-active);
   box-shadow: 0 0 0 0.07em var(--color-nav-active);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .kb-reader-line[data-now] {
-    animation: kb-reader-in 280ms ease-out;
-  }
+/* Lo que espera su turno, en gris; una figura no tiene color de letra que cambiar. */
+.kb-reader-line {
+  cursor: pointer;
 }
-@keyframes kb-reader-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+/* Más claro que el gris del CRM, para que el negro destaque; con esta letra tan grande cumple el contraste (3:1). */
+.kb-reader-line.is-waiting {
+  color: #8b8e96;
+}
+.kb-reader-figure.is-waiting {
+  opacity: 0.5;
+}
+.kb-reader-figure tr.is-now > * {
+  background: var(--color-nav-active);
+}
+/* Corregir: se escribe sobre la frase, con su misma letra. */
+.kb-reader-edit {
+  display: block;
+  width: 100%;
+  padding: 0.1em 0.2em;
+  margin: -0.1em -0.2em;
+  border: 0;
+  border-radius: 0.15em;
+  background: var(--color-nav-active);
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  resize: none;
+  field-sizing: content;
+  outline: 2px solid var(--color-focus);
+}
+.kb-reader-edit.kb-reader-heading {
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.15;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kb-reader-line {
+    transition: color 200ms ease-out;
   }
 }
 @media (max-width: 1023.98px) {

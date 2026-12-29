@@ -34,7 +34,8 @@ import { applyKbFormat, type KbFormat } from "@/src/lib/kb-text-format";
 import { kbTextVersion } from "@/src/lib/kb-version";
 import { useDocUndoRedo, type DocSnapshot } from "@/src/lib/use-doc-undo-redo";
 import { useKbAutosave } from "@/src/hooks/useKbAutosave";
-import { letterAt } from "@/src/lib/kb-reading-marks";
+import { letterAt, screenSources, wordRange, type KbWordSpot } from "@/src/lib/kb-reading-marks";
+import { buildKbReaderScript } from "@/src/lib/kb-reader-script";
 import { extractLeadingMarkdownTitle } from "@/src/lib/kb-markdown-title";
 
 /** Como Notion: algo más ancha que una carta (900 px, con 708 de texto) y sin bordes, sobre el fondo del documento. */
@@ -64,6 +65,8 @@ interface KbEditorProps {
   initialPendingSuggestions: number;
   /** Se abre para escribir (menú «Editar»). Una página vacía se abre así siempre. */
   startEditing: boolean;
+  /** Palabra a la que ir al abrir para escribir. */
+  startAt?: KbWordSpot | null;
   onTitleSaved: (title: string) => void;
   share: KbShareSummary;
   onShareChange: (shared: { isShared: boolean; sharesChildren: boolean }) => void;
@@ -79,7 +82,7 @@ interface KbEditorProps {
 /** Editor de una página o carpeta. Se monta con la página ya leída, nunca en el servidor. */
 export default function KbEditor({
   pageId, parentId, initialTitle, initialEmoji, initialIconColor, initialIconBg, initialContent, initialPublished, initialMarkdownTheme,
-  initialRelations, initialUpdatedAt, initialPendingSuggestions, startEditing, onTitleSaved, share, onShareChange, ancestors, appointmentId, isFolder = false,
+  initialRelations, initialUpdatedAt, initialPendingSuggestions, startEditing, startAt = null, onTitleSaved, share, onShareChange, ancestors, appointmentId, isFolder = false,
   folderStats, folderChildren = [], folderTree = [],
 }: KbEditorProps) {
   const kb = useOptionalKbContext();
@@ -125,6 +128,8 @@ export default function KbEditor({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [notionLoading, setNotionLoading] = useState(false);
   const [reader, setReader] = useState<KbReaderStart | null>(null);
+  // Con un borrador recuperado el texto es otro, y esa palabra puede estar en otro sitio.
+  const [goTo, setGoTo] = useState<KbWordSpot | null>(startEditing && !isFolder && !isNew && !restored ? startAt : null);
 
   const sheet = useKbSheet();
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -161,7 +166,7 @@ export default function KbEditor({
     },
     [onTitleSaved, pageId, syncTree],
   );
-  const { state: saveState, draftKept, conflict, saveNow, adopt, settleConflict } = useKbAutosave({
+  const { state: saveState, draftKept, conflict, saveNow, adopt, settleConflict, takeTheirs } = useKbAutosave({
     pageId, isFolder, fields, server, serverUpdatedAt: initialUpdatedAt, onSaved,
   });
 
@@ -188,11 +193,31 @@ export default function KbEditor({
     if (isNew) {
       titleRef.current?.focus({ preventScroll: true });
       if (server.title === "Sin título") titleRef.current?.select();
-    } else if (startEditing) {
+    } else if (startEditing && !goTo) {
       sheet.focus("start");
     }
     if (startEditing) window.history.replaceState(window.history.state, "", window.location.pathname);
-  }, [addToast, found, isFolder, isNew, pageId, server.title, sheet, startEditing]);
+  }, [addToast, found, goTo, isFolder, isNew, pageId, server.title, sheet, startEditing]);
+
+  // Desde la presentación: la hoja se abre con la palabra elegida, lista para cambiarla.
+  useEffect(() => {
+    if (!goTo || mode !== "edit" || asMarkdown) return;
+    const { lines } = buildKbReaderScript(title, content);
+    const frame = requestAnimationFrame(() => {
+      setGoTo(null);
+      const root = bodyRef.current?.querySelector<HTMLElement>("[contenteditable=true]");
+      if (lines[goTo.line]?.kind === "title") return titleRef.current?.focus();
+      const range = root && wordRange(root, screenSources(lines), goTo);
+      if (!root || !range) return sheet.focus("start");
+      root.focus({ preventScroll: true });
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      const scroller = scrollRef.current;
+      if (scroller) scroller.scrollBy({ top: range.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientHeight * 0.35 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [asMarkdown, content, goTo, mode, sheet, title]);
 
   // El nombre cambió desde el árbol o una lista: el servidor ya lo tiene.
   useEffect(() => {
@@ -380,9 +405,17 @@ export default function KbEditor({
     const before = content;
     flushSync(() => setContentImmediate(next));
     if (await saveNow()) return { ok: true as const };
+    const theirs = takeTheirs(before);
+    if (theirs === "mine") {
+      return { ok: false as const, applied: true as const, error: "Otra persona cambió este documento. Tu corrección está puesta en tu versión, sin guardar todavía: sal de la lectura y elige con cuál quedarte." };
+    }
+    if (theirs) {
+      flushSync(() => setDocImmediate({ title: theirs.title, content: theirs.content }));
+      return { ok: false as const, error: "Este documento cambió en otro sitio mientras lo leías. Ya tienes la versión nueva: vuelve a guardar para aplicar aquí tu cambio." };
+    }
     // La corrección sigue escrita en el lector: el documento se queda como estaba para poder reintentar.
     flushSync(() => setContentImmediate(before));
-    return { ok: false as const, error: "No se guardó el cambio. Lo que escribiste sigue aquí: vuelve a intentarlo o, si el documento cambió en otro sitio, sal y elige con qué versión quedarte." };
+    return { ok: false as const, error: "No se guardó el cambio. Lo que escribiste sigue aquí: vuelve a intentarlo." };
   };
 
   const downloadPdf = async () => {
@@ -504,6 +537,10 @@ export default function KbEditor({
           scrollRef={scrollRef}
           onSave={saveFromReader}
           onNote={() => setPendingSuggestions((count) => count + 1)}
+          onEditWord={(word) => {
+            changeMode("edit");
+            setGoTo(word);
+          }}
           onClose={() => setReader(null)}
         />
       )}

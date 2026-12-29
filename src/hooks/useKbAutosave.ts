@@ -40,6 +40,7 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
   const baseRef = useRef<string>("");
   const latestRef = useRef(fields);
   const conflictRef = useRef(false);
+  const theirsRef = useRef<KbConflict | null>(null);
   const onSavedRef = useRef(onSaved);
   const running = useRef<Promise<boolean> | null>(null);
   const queued = useRef(false);
@@ -98,6 +99,7 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
           const current = result.status === 409 ? (result.body as { current?: KbConflict } | null)?.current : undefined;
           if (current) {
             conflictRef.current = true;
+            theirsRef.current = current;
             setConflict(current);
           }
           setState(current ? "conflict" : "error");
@@ -184,12 +186,32 @@ export function useKbAutosave({ pageId, isFolder, fields, server, serverUpdatedA
   const settleConflict = useCallback(() => {
     if (!conflict) return;
     conflictRef.current = false;
+    theirsRef.current = null;
     adopt({ title: conflict.title, content: conflict.content });
     setConflict(null);
     setState("dirty");
   }, [adopt, conflict]);
 
+  /**
+   * El choque lo provocó un solo cambio, y `content` es el texto de antes: si no había nada más sin guardar, se toma la
+   * versión de la otra persona para volver a aplicarlo encima. `mine`: había más cambios, y decide quien escribe.
+   */
+  const takeTheirs = useCallback(
+    (content: string): KbConflict | "mine" | null => {
+      const theirs = theirsRef.current;
+      if (!theirs) return null;
+      if (!sameKbFields({ ...latestRef.current, content }, savedRef.current)) return "mine";
+      conflictRef.current = false;
+      theirsRef.current = null;
+      adopt({ title: theirs.title, content: theirs.content });
+      setConflict(null);
+      setState("saved");
+      return theirs;
+    },
+    [adopt],
+  );
+
   const shown: KbSaveState = state === "saving" || state === "conflict" || state === "error" ? (dirty ? state : "saved") : dirty ? "dirty" : state === "dirty" ? "idle" : state;
 
-  return { state: shown, dirty, draftKept, conflict, saveNow: run, adopt, settleConflict, serverFields: saved };
+  return { state: shown, dirty, draftKept, conflict, saveNow: run, adopt, settleConflict, takeTheirs, serverFields: saved };
 }

@@ -11,6 +11,7 @@ import type { KbRelation } from "@/src/components/kb/KbRelationsInline";
 import type { KbChildRow, KbTreeNodeDto } from "@/src/components/kb/KbFolderView";
 import type { KbFolderStats } from "@/src/lib/kb-folder-stats";
 import { EmptyState, ErrorState, Skeleton, buttonClass } from "@/src/components/ui";
+import { parseWordSpot } from "@/src/lib/kb-reading-marks";
 import { KB_RENAMED_EVENT, kbRequest, type KbRenamedDetail } from "@/src/lib/kb-client";
 
 interface KbPage {
@@ -47,7 +48,9 @@ export default function KbPageEditor() {
   const kb = useOptionalKbContext();
   const id = params?.id as string;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const startEditing = useSearchParams().get("editar") === "1";
+  const query = useSearchParams();
+  const startEditing = query.get("editar") === "1";
+  const startAt = parseWordSpot(query.get("palabra"));
 
   const load = useCallback(async () => {
     const result = await kbRequest<KbPage>(`/api/kb/${id}`, "No se pudo abrir");
@@ -133,6 +136,7 @@ export default function KbPageEditor() {
         initialUpdatedAt={page.updatedAt}
         initialPendingSuggestions={page.pendingCount}
         startEditing={startEditing}
+        startAt={startAt}
         onTitleSaved={(saved) => setLiveTitle({ id: page.id, title: saved })}
         share={{ isShared: page.isShared, sharedBy: page.sharedBy, publicProject: page.publicProject, publicProjectFolder: page.publicProjectFolder }}
         appointmentId={page.sourceAppointmentId ?? null}

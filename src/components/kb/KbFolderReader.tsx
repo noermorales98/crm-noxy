@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useRouter } from "next/navigation";
 import type { KbTreeNodeDto } from "@/src/components/kb/KbFolderView";
 import type { KbReaderSave } from "@/src/components/kb/KbReaderControls";
 import { KbReaderStage, type KbStagePart } from "@/src/components/kb/KbReaderStage";
@@ -11,6 +12,7 @@ import { useKbReader, type KbReaderDoc } from "@/src/hooks/useKbReader";
 import { kbRequest } from "@/src/lib/kb-client";
 import { flattenKbDocuments, type KbPdfDoc } from "@/src/lib/kb-pdf-tree";
 import { buildKbReaderScript, relocateLine } from "@/src/lib/kb-reader-script";
+import { formatWordSpot } from "@/src/lib/kb-reading-marks";
 import { kbTextVersion } from "@/src/lib/kb-version";
 
 type Found = { ok: true; index: number; doc: KbReaderDoc } | { ok: false; index: number; error: string } | null;
@@ -64,6 +66,7 @@ export function KbFolderReader({ folderId, title, docs, first, onClose }: Props)
   const asked = useRef(0);
   useEffect(() => () => void asked.current++, []);
 
+  const router = useRouter();
   const isLast = index === docs.length - 1;
   const reader = useKbReader({
     doc,
@@ -113,6 +116,8 @@ export function KbFolderReader({ folderId, title, docs, first, onClose }: Props)
     }
     const current = result.status === 409 ? (result.body as { current?: { title: string; content: string } } | null)?.current : undefined;
     if (!current) return { ok: false, error: `${result.error}. Lo que escribiste sigue aquí.` };
+    // La frase se busca en el texto nuevo, no por su número.
+    reader.plan(null);
     flushSync(() => setCurrent({ index, doc: { id: doc.id, title: current.title, content: current.content } }));
     return { ok: false, error: "Este documento cambió en otro sitio mientras lo leías. Ya tienes la versión nueva: vuelve a guardar para aplicar aquí tu cambio." };
   };
@@ -140,7 +145,16 @@ export function KbFolderReader({ folderId, title, docs, first, onClose }: Props)
       title={title}
       parts={parts}
       onSave={save}
+      onFix={() => {
+        // Lo que se corrige es la frase que se ve: si se estaba abriendo otro documento, se deja.
+        asked.current++;
+        setState(null);
+      }}
       onResume={resume}
+      onEditWord={(word) => {
+        onClose();
+        router.push(`/kb/${doc.id}?editar=1&palabra=${formatWordSpot(word)}`);
+      }}
       edges={{ before: index > 0, after: !isLast }}
       onEdge={(side) => void open(index + side, side, { play: reader.playing, at: side === -1 ? "end" : 0 })}
       onClose={onClose}

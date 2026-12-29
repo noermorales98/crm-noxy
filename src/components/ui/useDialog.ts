@@ -24,7 +24,8 @@ export function useDialog(ref: RefObject<HTMLElement | null>, open: boolean, onC
     const self = {};
     openDialogs.push(self);
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const items = () => (ref.current ? [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)] : []);
+    // Lo que Tab se salta (`tabindex="-1"`, `inert`) no cuenta como primero ni último.
+    const items = () => (ref.current ? [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((item) => item.getAttribute("tabindex") !== "-1" && !item.closest("[inert]")) : []);
     // Foco inicial en el primer campo del formulario; si no hay, en el primer control.
     const firstField = ref.current?.querySelector<HTMLElement>("input:not([disabled]), select:not([disabled]), textarea:not([disabled])");
     (firstField ?? items()[0])?.focus();

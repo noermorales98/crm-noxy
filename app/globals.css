@@ -337,7 +337,7 @@ body {
   @media (pointer: coarse) {
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"]),
     select,
-    textarea:not([data-kb-title]) {
+    textarea:not([data-kb-title], [data-kb-line]) {
       font-size: 16px !important;
     }
   }

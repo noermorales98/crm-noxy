@@ -98,6 +98,16 @@ test("al acabar la última frase se para y avisa una vez", () => {
   assert.equal(finished(), 1);
 });
 
+test("cerrado el lector, un aviso tardío no lo hace sonar", () => {
+  const { player, said } = setup();
+  player.dispose();
+  player.play();
+  assert.equal(said.length, 0);
+  player.setLines([{ say: "Otra vez abierto con texto nuevo.", kind: "text" }], 0);
+  player.play();
+  assert.equal(said.length, 1);
+});
+
 test("marca la palabra que suena", () => {
   const { player, speaking } = setup();
   player.play();

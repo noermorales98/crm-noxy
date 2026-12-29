@@ -9,7 +9,7 @@ import { KbReaderStage, type KbStagePart } from "@/src/components/kb/KbReaderSta
 import { Button } from "@/src/components/ui";
 import { useKbReader, type KbReaderDoc } from "@/src/hooks/useKbReader";
 import { compactText } from "@/src/lib/kb-markdown-index";
-import { alignLines, letterAt, rangeOf, readScreen, spanAt, type KbScreenText, type KbSpan } from "@/src/lib/kb-reading-marks";
+import { alignLines, letterAt, rangeOf, readScreen, screenSources, spanAt, type KbScreenText, type KbSpan, type KbWordSpot } from "@/src/lib/kb-reading-marks";
 import { lineAtOffset, lineInBlock, type KbReaderScript } from "@/src/lib/kb-reader-script";
 import "./kb-reader.css";
 
@@ -25,6 +25,7 @@ type Props = {
   scrollRef: RefObject<HTMLDivElement | null>;
   onSave: KbReaderSave;
   onNote: () => void;
+  onEditWord: (word: KbWordSpot) => void;
   onClose: () => void;
 };
 
@@ -38,12 +39,11 @@ const highlights = () => (typeof CSS !== "undefined" && "highlights" in CSS && t
 type Marks = { script: KbReaderScript; screen: KbScreenText; spans: KbSpan[] };
 function alignWith(root: HTMLElement, script: KbReaderScript): Marks {
   const screen = readScreen(root);
-  // El nombre del documento está fuera del texto: no se busca dentro.
-  return { script, screen, spans: alignLines(screen.chars, script.lines.map((line) => (line.kind === "title" ? null : line.source))) };
+  return { script, screen, spans: alignLines(screen.chars, screenSources(script.lines)) };
 }
 
 /** Escuchar un documento sin salir de él: los mandos arriba y la frase que suena marcada en el texto. */
-export function KbReaderBar({ doc, start, proseRef, scrollRef, onSave, onNote, onClose }: Props) {
+export function KbReaderBar({ doc, start, proseRef, scrollRef, onSave, onNote, onEditWord, onClose }: Props) {
   const reader = useKbReader({
     doc,
     spotKey: doc.id,
@@ -58,6 +58,24 @@ export function KbReaderBar({ doc, start, proseRef, scrollRef, onSave, onNote, o
   const { at, word, script, go } = reader;
   const [presenting, setPresenting] = useState(false);
   const [fixing, setFixing] = useState(false);
+  const saving = useRef(false);
+  const playRef = useRef<HTMLButtonElement>(null);
+  // El foco pasa a los mandos: espacio pausa y sigue, también si se abrió con el teclado.
+  useEffect(() => playRef.current?.focus({ preventScroll: true }), []);
+  const { playing, play, pause } = reader;
+  useEffect(() => {
+    if (presenting || fixing) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== " " || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      // En un botón, un enlace o un campo, espacio hace lo suyo.
+      if (event.target instanceof Element && event.target.closest("a,button,input,select,textarea,summary,[contenteditable=true],[role=dialog]")) return;
+      event.preventDefault();
+      if (playing) pause();
+      else play();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [fixing, pause, play, playing, presenting]);
 
   // ─── La frase que suena, marcada en el documento ────────────────────────────
   const marks = useRef<Marks | null>(null);
@@ -147,7 +165,7 @@ export function KbReaderBar({ doc, start, proseRef, scrollRef, onSave, onNote, o
     <section aria-label="Lectura en voz alta" className="shrink-0 border-b border-line bg-surface-elevated px-3 py-2 text-text-primary sm:px-4">
       <style>{MARK_STYLES}</style>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <KbReaderTransport reader={reader} />
+        <KbReaderTransport reader={reader} playRef={playRef} />
         {parts.length > 1 && (
           <select
             aria-label="Parte"
@@ -188,11 +206,14 @@ export function KbReaderBar({ doc, start, proseRef, scrollRef, onSave, onNote, o
       </div>
       {!presenting && <KbReaderMessage reader={reader} onResume={resume} className="[&>p]:pt-2" />}
 
-      <KbDialog open={fixing} onClose={() => setFixing(false)} title="Corregir la frase">
+      <KbDialog open={fixing} onClose={() => !saving.current && setFixing(false)} title="Corregir la frase">
         <KbReaderFix
           reader={reader}
           onSave={onSave}
           onNote={onNote}
+          onBusy={(busy) => {
+            saving.current = busy;
+          }}
           onCancel={() => setFixing(false)}
           onDone={() => {
             setFixing(false);
@@ -208,6 +229,7 @@ export function KbReaderBar({ doc, start, proseRef, scrollRef, onSave, onNote, o
           onSave={onSave}
           onNote={onNote}
           onResume={resume}
+          onEditWord={onEditWord}
           onClose={() => {
             reader.pause();
             setPresenting(false);
