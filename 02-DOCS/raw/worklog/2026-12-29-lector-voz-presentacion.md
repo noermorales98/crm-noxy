@@ -8,3 +8,4 @@
 - Aprendido: el compilador de CSS no entiende `::highlight`; esas reglas van en un `<style>`.
 - Siguiente: que la dueña lo pruebe en una llamada real; después, publicar.
 - Después: «Escuchar» abre en pausa, a petición de la dueña (`src/hooks/useKbReader.ts`). Comprobado en el navegador: no suena nada hasta pulsar «Leer».
+- Después: el clic derecho en la presentación abre un menú (leer desde aquí, corregir esta frase, editar en el documento) y pausa la voz mientras se elige (`src/components/kb/KbReaderMenu.tsx`). Comprobado en el navegador con ratón y teclado; sin probar en un teléfono.

@@ -86,7 +86,7 @@ Referencia: [boceto](assets/lector-voz-presentacion/boceto.html), aprobado por l
 - Given un texto con negritas, enlaces y listas, When se lee, Then no se dice ningún símbolo ni dirección.
 - Given la presentación, When se abre, Then se ve todo el texto en grande y en gris; When empieza una frase, Then esa se ve en negro y las demás en gris.
 - Given la presentación, When se pulsa «Corregir» o la frase en negro, Then se escribe sobre la propia frase, sin panel aparte.
-- Given la presentación, When se hace doble clic o clic derecho en una palabra, Then se abre el documento para escribir, con esa palabra elegida. Con el teclado: «Corregir» y «Abrir en el documento».
+- Given la presentación, When se hace doble clic en una palabra, Then se abre el documento para escribir, con esa palabra elegida; When se hace clic derecho, Then sale un menú: leer desde aquí, corregir esta frase o editar en el documento. Con el teclado: «Corregir» y «Abrir en el documento».
 - Given la presentación, When se comparte la pantalla, Then no se ven la barra lateral, los avisos ni las notas de otras personas.
 - Given la lectura en marcha, When se pulsa espacio, Then se para y la frase sigue en pantalla; When se pulsa otra vez, Then se repite esa frase y sigue.
 - Given la lectura en pausa, When se guarda una nota, Then aparece en la revisión de sugerencias ligada a esa frase.
@@ -114,3 +114,4 @@ Referencia: [boceto](assets/lector-voz-presentacion/boceto.html), aprobado por l
 - Ritmo → aprueba la especificación; después, plan, código y pruebas seguidos.
 - 2026-12-29 — Tras ver la primera versión, la dueña pide: todo el texto a la vista, en gris, y en negro lo que se lee; corregir en el momento sobre la frase; doble clic o clic derecho para ir a esa palabra en el documento. Sustituye a «las siguientes no se ven» y al panel lateral de corregir del boceto.
 - 2026-12-29 — La dueña pide que «Escuchar» no empiece a sonar solo: abre en pausa.
+- 2026-12-29 — La dueña pide un menú en el clic derecho, para que no vaya directamente al documento. El doble clic sigue yendo.

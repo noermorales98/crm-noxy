@@ -3,10 +3,12 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, FullscreenIcon, LeftToRightListBulletIcon, PencilEdit02Icon, Settings02Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, File02Icon, FullscreenIcon, LeftToRightListBulletIcon, PencilEdit02Icon, PlayIcon, Settings02Icon } from "@hugeicons/core-free-icons";
 import KbMarkdown from "@/src/components/kb/KbMarkdown";
 import { KbReaderFix, KbReaderMessage, KbReaderTransport, KbReaderVoice, READER_ICON_BUTTON, type KbReaderEdges, type KbReaderSave } from "@/src/components/kb/KbReaderControls";
+import { KbReaderMenu } from "@/src/components/kb/KbReaderMenu";
 import { Button, useDialog } from "@/src/components/ui";
+import type { ActionMenuItem } from "@/src/components/ui/ActionMenu";
 import { cn } from "@/src/components/ui/cn";
 import { READER_SIZE, type KbReader } from "@/src/hooks/useKbReader";
 import { compactText } from "@/src/lib/kb-markdown-index";
@@ -64,7 +66,14 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onFix, onR
     if (saving.current) return;
     setPanel(null);
   };
-  useDialog(rootRef, true, () => (panel ? closePanel() : onClose()));
+  /** Menú del clic derecho: dónde se pulsó, sobre qué palabra y si la voz estaba sonando. */
+  const [menu, setMenu] = useState<{ x: number; y: number; word: KbWordSpot; label: string; resume: boolean } | null>(null);
+  const closeMenu = () => {
+    setMenu(null);
+    playRef.current?.focus();
+    if (menu?.resume) reader.play();
+  };
+  useDialog(rootRef, true, () => (menu ? closeMenu() : panel ? closePanel() : onClose()));
   // Al abrir y al cerrar un panel. Mientras se corrige los mandos no admiten foco: se espera a que vuelvan.
   useEffect(() => {
     if (!panel) playRef.current?.focus();
@@ -181,7 +190,7 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onFix, onR
     const target = event.target as HTMLElement;
     if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input, select, textarea")) return;
     // Con una corrección abierta, la frase no se mueve.
-    if (panel === "fix") return;
+    if (panel === "fix" || menu) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
       step(event.key === "ArrowRight" ? 1 : -1);
@@ -203,7 +212,7 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onFix, onR
   const blocks = useMemo(() => toBlocks(script.lines), [script]);
 
   /** La palabra que hay bajo el puntero. */
-  const wordUnder = (event: React.MouseEvent): KbWordSpot | null => {
+  const wordUnder = (event: React.MouseEvent): (KbWordSpot & { label: string }) | null => {
     const root = (event.target as Element).closest<HTMLElement>("[data-block]");
     const block = root && blocks.find(({ from }) => from === Number(root.dataset.block));
     if (!root || !block) return null;
@@ -218,7 +227,8 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onFix, onR
     const { kind, text: shown, source } = script.lines[line];
     // Una fila sin tabla dibujada se enseña con comas que el documento no tiene.
     const own = (letter: number) => (kind === "row" && !row ? sourceLetter(shown, source, letter) : letter);
-    return { line, from: own(word?.from ?? 0), to: own(word?.to ?? 0) };
+    const label = word && text ? compactText(text.textContent ?? "").slice(word.from, word.to) : "";
+    return { line, from: own(word?.from ?? 0), to: own(word?.to ?? 0), label };
   };
   // El primer clic mueve el texto, así que el doble clic se queda con la palabra del primero.
   const pressed = useRef<KbWordSpot | null>(null);
@@ -243,8 +253,33 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onFix, onR
     const word = wordUnder(event);
     if (!word) return;
     event.preventDefault();
-    onEditWord(word);
+    // En pausa mientras se elige: el texto no se mueve ni cambia de documento.
+    reader.pause();
+    setMenu({ x: event.clientX, y: event.clientY, word, label: word.label, resume: playing });
   };
+  const menuItems: ActionMenuItem[] = !menu ? [] : [
+    {
+      key: "read",
+      label: "Leer desde aquí",
+      icon: PlayIcon,
+      onSelect: () => {
+        setMenu(null);
+        playRef.current?.focus();
+        reader.play(menu.word.line);
+      },
+    },
+    {
+      key: "fix",
+      label: script.lines[menu.word.line]?.editable ? "Corregir esta frase" : "Dejar una nota aquí",
+      icon: PencilEdit02Icon,
+      onSelect: () => {
+        setMenu(null);
+        reader.go(menu.word.line);
+        openFix();
+      },
+    },
+    { key: "document", label: "Editar en el documento", icon: File02Icon, onSelect: () => onEditWord(menu.word) },
+  ];
   const currentPart = parts.findIndex((part) => part.current);
 
   return createPortal(
@@ -334,6 +369,7 @@ export function KbReaderStage({ reader, title, parts, onSave, onNote, onFix, onR
           }).flat()}
         </div>
       </div>
+      {menu && <KbReaderMenu x={menu.x} y={menu.y} header={menu.label && `«${menu.label}»`} items={menuItems} onClose={closeMenu} />}
 
       <footer inert={panel === "fix"} className={cn("shrink-0 border-t border-line px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] pt-2 transition-opacity duration-200 motion-reduce:transition-none", quiet && "opacity-0", panel === "fix" && "opacity-50")}>
         {notice && <div className="pb-2 text-center text-sm">{notice}</div>}
