@@ -1,5 +1,7 @@
 import { prisma } from "@/src/lib/db";
+import { aiDates } from "@/src/lib/ai-dates";
 import { recordTerms, searchTerms } from "@/src/lib/ai-search-terms";
+import { taskDayKey } from "@/src/lib/task-due";
 import { visibleContactWhere } from "@/src/lib/visible-contacts";
 import { hasPermission } from "@/src/lib/permissions";
 import { modulePerPage, type Viewer } from "@/src/lib/assistant-datasets";
@@ -11,7 +13,11 @@ import { KB_LIVE } from "@/src/lib/kb-live";
 // Contexto de los módulos nuevos para el asistente: clientes, contenido, videos, docs y categorías del pipeline.
 // Solo lectura y siempre de la organización activa. La bóveda NO se incluye: guarda secretos y la IA no debe verlos.
 
-const fmt = (d: Date) => d.toLocaleDateString("es-MX", { weekday: "short", month: "short", day: "numeric" });
+/** Fechas en la zona de la organización (ver ai-dates.ts). */
+async function datesFor(orgId: string) {
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { timezone: true } });
+  return aiDates(org?.timezone);
+}
 const clip = (text: string | null | undefined, max: number) => {
   const t = (text ?? "").replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max)}…` : t;
@@ -19,8 +25,8 @@ const clip = (text: string | null | undefined, max: number) => {
 
 /** Resumen de los módulos nuevos (se reutiliza unos segundos, no depende del mensaje). */
 export async function buildModulesContext(orgId: string): Promise<string> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const dates = await datesFor(orgId);
+  const today = dates.utcToday; // piezas y cobros guardan solo el día, a medianoche UTC
   const in14 = new Date(today.getTime() + 14 * 86_400_000);
 
   const [clients, contentClients, pendingByStatus, upcomingItems, lateItems, videoCount, recentVideos, topVideos, docCount, recentDocs, pipelines, projects, duePayments] = await Promise.all([
@@ -94,14 +100,14 @@ export async function buildModulesContext(orgId: string): Promise<string> {
 
   if (duePayments.length) {
     L.push("• Cuotas pendientes, vencidas o que vencen en 7 días:");
-    for (const p of duePayments) L.push(`  - ${p.client.name} [id:${p.client.id}] | ${formatMoney(p.amount, p.currency)} | ${p.dueDate && p.dueDate < today ? "venció" : "vence"} ${p.dueDate ? fmt(p.dueDate) : ""}`);
+    for (const p of duePayments) L.push(`  - ${p.client.name} [id:${p.client.id}] | ${formatMoney(p.amount, p.currency)} | ${p.dueDate && p.dueDate < today ? "venció" : "vence"} ${p.dueDate ? dates.calendarDay(p.dueDate) : ""}`);
   }
 
   L.push("", "PROYECTOS (avance)");
   if (!projects.length) L.push("• Sin proyectos");
   for (const p of projects) {
     const done = p.tasks.filter((t) => t.isCompleted).length;
-    const late = p.tasks.filter((t) => !t.isCompleted && t.dueDate && t.dueDate < today).length;
+    const late = p.tasks.filter((t) => !t.isCompleted && t.dueDate && dates.isOverdue(t.dueDate)).length;
     const who = p.client?.name ?? p.clientCompany?.name;
     L.push(`  - [id:${p.id}] ${p.name}${who ? ` | cliente: ${who}` : ""} | ${p.tasks.length ? `${done} de ${p.tasks.length} tareas hechas${late ? `, ${late} vencidas` : ""}` : "sin tareas"}`);
   }
@@ -114,10 +120,10 @@ export async function buildModulesContext(orgId: string): Promise<string> {
   for (const c of contentClients) L.push(`  - [id:${c.id}] ${c.name} (${c.kind}) | ${c._count.items} piezas, ${c._count.videos} videos${c.context ? ` | voz y contexto: ${clip(c.context, 140)}` : ""}`);
   L.push(`• Piezas por estado: ${pendingByStatus.map((g) => `${g.publishStatus} ${g._count._all}`).join(", ") || "ninguna"}`);
   L.push(`• Próximos 14 días (sin subir): ${upcomingItems.length}`);
-  for (const i of upcomingItems) L.push(`  - [id:${i.id}] ${fmt(i.date)} | ${i.type} | "${i.title}" | ${i.client.name} | ${i.publishStatus}`);
+  for (const i of upcomingItems) L.push(`  - [id:${i.id}] ${dates.calendarDay(i.date)} | ${i.type} | "${i.title}" | ${i.client.name} | ${i.publishStatus}`);
   if (lateItems.length) {
     L.push(`• Atrasadas (fecha pasada y sin aprobar/subir): ${lateItems.length}`);
-    for (const i of lateItems) L.push(`  - [id:${i.id}] ${fmt(i.date)} | ${i.type} | "${i.title}" | ${i.client.name} | ${i.publishStatus}`);
+    for (const i of lateItems) L.push(`  - [id:${i.id}] ${dates.calendarDay(i.date)} | ${i.type} | "${i.title}" | ${i.client.name} | ${i.publishStatus}`);
   }
 
   L.push("", "VIDEOS Y VIRALIDAD");
@@ -127,7 +133,7 @@ export async function buildModulesContext(orgId: string): Promise<string> {
 
   L.push("", "DOCS (base de conocimiento)");
   L.push(`• Páginas: ${docCount}. Más recientes:`);
-  for (const d of recentDocs) L.push(`  - [id:${d.id}] ${d.title} | editada ${fmt(d.updatedAt)}`);
+  for (const d of recentDocs) L.push(`  - [id:${d.id}] ${d.title} | editada ${dates.instantDay(d.updatedAt)}`);
 
   L.push("", "BÓVEDA: contiene credenciales cifradas; no tienes acceso a ellas. Si te las piden, indica que se consultan solo desde la Bóveda.");
   // Un nombre con saltos de línea no puede hacerse pasar por el encabezado de otra sección (se recortan por permiso).
@@ -140,6 +146,7 @@ export async function buildBrandContext(orgId: string, message: string): Promise
   const brands = matchBrands(message, all);
   if (!brands.length) return "";
 
+  const dates = await datesFor(orgId);
   const blocks = await Promise.all(
     brands.map(async (b) => {
       const [client, items, videos] = await Promise.all([
@@ -161,7 +168,7 @@ export async function buildBrandContext(orgId: string, message: string): Promise
       const L = [brandVoiceBlock(client.name, client.context, client.description), `[id de la marca: ${b.id}]`];
       if (items.length) {
         L.push("Últimas piezas:");
-        for (const i of items) L.push(`  - [id:${i.id}] ${fmt(i.date)} | ${i.type} | "${i.title}" | ${i.publishStatus}${i.hook ? ` | gancho: ${clip(i.hook, 140)}` : ""}`);
+        for (const i of items) L.push(`  - [id:${i.id}] ${dates.calendarDay(i.date)} | ${i.type} | "${i.title}" | ${i.publishStatus}${i.hook ? ` | gancho: ${clip(i.hook, 140)}` : ""}`);
       }
       if (videos.length) L.push(insightsText(client.name, summarizeVideos(videos)));
       return L.join("\n");
@@ -200,6 +207,7 @@ export async function buildRelevantContext(orgId: string, userId: string, messag
     }),
   ]);
 
+  const dates = await datesFor(orgId);
   const L: string[] = [];
   if (docs.length) {
     L.push("DOCS RELACIONADOS CON LA PREGUNTA:");
@@ -211,7 +219,7 @@ export async function buildRelevantContext(orgId: string, userId: string, messag
   }
   if (items.length) {
     L.push("PIEZAS DE CONTENIDO RELACIONADAS:");
-    for (const i of items) L.push(`  - [id:${i.id}] ${fmt(i.date)} | ${i.type} | "${i.title}" | ${i.client.name} | ${i.publishStatus}${i.hook ? ` | gancho: ${clip(i.hook, 160)}` : ""}${i.caption ? ` | caption: ${clip(i.caption, 200)}` : ""}`);
+    for (const i of items) L.push(`  - [id:${i.id}] ${dates.calendarDay(i.date)} | ${i.type} | "${i.title}" | ${i.client.name} | ${i.publishStatus}${i.hook ? ` | gancho: ${clip(i.hook, 160)}` : ""}${i.caption ? ` | caption: ${clip(i.caption, 200)}` : ""}`);
   }
   if (videos.length) {
     L.push("VIDEOS RELACIONADOS:");
@@ -235,13 +243,14 @@ async function buildRecordMatches(orgId: string, userId: string, terms: string[]
     prisma.quote.findMany({ where: { organizationId: orgId, OR: like("folio", "clientName", "clientCompany") }, orderBy: { createdAt: "desc" }, take: 5, select: { id: true, folio: true, status: true, clientName: true, total: true, currency: true } }),
     prisma.task.findMany({ where: { organizationId: orgId, assignedToId: userId, isCompleted: false, OR: like("title") }, take: 5, select: { id: true, title: true, dueDate: true } }),
   ]);
+  const dates = await datesFor(orgId);
   const L: string[] = [];
   for (const c of contacts) L.push(`  - Contacto [id:${c.id}] ${`${c.firstName} ${c.lastName ?? ""}`.trim()} | ${c.email ?? "sin correo"}${c.phone ? ` | ${c.phone}` : ""}${c.company ? ` | ${c.company.name}` : ""}`);
   for (const c of companies) L.push(`  - Empresa [id:${c.id}] ${c.name}${c.industry ? ` | ${c.industry}` : ""} | ${c._count.contacts} contactos, ${c._count.deals} deals`);
-  for (const d of deals) L.push(`  - Deal [id:${d.id}] "${d.title}" | ${formatMoney(d.value ?? 0, d.currency)} | ${d.stage.name} [stageId:${d.stage.id}]${d.isArchived ? " | archivado" : ""}${d.followUpAt ? ` | seguimiento ${fmt(d.followUpAt)}` : ""} | último cambio ${fmt(d.updatedAt)}`);
+  for (const d of deals) L.push(`  - Deal [id:${d.id}] "${d.title}" | ${formatMoney(d.value ?? 0, d.currency)} | ${d.stage.name} [stageId:${d.stage.id}]${d.isArchived ? " | archivado" : ""}${d.followUpAt ? ` | seguimiento ${dates.dueDay(d.followUpAt)}` : ""} | último cambio ${dates.instantDay(d.updatedAt)}`);
   for (const p of projects) L.push(`  - Proyecto [id:${p.id}] ${p.name} | ${p.tasks.filter((t) => t.isCompleted).length} de ${p.tasks.length} tareas hechas`);
   for (const q of quotes) L.push(`  - Cotización [id:${q.id}] ${q.folio} | ${q.status} | ${q.clientName} | ${formatMoney(q.total, q.currency)}`);
-  for (const t of tasks) L.push(`  - Tarea [id:${t.id}] "${t.title}"${t.dueDate ? ` | vence ${fmt(t.dueDate)}` : ""}`);
+  for (const t of tasks) L.push(`  - Tarea [id:${t.id}] "${t.title}"${t.dueDate ? ` | vence ${dates.dueDay(t.dueDate)}` : ""}`);
   return L.length ? `\n\n=== REGISTROS QUE COINCIDEN CON EL MENSAJE ===\n${L.map((l) => l.replace(/[\r\n]+/g, " ")).join("\n")}` : "";
 }
 
@@ -272,6 +281,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
   }
   if (!ref?.id) return "";
   const id = ref.id;
+  const dates = await datesFor(orgId);
   const L: string[] = [];
 
   if (ref.page === "appointment") {
@@ -289,7 +299,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
     if (!a) return "";
     // A quién se le escribe: el correo de la reserva o, si no hay, el del contacto vinculado. Si no hay ninguno, la IA debe pedirlo.
     const email = a.guestEmail?.trim() || a.contact?.email?.trim() || "";
-    L.push(`CITA ABIERTA: ${a.title ?? a.appointmentType?.name ?? "Cita"} | ${fmt(a.startTime)} | ${a.status}${a.appointmentType?.location ? ` | lugar: ${a.appointmentType.location}` : ""}`);
+    L.push(`CITA ABIERTA: ${a.title ?? a.appointmentType?.name ?? "Cita"} | ${dates.dateTime(a.startTime)} | ${a.status}${a.appointmentType?.location ? ` | lugar: ${a.appointmentType.location}` : ""}`);
     L.push(`Persona de la cita: ${a.contact ? `${a.contact.firstName} ${a.contact.lastName ?? ""}`.trim() : a.guestName}${a.contact ? ` [contactId:${a.contact.id}]` : ""}`);
     L.push(`Correo para escribirle: ${email || NO_EMAIL}${a.guestPhone || a.contact?.phone ? ` | teléfono: ${a.guestPhone || a.contact?.phone}` : ""}`);
     if (a.deal) L.push(`Deal relacionado: "${a.deal.title}" [id:${a.deal.id}]`);
@@ -315,8 +325,8 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
     L.push(`CONTACTO ABIERTO [id:${id}]: ${c.firstName} ${c.lastName ?? ""}`.trim());
     L.push(`Correo para escribirle: ${c.email?.trim() || NO_EMAIL}${c.phone ? ` | teléfono: ${c.phone}` : ""}${c.company ? ` | empresa: ${c.company.name} [id:${c.company.id}]` : ""}${c.source ? ` | fuente: ${c.source}` : ""}`);
     if (c.deals.length) L.push(`Deals: ${c.deals.map((d) => `"${d.title}" [id:${d.id}] ${d.stage.name} $${(d.value ?? 0).toLocaleString("es-MX")} ${d.currency}`).join(" · ")}`);
-    if (c.appointments.length) L.push(`Citas: ${c.appointments.map((x) => `${x.title ?? "Cita"} [id:${x.id}] ${fmt(x.startTime)} ${x.status}`).join(" · ")}`);
-    if (c.tasks.length) L.push(`Tareas abiertas: ${c.tasks.map((t) => t.title + (t.dueDate ? ` (${fmt(t.dueDate)})` : "")).join(" · ")}`);
+    if (c.appointments.length) L.push(`Citas: ${c.appointments.map((x) => `${x.title ?? "Cita"} [id:${x.id}] ${dates.dateTime(x.startTime)} ${x.status}`).join(" · ")}`);
+    if (c.tasks.length) L.push(`Tareas abiertas: ${c.tasks.map((t) => t.title + (t.dueDate ? ` (${dates.dueDay(t.dueDate)})` : "")).join(" · ")}`);
   } else if (ref.page === "company") {
     const c = await prisma.company.findFirst({
       where: { id, organizationId: orgId },
@@ -336,7 +346,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
       select: { name: true, monthlyFee: true, currency: true, billingDay: true, startDate: true, isActive: true, notes: true, contactName: true, email: true, phone: true },
     });
     if (!c) return "";
-    L.push(`CLIENTE ABIERTO [id:${id}]: ${c.name} | $${c.monthlyFee.toLocaleString("es-MX")} ${c.currency}/mes | cobra el día ${c.billingDay} | desde ${fmt(c.startDate)} | ${c.isActive ? "activo" : "inactivo"}`);
+    L.push(`CLIENTE ABIERTO [id:${id}]: ${c.name} | $${c.monthlyFee.toLocaleString("es-MX")} ${c.currency}/mes | cobra el día ${c.billingDay} | desde ${dates.calendarDay(c.startDate)} | ${c.isActive ? "activo" : "inactivo"}`);
     L.push(`Correo para escribirle: ${c.email?.trim() || NO_EMAIL}${c.contactName ? ` | contacto: ${c.contactName}` : ""}${c.phone ? ` | teléfono: ${c.phone}` : ""}`);
     if (c.notes) L.push(`Notas: ${clip(c.notes, 1200)}`);
   } else if (ref.page === "quote") {
@@ -350,7 +360,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
       },
     });
     if (!q) return "";
-    L.push(`COTIZACIÓN ABIERTA [id:${q.id}] ${q.folio}: ${q.status} | cliente ${q.clientName}${q.clientCompany ? ` (${q.clientCompany})` : ""} | total ${q.total.toLocaleString("es-MX")} ${q.currency} (IVA ${q.taxRate}%)${q.validUntil ? ` | válida hasta ${fmt(q.validUntil)}` : ""}`);
+    L.push(`COTIZACIÓN ABIERTA [id:${q.id}] ${q.folio}: ${q.status} | cliente ${q.clientName}${q.clientCompany ? ` (${q.clientCompany})` : ""} | total ${q.total.toLocaleString("es-MX")} ${q.currency} (IVA ${q.taxRate}%)${q.validUntil ? ` | válida hasta ${dates.dueDay(q.validUntil)}` : ""}`);
     L.push(`Correo para escribirle: ${q.clientEmail?.trim() || NO_EMAIL}${q.clientPhone ? ` | teléfono: ${q.clientPhone}` : ""}${q.deal ? ` | deal: "${q.deal.title}" [id:${q.deal.id}]` : ""}`);
     if (q.items.length) L.push(`Conceptos: ${q.items.map((i) => `${i.description} x${i.quantity} @ ${i.unitPrice}`).join(" · ")}`);
     if (q.notes) L.push(`Notas: ${clip(q.notes, 600)}`);
@@ -378,7 +388,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
       select: { title: true, description: true, dueDate: true, isCompleted: true, contact: { select: { id: true, firstName: true, lastName: true, email: true } }, deal: { select: { id: true, title: true } } },
     });
     if (!t) return "";
-    L.push(`TAREA ABIERTA [id:${id}]: "${t.title}" | ${t.isCompleted ? "completada" : "pendiente"}${t.dueDate ? ` | vence ${fmt(t.dueDate)}` : ""}`);
+    L.push(`TAREA ABIERTA [id:${id}]: "${t.title}" | ${t.isCompleted ? "completada" : "pendiente"}${t.dueDate ? ` | vence ${dates.dueDay(t.dueDate)}` : ""}`);
     if (t.description) L.push(`Descripción: ${clip(t.description, 800)}`);
     if (t.contact) L.push(`Contacto: ${`${t.contact.firstName} ${t.contact.lastName ?? ""}`.trim()} [id:${t.contact.id}] | Correo para escribirle: ${t.contact.email?.trim() || NO_EMAIL}`);
     if (t.deal) L.push(`Deal: "${t.deal.title}" [id:${t.deal.id}]`);
@@ -400,7 +410,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
       },
     });
     if (!d) return "";
-    L.push(`DEAL ABIERTO [id:${id}]: "${d.title}" | ${d.pipeline?.name ?? ""} → ${d.stage.name}${d.stage.isWon ? " (GANADO)" : d.stage.isLost ? " (PERDIDO)" : ""} | $${(d.value ?? 0).toLocaleString("es-MX")} ${d.currency}${d.source ? ` | fuente ${d.source}` : ""}${d.followUpAt ? ` | seguimiento ${fmt(d.followUpAt)}` : ""}`);
+    L.push(`DEAL ABIERTO [id:${id}]: "${d.title}" | ${d.pipeline?.name ?? ""} → ${d.stage.name}${d.stage.isWon ? " (GANADO)" : d.stage.isLost ? " (PERDIDO)" : ""} | $${(d.value ?? 0).toLocaleString("es-MX")} ${d.currency}${d.source ? ` | fuente ${d.source}` : ""}${d.followUpAt ? ` | seguimiento ${dates.dueDay(d.followUpAt)}` : ""}`);
     if (d.contact) L.push(`Contacto: ${d.contact.firstName} ${d.contact.lastName ?? ""}${d.company ? ` · ${d.company.name}` : ""} | Correo para escribirle: ${d.contact.email?.trim() || NO_EMAIL}`);
     if (d.notes) L.push(`Notas: ${clip(d.notes, 1500)}`);
     if (d.tasks.length) L.push(`Tareas abiertas: ${d.tasks.map((t) => t.title).join(" · ")}`);
@@ -412,7 +422,7 @@ export async function buildPageRecordContext(orgId: string, ref: PageRef): Promi
       select: { title: true, type: true, date: true, publishStatus: true, hook: true, script: true, caption: true, cta: true, note: true, client: { select: { id: true, name: true, context: true } } },
     });
     if (!i) return "";
-    L.push(`PIEZA ABIERTA [id:${id}]: "${i.title}" | ${i.type} | ${fmt(i.date)} | ${i.publishStatus} | marca ${i.client.name}`);
+    L.push(`PIEZA ABIERTA [id:${id}]: "${i.title}" | ${i.type} | ${dates.calendarDay(i.date)} | ${i.publishStatus} | marca ${i.client.name}`);
     for (const [label, v] of [["Gancho", i.hook], ["Guion", i.script], ["Caption", i.caption], ["CTA", i.cta], ["Nota interna", i.note]] as const) if (v) L.push(`${label}: ${clip(v, 1800)}`);
     L.push(brandVoiceBlock(i.client.name, i.client.context, null));
   }
@@ -444,9 +454,10 @@ export async function buildSalesDocsContext(orgId: string): Promise<string> {
       select: { id: true, name: true, smtpHost: true },
     }),
   ]);
+  const dates = await datesFor(orgId);
   const L: string[] = ["=== COTIZACIONES Y EMPRESAS ==="];
   L.push(quotes.length ? "Cotizaciones recientes:" : "Aún no hay cotizaciones.");
-  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+  const day = (d: Date | null) => (d ? taskDayKey(d, dates.timeZone) : null);
   for (const q of quotes) {
     const dates = [q.acceptedAt && `aceptada ${day(q.acceptedAt)}`, q.depositPaidAt && `anticipo ${day(q.depositPaidAt)}`, q.finalPaidAt && `pago final ${day(q.finalPaidAt)}`, !q.depositPaidAt && !q.finalPaidAt && q.paidAt && `pagada ${day(q.paidAt)}`].filter(Boolean).join(", ");
     L.push(`  - [id:${q.id}] ${q.folio} | ${q.status} | ${q.clientName} <${q.clientEmail ?? "sin correo"}> | ${q.total} ${q.currency} | ${q.deal ? `deal: "${q.deal.title}" [id:${q.deal.id}]` : "sin deal"}${dates ? ` | ${dates}` : ""}`);

@@ -1,5 +1,6 @@
 import { prisma } from "@/src/lib/db";
 import { keepSections } from "@/src/lib/ai-agents";
+import { aiDates } from "@/src/lib/ai-dates";
 import { buildCrmContext } from "@/src/lib/ai-context";
 import { buildModulesContext, buildSalesDocsContext } from "@/src/lib/ai-context-modules";
 import { loadFigures } from "@/src/lib/assistant-dataset-loader";
@@ -30,13 +31,14 @@ export async function buildAssistantContext(userId: string, orgId: string, viewe
   if (hit && now.getTime() - hit.at < TTL_MS) return hit.value;
 
   const crm = hasPermission(viewer.role, viewer.permissions, "crm");
+  const timeZone = await orgTimeZone(orgId);
   const [base, modules, sales, figures] = await Promise.all([
     crm
       ? buildCrmContext(userId, orgId)
-      : `Eres el asistente de IA del CRM Noxy. Responde siempre en español, de forma concisa.\n\nFECHA Y HORA ACTUAL: ${now.toLocaleString("es-MX")}\n\nEsta persona no tiene acceso a contactos, ventas, tareas, citas ni proyectos. Si pregunta por ellos, dile que pida el permiso a quien administra su equipo.`,
+      : `Eres el asistente de IA del CRM Noxy. Responde siempre en español, de forma concisa.\n\nFECHA Y HORA ACTUAL: ${aiDates(timeZone, now).dateTime(now)} (hora de ${timeZone})\n\nEsta persona no tiene acceso a contactos, ventas, tareas, citas ni proyectos. Si pregunta por ellos, dile que pida el permiso a quien administra su equipo.`,
     sections.size ? optional("módulos", buildModulesContext(orgId)) : "",
     crm ? optional("cotizaciones", buildSalesDocsContext(orgId)) : "",
-    orgTimeZone(orgId).then((timeZone) => loadFigures(prisma, { orgId, userId, timeZone, now }, viewer)).catch(() => []),
+    loadFigures(prisma, { orgId, userId, timeZone, now }, viewer).catch(() => []),
   ]);
   const value = { summary: [base, keepSections(modules, sections), sales].filter(Boolean).join("\n\n"), figures };
   cache.set(key, { at: now.getTime(), value });

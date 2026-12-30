@@ -4,6 +4,7 @@ import { buildModelChain, classifyStatus, shouldPromote } from "@/src/lib/ai-fai
 import { CHAT_ENDPOINTS, PROVIDER_LABEL, providerHeaders, providerModelName, providerOfModelId, type ChatProvider } from "@/src/lib/ai-provider";
 import { auth } from "@/auth";
 import { prisma } from "@/src/lib/db";
+import { aiDates, localizedJson } from "@/src/lib/ai-dates";
 import { buildAssistantContext, orgTimeZone } from "@/src/lib/assistant-context";
 import { figuresPrompt, DATASETS, type Viewer } from "@/src/lib/assistant-datasets";
 import { chatTitle, distinctTitle } from "@/src/lib/chat-title";
@@ -121,11 +122,11 @@ Reglas:
 5. Para los IDs usa los IDs reales del contexto CRM cuando los tengas disponibles
 `.trim();
 
-function buildPageContextSection(pageContext: { page: string; id?: string; label?: string; data?: Record<string, unknown> } | null): string {
+function buildPageContextSection(pageContext: { page: string; id?: string; label?: string; data?: Record<string, unknown> } | null, timeZone: string): string {
   if (!pageContext) return "";
   const lines = [`\n\n=== CONTEXTO DE PÁGINA ACTUAL ===`, `El usuario está viendo: ${pageContext.label ?? pageContext.page}`];
   if (pageContext.data && Object.keys(pageContext.data).length > 0) {
-    lines.push(JSON.stringify(pageContext.data, null, 2));
+    lines.push(localizedJson(pageContext.data, aiDates(timeZone)));
   }
   return lines.join("\n");
 }
@@ -236,8 +237,9 @@ export async function POST(req: Request) {
 
   // Contexto del CRM, cifras y preferencias en paralelo; el contexto se reutiliza 60 s y nunca pasa de lo que la persona puede ver.
   // Además se buscan en docs, contenido y videos las palabras del mensaje, para que la IA vea justo lo que se menciona.
-  const [context, prefs, skills, record, relevant] = await Promise.all([
+  const [context, timeZone, prefs, skills, record, relevant] = await Promise.all([
     buildAssistantContext(session.user.id!, orgId, viewer),
+    orgTimeZone(orgId),
     getAiPrefs(orgId),
     listSkills(orgId).catch(() => []),
     buildPermittedRecordContext(orgId, pageContext, viewer).catch((err) => { console.error("[assistant/chat] contexto del registro abierto:", err); return ""; }),
@@ -249,7 +251,7 @@ export async function POST(req: Request) {
   const figures = figuresPrompt(context.figures.filter((f) => !agentSections || agentSections.includes(DATASETS[f.id].section)));
   // Los gráficos de una plantilla salen siempre y antes que el texto: no dependen de que el modelo se acuerde.
   const charts = promisedCharts(trimmed, viewer, agentId);
-  const systemPrompt = assembleSystemPrompt({ summary: scopeCrmContext(context.summary, agentId), figures, record, relevant, pageSection: buildPageContextSection(pageContext), actions: [ACTION_CARDS_PROMPT + agentPromptSection(agentId), promisedChartsPrompt(charts), ANSWER_STYLE].filter(Boolean).join("\n\n") });
+  const systemPrompt = assembleSystemPrompt({ summary: scopeCrmContext(context.summary, agentId), figures, record, relevant, pageSection: buildPageContextSection(pageContext, timeZone), actions: [ACTION_CARDS_PROMPT + agentPromptSection(agentId), promisedChartsPrompt(charts), ANSWER_STYLE].filter(Boolean).join("\n\n") });
 
   // Si empieza con /comando de una habilidad activa, el modelo recibe sus instrucciones; en el historial queda lo que la persona escribió.
   const matched = matchSkill(trimmed, skills);

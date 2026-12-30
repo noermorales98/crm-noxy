@@ -64,7 +64,7 @@ function offsetMs(at: Date, timeZone: string): number {
 }
 
 /** Instante en que empieza el día «YYYY-MM-DD» en la zona dada. */
-function startOfDayKey(key: string, timeZone: string): Date {
+export function startOfDayKey(key: string, timeZone: string): Date {
   const [y, m, d] = key.split("-").map(Number);
   const guess = Date.UTC(y, m - 1, d);
   const first = guess - offsetMs(new Date(guess), timeZone);

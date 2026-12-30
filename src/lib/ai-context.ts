@@ -1,3 +1,4 @@
+import { aiDates, appointmentLine } from "@/src/lib/ai-dates";
 import { ACTIVE_DEALS } from "@/src/lib/deal-filters";
 import { prisma } from "@/src/lib/db";
 import { visibleContactWhere } from "@/src/lib/visible-contacts";
@@ -6,14 +7,10 @@ import { monthKeyInZone } from "@/src/lib/month-close";
 
 export async function buildCrmContext(userId: string, orgId: string): Promise<string> {
   const now = new Date();
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - now.getDay());
-  startOfWeek.setHours(0, 0, 0, 0);
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const todayStart = new Date(now);
-  todayStart.setHours(0, 0, 0, 0);
-  const todayEnd = new Date(now);
-  todayEnd.setHours(23, 59, 59, 999);
+  // La zona va primero: de ella salen los límites de hoy, la semana y el mes que usan las consultas.
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { timezone: true } });
+  const dates = aiDates(org?.timezone, now);
+  const { timeZone, startOfWeek, startOfMonth } = dates;
 
   const [
     totalContacts,
@@ -28,7 +25,6 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
     overdueTasks,
     todayTasks,
     upcomingAppointments,
-    orgRow,
     overdueList,
     pastAppointments,
     openRows,
@@ -80,14 +76,14 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
     prisma.task.count({
       where: {
         organizationId: orgId, assignedToId: userId,
-        isCompleted: false, dueDate: { lt: now },
+        isCompleted: false, ...dates.dueOverdue,
       },
     }),
     prisma.task.findMany({
       where: {
         organizationId: orgId, assignedToId: userId,
         isCompleted: false,
-        dueDate: { gte: todayStart, lte: todayEnd },
+        ...dates.dueToday,
       },
       take: 10,
       select: {
@@ -101,14 +97,13 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
       orderBy: { startTime: "asc" },
       take: 15,
       select: {
-        id: true, startTime: true, endTime: true, status: true,
+        id: true, title: true, startTime: true, endTime: true, status: true, guestName: true,
         appointmentType: { select: { name: true } },
         contact: { select: { firstName: true, lastName: true, email: true } },
       },
     }),
-    prisma.organization.findUnique({ where: { id: orgId }, select: { timezone: true } }),
     prisma.task.findMany({
-      where: { organizationId: orgId, assignedToId: userId, isCompleted: false, dueDate: { lt: todayStart } },
+      where: { organizationId: orgId, assignedToId: userId, isCompleted: false, ...dates.dueBeforeToday },
       orderBy: { dueDate: "asc" },
       take: 15,
       select: { id: true, title: true, dueDate: true, project: { select: { name: true } } },
@@ -130,25 +125,23 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
   ]);
 
   // Cierre del mes en curso: ganadas, perdidas (en el mes en que se perdieron), tasa, cobros y lo que sigue a mitad de proceso.
-  const timeZone = orgRow?.timezone || "America/Cancun";
   const monthKey = monthKeyInZone(now, timeZone);
   const closing = await loadMonthMetrics(orgId, monthKey).catch(() => null);
   const sales = (n: number) => `${n} ${n === 1 ? "venta" : "ventas"}`;
   const money = (bucket: Record<string, number>) => Object.entries(bucket).map(([cur, n]) => `$${n.toLocaleString("es-MX")} ${cur}`).join(" · ") || "—";
 
-  const fmt = (d: Date) => d.toLocaleDateString("es-MX", { weekday: "short", year: "numeric", month: "short", day: "numeric" });
-  const fmtDt = (d: Date) => d.toLocaleString("es-MX", { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const { instantDay: fmt, dueDay, dateTime: fmtDt } = dates;
 
   const openValue: Record<string, number> = {};
   for (const d of openRows) openValue[d.currency] = (openValue[d.currency] ?? 0) + (d.value ?? 0);
-  const overdueFollowUps = openRows.filter(d => d.followUpAt && d.followUpAt < now);
+  const overdueFollowUps = openRows.filter(d => d.followUpAt && dates.isOverdue(d.followUpAt));
   const daysStill = (d: Date) => Math.floor((now.getTime() - d.getTime()) / 86_400_000);
   const staleDeals = openRows.filter(d => daysStill(d.updatedAt) >= 7).slice(0, 10);
 
   const lines: string[] = [
     `Eres el asistente de IA del CRM Noxy. Trabajas con los datos reales de la organización que esta persona puede ver. Responde siempre en español usando estos datos concretos.`,
     ``,
-    `FECHA Y HORA ACTUAL: ${fmtDt(now)}`,
+    `FECHA Y HORA ACTUAL: ${fmtDt(now)} (hora de ${timeZone}; todas las fechas y horas de abajo ya están en esa zona: no las conviertas)`,
     ``,
     `═══════════════════════════════════════`,
     `CONTACTOS`,
@@ -177,7 +170,7 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
     `═══════════════════════════════════════`,
     `• Deals abiertos: ${openRows.length} (valor total: ${money(openValue)})`,
     `• Sin archivar: ganados ${wonCount} | perdidos ${lostCount}`,
-    `• Seguimientos vencidos: ${overdueFollowUps.length}${overdueFollowUps.length ? `: ${overdueFollowUps.slice(0, 10).map((d) => `"${d.title}" [id:${d.id}] desde el ${fmt(d.followUpAt!)}`).join("; ")}` : ""}`,
+    `• Seguimientos vencidos: ${overdueFollowUps.length}${overdueFollowUps.length ? `: ${overdueFollowUps.slice(0, 10).map((d) => `"${d.title}" [id:${d.id}] desde el ${dueDay(d.followUpAt!)}`).join("; ")}` : ""}`,
     `• Deals abiertos sin movimiento en 7 días o más${staleDeals.length ? ` (los más quietos primero): ${staleDeals.map((d) => `"${d.title}" [id:${d.id}] ${d.stage.name}, ${daysStill(d.updatedAt)} días`).join("; ")}` : ": ninguno"}`,
     ...(closing?.ok && closing.metrics
       ? [
@@ -192,7 +185,7 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
     ...activeDeals.map(d => {
       const contact = d.contact ? `${d.contact.firstName} ${d.contact.lastName ?? ""}`.trim() : "sin contacto";
       const co = d.company?.name ?? "";
-      const followUp = d.followUpAt ? ` | seguimiento: ${fmt(d.followUpAt)}` : "";
+      const followUp = d.followUpAt ? ` | seguimiento: ${dueDay(d.followUpAt)}` : "";
       const status = d.stage.isWon ? `GANADO (${d.stage.name})${d.wonAt ? ` el ${fmt(d.wonAt)}` : ""}` : d.stage.isLost ? "PERDIDO" : d.stage.name;
       const lost = d.stage.isLost ? ` | motivo de pérdida: ${d.lostReason ?? "sin registrar"}` : "";
       const quotes = d.quotes.length ? ` | cotizaciones: ${d.quotes.map((q) => `${q.folio} ${q.status}`).join(", ")}` : "";
@@ -209,7 +202,7 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
     `TAREAS`,
     `═══════════════════════════════════════`,
     `• Pendientes: ${pendingTasks} | Vencidas: ${overdueTasks}`,
-    ...(overdueList.length ? [`• Vencidas de días anteriores (las más antiguas primero):`, ...overdueList.map(t => `  - [id:${t.id}] "${t.title}" | venció ${t.dueDate ? fmt(t.dueDate) : ""}${t.project ? ` | proyecto: ${t.project.name}` : ""}`)] : []),
+    ...(overdueList.length ? [`• Vencidas de días anteriores (las más antiguas primero):`, ...overdueList.map(t => `  - [id:${t.id}] "${t.title}" | venció ${t.dueDate ? dueDay(t.dueDate) : ""}${t.project ? ` | proyecto: ${t.project.name}` : ""}`)] : []),
     `• Tareas para hoy (${fmt(now)}): ${todayTasks.length}`,
     ...todayTasks.map(t => {
       const who = t.contact ? `${t.contact.firstName} ${t.contact.lastName ?? ""}`.trim() : "";
@@ -221,10 +214,7 @@ export async function buildCrmContext(userId: string, orgId: string): Promise<st
     `═══════════════════════════════════════`,
     upcomingAppointments.length === 0
       ? `• Sin citas próximas`
-      : upcomingAppointments.map(a => {
-          const who = a.contact ? `${a.contact.firstName} ${a.contact.lastName ?? ""}`.trim() : "sin contacto";
-          return `  - [id:${a.id}] ${fmtDt(a.startTime)} | ${a.appointmentType?.name ?? "Cita"} | ${who} | ${a.status}`;
-        }).join("\n"),
+      : upcomingAppointments.map((a) => appointmentLine(a, fmtDt)).join("\n"),
     ...(pastAppointments.length ? [`• Últimos 7 días:`, ...pastAppointments.map(a => `  - [id:${a.id}] ${fmtDt(a.startTime)} | ${a.title ?? a.appointmentType?.name ?? "Cita"} | ${a.guestName} | ${a.status}`)] : []),
     ``,
     `═══════════════════════════════════════`,

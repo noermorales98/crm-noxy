@@ -2,7 +2,7 @@ import { prisma } from "@/src/lib/db";
 import { completeWithAi } from "@/src/lib/ai-completion";
 import { getAiPrefs } from "@/src/lib/ai-keys";
 import { DEFAULT_MODEL_ID } from "@/src/lib/ai-models";
-import { buildAssistantContext, viewerOf } from "@/src/lib/assistant-context";
+import { buildAssistantContext, orgTimeZone, viewerOf } from "@/src/lib/assistant-context";
 import { hasPermission } from "@/src/lib/permissions";
 import { sendWhatsAppNotification } from "@/src/lib/whatsapp";
 import { alertMessage, isScheduleDue, lateContentLines, overduePaymentLines, staleDealLines, type AiSchedule } from "@/src/lib/ai-schedules";
@@ -65,7 +65,7 @@ export async function produceScheduleText(s: AiSchedule, organizationId: string,
 
 /** Entrega: un chat nuevo en el asistente (visible en el sidebar) y, si la persona tiene WhatsApp configurado, un mensaje. */
 async function deliver(s: AiSchedule, organizationId: string, text: string, now: Date): Promise<void> {
-  const when = now.toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+  const when = now.toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: await orgTimeZone(organizationId) });
   await prisma.aiConversation.create({
     data: {
       userId: s.userId,
