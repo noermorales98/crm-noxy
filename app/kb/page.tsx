@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useHeader } from "@/src/context/HeaderContext";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Delete02Icon, Folder01Icon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Delete02Icon, Folder01Icon } from "@hugeicons/core-free-icons";
 import { KbRecents, KbRow, type KbRowData } from "@/src/components/kb/KbRow";
 import { useKbContext } from "@/src/context/KbContext";
 import { useKbActions } from "@/src/hooks/useKbActions";
 import { useKbUpload } from "@/src/hooks/useKbUpload";
-import { Button, DataList, EmptyState, Enter, ErrorState, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
+import { ActionMenu, Button, DataList, EmptyState, Enter, ErrorState, PageHeader, Segmented, Skeleton } from "@/src/components/ui";
 import { ShortLabel } from "@/src/components/ui/ShortLabel";
 import { kbRequest } from "@/src/lib/kb-client";
 import { kbIsShared, kbLocation, sortKbRows, type KbListRow, type KbSort } from "@/src/lib/kb-list";
@@ -94,10 +94,7 @@ function KbHome() {
 
   const createActions = (
     <>
-      <Button variant="secondary" onClick={upload.pick}>
-        <HugeiconsIcon icon={Upload01Icon} size={16} aria-hidden="true" />
-        <ShortLabel verb="Subir" noun="archivos" />
-      </Button>
+      <ActionMenu portal label="Subir archivos o una carpeta" triggerLabel="Subir" items={upload.menuItems} />
       <Button variant="secondary" onClick={() => void create(true)} disabled={creating}>
         <HugeiconsIcon icon={Folder01Icon} size={16} aria-hidden="true" />
         Nueva carpeta

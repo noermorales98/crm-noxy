@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, FileAddIcon, FolderAddIcon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, FileAddIcon, FolderAddIcon, FolderUploadIcon, Upload01Icon } from "@hugeicons/core-free-icons";
 import { useKbActions } from "@/src/hooks/useKbActions";
 import { useKbUpload } from "@/src/hooks/useKbUpload";
 
@@ -63,6 +63,10 @@ export function KbRootActions({ onNavigate }: { onNavigate?: () => void }) {
           <button type="button" role="menuitem" onClick={() => { setOpen(false); upload.pick(); }} className={item}>
             <HugeiconsIcon icon={Upload01Icon} size={16} aria-hidden="true" className="text-text-secondary" />
             Subir archivos
+          </button>
+          <button type="button" role="menuitem" onClick={() => { setOpen(false); upload.pickFolder(); }} className={item}>
+            <HugeiconsIcon icon={FolderUploadIcon} size={16} aria-hidden="true" className="text-text-secondary" />
+            Subir carpeta
           </button>
         </div>
       )}

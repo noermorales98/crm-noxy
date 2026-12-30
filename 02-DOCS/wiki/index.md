@@ -85,6 +85,7 @@
 | FTD — Ajustes: encender o apagar la sincronización del proyecto | `02-DOCS/wiki/ftd/ajuste-sincronizacion-proyecto.md` |
 | FTD — Historial de ventas: ganadas sin archivar «En proceso» | `02-DOCS/wiki/ftd/historial-ventas-en-proceso.md` |
 | FTD — Asistente: horas y «hoy» en la zona de la organización | `02-DOCS/wiki/ftd/asistente-zona-horaria.md` |
+| FTD — Docs: subir carpetas de archivos Markdown | `02-DOCS/wiki/ftd/kb-subir-carpetas.md` |
 | Spec — Lector con voz y presentación en Documentos (aprobada) | `02-DOCS/wiki/sdd/specs/lector-voz-presentacion.md` |
 | Plan — Lector con voz y presentación en Documentos | `02-DOCS/wiki/sdd/plans/lector-voz-presentacion.md` |
 | Progreso — Lector con voz y presentación en Documentos | `02-DOCS/wiki/sdd/progress/lector-voz-presentacion.md` |

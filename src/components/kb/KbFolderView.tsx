@@ -12,9 +12,9 @@ import type { KbIconSelection } from "@/src/lib/kb-icons";
 import { useOptionalKbContext } from "@/src/context/KbContext";
 import { useKbActions } from "@/src/hooks/useKbActions";
 import { useKbUpload } from "@/src/hooks/useKbUpload";
-import { Button, DataList, EmptyState } from "@/src/components/ui";
+import { ActionMenu, Button, DataList, EmptyState } from "@/src/components/ui";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, Download01Icon, FolderAddIcon, HeadphonesIcon, Upload01Icon } from "@hugeicons/core-free-icons";
+import { Add01Icon, Download01Icon, FolderAddIcon, HeadphonesIcon } from "@hugeicons/core-free-icons";
 
 export interface KbTreeNodeDto {
   id: string;
@@ -88,9 +88,7 @@ export default function KbFolderView({ folderId, title, emoji, iconColor, iconBg
 
   const createButtons = (
     <>
-      <Button variant="secondary" onClick={upload.pick}>
-        <HugeiconsIcon icon={Upload01Icon} size={16} aria-hidden="true" /> Subir archivos
-      </Button>
+      <ActionMenu portal label="Subir archivos o una carpeta" triggerLabel="Subir" items={upload.menuItems} />
       <Button variant="secondary" disabled={creating} onClick={() => void create(true, folderId)}>
         <HugeiconsIcon icon={FolderAddIcon} size={16} aria-hidden="true" /> Nueva carpeta
       </Button>
