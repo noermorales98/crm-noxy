@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/src/lib/db";
 import { auth } from "@/auth";
+import { historyRange, historyWhere } from "@/src/lib/sales-history";
+
+// Historial de ventas: lo archivado y las ventas ganadas que aún no se archivan («En proceso» en la pantalla).
 
 export async function GET(req: Request) {
   try {
     const session = await auth();
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    const organizationId = (session as any).currentOrganizationId;
+    const organizationId = (session as { currentOrganizationId?: string }).currentOrganizationId;
     if (!organizationId) return NextResponse.json({ error: "No organization context" }, { status: 400 });
 
     const { searchParams } = new URL(req.url);
@@ -15,36 +18,17 @@ export async function GET(req: Request) {
     const pipelineId = searchParams.get("pipelineId");
     const type = searchParams.get("type"); // won, lost, all
 
-    const where: any = {
+    const org = await prisma.organization.findUnique({ where: { id: organizationId }, select: { timezone: true } });
+    const range = historyRange(Number(year) || null, Number(month) || null, org?.timezone || "America/Cancun");
+    const where = {
       organizationId,
-      isArchived: true,
+      ...(pipelineId ? { pipelineId } : {}),
+      ...historyWhere(type === "won" || type === "lost" ? type : "all", range),
     };
-
-    if (pipelineId) {
-      where.pipelineId = pipelineId;
-    }
-
-    if (type === "won") {
-      where.stage = { isWon: true };
-    } else if (type === "lost") {
-      where.stage = { isLost: true };
-    }
-
-    // El mes de un deal es el día en que se ganó (wonAt) o se perdió (lostAt); solo si no tiene ninguno, la fecha de archivado.
-    // Así lo cerrado en octubre aparece en octubre aunque se archive el 1 de noviembre.
-    let range: { gte: Date; lte: Date } | null = null;
-    if (month && year) {
-      range = { gte: new Date(parseInt(year), parseInt(month) - 1, 1), lte: new Date(parseInt(year), parseInt(month), 0, 23, 59, 59, 999) };
-    } else if (year) {
-      range = { gte: new Date(parseInt(year), 0, 1), lte: new Date(parseInt(year), 11, 31, 23, 59, 59, 999) };
-    }
-    if (range) {
-      where.OR = [{ wonAt: range }, { lostAt: range }, { wonAt: null, lostAt: null, archivedAt: range }];
-    }
 
     const deals = await prisma.deal.findMany({
       where,
-      orderBy: { archivedAt: "desc" },
+      orderBy: [{ archivedAt: { sort: "desc", nulls: "first" } }, { wonAt: "desc" }],
       include: {
         stage: true,
         contact: { select: { id: true, firstName: true, lastName: true, email: true, phone: true } },

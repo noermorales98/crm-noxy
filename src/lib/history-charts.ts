@@ -5,6 +5,7 @@ export type HistoryDeal = {
   currency?: string | null;
   wonAt?: string | null;
   archivedAt?: string | null;
+  updatedAt?: string | null;
   stage?: { isWon?: boolean; isLost?: boolean } | null;
 };
 
@@ -13,9 +14,9 @@ export type TimeBucket = { key: string; label: string; full: string; MXN: number
 const MONTH_FULL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const MONTH_SHORT = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
-/** Fecha que ubica la venta en el tiempo: cierre (wonAt) o, si falta, archivado. */
+/** Fecha que ubica la venta en el tiempo: cierre (wonAt); si falta, archivado; si tampoco, última edición. */
 export function dealDate(deal: HistoryDeal): Date | null {
-  const raw = deal.wonAt ?? deal.archivedAt;
+  const raw = deal.wonAt ?? deal.archivedAt ?? deal.updatedAt;
   if (!raw) return null;
   const date = new Date(raw);
   return Number.isNaN(date.getTime()) ? null : date;

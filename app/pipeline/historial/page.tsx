@@ -7,6 +7,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Building02Icon, Search01Icon } from "@hugeicons/core-free-icons";
 import { input as inputCls, selectInline } from "@/src/lib/crm-ui";
 import { fmtUSD, fmtMXN, StatCard } from "@/src/components/pipeline/PipelineShared";
+import { historyYears, saleStatus } from "@/src/lib/sales-history";
 import { HistoryCharts } from "@/src/components/pipeline/HistoryCharts";
 import { Chip, DataTable, EmptyState, Enter, ErrorState, FilterBar, PageHeader, Skeleton, type DataColumn } from "@/src/components/ui";
 
@@ -15,6 +16,7 @@ type ArchivedDeal = {
   title: string;
   value?: number | null;
   currency?: string | null;
+  isArchived?: boolean;
   archivedAt?: string | null;
   wonAt?: string | null;
   lostAt?: string | null;
@@ -88,7 +90,7 @@ function StageCell({ deal }: { deal: ArchivedDeal }) {
         <span className="size-2 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
         {deal.stage?.name}
       </span>
-      {deal.stage?.isWon && <Chip tone="done">Ganado</Chip>}
+      {deal.stage?.isWon && <Chip tone={deal.isArchived ? "done" : "warn"}>{saleStatus(deal)}</Chip>}
       {deal.stage?.isLost && <Chip tone="late">Perdido</Chip>}
       {deal.stage?.isLost && deal.lostReason && <span className="basis-full text-xs text-text-secondary">Motivo: {deal.lostReason}</span>}
     </span>
@@ -181,7 +183,7 @@ export default function HistoryPage() {
 
   useEffect(() => {
     resetState();
-    setConfig({ title: "Historial de ventas archivadas", backHref: "/pipeline", pageHeader: true });
+    setConfig({ title: "Historial de ventas", backHref: "/pipeline", pageHeader: true });
     return () => setConfig({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -246,6 +248,11 @@ export default function HistoryPage() {
   const totalWonMXN = wonMXN.reduce((s, d) => s + (d.value || 0), 0);
   const totalLost = filteredDeals.filter((d) => d.stage?.isLost).length;
 
+  const inProcess = (list: ArchivedDeal[]) => list.filter((d) => !d.isArchived).length;
+  const processNote = (count: number) => (count > 0 ? `${count} en proceso` : undefined);
+  const pendingCount = inProcess(filteredDeals);
+  const subtitle = `${filteredDeals.length} ${filteredDeals.length === 1 ? "venta" : "ventas"} en el período${pendingCount > 0 ? ` · ${pendingCount} en proceso (se confirman al archivarse)` : ""}`;
+
   const selectCls = `${selectInline} max-sm:w-full max-sm:min-w-0`;
 
   return (
@@ -253,7 +260,7 @@ export default function HistoryPage() {
       <Enter index={0}>
         <PageHeader
           title="Historial de ventas"
-          subtitle={loading ? "Cargando historial…" : `${filteredDeals.length} ventas archivadas en el período`}
+          subtitle={loading ? "Cargando historial…" : subtitle}
         />
       </Enter>
 
@@ -298,7 +305,7 @@ export default function HistoryPage() {
                   label="Ventas ganadas"
                   value={String(closing.metrics.won.count)}
                   sub={moneyByCurrency(closing.metrics.won.byCurrency)}
-                  note={closing.inProgress?.count ? `${closing.inProgress.count} aún en proceso` : undefined}
+                  note={closing.inProgress?.count ? `${closing.inProgress.count} con trabajo o saldo pendiente` : undefined}
                 />
                 <StatCard label="Perdidos" value={String(closing.metrics.lost.count)} sub={`${closing.metrics.created} deals nuevos`} />
                 <StatCard label="Tasa de cierre" value={closing.metrics.closingRate === null ? "—" : `${closing.metrics.closingRate}%`} sub="Ganados ÷ cerrados" />
@@ -310,7 +317,7 @@ export default function HistoryPage() {
             {closing.metrics && closing.inProgress && closing.inProgress.count > 0 && (
               <div className="mt-2 rounded-surface border border-line bg-surface-elevated p-3">
                 <p className="text-xs font-semibold text-text-primary">
-                  {closing.inProgress.count === 1 ? "1 de esas ventas sigue a mitad de proceso" : `${closing.inProgress.count} de esas ventas siguen a mitad de proceso`}
+                  {closing.inProgress.count === 1 ? "1 de esas ventas tiene trabajo o saldo pendiente" : `${closing.inProgress.count} de esas ventas tienen trabajo o saldo pendiente`}
                   <span className="ml-1 font-normal text-text-secondary">· {moneyByCurrency(closing.inProgress.byCurrency)}. Cuentan como ganadas, pero aún no terminan.</span>
                 </p>
                 <ul className="mt-2 flex flex-wrap gap-2">
@@ -331,8 +338,8 @@ export default function HistoryPage() {
 
       <Enter index={1}>
         <section aria-label="Resumen del período" className="crm-hscroll mb-4 flex rounded-surface border border-line bg-surface-elevated">
-          <StatCard label="Total ganado USD" value={fmtUSD(totalWonUSD)} sub={`${wonUSD.length} deals`} />
-          <StatCard label="Total ganado MXN" value={fmtMXN(totalWonMXN)} sub={`${wonMXN.length} deals`} />
+          <StatCard label="Total ganado USD" value={fmtUSD(totalWonUSD)} sub={`${wonUSD.length} deals`} note={processNote(inProcess(wonUSD))} />
+          <StatCard label="Total ganado MXN" value={fmtMXN(totalWonMXN)} sub={`${wonMXN.length} deals`} note={processNote(inProcess(wonMXN))} />
           <StatCard label="Total perdidos" value={String(totalLost)} sub="Deals no cerrados" />
         </section>
       </Enter>
@@ -350,7 +357,7 @@ export default function HistoryPage() {
               <HugeiconsIcon icon={Search01Icon} size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
               <input
                 type="search"
-                aria-label="Buscar ventas archivadas"
+                aria-label="Buscar ventas"
                 placeholder="Buscar por título, empresa o contacto"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -367,9 +374,9 @@ export default function HistoryPage() {
                 ))}
               </select>
               <select aria-label="Año" value={year} onChange={(e) => setYear(e.target.value)} className={selectCls}>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
+                {historyYears(now.getFullYear()).map((y) => (
+                  <option key={y} value={String(y)}>{y}</option>
+                ))}
               </select>
               <select aria-label="Resultado" value={type} onChange={(e) => setType(e.target.value)} className={selectCls}>
                 <option value="all">Todos los estados</option>
@@ -389,7 +396,7 @@ export default function HistoryPage() {
             <ErrorState title="No se pudo cargar el historial" onRetry={() => setReload((n) => n + 1)} />
           ) : (
             <DataTable
-              label="Ventas archivadas"
+              label="Historial de ventas"
               columns={COLUMNS}
               rows={filteredDeals}
               getKey={(d) => d.id}
@@ -405,7 +412,7 @@ export default function HistoryPage() {
                   </div>
                 </div>
               )}
-              empty={<EmptyState title="Sin historial" body="No hay ventas archivadas para este período. Cambia el mes, el año o el estado." />}
+              empty={<EmptyState title="Sin historial" body="No hay ventas ganadas ni perdidas archivadas en este período. Cambia el mes, el año o el estado." />}
             />
           )}
         </section>
