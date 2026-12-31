@@ -2,7 +2,7 @@
 // Herramientas que completan el CRUD (crear, ver, editar, borrar) de cada entidad del CRM para el MCP.
 // Todo va acotado a `organizationId`. Los borrados son destructivos: exigen `approvalToken` de la página de confirmación humana
 // (igual que `delete_content_item`) y se niegan si dejarían datos huérfanos importantes.
-import { saveKbPage } from "@/src/lib/kb-content-save";
+import { editKbPage } from "@/src/lib/kb-edit";
 import { createKbPage } from "@/src/lib/kb-create";
 import { KbParentError, trashKbPage } from "@/src/lib/kb-trash";
 import { z } from "zod";
@@ -576,10 +576,10 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
   server.registerTool(
     "update_kb_page",
     {
-      description: "Edita una página de Docs: título, contenido Markdown, emoji, publicada o no, o la mueve a otra carpeta (parentId, null = raíz).",
-      inputSchema: { id: z.string(), title: z.string().optional(), content: z.string().nullable().optional(), emoji: z.string().nullable().optional(), isPublished: z.boolean().optional(), parentId: z.string().nullable().optional() },
+      description: "Edita una página de Docs: título, contenido Markdown, emoji, publicada o no, o la mueve a otra carpeta (parentId, null = raíz). El texto anterior queda en el historial. Para varios archivos de una carpeta usa edit_kb_folder.",
+      inputSchema: { id: z.string(), title: z.string().optional(), content: z.string().nullable().optional(), emoji: z.string().nullable().optional(), isPublished: z.boolean().optional(), parentId: z.string().nullable().optional(), version: z.string().optional().describe("La que dio get_kb_page: si la página cambió desde entonces, no se pisa") },
     },
-    async ({ id, ...rest }) => {
+    async ({ id, version, ...rest }) => {
       if (!(await owns("kbPage", id))) return err("Página no encontrada");
       const data: any = compact(rest);
       if (data.parentId) {
@@ -588,7 +588,8 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
       }
       if (!Object.keys(data).length) return err("No hay nada que cambiar");
       try {
-        if ((await saveKbPage({ id, organizationId: org }, data)) === 0) return err("Página no encontrada");
+        const saved = await editKbPage(org, id, data, version);
+        if (!saved.ok) return err(saved.reason === "missing" ? "Página no encontrada" : "La página cambió desde que se leyó; vuelve a leerla antes de editar");
       } catch (e) {
         // Carpeta borrada mientras tanto, o que cuelga de esta misma página.
         if (e instanceof KbParentError) return err(e.message);

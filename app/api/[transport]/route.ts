@@ -12,6 +12,8 @@ import { prisma } from "@/src/lib/db";
 import { guardServer, hashAgentKey, isAgentToken, isAgentToolAllowed } from "@/src/lib/mcp/agent-keys";
 import { registerOrgTools } from "@/src/lib/mcp/org-tools";
 import { registerCrudTools } from "@/src/lib/mcp/crud-tools";
+import { registerKbFolderTools } from "@/src/lib/mcp/kb-folder-tools";
+import { registerKbSyncTool } from "@/src/lib/mcp/kb-sync-tool";
 import { loadMcpAccess } from "@/src/lib/mcp/org-access";
 import { pickMcpOrganization } from "@/src/lib/mcp/org-scope";
 
@@ -43,6 +45,8 @@ const handler = createMcpHandler(
     const organizationId = currentMcpOrganization() ?? baseOrganizationId;
     registerCrmTools(server, organizationId);
     registerCrudTools(server, organizationId);
+    registerKbFolderTools(server, organizationId);
+    registerKbSyncTool(server, organizationId);
     registerOrgTools(server, organizationId, baseOrganizationId);
     registerCrmProtocol(server, organizationId);
     registerNotionTools(server, organizationId);

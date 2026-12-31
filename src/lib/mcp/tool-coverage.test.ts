@@ -20,7 +20,7 @@ const COVERAGE: Record<string, string[]> = {
   proyectos: ["create_project", "list_projects", "get_project", "update_project", "delete_project"],
   "clientes recurrentes": ["create_client", "list_clients", "get_client", "update_client", "delete_client"],
   citas: ["create_appointment", "list_appointments", "get_appointment", "update_appointment", "delete_appointment"],
-  docs: ["create_kb_page", "list_kb_pages", "get_kb_page", "update_kb_page", "delete_kb_page"],
+  docs: ["create_kb_page", "list_kb_pages", "get_kb_page", "update_kb_page", "delete_kb_page", "get_kb_folder", "edit_kb_folder", "sync_kb_folder"],
   "clientes de contenido": ["create_content_client", "list_content_clients", "get_content_client", "update_content_client", "delete_content_client"],
   "piezas de contenido": ["create_content_item", "list_content_items", "get_content_item", "update_content_item", "delete_content_item", "create_content_items"],
   "enlace y teléfonos de contenido": ["regenerate_content_share_link", "list_content_phones", "add_content_phone", "remove_content_phone"],

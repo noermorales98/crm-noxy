@@ -1308,6 +1308,7 @@ model KbPage {
   suggestions    KbSuggestion[]
   revisions      KbPageRevision[]
   images         KbImage[]
+  fileLink       KbFileLink?
 
   @@unique([organizationId, sourceNoteId])
   @@index([organizationId, deletedAt])
@@ -1315,6 +1316,21 @@ model KbPage {
   @@index([organizationId])
   @@index([parentId])
   @@index([updatedAt])
+}
+
+// Archivo local del que sale un documento (sincronización por MCP). `folderId`: carpeta de Docs que copia a la local.
+model KbFileLink {
+  pageId         String   @id
+  page           KbPage   @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  organizationId String
+  folderId       String
+  path           String   @db.VarChar(500)
+  // Huella del archivo y del documento la última vez que quedaron iguales.
+  sha256         String   @db.Char(64)
+  version        String   @db.VarChar(40)
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, folderId])
 }
 
 // Imagen subida a una página de Docs. Se borra con su página al salir de la papelera.

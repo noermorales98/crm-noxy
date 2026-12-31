@@ -21,6 +21,7 @@ import { tryPublicUrls } from "@/src/lib/url";
 import { normalizeDraft } from "@/src/lib/email-drafts";
 import { canEditQuote, quoteScalarData, validateQuoteEdit } from "./quote-input.ts";
 import { KB_LIVE } from "@/src/lib/kb-live";
+import { kbTextVersion } from "@/src/lib/kb-version";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1412,7 +1413,7 @@ export function registerCrmTools(server: McpServer, organizationId: string) {
         },
       });
       if (!page) return err("Página no encontrada");
-      return json(page);
+      return json({ ...page, version: kbTextVersion(page) });
     }
   );
 
