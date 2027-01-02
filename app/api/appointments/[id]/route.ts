@@ -5,6 +5,7 @@ import { deleteGoogleCalendarEvent, syncAppointmentToCalendar } from "@/src/lib/
 import { sendEmail } from "@/src/lib/email";
 import { buildCancellationEmail, hasEmail } from "@/src/lib/appointment-cancel-email";
 import { buildManualAppointment, resolveTimezone, utcToZonedParts } from "@/src/lib/manual-appointment";
+import { statusAfterReschedule } from "@/src/lib/appointment-groups";
 import { contactAfterDealLink, readLinkChange } from "@/src/lib/appointment-links";
 
 const STATUSES = ["CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"];
@@ -34,6 +35,7 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
 /**
  * Cambia el estado (`{ status }`) o edita/reprograma la cita (fecha, hora, duración, título, tipo, persona, notas).
  * Los campos que no se envían se conservan. Al cambiar de fecha u hora se reinician los recordatorios.
+ * Reagendar a futuro una cita con resultado («No asistió» o completada) la devuelve a «Confirmada», salvo que se envíe `status`.
  * Al cancelar (`status: "CANCELLED"`) se borra el evento de Google Calendar y, con `notifyGuest: true` y un correo
  * válido, se avisa al invitado (con `replyTo` de quien cancela); la respuesta trae `guestNotified` y `googleRemoved`. Al reactivar se vuelve a crear el evento.
  */
@@ -102,6 +104,8 @@ export async function PATCH(req: Request, context: { params: Promise<{ id: strin
     rescheduled = built.value.startTime.getTime() !== existing.startTime.getTime() || built.value.endTime.getTime() !== existing.endTime.getTime();
     Object.assign(data, built.value, { appointmentTypeId: type?.id ?? null, timezone });
     if (rescheduled) Object.assign(data, { reminderSent1h: false, reminderSent10m: false, reminderSent5m: false });
+    const reopened = body.status === undefined ? statusAfterReschedule(existing, built.value) : null;
+    if (reopened) data.status = reopened;
 
     overlaps = await prisma.appointment.count({
       where: {

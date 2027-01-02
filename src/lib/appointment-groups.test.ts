@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, statusActionsFor, todaySummary } from "./appointment-groups.ts";
+import { appointmentTabCounts, filterAppointments, groupAppointmentsByDay, needsResult, searchAppointments, statusActionsFor, statusAfterReschedule, todaySummary } from "./appointment-groups.ts";
 import { utcToZonedParts, zonedDateTimeToUtc } from "./manual-appointment.ts";
 
 const at = (iso: string, status = "CONFIRMED", minutes = 30) => ({
@@ -71,6 +71,20 @@ test("«No asistió» goes to Anteriores, even if the date is still ahead", () =
   const list = [at("2026-11-14T15:00:00Z", "NO_SHOW"), at("2026-11-20T15:00:00Z", "NO_SHOW")];
   assert.equal(filterAppointments(list, "past", NOW).length, 2);
   assert.equal(filterAppointments(list, "upcoming", NOW).length, 0);
+});
+
+test("moving an appointment with a result to a future time confirms it again, so it shows in Próximas", () => {
+  const when = (iso: string) => ({ startTime: new Date(iso), endTime: new Date(new Date(iso).getTime() + 3600000) });
+  const old = "2026-11-14T15:00:00Z";
+  const next = "2026-11-20T15:00:00Z";
+  const run = (status: string, from: string, to: string) => statusAfterReschedule({ status, startTime: new Date(from) }, when(to), NOW);
+  assert.equal(run("NO_SHOW", old, next), "CONFIRMED");
+  assert.equal(run("COMPLETED", old, next), "CONFIRMED");
+  assert.equal(filterAppointments([at(next, run("NO_SHOW", old, next) as string)], "upcoming", NOW).length, 1);
+  assert.equal(run("NO_SHOW", old, "2026-11-13T15:00:00Z"), null, "correcting a past date keeps the result");
+  assert.equal(run("NO_SHOW", next, next), null, "editing other fields keeps the result");
+  assert.equal(run("CANCELLED", old, next), null, "a cancelled one is reactivated by hand");
+  assert.equal(run("CONFIRMED", old, next), null);
 });
 
 test("todaySummary counts what is left today and names the next appointment", () => {

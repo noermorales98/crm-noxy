@@ -70,6 +70,7 @@
 | FTD — Crear deal, correo y proyecto en ventana, y «Nueva entrega» | `02-DOCS/wiki/ftd/ventanas-crear-y-nueva-entrega.md` |
 | FTD — Contactos y Empresas: empresa libre y arreglos | `02-DOCS/wiki/ftd/contactos-empresas.md` |
 | Spec — Empresa libre en un contacto | `02-DOCS/wiki/sdd/specs/contactos-empresa-libre.md` |
+| FTD — Citas: reagendar una «No asistió» la devuelve a Próximas | `02-DOCS/wiki/ftd/citas-reagendar-no-asistio.md` |
 | FTD — Tipos de cita y Disponibilidad: rediseño con menos scroll | `02-DOCS/wiki/ftd/citas-horarios-rediseno.md` |
 | FTD — Asistente: respuestas con datos, gráficos, plantillas, historial y pantalla de chat | `02-DOCS/wiki/ftd/asistente-inteligente.md` |
 | FTD — Asistente: «Nuevo chat» siempre abre uno y la barra enseña los chats primero | `02-DOCS/wiki/ftd/asistente-nuevo-y-sidebar.md` |

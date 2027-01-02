@@ -9,6 +9,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { prisma } from "@/src/lib/db";
 import { NEW_CATEGORY_STAGES, parseCategoryName } from "@/src/lib/pipeline-categories";
+import { statusAfterReschedule } from "@/src/lib/appointment-groups";
 import { tryPublicUrls } from "@/src/lib/url";
 import { purgeClientMedia, StoragePurgeError } from "@/src/lib/social/purge-server";
 import { canonicalAction, gateWrite } from "./approval.ts";
@@ -526,11 +527,11 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
   server.registerTool(
     "update_appointment",
     {
-      description: "Edita una cita: reagendar (startTime/endTime), estado, título, notas y datos del invitado. Reagendar reinicia sus recordatorios. No envía avisos.",
+      description: "Edita una cita: reagendar (startTime/endTime), estado, título, notas y datos del invitado. Reagendar reinicia sus recordatorios y, si la cita estaba en «No asistió» o completada y pasa a una fecha futura, la vuelve a confirmar (salvo que envíes status). No envía avisos.",
       inputSchema: { id: z.string(), startTime: DATE.optional(), endTime: DATE.optional(), status: z.enum(APPT_STATUS).optional(), title: z.string().nullable().optional(), notes: z.string().nullable().optional(), guestName: z.string().optional(), guestEmail: z.string().email().optional(), guestPhone: z.string().nullable().optional() },
     },
     async ({ id, startTime, endTime, ...rest }) => {
-      const cur = await prisma.appointment.findFirst({ where: { id, organizationId: org }, select: { startTime: true, endTime: true } });
+      const cur = await prisma.appointment.findFirst({ where: { id, organizationId: org }, select: { startTime: true, endTime: true, status: true } });
       if (!cur) return err("Cita no encontrada");
       const data: any = compact(rest);
       if (startTime || endTime) {
@@ -539,6 +540,8 @@ export function registerCrudTools(server: McpServer, organizationId: string) {
         if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return err("Fecha no válida");
         if (end <= start) return err("endTime debe ser posterior a startTime");
         Object.assign(data, { startTime: start, endTime: end, reminderSent1h: false, reminderSent10m: false, reminderSent5m: false });
+        const reopened = rest.status === undefined ? statusAfterReschedule(cur, { startTime: start, endTime: end }) : null;
+        if (reopened) data.status = reopened;
       }
       if (!Object.keys(data).length) return err("No hay nada que cambiar");
       return json(await prisma.appointment.update({ where: { id }, data }));

@@ -11,6 +11,17 @@ type Timed = { id: string; status: string; startTime: string; endTime: string };
 /** Citas que ya pasaron y siguen «confirmadas»: nadie registró si se hicieron. */
 export const needsResult = (row: { status: string; endTime: string }, now = new Date()) => row.status === "CONFIRMED" && new Date(row.endTime) < now;
 
+/**
+ * Estado que le toca a una cita al moverla: si ya tenía resultado («No asistió» o completada) y pasa a otro horario
+ * que aún no termina, vuelve a «Confirmada» y sale en Próximas. `null` = el estado no cambia. Una cancelada no se
+ * reactiva sola: para eso está «Reactivar cita».
+ */
+export function statusAfterReschedule(current: { status: string; startTime: Date }, next: { startTime: Date; endTime: Date }, now = new Date()): "CONFIRMED" | null {
+  const hadResult = current.status === "NO_SHOW" || current.status === "COMPLETED";
+  const moved = next.startTime.getTime() !== current.startTime.getTime();
+  return hadResult && moved && next.endTime > now ? "CONFIRMED" : null;
+}
+
 export function filterAppointments<T extends Timed>(rows: T[], tab: AppointmentTab, now = new Date()): T[] {
   const over = (row: T) => new Date(row.endTime) < now;
   const sorted = (list: T[], direction: 1 | -1) => [...list].sort((a, b) => direction * (new Date(a.startTime).getTime() - new Date(b.startTime).getTime()));

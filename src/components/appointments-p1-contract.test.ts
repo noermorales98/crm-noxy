@@ -21,6 +21,11 @@ test("F4: «Falta registrar resultado» es un aviso con «Se hizo» y «No asist
   assert.match(patch, /STATUSES = \["CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"\]/);
 });
 
+test("reagendar a futuro una cita con resultado la confirma de nuevo, en la web y en el MCP, salvo que se envíe un estado", () => {
+  assert.match(patch, /body\.status === undefined \? statusAfterReschedule\(existing, built\.value\) : null/);
+  assert.match(code("../lib/mcp/crud-tools.ts"), /rest\.status === undefined \? statusAfterReschedule\(cur, \{ startTime: start, endTime: end \}\) : null/);
+});
+
 test("F6: búsqueda por persona, título o correo y ventana de 90 días con carga aparte", () => {
   assert.match(page, /label="Buscar citas"/);
   assert.match(page, /searchAppointments\(filterAppointments/);
